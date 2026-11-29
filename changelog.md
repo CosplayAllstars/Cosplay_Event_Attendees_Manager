@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented here.
 
+## 0.4.1 - Dashboard version notice correction
+
+- Corrected the dashboard notice to display the plugin release version separately from the database schema version
+- Updated the notice to reflect the slot-specific character-rule database foundation
+- No database schema change
+
+
 ## 0.4.0 - Slot-specific character rule foundation
 
 - Added the `ceam_slot_character_rules` database table
