@@ -1,0 +1,84 @@
+<?php
+/**
+ * Main plugin loader.
+ *
+ * @package CosplayEventAttendeesManager
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class CEAM_Plugin {
+
+	/**
+	 * Admin component.
+	 *
+	 * @var CEAM_Admin
+	 */
+	private $admin;
+
+	/**
+	 * Public component.
+	 *
+	 * @var CEAM_Public
+	 */
+	private $public;
+
+	/**
+	 * Initialise components.
+	 */
+	public function __construct() {
+		$this->admin  = new CEAM_Admin();
+		$this->public = new CEAM_Public();
+	}
+
+	/**
+	 * Register plugin hooks.
+	 *
+	 * @return void
+	 */
+	public function run() {
+		$this->admin->init();
+		$this->public->init();
+
+		add_action( 'admin_enqueue_scripts', array( $this, 'register_admin_assets' ) );
+		add_action( 'wp_enqueue_scripts', array( $this, 'register_public_assets' ) );
+	}
+
+	/**
+	 * Register admin assets. Enqueue only on plugin pages when needed.
+	 *
+	 * @return void
+	 */
+	public function register_admin_assets() {
+		wp_register_style(
+			'ceam-admin',
+			CEAM_URL . 'assets/css/ceam-admin.css',
+			array(),
+			CEAM_VERSION
+		);
+	}
+
+	/**
+	 * Register public assets. Public components enqueue them when rendered.
+	 *
+	 * @return void
+	 */
+	public function register_public_assets() {
+		wp_register_style(
+			'ceam-public',
+			CEAM_URL . 'assets/css/ceam-public.css',
+			array(),
+			CEAM_VERSION
+		);
+
+		wp_register_script(
+			'ceam-public',
+			CEAM_URL . 'assets/js/ceam-public.js',
+			array(),
+			CEAM_VERSION,
+			true
+		);
+	}
+}
