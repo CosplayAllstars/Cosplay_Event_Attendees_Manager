@@ -28,6 +28,7 @@ require_once CEAM_PATH . 'includes/class-ceam-activator.php';
 require_once CEAM_PATH . 'includes/class-ceam-deactivator.php';
 require_once CEAM_PATH . 'includes/class-ceam-admin.php';
 require_once CEAM_PATH . 'includes/class-ceam-event-admin.php';
+require_once CEAM_PATH . 'includes/class-ceam-slot-admin.php';
 require_once CEAM_PATH . 'includes/class-ceam-public.php';
 require_once CEAM_PATH . 'includes/class-ceam-plugin.php';
 
