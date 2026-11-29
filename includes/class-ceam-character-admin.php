@@ -1,0 +1,431 @@
+<?php
+/**
+ * Character catalogue administration.
+ *
+ * @package CosplayEventAttendeesManager
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class CEAM_Character_Admin {
+
+	/**
+	 * Register character administration hooks.
+	 *
+	 * @return void
+	 */
+	public function init() {
+		add_action( 'admin_menu', array( $this, 'add_menu_page' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
+		add_action( 'admin_post_ceam_save_character', array( $this, 'save_character' ) );
+		add_action( 'admin_post_ceam_delete_character', array( $this, 'delete_character' ) );
+		add_action( 'admin_post_ceam_archive_character', array( $this, 'archive_character' ) );
+	}
+
+	/**
+	 * Add the Characters submenu.
+	 *
+	 * @return void
+	 */
+	public function add_menu_page() {
+		add_submenu_page(
+			'ceam-dashboard',
+			__( 'Characters', 'cosplay-event-attendees-manager' ),
+			__( 'Characters', 'cosplay-event-attendees-manager' ),
+			'manage_options',
+			'ceam-characters',
+			array( $this, 'render_page' )
+		);
+	}
+
+	/**
+	 * Load the WordPress media modal only on this screen.
+	 *
+	 * @param string $hook Current admin hook.
+	 * @return void
+	 */
+	public function enqueue_assets( $hook ) {
+		if ( 'event-attendees_page_ceam-characters' !== $hook ) {
+			return;
+		}
+
+		wp_enqueue_media();
+		wp_enqueue_script(
+			'ceam-character-admin',
+			CEAM_URL . 'assets/js/ceam-character-admin.js',
+			array( 'jquery' ),
+			CEAM_VERSION,
+			true
+		);
+	}
+
+	/**
+	 * Render the character catalogue and editor.
+	 *
+	 * @return void
+	 */
+	public function render_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+		}
+
+		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
+			echo '<div class="wrap"><div class="notice notice-error"><p>' . esc_html__( 'The plugin database is not ready. Check the Event Attendees dashboard for installation details.', 'cosplay-event-attendees-manager' ) . '</p></div></div>';
+			return;
+		}
+
+		global $wpdb;
+		$tables       = CEAM_Database::get_table_names();
+		$character_id = isset( $_GET['character_id'] ) ? absint( $_GET['character_id'] ) : 0;
+		$character    = null;
+
+		if ( $character_id ) {
+			$character = $wpdb->get_row(
+				$wpdb->prepare( "SELECT * FROM {$tables['characters']} WHERE id = %d", $character_id )
+			);
+		}
+
+		$characters = $wpdb->get_results(
+			"SELECT c.*,
+				(SELECT COUNT(*) FROM {$tables['allocations']} a WHERE a.character_id = c.id AND a.status = 'active') AS allocation_count,
+				(SELECT COUNT(*) FROM {$tables['slot_character_rules']} r WHERE r.character_id = c.id) AS rule_count
+			FROM {$tables['characters']} c
+			ORDER BY c.status ASC, c.franchise ASC, c.character_name ASC"
+		);
+
+		$image_url = '';
+		if ( $character && $character->image_attachment_id ) {
+			$image_url = wp_get_attachment_image_url( (int) $character->image_attachment_id, 'thumbnail' );
+		}
+
+		wp_enqueue_style( 'ceam-admin' );
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Character catalogue', 'cosplay-event-attendees-manager' ); ?></h1>
+			<p><?php esc_html_e( 'Manage approved characters, their catalogue images and their default allocation rules. Slot-specific overrides will be managed separately.', 'cosplay-event-attendees-manager' ); ?></p>
+
+			<?php $this->render_notice(); ?>
+
+			<h2><?php echo $character ? esc_html__( 'Edit character', 'cosplay-event-attendees-manager' ) : esc_html__( 'Add a character', 'cosplay-event-attendees-manager' ); ?></h2>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="ceam_save_character">
+				<input type="hidden" name="character_id" value="<?php echo esc_attr( $character ? $character->id : 0 ); ?>">
+				<?php wp_nonce_field( 'ceam_save_character', 'ceam_character_nonce' ); ?>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><label for="ceam-character-name"><?php esc_html_e( 'Character name', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td><input type="text" class="regular-text" id="ceam-character-name" name="character_name" maxlength="200" required value="<?php echo esc_attr( $character ? $character->character_name : '' ); ?>"></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ceam-character-franchise"><?php esc_html_e( 'Franchise / universe', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td><input type="text" class="regular-text" id="ceam-character-franchise" name="franchise" maxlength="200" value="<?php echo esc_attr( $character ? $character->franchise : '' ); ?>"></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ceam-character-description"><?php esc_html_e( 'Description', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td><textarea class="large-text" rows="4" id="ceam-character-description" name="description"><?php echo esc_textarea( $character ? $character->description : '' ); ?></textarea></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Character image', 'cosplay-event-attendees-manager' ); ?></th>
+						<td>
+							<input type="hidden" id="ceam-character-image-id" name="image_attachment_id" value="<?php echo esc_attr( $character ? $character->image_attachment_id : 0 ); ?>">
+							<div id="ceam-character-image-preview">
+								<?php if ( $image_url ) : ?>
+									<img src="<?php echo esc_url( $image_url ); ?>" alt="" style="max-width:150px;height:auto;display:block;margin-bottom:8px;">
+								<?php endif; ?>
+							</div>
+							<button type="button" class="button" id="ceam-select-character-image"><?php esc_html_e( 'Select image', 'cosplay-event-attendees-manager' ); ?></button>
+							<button type="button" class="button" id="ceam-remove-character-image" <?php disabled( ! $image_url ); ?>><?php esc_html_e( 'Remove image', 'cosplay-event-attendees-manager' ); ?></button>
+							<p class="description"><?php esc_html_e( 'Choose an image from the WordPress Media Library. The image remains in the Media Library if removed from this character.', 'cosplay-event-attendees-manager' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ceam-allocation-type"><?php esc_html_e( 'Default allocation rule', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td>
+							<select id="ceam-allocation-type" name="allocation_type">
+								<option value="single" <?php selected( $character ? $character->allocation_type : 'single', 'single' ); ?>><?php esc_html_e( 'Single: one allocation per attendance slot', 'cosplay-event-attendees-manager' ); ?></option>
+								<option value="multiple" <?php selected( $character ? $character->allocation_type : 'single', 'multiple' ); ?>><?php esc_html_e( 'Multiple: no allocation cap', 'cosplay-event-attendees-manager' ); ?></option>
+								<option value="capped" <?php selected( $character ? $character->allocation_type : 'single', 'capped' ); ?>><?php esc_html_e( 'Capped: set a maximum per attendance slot', 'cosplay-event-attendees-manager' ); ?></option>
+							</select>
+							<p>
+								<label for="ceam-allocation-limit"><?php esc_html_e( 'Maximum allocations', 'cosplay-event-attendees-manager' ); ?></label>
+								<input type="number" id="ceam-allocation-limit" name="allocation_limit" min="1" step="1" value="<?php echo esc_attr( $character ? max( 1, (int) $character->allocation_limit ) : 1 ); ?>">
+							</p>
+							<p class="description"><?php esc_html_e( 'The limit is used only for the Capped rule. Single always means one; Multiple has no numeric cap. These are catalogue defaults and do not yet enforce live allocations.', 'cosplay-event-attendees-manager' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Recruitment status', 'cosplay-event-attendees-manager' ); ?></th>
+						<td>
+							<label><input type="checkbox" name="is_wanted" value="1" <?php checked( $character ? (int) $character->is_wanted : 0, 1 ); ?>> <?php esc_html_e( 'Mark this character as wanted', 'cosplay-event-attendees-manager' ); ?></label>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ceam-character-status"><?php esc_html_e( 'Catalogue status', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td>
+							<select id="ceam-character-status" name="status">
+								<option value="active" <?php selected( $character ? $character->status : 'active', 'active' ); ?>><?php esc_html_e( 'Active', 'cosplay-event-attendees-manager' ); ?></option>
+								<option value="archived" <?php selected( $character ? $character->status : 'active', 'archived' ); ?>><?php esc_html_e( 'Archived', 'cosplay-event-attendees-manager' ); ?></option>
+							</select>
+						</td>
+					</tr>
+				</table>
+				<?php submit_button( $character ? __( 'Update character', 'cosplay-event-attendees-manager' ) : __( 'Add character', 'cosplay-event-attendees-manager' ) ); ?>
+				<?php if ( $character ) : ?>
+					<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-characters' ) ); ?>"><?php esc_html_e( 'Cancel', 'cosplay-event-attendees-manager' ); ?></a>
+				<?php endif; ?>
+			</form>
+
+			<hr>
+			<h2><?php esc_html_e( 'Existing characters', 'cosplay-event-attendees-manager' ); ?></h2>
+			<table class="widefat striped">
+				<thead>
+					<tr>
+						<th><?php esc_html_e( 'Character', 'cosplay-event-attendees-manager' ); ?></th>
+						<th><?php esc_html_e( 'Franchise / universe', 'cosplay-event-attendees-manager' ); ?></th>
+						<th><?php esc_html_e( 'Default allocation', 'cosplay-event-attendees-manager' ); ?></th>
+						<th><?php esc_html_e( 'Wanted', 'cosplay-event-attendees-manager' ); ?></th>
+						<th><?php esc_html_e( 'Status', 'cosplay-event-attendees-manager' ); ?></th>
+						<th><?php esc_html_e( 'Records', 'cosplay-event-attendees-manager' ); ?></th>
+						<th><?php esc_html_e( 'Actions', 'cosplay-event-attendees-manager' ); ?></th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php if ( empty( $characters ) ) : ?>
+						<tr><td colspan="7"><?php esc_html_e( 'No characters have been added yet.', 'cosplay-event-attendees-manager' ); ?></td></tr>
+					<?php else : ?>
+						<?php foreach ( $characters as $listed ) : ?>
+							<tr>
+								<td><strong><?php echo esc_html( $listed->character_name ); ?></strong></td>
+								<td><?php echo esc_html( $listed->franchise ); ?></td>
+								<td><?php echo esc_html( $this->format_allocation( $listed->allocation_type, $listed->allocation_limit ) ); ?></td>
+								<td><?php echo (int) $listed->is_wanted ? esc_html__( 'Wanted', 'cosplay-event-attendees-manager' ) : '—'; ?></td>
+								<td><?php echo esc_html( 'active' === $listed->status ? __( 'Active', 'cosplay-event-attendees-manager' ) : __( 'Archived', 'cosplay-event-attendees-manager' ) ); ?></td>
+								<td><?php echo esc_html( sprintf( __( '%1$d allocations, %2$d slot rules', 'cosplay-event-attendees-manager' ), (int) $listed->allocation_count, (int) $listed->rule_count ) ); ?></td>
+								<td>
+									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-characters', 'character_id' => $listed->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Edit', 'cosplay-event-attendees-manager' ); ?></a>
+									<?php if ( 'active' === $listed->status ) : ?>
+										| <a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_archive_character&character_id=' . absint( $listed->id ) ), 'ceam_archive_character_' . absint( $listed->id ) ) ); ?>"><?php esc_html_e( 'Archive', 'cosplay-event-attendees-manager' ); ?></a>
+									<?php endif; ?>
+									<?php if ( 0 === (int) $listed->allocation_count && 0 === (int) $listed->rule_count ) : ?>
+										| <a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_delete_character&character_id=' . absint( $listed->id ) ), 'ceam_delete_character_' . absint( $listed->id ) ) ); ?>" onclick="return window.confirm('<?php echo esc_js( __( 'Delete this character permanently?', 'cosplay-event-attendees-manager' ) ); ?>');"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></a>
+									<?php endif; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					<?php endif; ?>
+				</tbody>
+			</table>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Display action feedback.
+	 *
+	 * @return void
+	 */
+	private function render_notice() {
+		$message = isset( $_GET['ceam_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) : '';
+		$messages = array(
+			'saved'           => array( 'success', __( 'Character saved.', 'cosplay-event-attendees-manager' ) ),
+			'deleted'         => array( 'success', __( 'Character deleted.', 'cosplay-event-attendees-manager' ) ),
+			'archived'        => array( 'success', __( 'Character archived. Existing allocation history has been retained.', 'cosplay-event-attendees-manager' ) ),
+			'duplicate'       => array( 'error', __( 'A character with the same name and franchise already exists. Edit the existing record instead of creating a duplicate.', 'cosplay-event-attendees-manager' ) ),
+			'delete_blocked'  => array( 'error', __( 'This character cannot be deleted because allocations, slot rules or approved proposals refer to it. Archive it instead.', 'cosplay-event-attendees-manager' ) ),
+			'error'           => array( 'error', __( 'The character could not be saved or deleted. Check the details and try again.', 'cosplay-event-attendees-manager' ) ),
+		);
+
+		if ( isset( $messages[ $message ] ) ) {
+			printf(
+				'<div class="notice notice-%1$s%2$s"><p>%3$s</p></div>',
+				esc_attr( $messages[ $message ][0] ),
+				'success' === $messages[ $message ][0] ? ' is-dismissible' : '',
+				esc_html( $messages[ $message ][1] )
+			);
+		}
+	}
+
+	/**
+	 * Save a character record.
+	 *
+	 * @return void
+	 */
+	public function save_character() {
+		$this->check_access();
+		check_admin_referer( 'ceam_save_character', 'ceam_character_nonce' );
+
+		global $wpdb;
+		$tables       = CEAM_Database::get_table_names();
+		$character_id = isset( $_POST['character_id'] ) ? absint( $_POST['character_id'] ) : 0;
+		$name         = isset( $_POST['character_name'] ) ? sanitize_text_field( wp_unslash( $_POST['character_name'] ) ) : '';
+		$franchise    = isset( $_POST['franchise'] ) ? sanitize_text_field( wp_unslash( $_POST['franchise'] ) ) : '';
+		$description  = isset( $_POST['description'] ) ? wp_kses_post( wp_unslash( $_POST['description'] ) ) : '';
+		$image_id     = isset( $_POST['image_attachment_id'] ) ? absint( $_POST['image_attachment_id'] ) : 0;
+		$type         = isset( $_POST['allocation_type'] ) ? sanitize_key( wp_unslash( $_POST['allocation_type'] ) ) : 'single';
+		$limit        = isset( $_POST['allocation_limit'] ) ? absint( $_POST['allocation_limit'] ) : 1;
+		$wanted       = isset( $_POST['is_wanted'] ) ? 1 : 0;
+		$status       = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : 'active';
+
+		if ( '' === $name || ! in_array( $type, array( 'single', 'multiple', 'capped' ), true ) || ! in_array( $status, array( 'active', 'archived' ), true ) || ( 'capped' === $type && $limit < 1 ) ) {
+			$this->redirect( 'error' );
+		}
+
+		if ( $image_id && ( 'attachment' !== get_post_type( $image_id ) || ! wp_attachment_is_image( $image_id ) ) ) {
+			$this->redirect( 'error' );
+		}
+
+		$duplicate = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT id FROM {$tables['characters']}
+				WHERE LOWER(TRIM(character_name)) = LOWER(TRIM(%s))
+				AND LOWER(TRIM(franchise)) = LOWER(TRIM(%s))
+				AND id != %d LIMIT 1",
+				$name,
+				$franchise,
+				$character_id
+			)
+		);
+
+		if ( $duplicate ) {
+			$this->redirect( 'duplicate' );
+		}
+
+		if ( ! $character_id ) {
+			$character_id = 0;
+		} else {
+			$existing = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['characters']} WHERE id = %d", $character_id ) );
+			if ( ! $existing ) {
+				$this->redirect( 'error' );
+			}
+		}
+
+		$now  = current_time( 'mysql' );
+		$data = array(
+			'character_name'      => $name,
+			'franchise'           => $franchise,
+			'description'         => $description,
+			'image_attachment_id' => $image_id,
+			'allocation_type'     => $type,
+			'allocation_limit'    => 'multiple' === $type ? 0 : ( 'single' === $type ? 1 : $limit ),
+			'is_wanted'           => $wanted,
+			'status'              => $status,
+			'updated_at'          => $now,
+		);
+
+		if ( $character_id ) {
+			$result = $wpdb->update( $tables['characters'], $data, array( 'id' => $character_id ) );
+		} else {
+			$data['created_at'] = $now;
+			$result             = $wpdb->insert( $tables['characters'], $data );
+		}
+
+		if ( false === $result ) {
+			$this->redirect( 'error' );
+		}
+
+		$this->redirect( 'saved' );
+	}
+
+	/**
+	 * Archive a character without removing historical references.
+	 *
+	 * @return void
+	 */
+	public function archive_character() {
+		$this->check_access();
+		$character_id = isset( $_GET['character_id'] ) ? absint( $_GET['character_id'] ) : 0;
+		check_admin_referer( 'ceam_archive_character_' . $character_id );
+
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$result = $wpdb->update(
+			$tables['characters'],
+			array(
+				'status'     => 'archived',
+				'updated_at' => current_time( 'mysql' ),
+			),
+			array( 'id' => $character_id ),
+			array( '%s', '%s' ),
+			array( '%d' )
+		);
+
+		$this->redirect( false === $result ? 'error' : 'archived' );
+	}
+
+	/**
+	 * Delete a character only when no records refer to it.
+	 *
+	 * @return void
+	 */
+	public function delete_character() {
+		$this->check_access();
+		$character_id = isset( $_GET['character_id'] ) ? absint( $_GET['character_id'] ) : 0;
+		check_admin_referer( 'ceam_delete_character_' . $character_id );
+
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+
+		$has_allocation = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['allocations']} WHERE character_id = %d LIMIT 1", $character_id ) );
+		$has_rule       = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['slot_character_rules']} WHERE character_id = %d LIMIT 1", $character_id ) );
+		$has_proposal   = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['proposals']} WHERE approved_character_id = %d LIMIT 1", $character_id ) );
+
+		if ( $has_allocation || $has_rule || $has_proposal ) {
+			$this->redirect( 'delete_blocked' );
+		}
+
+		$result = $wpdb->delete( $tables['characters'], array( 'id' => $character_id ), array( '%d' ) );
+		$this->redirect( false === $result ? 'error' : 'deleted' );
+	}
+
+	/**
+	 * Check administrator capability and database readiness.
+	 *
+	 * @return void
+	 */
+	private function check_access() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+		}
+		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
+			wp_die( esc_html__( 'The plugin database is not ready.', 'cosplay-event-attendees-manager' ) );
+		}
+	}
+
+	/**
+	 * Format a global allocation rule.
+	 *
+	 * @param string $type Allocation type.
+	 * @param int    $limit Allocation limit.
+	 * @return string
+	 */
+	private function format_allocation( $type, $limit ) {
+		if ( 'multiple' === $type ) {
+			return __( 'Multiple / no cap', 'cosplay-event-attendees-manager' );
+		}
+		if ( 'capped' === $type ) {
+			return sprintf( __( 'Capped at %d', 'cosplay-event-attendees-manager' ), (int) $limit );
+		}
+		return __( 'Single', 'cosplay-event-attendees-manager' );
+	}
+
+	/**
+	 * Redirect to the character catalogue.
+	 *
+	 * @param string $message Notice key.
+	 * @return void
+	 */
+	private function redirect( $message ) {
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'         => 'ceam-characters',
+					'ceam_message' => $message,
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+}
