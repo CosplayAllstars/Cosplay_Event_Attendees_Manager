@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented here.
 
+## 0.5.0 - Character catalogue administration
+
+- Added administrator character catalogue create, edit and list functions
+- Added character name, franchise/universe, description and WordPress Media Library image selection
+- Added global allocation defaults: single, multiple or capped
+- Added global wanted status and active/archived catalogue status
+- Added case-insensitive duplicate checks for matching character name and franchise
+- Protected characters referenced by allocations, slot rules or approved proposals from permanent deletion; archive remains available
+- Added dynamic dashboard release version display
+- No database schema changes; schema remains at 0.3.0
+- Allocation rules are stored as catalogue defaults only; allocation enforcement is not yet implemented
+
+
 ## 0.4.1 - Dashboard version notice correction
 
 - Corrected the dashboard notice to display the plugin release version separately from the database schema version
