@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Cosplay Event Attendees Manager
  * Description: Event registration and character allocation management for Cosplay Allstars
- * Version: 0.1.0
+ * Version: 0.2.0
  * Author: K2Joom
  * Author URI: https://k2joom.com/
  * Text Domain: cosplay-event-attendees-manager
@@ -16,13 +16,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CEAM_VERSION', '0.1.0' );
-define( 'CEAM_DB_VERSION', '0.1.0' );
+define( 'CEAM_VERSION', '0.2.0' );
+define( 'CEAM_DB_VERSION', '0.2.0' );
 define( 'CEAM_FILE', __FILE__ );
 define( 'CEAM_PATH', plugin_dir_path( __FILE__ ) );
 define( 'CEAM_URL', plugin_dir_url( __FILE__ ) );
 define( 'CEAM_BASENAME', plugin_basename( __FILE__ ) );
 
+require_once CEAM_PATH . 'includes/class-ceam-database.php';
 require_once CEAM_PATH . 'includes/class-ceam-activator.php';
 require_once CEAM_PATH . 'includes/class-ceam-deactivator.php';
 require_once CEAM_PATH . 'includes/class-ceam-admin.php';
