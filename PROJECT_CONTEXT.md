@@ -6,7 +6,7 @@
 **Repository:** https://github.com/CosplayAllstars/Cosplay_Event_Attendees_Manager  
 **Proposed plugin slug:** `cosplay-event-attendees-manager`  
 **Proposed PHP prefix:** `CEAM`  
-**Status:** Early implementation. Version 0.5.1 includes event administration, attendance-slot administration, the slot-specific character-rule schema and administrator character catalogue management. Member registration, slot-rule administration and allocation enforcement remain under development.
+**Status:** Early implementation. Version 0.6.0 includes event administration, attendance-slot administration, administrator character catalogue management and slot-specific character rule administration. Member registration and allocation enforcement remain under development.
 
 This document is the working handover for any developer or AI continuing this project. Read it before proposing changes or writing code. It records the current direction, established requirements and decisions that still need to be confirmed. Do not treat proposed names or architecture as final where they are explicitly marked as proposed.
 
@@ -247,8 +247,8 @@ Do not make broad architectural changes without explaining the reason and the im
 
 ## 9. Development sequence
 
-1. Add slot-specific character rule administration UI, then build character catalogue administration and global allocation policy management
-2. Build member registration and amendment workflows
+1. Test slot-specific character rule administration on the live WordPress site
+2. Build member registration and amendment workflows, including the allocation service and server-side capacity enforcement
 3. Add character proposals, moderation and secure image uploads
 4. Build the member character directory and filters
 5. Build administration tools, reporting and CSV export
@@ -279,7 +279,7 @@ Do not silently invent answers to these questions. Record agreed decisions here 
 
 ## 11. Current project state
 
-As of version 0.5.1:
+As of version 0.6.0:
 
 - The GitHub repository is the source of truth for code and documentation
 - Version 0.1.0 established the plugin bootstrap, activation/deactivation handlers, initial dashboard and separated assets
@@ -290,10 +290,14 @@ As of version 0.5.1:
 - Version 0.4.1 corrects the dashboard notice to show the plugin release version separately from the database schema version; this correction is included in v0.5.0
 - Version 0.5.0 adds administrator character catalogue management, including Media Library images, global allocation defaults, wanted status, archiving and protected deletion
 - Version 0.5.1 corrects duplicate handling: the configured allocation mode/cap also determines how many active catalogue entries may share a normalised character name and franchise. Single permits one, Capped permits the configured number, and Multiple is unlimited. Archived entries do not consume active entry capacity
+- Version 0.6.0 adds administrator controls for per-slot character allocation overrides, wanted-status overrides and character visibility
+- The slot character rule screen lets administrators select an event and attendance slot, then configure each active catalogue character. Allocation type can inherit, be Single, Multiple or Capped; wanted status can inherit, be Wanted or Not wanted; visibility can be Visible or Hidden
+- Resetting a slot rule removes its override so the catalogue defaults apply again
+- Attendance slots with dependent character rules are protected from deletion, preserving referential integrity
 - The dashboard now reads the release version from `CEAM_VERSION`, avoiding future hard-coded version mismatches
 - Slot rules support inherited/single/multiple/capped allocation modes, nullable wanted-status overrides, and active/hidden status
 - The schema installer verifies all ten expected tables before updating the stored database version; existing event and attendance data are retained
-- Slot-specific rule storage is implemented, but its admin interface and allocation enforcement are not yet implemented
+- Slot-specific rule storage and administrator controls are implemented; member-facing availability and allocation enforcement are not yet implemented
 - Character catalogue administration is implemented in v0.5.0 and corrected in v0.5.1; it does not yet provide member-submitted proposals or enforce member allocations. The configured cap currently governs active catalogue-entry counts for matching name/franchise combinations
 - Version 0.3.0 introduced attendance-slot administration, event date-range validation, attendee counts and protected slot deletion
 - The current database model (schema 0.3.0) is documented in `docs/database-design.md`
@@ -309,6 +313,8 @@ As of version 0.5.1:
 - A PHP parse error discovered during the first WordPress activation attempt was fixed in version 0.3.1
 - The user downloaded and installed version 0.3.2 on the live site and confirmed the deletion-blocked notice works as intended
 - The user live-tested v0.5.0 and confirmed dashboard/schema versions, existing event/slot retention, character create/edit, Media Library image selection, allocation-default saving, wanted/archive status and duplicate safeguards. The test exposed that duplicate handling was absolute rather than cap-based; v0.5.1 corrects this
+- The user live-tested v0.5.1 and confirmed the configured active catalogue-entry cap: a cap of two permits two active matching entries, blocks a third, archiving releases capacity, reactivation is checked, and Single/Capped changes behave as expected
+- Version 0.6.0 implements slot-specific character rule administration without changing the database schema. Live testing is pending
 - Automated PHP lint results remain unverified until a successful GitHub Actions run is confirmed
 
 ## 12. Instructions for the next developer or AI
