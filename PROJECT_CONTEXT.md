@@ -283,14 +283,14 @@ As of version 0.4.0:
 
 - The GitHub repository is the source of truth for code and documentation
 - Version 0.1.0 established the plugin bootstrap, activation/deactivation handlers, initial dashboard and separated assets
-- Version 0.2.0 added nine database tables, versioned schema installation and event administration
+- Version 0.2.0 added the original nine database tables, versioned schema installation and event administration
 - Version 0.3.1 fixed a PHP parse error in the attendance-slot deletion link that prevented plugin activation
 - Version 0.3.2 gives event deletion dependency failures their own administrator notice instead of incorrectly reporting a save failure; no database schema change was made
 - Version 0.4.0 adds the `ceam_slot_character_rules` table and advances the database schema to 0.3.0
 - Slot rules support inherited/single/multiple/capped allocation modes, nullable wanted-status overrides, and active/hidden status
 - The schema installer verifies all ten expected tables before updating the stored database version; existing event and attendance data are retained
 - Slot-specific rule storage is implemented, but its admin interface and allocation enforcement are not yet implemented
-- Version 0.3.1 retains the attendance-slot administration, event date-range validation, attendee counts and protected slot deletion
+- Version 0.3.0 introduced attendance-slot administration, event date-range validation, attendee counts and protected slot deletion
 - The current database model (schema 0.3.0) is documented in `docs/database-design.md`
 - A GitHub Actions workflow has been added to run PHP syntax checks on pushes and pull requests to `main`
 - Member registration, character catalogue administration, slot-rule administration, character allocation, character proposals and public shortcodes are not yet implemented
@@ -301,8 +301,8 @@ As of version 0.4.0:
 - The live test event and attendance slot should be retained for further deletion-safeguard testing
 - Version 0.4.0 has not yet been installed or tested on the live WordPress site; the schema migration still requires live verification
 - A PHP parse error discovered during the first WordPress activation attempt was fixed in version 0.3.1
-- The user must download the updated ZIP from GitHub and install/update it on the live site to verify the 0.3.2 notice
-- Automated PHP lint results remain unverified because previous GitHub Actions runs failed during runner setup before linting
+- The user downloaded and installed version 0.3.2 on the live site and confirmed the deletion-blocked notice works as intended
+- Automated PHP lint results remain unverified: previous GitHub Actions runs failed during runner setup before linting, and the 0.4.0 commit currently has no reported combined status checks
 
 ## 12. Instructions for the next developer or AI
 
