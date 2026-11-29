@@ -1,6 +1,6 @@
 # Database design
 
-**Schema version:** 0.2.0 (unchanged in plugin release 0.3.0)  
+**Schema version:** 0.3.0 (introduced in plugin release 0.4.0)  
 **Status:** Initial implementation, subject to extension as later features are built
 
 ## Design principles
@@ -32,6 +32,7 @@ The implementation creates the following tables:
 | `ceam_character_proposals` | Member-submitted character proposals awaiting moderation |
 | `ceam_event_fields` | Configurable questions belonging to an event |
 | `ceam_field_responses` | Member responses to event-specific questions |
+| `ceam_slot_character_rules` | Per-character allocation and wanted-status overrides for an attendance slot |
 
 ### Events
 
@@ -69,6 +70,19 @@ A member attending three days therefore has one event registration and three reg
 The actual allocation is stored in `ceam_character_allocations`, linked to a slot, character, registration-slot record and WordPress user. The unique registration-slot key means one character allocation per member attendance slot in this initial model.
 
 The database index does not itself enforce the maximum number of allocations for a character. The allocation service must enforce that rule transactionally when the allocation workflow is implemented. Administrators' overrides must be explicit and audited.
+
+### Slot-specific character rules
+
+`ceam_slot_character_rules` stores an optional override for a character within one attendance slot. The unique key on `slot_id,character_id` permits at most one rule for each character/slot pair.
+
+- `allocation_type = inherit` uses the character catalogue's global allocation type and limit
+- `allocation_type = single` sets a one-person limit for this slot
+- `allocation_type = multiple` removes the numeric allocation cap for this slot
+- `allocation_type = capped` uses the slot rule's `allocation_limit`
+- A NULL `is_wanted` inherits the catalogue's global wanted flag; 0 or 1 explicitly overrides it for this slot
+- `status = active` makes the slot rule available to allocation/directory logic; `hidden` suppresses the character for that slot without changing the global catalogue record
+
+The rule is optional. If no row exists for a slot/character pair, the character's global defaults apply. The table stores identifiers and indexed relationships rather than foreign keys, consistent with the rest of the schema. Application code must validate that both the slot and character exist and must enforce allocation capacity when the allocation workflow is implemented.
 
 ### Character proposals
 
@@ -133,10 +147,11 @@ Event deletion is already blocked when attendance slots or registrations exist. 
 - `CEAM_DB_VERSION` identifies the installed schema
 - Activation installs or upgrades tables using WordPress `dbDelta()`
 - On normal plugin load, the schema installer runs only when the stored database version differs
+- The installed schema version is updated only after every expected table, including newly introduced tables, has been verified
 - Schema changes must be additive or accompanied by a tested migration
 - Never assume that a column or table can be dropped without a data migration and explicit retention decision
 
-## Known limitations in schema 0.2.0
+## Known limitations in schema 0.3.0
 
 - Event-slot administration is available in plugin version 0.3.0, but slot data is not yet exposed to members
 - Member registration workflows are not yet available
@@ -144,4 +159,5 @@ Event deletion is already blocked when attendance slots or registrations exist. 
 - Character proposal moderation is not yet implemented
 - Event question administration and response capture are not yet implemented
 - The allocation model currently permits one character per member attendance slot
+- Slot-specific character rules are stored, but no administration interface or allocation service consumes them yet
 - There is not yet an audit log for administrator overrides
