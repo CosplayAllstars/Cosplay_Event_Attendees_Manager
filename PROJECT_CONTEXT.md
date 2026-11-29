@@ -278,19 +278,25 @@ Do not silently invent answers to these questions. Record agreed decisions here 
 
 ## 11. Current project state
 
-As of version 0.3.1:
+As of version 0.3.2:
 
 - The GitHub repository is the source of truth for code and documentation
 - Version 0.1.0 established the plugin bootstrap, activation/deactivation handlers, initial dashboard and separated assets
 - Version 0.2.0 added nine database tables, versioned schema installation and event administration
-- Version 0.3.1 fixes a PHP parse error in the attendance-slot deletion link that prevented plugin activation; no database schema change was made
+- Version 0.3.1 fixed a PHP parse error in the attendance-slot deletion link that prevented plugin activation
+- Version 0.3.2 gives event deletion dependency failures their own administrator notice instead of incorrectly reporting a save failure; no database schema change was made
 - Version 0.3.1 retains the attendance-slot administration, event date-range validation, attendee counts and protected slot deletion
 - The initial database model is documented in `docs/database-design.md`
 - A GitHub Actions workflow has been added to run PHP syntax checks on pushes and pull requests to `main`
 - Member registration, character allocation, character proposals and public shortcodes are not yet implemented
-- The plugin has not been installed or tested on the live Cosplay Allstars WordPress site; no live-site access has been used
+- The plugin has been installed and activated on the live Cosplay Allstars WordPress site
+- Live smoke tests confirmed the dashboard, event screen and attendance-slot screen load
+- Live functional tests confirmed event creation, event editing, attendance-slot creation and attendance-slot editing
+- A live attempt to delete an event with an attendance slot was blocked as intended, but initially displayed the generic save-error message; version 0.3.2 corrects this feedback
+- The live test event and attendance slot should be retained for further deletion-safeguard testing
 - A PHP parse error discovered during the first WordPress activation attempt was fixed in version 0.3.1
-- The updated plugin must be repackaged and activation retested; automated lint results must be checked from the GitHub Actions run after the workflow executes
+- The user must download the updated ZIP from GitHub and install/update it on the live site to verify the 0.3.2 notice
+- Automated PHP lint results remain unverified because previous GitHub Actions runs failed during runner setup before linting
 
 ## 12. Instructions for the next developer or AI
 
