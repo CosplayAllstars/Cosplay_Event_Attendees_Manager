@@ -247,22 +247,21 @@ Do not make broad architectural changes without explaining the reason and the im
 
 ## 9. Development sequence
 
-1. Test slot-specific character rule administration on the live WordPress site
-2. Build member registration listing/amendment/withdrawal and administrator registration management
+1. Build member registration listing, amendment and withdrawal, including pre-populated selections and ownership checks
+2. Add administrator registration management, reporting and CSV export
 3. Add character proposals, moderation and secure image uploads
-4. Build the member character directory and filters
-5. Build administration tools, reporting and CSV export
-6. Add configurable event questions and response capture
-7. Add email notifications
-8. Complete security, privacy, accessibility, compatibility and regression testing
+4. Build the member character directory and availability filters
+5. Add configurable event questions and response capture
+6. Add email notifications
+7. Complete security, privacy, accessibility, compatibility and regression testing
 
-Do not start the full registration interface before the foundation and data model have been reviewed and tested.
+The initial registration submission and daily allocation foundation are now implemented. Continue from this baseline without replacing the agreed one-character-per-date data model.
 
 ## 10. Outstanding decisions
 
 The following need explicit agreement before the relevant implementation work:
 
-- Whether a member can register for multiple activities within one day (the current schema supports multiple slots on the same date)
+- Agreed: a member can register for multiple activities within one calendar day
 - Agreed: one character per calendar date, shared across all selected attendance slots on that date
 - What happens to a proposed character while awaiting approval
 - Whether pending proposals temporarily reserve capacity, and how duplicate proposals are handled
