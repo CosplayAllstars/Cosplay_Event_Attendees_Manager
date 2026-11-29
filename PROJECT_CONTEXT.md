@@ -287,10 +287,12 @@ At the time this document was created:
 
 - The GitHub repository has been connected and is intended to be the source of truth
 - Requirements have been discussed and an initial functional direction established
-- The plugin implementation has not started
-- The database schema has not been finalised
-- The shortcode names and file structure are proposed, not yet frozen
-- The next milestone is to review and approve the functional specification, then document the database design
+- The version 0.1.0 plugin foundation has been committed to the main branch
+- The foundation includes the plugin bootstrap, activation/deactivation handlers, version options, an initial administration dashboard, separate admin/public components, and separate CSS/JavaScript assets
+- No event or registration tables have been created; the data schema remains unfinalised
+- No functional registration, character-management or public shortcodes have been implemented
+- The code has been committed to GitHub but has not yet been installed or tested in a live WordPress environment
+- The next milestone is to install and smoke-test the foundation, then review and approve the functional specification and database design
 
 ## 12. Instructions for the next developer or AI
 
