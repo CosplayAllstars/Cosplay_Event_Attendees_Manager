@@ -61,7 +61,11 @@ A member attending three days therefore has one event registration and three reg
 
 ### Characters and allocations
 
-`ceam_characters` is the reusable catalogue. Allocation policy is stored on the character:
+`ceam_characters` is the reusable catalogue. Administrator catalogue management is available from plugin version 0.5.0. It supports character name, franchise/universe, description, a WordPress Media Library attachment, global wanted status, active/archived status and global allocation defaults.
+
+Duplicate checking compares trimmed character names and franchise values without case sensitivity. This is an application-level check, not a database uniqueness constraint; concurrent administrator submissions could still create duplicates.
+
+Allocation policy is stored on the character:
 
 - `single`: maximum one active allocation in a slot
 - `multiple`: no configured maximum
@@ -153,6 +157,7 @@ Event deletion is already blocked when attendance slots or registrations exist. 
 
 ## Known limitations in schema 0.3.0
 
+- Character catalogue administration is available from plugin version 0.5.0, but the catalogue defaults are not yet consumed by an allocation service
 - Event-slot administration is available in plugin version 0.3.0, but slot data is not yet exposed to members
 - Member registration workflows are not yet available
 - Character allocation enforcement is not yet implemented
