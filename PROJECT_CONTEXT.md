@@ -6,7 +6,7 @@
 **Repository:** https://github.com/CosplayAllstars/Cosplay_Event_Attendees_Manager  
 **Proposed plugin slug:** `cosplay-event-attendees-manager`  
 **Proposed PHP prefix:** `CEAM`  
-**Status:** Early implementation. Version 0.6.0 includes event administration, attendance-slot administration, administrator character catalogue management and slot-specific character rule administration. Member registration and allocation enforcement remain under development.
+**Status:** Early implementation. Version 0.7.0 includes event and attendance-slot administration, character catalogue and slot-specific rules, plus an initial member registration shortcode with daily character allocation enforcement. Registration listing/amendment, admin registration management, proposals and the member directory remain under development.
 
 This document is the working handover for any developer or AI continuing this project. Read it before proposing changes or writing code. It records the current direction, established requirements and decisions that still need to be confirmed. Do not treat proposed names or architecture as final where they are explicitly marked as proposed.
 
@@ -279,7 +279,7 @@ Do not silently invent answers to these questions. Record agreed decisions here 
 
 ## 11. Current project state
 
-As of version 0.6.0:
+As of version 0.7.0:
 
 - The GitHub repository is the source of truth for code and documentation
 - Version 0.1.0 established the plugin bootstrap, activation/deactivation handlers, initial dashboard and separated assets
@@ -296,11 +296,11 @@ As of version 0.6.0:
 - Attendance slots with dependent character rules are protected from deletion, preserving referential integrity
 - The dashboard now reads the release version from `CEAM_VERSION`, avoiding future hard-coded version mismatches
 - Slot rules support inherited/single/multiple/capped allocation modes, nullable wanted-status overrides, and active/hidden status
-- The schema installer verifies all ten expected tables before updating the stored database version; existing event and attendance data are retained
-- Slot-specific rule storage and administrator controls are implemented; member-facing availability and allocation enforcement are not yet implemented
+- The schema installer verifies all eleven expected tables before updating the stored database version; existing event and attendance data are retained
+- Slot-specific rule storage and administrator controls are implemented; v0.7.0 registration consumes slot-specific visibility and allocation limits
 - Character catalogue administration is implemented in v0.5.0 and corrected in v0.5.1; it does not yet provide member-submitted proposals or enforce member allocations. The configured cap currently governs active catalogue-entry counts for matching name/franchise combinations
 - Version 0.3.0 introduced attendance-slot administration, event date-range validation, attendee counts and protected slot deletion
-- The current database model (schema 0.3.0) is documented in `docs/database-design.md`
+- The current database model (schema 0.4.0) is documented in `docs/database-design.md`
 - A GitHub Actions workflow has been added to run PHP syntax checks on pushes and pull requests to `main`
 - The initial member registration shortcode and daily allocation enforcement are implemented in v0.7.0. Registration listing/amendment, admin registration management, character proposals and the member directory remain unimplemented
 - The plugin has been installed and activated on the live Cosplay Allstars WordPress site
@@ -314,7 +314,7 @@ As of version 0.6.0:
 - The user downloaded and installed version 0.3.2 on the live site and confirmed the deletion-blocked notice works as intended
 - The user live-tested v0.5.0 and confirmed dashboard/schema versions, existing event/slot retention, character create/edit, Media Library image selection, allocation-default saving, wanted/archive status and duplicate safeguards. The test exposed that duplicate handling was absolute rather than cap-based; v0.5.1 corrects this
 - The user live-tested v0.5.1 and confirmed the configured active catalogue-entry cap: a cap of two permits two active matching entries, blocks a third, archiving releases capacity, reactivation is checked, and Single/Capped changes behave as expected
-- Version 0.6.0 implements slot-specific character rule administration without changing the database schema. Live testing is pending
+- Version 0.6.0 implements slot-specific character rule administration without changing the database schema. The user confirmed all v0.6.0 functionality working
 - Automated PHP lint results remain unverified until a successful GitHub Actions run is confirmed
 
 ## 12. Instructions for the next developer or AI
