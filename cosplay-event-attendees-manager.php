@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 define( 'CEAM_VERSION', '0.7.0' );
-define( 'CEAM_DB_VERSION', '0.3.0' );
+define( 'CEAM_DB_VERSION', '0.4.0' );
 define( 'CEAM_FILE', __FILE__ );
 define( 'CEAM_PATH', plugin_dir_path( __FILE__ ) );
 define( 'CEAM_URL', plugin_dir_url( __FILE__ ) );
