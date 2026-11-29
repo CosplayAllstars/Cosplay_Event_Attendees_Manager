@@ -2,6 +2,21 @@
 
 All notable changes to this project will be documented here.
 
+## 0.7.0 - Member event registration and daily character allocation
+
+- Added the `ceam_daily_character_allocations` table
+- Enforced one character per member per event date, shared across all selected attendance slots on that date
+- Added the `[ceam_event_registration]` shortcode for logged-in members
+- Added multi-event registration in one submission, with each event stored as a separate registration
+- Added selection of multiple active attendance slots within each event
+- Added server-side checks for event status, registration window, slot ownership/status, active characters and slot-specific hidden rules
+- Enforced effective character allocation limits for every selected slot
+- Used database transactions and row locks on selected attendance slots to protect capacity checks from concurrent submissions
+- Kept the original slot-level allocation table unchanged for compatibility
+- Advanced database schema to 0.4.0
+- Self-service registration listing/amendment, character proposals, directory, admin registration tools, event questions and notifications remain future work
+
+
 ## 0.6.0 - Slot-specific character rule administration
 
 - Added an administrator screen to configure character rules for each attendance slot
