@@ -180,6 +180,34 @@ class CEAM_Database {
 			dbDelta( $statement );
 		}
 
+		$missing_tables = array();
+
+		foreach ( $tables as $table_name ) {
+			$found = $wpdb->get_var(
+				$wpdb->prepare(
+					'SHOW TABLES LIKE %s',
+					$wpdb->esc_like( $table_name )
+				)
+			);
+
+			if ( $found !== $table_name ) {
+				$missing_tables[] = $table_name;
+			}
+		}
+
+		if ( ! empty( $missing_tables ) ) {
+			update_option(
+				'ceam_db_error',
+				sprintf(
+					/* translators: %s: comma-separated list of missing database tables. */
+					__( 'The following plugin tables could not be created: %s', 'cosplay-event-attendees-manager' ),
+					implode( ', ', $missing_tables )
+				)
+			);
+			return;
+		}
+
+		delete_option( 'ceam_db_error' );
 		update_option( 'ceam_db_version', CEAM_DB_VERSION );
 		update_option( 'ceam_version', CEAM_VERSION );
 	}
