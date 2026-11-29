@@ -76,7 +76,7 @@ The plugin is designed to support multiple events, configurable attendance slots
 
 - WordPress plugin activation and deactivation hooks
 - Database installation and versioned upgrade routine
-- Ten dedicated WordPress-prefixed database tables
+- Eleven dedicated WordPress-prefixed database tables
 - Event administration: create, edit, list and protected deletion
 - Event status management: Draft, Open, Closed and Archived
 - Event dates and optional registration opening/closing timestamps
@@ -92,10 +92,8 @@ Deactivation does not delete plugin data.
 
 - Member registration list and dedicated amendment/withdrawal interface
 - Administrator registration management and reporting
-- Member-facing character directory
+- Member-facing character directory and availability filters
 
-- Member registration amendment/listing interface
-- Member-facing character directory
 - Member-facing character directory and availability filters
 - Member character proposals and member image uploads
 - Event-specific question management and responses
