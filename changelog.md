@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented here.
 
+## 0.5.1 - Character catalogue capacity correction
+
+- Replaced absolute duplicate rejection with active-entry capacity checks based on the character's configured allocation mode
+- Capped characters may have up to the configured number of active catalogue entries sharing the same normalised name and franchise
+- Single permits one active entry; Multiple permits any number
+- Archived entries do not consume active catalogue capacity
+- Editing an existing entry excludes that record from the capacity count
+- No database schema changes
+
+
 ## 0.5.0 - Character catalogue administration
 
 - Added administrator character catalogue create, edit and list functions
