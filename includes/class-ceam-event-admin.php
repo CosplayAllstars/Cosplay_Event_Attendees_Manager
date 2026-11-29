@@ -176,7 +176,7 @@ class CEAM_Event_Admin {
 		$status             = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : 'draft';
 		$event_id           = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
 
-		if ( '' === $title || ! isset( $this->get_statuses()[ $status ] ) ) {
+		if ( '' === $title || false === $start_date || false === $end_date || false === $registration_open || false === $registration_close || ! isset( $this->get_statuses()[ $status ] ) ) {
 			$this->redirect( 'error' );
 		}
 
@@ -280,7 +280,7 @@ class CEAM_Event_Admin {
 		}
 
 		$date = DateTime::createFromFormat( '!Y-m-d', $value );
-		return $date && $date->format( 'Y-m-d' ) === $value ? $value : null;
+		return $date && $date->format( 'Y-m-d' ) === $value ? $value : false;
 	}
 
 	/**
@@ -297,7 +297,7 @@ class CEAM_Event_Admin {
 		}
 
 		$date = DateTime::createFromFormat( 'Y-m-d\TH:i', $value, wp_timezone() );
-		return $date ? $date->format( 'Y-m-d H:i:s' ) : null;
+		return $date && $date->format( 'Y-m-d\\TH:i' ) === $value ? $date->format( 'Y-m-d H:i:s' ) : false;
 	}
 
 	/**
@@ -326,7 +326,8 @@ class CEAM_Event_Admin {
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		$base   = sanitize_title( $title );
-		$slug   = $base ? $base : 'event';
+		$base   = $base ? $base : 'event';
+		$slug   = $base;
 		$suffix = 2;
 
 		while ( $wpdb->get_var( $wpdb->prepare(
