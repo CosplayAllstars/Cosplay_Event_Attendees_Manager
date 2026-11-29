@@ -298,11 +298,18 @@ As of version 0.7.0:
 - Slot rules support inherited/single/multiple/capped allocation modes, nullable wanted-status overrides, and active/hidden status
 - The schema installer verifies all eleven expected tables before updating the stored database version; existing event and attendance data are retained
 - Slot-specific rule storage and administrator controls are implemented; v0.7.0 registration consumes slot-specific visibility and allocation limits
-- Character catalogue administration is implemented in v0.5.0 and corrected in v0.5.1; it does not yet provide member-submitted proposals or enforce member allocations. The configured cap currently governs active catalogue-entry counts for matching name/franchise combinations
+- Character catalogue administration is implemented in v0.5.0 and corrected in v0.5.1. Member-submitted proposals are not yet implemented. The configured cap governs active catalogue-entry counts for matching name/franchise combinations and also supplies the default member allocation limit
 - Version 0.3.0 introduced attendance-slot administration, event date-range validation, attendee counts and protected slot deletion
 - The current database model (schema 0.4.0) is documented in `docs/database-design.md`
 - A GitHub Actions workflow has been added to run PHP syntax checks on pushes and pull requests to `main`
-- The initial member registration shortcode and daily allocation enforcement are implemented in v0.7.0. Registration listing/amendment, admin registration management, character proposals and the member directory remain unimplemented
+- Version 0.7.0 adds the `ceam_daily_character_allocations` table, one record per event registration and date
+- The agreed rule is one character per calendar date, shared across all selected attendance slots on that date. Members may select a different character on another date
+- The original `ceam_character_allocations` table remains unchanged for compatibility; the member workflow writes to the new daily allocation table
+- The `[ceam_event_registration]` shortcode requires a logged-in WordPress user and permits multiple events and multiple attendance slots per event in one submission
+- Each selected event is stored as a separate parent registration. Existing registrations for selected events are replaced by the submitted slot and daily character selections
+- Registration windows, event status, slot ownership/status, active character status, slot-specific hidden rules and effective per-slot allocation limits are checked server-side
+- Allocation capacity checks run inside a transaction after selected attendance-slot rows are locked
+- Registration listing/amendment/withdrawal, admin registration management, character proposals, member directory, event questions and email notifications remain unimplemented
 - The plugin has been installed and activated on the live Cosplay Allstars WordPress site
 - Live smoke tests confirmed the dashboard, event screen and attendance-slot screen load
 - Live functional tests confirmed event creation, event editing, attendance-slot creation and attendance-slot editing
