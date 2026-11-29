@@ -279,7 +279,7 @@ Do not silently invent answers to these questions. Record agreed decisions here 
 
 ## 11. Current project state
 
-As of version 0.4.0:
+As of version 0.4.1:
 
 - The GitHub repository is the source of truth for code and documentation
 - Version 0.1.0 established the plugin bootstrap, activation/deactivation handlers, initial dashboard and separated assets
@@ -287,6 +287,7 @@ As of version 0.4.0:
 - Version 0.3.1 fixed a PHP parse error in the attendance-slot deletion link that prevented plugin activation
 - Version 0.3.2 gives event deletion dependency failures their own administrator notice instead of incorrectly reporting a save failure; no database schema change was made
 - Version 0.4.0 adds the `ceam_slot_character_rules` table and advances the database schema to 0.3.0
+- Version 0.4.1 corrects the dashboard notice to show the plugin release version separately from the database schema version
 - Slot rules support inherited/single/multiple/capped allocation modes, nullable wanted-status overrides, and active/hidden status
 - The schema installer verifies all ten expected tables before updating the stored database version; existing event and attendance data are retained
 - Slot-specific rule storage is implemented, but its admin interface and allocation enforcement are not yet implemented
@@ -299,7 +300,8 @@ As of version 0.4.0:
 - Live functional tests confirmed event creation, event editing, attendance-slot creation and attendance-slot editing
 - A live attempt to delete an event with an attendance slot was blocked as intended, but initially displayed the generic save-error message; version 0.3.2 corrects this feedback
 - The live test event and attendance slot should be retained for further deletion-safeguard testing
-- Version 0.4.0 has not yet been installed or tested on the live WordPress site; the schema migration still requires live verification
+- Version 0.4.0 was installed on the live WordPress site; the user confirmed plugin version 0.4.0, database schema version 0.3.0 and intact existing event/attendance data
+- Version 0.4.1 is a dashboard-only correction with no database migration and has not yet been installed live
 - A PHP parse error discovered during the first WordPress activation attempt was fixed in version 0.3.1
 - The user downloaded and installed version 0.3.2 on the live site and confirmed the deletion-blocked notice works as intended
 - Automated PHP lint results remain unverified: previous GitHub Actions runs failed during runner setup before linting, and the 0.4.0 commit currently has no reported combined status checks
