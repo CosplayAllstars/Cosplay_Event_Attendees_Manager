@@ -1,6 +1,6 @@
 # Database design
 
-**Schema version:** 0.3.0 (introduced in plugin release 0.4.0)  
+**Schema version:** 0.4.0 (introduced in plugin release 0.7.0)  
 **Status:** Initial implementation, subject to extension as later features are built
 
 ## Design principles
@@ -8,9 +8,9 @@
 - WordPress user IDs are the member identity; the plugin does not create a second member account system
 - One parent registration exists per member per event
 - Attendance is represented separately for each event slot
-- Character allocation is attached to a member's attendance in a specific slot
+- Character allocation is attached to a member's event registration and calendar date. One daily allocation applies across every attendance slot selected by that member on that date
 - Character catalogue records are reusable across events
-- Allocation capacity is evaluated per slot and character, never globally
+- Allocation capacity is evaluated per selected slot and character, while each member consumes only one character allocation per event date
 - Event-specific questions and responses are stored separately
 - Plugin tables use the active WordPress database prefix
 - Tables use the site's database character set and collation
@@ -28,7 +28,8 @@ The implementation creates the following tables:
 | `ceam_registrations` | One parent registration per WordPress user and event |
 | `ceam_registration_slots` | The slots selected by a member within their event registration |
 | `ceam_characters` | Reusable character catalogue |
-| `ceam_character_allocations` | Character chosen by a member for a specific attendance slot |
+| `ceam_character_allocations` | Legacy slot-level allocation table retained for compatibility; the daily registration workflow uses the new daily allocation table |
+| `ceam_daily_character_allocations` | One character choice per registration and calendar date |
 | `ceam_character_proposals` | Member-submitted character proposals awaiting moderation |
 | `ceam_event_fields` | Configurable questions belonging to an event |
 | `ceam_field_responses` | Member responses to event-specific questions |
@@ -71,9 +72,9 @@ Allocation policy is stored on the character:
 - `multiple`: no configured maximum
 - `capped`: maximum defined by `allocation_limit`
 
-The actual allocation is stored in `ceam_character_allocations`, linked to a slot, character, registration-slot record and WordPress user. The unique registration-slot key means one character allocation per member attendance slot in this initial model.
+The member registration workflow stores the actual choice in `ceam_daily_character_allocations`. Each row is linked to the parent event registration, event, calendar date, character and WordPress user. A unique key on `registration_id,allocation_date` enforces one character per member per event date. The same daily choice applies to all attendance slots selected on that date. The original `ceam_character_allocations` table is retained unchanged for compatibility and historical integrity; the new workflow does not write to it.
 
-The database index does not itself enforce the maximum number of allocations for a character. The allocation service must enforce that rule transactionally when the allocation workflow is implemented. Administrators' overrides must be explicit and audited.
+The daily allocation service enforces each selected slot's effective allocation rule. A character must be visible and within capacity for every selected slot on that date. A member's single daily allocation is counted once against each selected slot, not once per activity submission. The service locks selected slot rows inside a transaction before checking capacity and writing allocations, serialising competing submissions for those slots.
 
 ### Slot-specific character rules
 
@@ -88,7 +89,11 @@ The database index does not itself enforce the maximum number of allocations for
 
 The rule is optional. If no row exists for a slot/character pair, the character's global defaults apply. The table stores identifiers and indexed relationships rather than foreign keys, consistent with the rest of the schema. Application code must validate that both the slot and character exist and must enforce allocation capacity when the allocation workflow is implemented.
 
-### Character proposals
+#### Daily character allocations
+
+`ceam_daily_character_allocations` records one character per member per event date. The unique key on registration and date prevents a member from selecting different characters for separate activities on the same day. The same daily choice applies to every attendance slot selected on that date through the parent registration and its registration-slot records. Allocation limits remain scoped to each selected slot, so a daily choice is checked against every slot the member selects.
+
+## Character proposals
 
 `ceam_character_proposals` stores suggestions separately from the approved catalogue. A proposal does not automatically become an approved character or a confirmed allocation.
 
@@ -159,10 +164,11 @@ Event deletion is already blocked when attendance slots or registrations exist. 
 
 - Character catalogue administration is available from plugin version 0.5.0, but the catalogue defaults are not yet consumed by an allocation service
 - Event-slot administration is available in plugin version 0.3.0, but slot data is not yet exposed to members
-- Member registration workflows are not yet available
-- Character allocation enforcement is not yet implemented
+- Version 0.7.0 introduces the member registration shortcode and daily character allocation workflow
+- Character allocation limits are enforced by the member registration workflow for the selected slots
 - Character proposal moderation is not yet implemented
 - Event question administration and response capture are not yet implemented
-- The allocation model currently permits one character per member attendance slot
-- Slot-specific character rules have an administrator interface from plugin version 0.6.0. Administrators can set per-slot allocation overrides, wanted-status overrides and visibility. Member-facing directory and allocation services do not yet consume these rules
+- The original slot-level allocation table remains for compatibility. The member registration workflow uses one daily character allocation per event date, shared across all selected activities on that date
+- Slot-specific character rules have an administrator interface from plugin version 0.6.0. The v0.7.0 registration workflow consumes per-slot allocation overrides and hidden status; wanted status is stored for future directory presentation
 - There is not yet an audit log for administrator overrides
+- The initial member registration interface creates or replaces the logged-in member's event registration. A dedicated self-service amendment/list screen and administrator registration screen remain future work
