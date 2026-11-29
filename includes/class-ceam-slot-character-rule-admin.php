@@ -207,7 +207,7 @@ class CEAM_Slot_Character_Rule_Admin {
 											<?php wp_nonce_field( 'ceam_save_slot_character_rule_' . $slot_id . '_' . $character->id, 'ceam_slot_rule_nonce' ); ?>
 										</form>
 										<strong><?php echo esc_html( $character->character_name ); ?></strong><br>
-										<small><?php echo esc_html( $character->franchise ); ?></small>
+										<small><?php echo esc_html( $character->franchise ); ?> | <?php echo esc_html( sprintf( __( 'Catalogue ID #%d', 'cosplay-event-attendees-manager' ), (int) $character->id ) ); ?></small>
 										<?php if ( $is_archived ) : ?>
 											<br><small><?php esc_html_e( 'Archived', 'cosplay-event-attendees-manager' ); ?></small>
 										<?php endif; ?>
