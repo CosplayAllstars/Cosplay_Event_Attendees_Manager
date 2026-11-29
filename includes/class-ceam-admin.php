@@ -12,12 +12,27 @@ if ( ! defined( 'ABSPATH' ) ) {
 class CEAM_Admin {
 
 	/**
+	 * Event administration component.
+	 *
+	 * @var CEAM_Event_Admin
+	 */
+	private $events;
+
+	/**
+	 * Initialise administration components.
+	 */
+	public function __construct() {
+		$this->events = new CEAM_Event_Admin();
+	}
+
+	/**
 	 * Register administration hooks.
 	 *
 	 * @return void
 	 */
 	public function init() {
 		add_action( 'admin_menu', array( $this, 'add_menu_page' ) );
+		$this->events->init();
 	}
 
 	/**
@@ -38,7 +53,7 @@ class CEAM_Admin {
 	}
 
 	/**
-	 * Render the initial dashboard.
+	 * Render the dashboard.
 	 *
 	 * @return void
 	 */
@@ -47,37 +62,38 @@ class CEAM_Admin {
 			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
 		}
 
+		global $wpdb;
+		$tables      = CEAM_Database::get_table_names();
+		$event_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['events']}" );
+
 		wp_enqueue_style( 'ceam-admin' );
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Cosplay Event Attendees Manager', 'cosplay-event-attendees-manager' ); ?></h1>
-
-			<p><?php esc_html_e( 'The plugin foundation is installed. Event, registration and character-management features will be added in subsequent development milestones.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'Manage Cosplay Allstars events and, as the system develops, member registrations and character allocations.', 'cosplay-event-attendees-manager' ); ?></p>
 
 			<div class="notice notice-info inline">
 				<p>
-					<strong><?php esc_html_e( 'Development version 0.1.0', 'cosplay-event-attendees-manager' ); ?></strong>
-					<?php esc_html_e( 'No event or member data is currently stored by this plugin.', 'cosplay-event-attendees-manager' ); ?>
+					<strong><?php esc_html_e( 'Version 0.2.0', 'cosplay-event-attendees-manager' ); ?></strong>
+					<?php esc_html_e( 'Event creation and the initial database structure are now available. Attendance slots, registrations and character management are still under development.', 'cosplay-event-attendees-manager' ); ?>
 				</p>
 			</div>
 
-			<h2><?php esc_html_e( 'Installation details', 'cosplay-event-attendees-manager' ); ?></h2>
+			<h2><?php esc_html_e( 'Current records', 'cosplay-event-attendees-manager' ); ?></h2>
 			<table class="widefat striped" style="max-width: 700px;">
 				<tbody>
 					<tr>
-						<th scope="row"><?php esc_html_e( 'Plugin version', 'cosplay-event-attendees-manager' ); ?></th>
-						<td><?php echo esc_html( CEAM_VERSION ); ?></td>
+						<th scope="row"><?php esc_html_e( 'Events', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><?php echo esc_html( number_format_i18n( $event_count ) ); ?></td>
 					</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Database version', 'cosplay-event-attendees-manager' ); ?></th>
 						<td><?php echo esc_html( get_option( 'ceam_db_version', 'Not installed' ) ); ?></td>
 					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'WordPress user integration', 'cosplay-event-attendees-manager' ); ?></th>
-						<td><?php esc_html_e( 'Uses existing WordPress accounts; no separate member accounts are created.', 'cosplay-event-attendees-manager' ); ?></td>
-					</tr>
 				</tbody>
 			</table>
+
+			<p><a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-events' ) ); ?>"><?php esc_html_e( 'Manage events', 'cosplay-event-attendees-manager' ); ?></a></p>
 		</div>
 		<?php
 	}
