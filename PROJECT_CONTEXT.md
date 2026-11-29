@@ -248,7 +248,7 @@ Do not make broad architectural changes without explaining the reason and the im
 ## 9. Development sequence
 
 1. Test slot-specific character rule administration on the live WordPress site
-2. Build member registration and amendment workflows, including the allocation service and server-side capacity enforcement
+2. Build member registration listing/amendment/withdrawal and administrator registration management
 3. Add character proposals, moderation and secure image uploads
 4. Build the member character directory and filters
 5. Build administration tools, reporting and CSV export
@@ -263,10 +263,10 @@ Do not start the full registration interface before the foundation and data mode
 The following need explicit agreement before the relevant implementation work:
 
 - Whether a member can register for multiple activities within one day (the current schema supports multiple slots on the same date)
-- Whether a member may choose more than one character for a single attendance slot (the current schema allows one allocation per registration-slot)
+- Agreed: one character per calendar date, shared across all selected attendance slots on that date
 - What happens to a proposed character while awaiting approval
 - Whether pending proposals temporarily reserve capacity, and how duplicate proposals are handled
-- Whether a member may select different characters for different slots on the same day
+- A member may select a different character on a different calendar date
 - Which profile fields must be complete before registration
 - Which member-facing fields can be edited, and the deadlines for editing
 - Whether member names are ever displayed in the character directory
@@ -302,7 +302,7 @@ As of version 0.6.0:
 - Version 0.3.0 introduced attendance-slot administration, event date-range validation, attendee counts and protected slot deletion
 - The current database model (schema 0.3.0) is documented in `docs/database-design.md`
 - A GitHub Actions workflow has been added to run PHP syntax checks on pushes and pull requests to `main`
-- Member registration, slot-rule administration, character allocation enforcement, character proposals and public shortcodes are not yet implemented
+- The initial member registration shortcode and daily allocation enforcement are implemented in v0.7.0. Registration listing/amendment, admin registration management, character proposals and the member directory remain unimplemented
 - The plugin has been installed and activated on the live Cosplay Allstars WordPress site
 - Live smoke tests confirmed the dashboard, event screen and attendance-slot screen load
 - Live functional tests confirmed event creation, event editing, attendance-slot creation and attendance-slot editing
