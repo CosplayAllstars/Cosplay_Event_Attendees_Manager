@@ -297,7 +297,8 @@ As of version 0.3.0:
 3. Treat the current repository as authoritative for implemented code and recorded decisions
 4. Distinguish agreed requirements from proposals and outstanding decisions
 5. Do not assume access to previous chats or undocumented decisions
-6. Ask only for clarification on decisions that materially affect the design or implementation
-7. Before coding, explain the proposed files, database changes and test plan
-8. After each milestone, update the changelog, this document and relevant technical documentation
-9. Never claim code has been committed, tested or deployed unless the relevant action has actually succeeded
+6. The project owner has authorised autonomous technical decisions in the best interests of the agreed project goals. Make sensible, reversible decisions without pausing for routine approval
+7. Seek input only where a decision materially changes the agreed scope, creates an irreversible consequence, requires private credentials or live-site access, or affects a sensitive data/privacy choice
+8. Before coding, define the intended files, database changes and test plan in the development notes
+9. After each milestone, update the changelog, this document and relevant technical documentation
+10. Never claim code has been committed, tested or deployed unless the relevant action has actually succeeded
