@@ -6,7 +6,7 @@
 **Repository:** https://github.com/CosplayAllstars/Cosplay_Event_Attendees_Manager  
 **Proposed plugin slug:** `cosplay-event-attendees-manager`  
 **Proposed PHP prefix:** `CEAM`  
-**Status:** Early implementation. Version 0.3.1 includes the database foundation, event administration and attendance-slot administration; registration and character workflows remain under development.
+**Status:** Early implementation. Version 0.4.0 includes the database foundation, event administration, attendance-slot administration and the slot-specific character-rule schema; registration and character workflows remain under development.
 
 This document is the working handover for any developer or AI continuing this project. Read it before proposing changes or writing code. It records the current direction, established requirements and decisions that still need to be confirmed. Do not treat proposed names or architecture as final where they are explicitly marked as proposed.
 
@@ -203,8 +203,9 @@ Proposed table names, using the WordPress installation's table prefix:
 - `ceam_character_allocations`
 - `ceam_event_fields`
 - `ceam_field_responses`
+- `ceam_slot_character_rules`
 
-The initial schema has been implemented in version 0.2.0 and is documented in `docs/database-design.md`. It defines table purposes, key columns, indexes, relationship strategy, deletion safeguards and upgrade approach. Treat the implementation and database-design document as authoritative, and extend them through versioned migrations as requirements are implemented.
+The initial schema was implemented in version 0.2.0 and extended in version 0.4.0 with the slot-specific character-rule table. The current schema is version 0.3.0 and is documented in `docs/database-design.md`. It defines table purposes, key columns, indexes, relationship strategy, deletion safeguards and upgrade approach. Treat the implementation and database-design document as authoritative, and extend them through versioned migrations as requirements are implemented.
 
 Keep distinct entities and relationships in separate records. Do not store multiple attendance slots or character allocations as comma-separated values in a single field.
 
@@ -246,7 +247,7 @@ Do not make broad architectural changes without explaining the reason and the im
 
 ## 9. Development sequence
 
-1. Complete character catalogue administration and allocation policy management
+1. Add slot-specific character rule administration UI, then build character catalogue administration and global allocation policy management
 2. Build member registration and amendment workflows
 3. Add character proposals, moderation and secure image uploads
 4. Build the member character directory and filters
@@ -278,22 +279,27 @@ Do not silently invent answers to these questions. Record agreed decisions here 
 
 ## 11. Current project state
 
-As of version 0.3.2:
+As of version 0.4.0:
 
 - The GitHub repository is the source of truth for code and documentation
 - Version 0.1.0 established the plugin bootstrap, activation/deactivation handlers, initial dashboard and separated assets
 - Version 0.2.0 added nine database tables, versioned schema installation and event administration
 - Version 0.3.1 fixed a PHP parse error in the attendance-slot deletion link that prevented plugin activation
 - Version 0.3.2 gives event deletion dependency failures their own administrator notice instead of incorrectly reporting a save failure; no database schema change was made
+- Version 0.4.0 adds the `ceam_slot_character_rules` table and advances the database schema to 0.3.0
+- Slot rules support inherited/single/multiple/capped allocation modes, nullable wanted-status overrides, and active/hidden status
+- The schema installer verifies all ten expected tables before updating the stored database version; existing event and attendance data are retained
+- Slot-specific rule storage is implemented, but its admin interface and allocation enforcement are not yet implemented
 - Version 0.3.1 retains the attendance-slot administration, event date-range validation, attendee counts and protected slot deletion
-- The initial database model is documented in `docs/database-design.md`
+- The current database model (schema 0.3.0) is documented in `docs/database-design.md`
 - A GitHub Actions workflow has been added to run PHP syntax checks on pushes and pull requests to `main`
-- Member registration, character allocation, character proposals and public shortcodes are not yet implemented
+- Member registration, character catalogue administration, slot-rule administration, character allocation, character proposals and public shortcodes are not yet implemented
 - The plugin has been installed and activated on the live Cosplay Allstars WordPress site
 - Live smoke tests confirmed the dashboard, event screen and attendance-slot screen load
 - Live functional tests confirmed event creation, event editing, attendance-slot creation and attendance-slot editing
 - A live attempt to delete an event with an attendance slot was blocked as intended, but initially displayed the generic save-error message; version 0.3.2 corrects this feedback
 - The live test event and attendance slot should be retained for further deletion-safeguard testing
+- Version 0.4.0 has not yet been installed or tested on the live WordPress site; the schema migration still requires live verification
 - A PHP parse error discovered during the first WordPress activation attempt was fixed in version 0.3.1
 - The user must download the updated ZIP from GitHub and install/update it on the live site to verify the 0.3.2 notice
 - Automated PHP lint results remain unverified because previous GitHub Actions runs failed during runner setup before linting
