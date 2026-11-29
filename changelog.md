@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented here.
 
+## 0.4.0 - Slot-specific character rule foundation
+
+- Added the `ceam_slot_character_rules` database table
+- Added per-slot character allocation overrides with inherit, single, multiple and capped modes
+- Added nullable wanted-status overrides so each slot can inherit or override the catalogue default
+- Added per-slot active/hidden rule status
+- Increased the database schema version to 0.3.0
+- Added table-existence verification before recording the upgraded schema version
+- No existing event, attendance-slot or registration data is altered
+
+
 ## 0.3.2 - Clear event deletion feedback
 
 - Added a dedicated deletion-blocked notice when an event still has attendance slots or registrations
