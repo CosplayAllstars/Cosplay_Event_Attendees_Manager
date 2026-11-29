@@ -39,6 +39,8 @@ class CEAM_Plugin {
 	 * @return void
 	 */
 	public function run() {
+		$this->maybe_upgrade_database();
+
 		$this->admin->init();
 		$this->public->init();
 
@@ -47,7 +49,18 @@ class CEAM_Plugin {
 	}
 
 	/**
-	 * Register admin assets. Enqueue only on plugin pages when needed.
+	 * Apply database upgrades when the stored schema version is behind.
+	 *
+	 * @return void
+	 */
+	private function maybe_upgrade_database() {
+		if ( get_option( 'ceam_db_version' ) !== CEAM_DB_VERSION ) {
+			CEAM_Database::install();
+		}
+	}
+
+	/**
+	 * Register admin assets.
 	 *
 	 * @return void
 	 */
