@@ -1,0 +1,207 @@
+<?php
+/**
+ * Database schema and installation routines.
+ *
+ * @package CosplayEventAttendeesManager
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class CEAM_Database {
+
+	/**
+	 * Install or upgrade plugin tables.
+	 *
+	 * @return void
+	 */
+	public static function install() {
+		global $wpdb;
+
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+		$charset_collate = $wpdb->get_charset_collate();
+		$tables          = self::get_table_names();
+
+		$sql = array();
+
+		$sql[] = "CREATE TABLE {$tables['events']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			title varchar(200) NOT NULL,
+			slug varchar(200) NOT NULL,
+			description longtext NULL,
+			start_date date NULL,
+			end_date date NULL,
+			registration_open datetime NULL,
+			registration_close datetime NULL,
+			status varchar(20) NOT NULL DEFAULT 'draft',
+			created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY slug (slug),
+			KEY status (status),
+			KEY event_dates (start_date,end_date)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['slots']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			event_id bigint(20) unsigned NOT NULL,
+			slot_name varchar(200) NOT NULL,
+			slot_date date NOT NULL,
+			activity varchar(200) NULL,
+			start_time time NULL,
+			end_time time NULL,
+			sort_order int(11) NOT NULL DEFAULT 0,
+			status varchar(20) NOT NULL DEFAULT 'active',
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY event_id (event_id),
+			KEY slot_date (slot_date),
+			KEY event_slot_order (event_id,sort_order)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['registrations']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			event_id bigint(20) unsigned NOT NULL,
+			user_id bigint(20) unsigned NOT NULL,
+			status varchar(30) NOT NULL DEFAULT 'confirmed',
+			member_notes text NULL,
+			admin_notes text NULL,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY event_member (event_id,user_id),
+			KEY user_id (user_id),
+			KEY status (status)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['registration_slots']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			registration_id bigint(20) unsigned NOT NULL,
+			slot_id bigint(20) unsigned NOT NULL,
+			status varchar(30) NOT NULL DEFAULT 'attending',
+			costume_image_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY registration_slot (registration_id,slot_id),
+			KEY slot_id (slot_id),
+			KEY status (status)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['characters']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			character_name varchar(200) NOT NULL,
+			franchise varchar(200) NOT NULL DEFAULT '',
+			description longtext NULL,
+			image_attachment_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			allocation_type varchar(20) NOT NULL DEFAULT 'single',
+			allocation_limit int(11) unsigned NOT NULL DEFAULT 1,
+			is_wanted tinyint(1) NOT NULL DEFAULT 0,
+			status varchar(20) NOT NULL DEFAULT 'active',
+			admin_notes text NULL,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY character_name (character_name),
+			KEY franchise (franchise),
+			KEY status (status),
+			KEY is_wanted (is_wanted)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['allocations']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			slot_id bigint(20) unsigned NOT NULL,
+			character_id bigint(20) unsigned NOT NULL,
+			registration_slot_id bigint(20) unsigned NOT NULL,
+			user_id bigint(20) unsigned NOT NULL,
+			status varchar(20) NOT NULL DEFAULT 'active',
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY registration_slot (registration_slot_id),
+			KEY slot_character (slot_id,character_id),
+			KEY character_id (character_id),
+			KEY user_id (user_id),
+			KEY status (status)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['proposals']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			proposed_by bigint(20) unsigned NOT NULL,
+			character_name varchar(200) NOT NULL,
+			franchise varchar(200) NOT NULL DEFAULT '',
+			description longtext NULL,
+			image_attachment_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			status varchar(20) NOT NULL DEFAULT 'pending',
+			approved_character_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			admin_notes text NULL,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY proposed_by (proposed_by),
+			KEY status (status),
+			KEY character_name (character_name)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['event_fields']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			event_id bigint(20) unsigned NOT NULL,
+			field_label varchar(200) NOT NULL,
+			field_key varchar(100) NOT NULL,
+			field_type varchar(30) NOT NULL DEFAULT 'text',
+			field_options longtext NULL,
+			is_required tinyint(1) NOT NULL DEFAULT 0,
+			sort_order int(11) NOT NULL DEFAULT 0,
+			is_active tinyint(1) NOT NULL DEFAULT 1,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY event_id (event_id),
+			KEY event_field_order (event_id,sort_order)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['field_responses']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			registration_id bigint(20) unsigned NOT NULL,
+			event_field_id bigint(20) unsigned NOT NULL,
+			response_value longtext NULL,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY registration_field (registration_id,event_field_id),
+			KEY event_field_id (event_field_id)
+		) $charset_collate;";
+
+		foreach ( $sql as $statement ) {
+			dbDelta( $statement );
+		}
+
+		update_option( 'ceam_db_version', CEAM_DB_VERSION );
+		update_option( 'ceam_version', CEAM_VERSION );
+	}
+
+	/**
+	 * Return fully prefixed table names.
+	 *
+	 * @return array
+	 */
+	public static function get_table_names() {
+		global $wpdb;
+
+		return array(
+			'events'           => $wpdb->prefix . 'ceam_events',
+			'slots'            => $wpdb->prefix . 'ceam_event_slots',
+			'registrations'    => $wpdb->prefix . 'ceam_registrations',
+			'registration_slots' => $wpdb->prefix . 'ceam_registration_slots',
+			'characters'       => $wpdb->prefix . 'ceam_characters',
+			'allocations'      => $wpdb->prefix . 'ceam_character_allocations',
+			'proposals'        => $wpdb->prefix . 'ceam_character_proposals',
+			'event_fields'     => $wpdb->prefix . 'ceam_event_fields',
+			'field_responses'  => $wpdb->prefix . 'ceam_field_responses',
+		);
+	}
+}
