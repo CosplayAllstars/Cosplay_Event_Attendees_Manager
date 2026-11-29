@@ -1,7 +1,7 @@
 # Cosplay Event Attendees Manager
 
 **Author:** K2Joom  
-**Version:** 0.6.0  
+**Version:** 0.7.0  
 **Status:** Early development
 
 ## Description
@@ -21,6 +21,16 @@ The plugin is designed to support multiple events, configurable attendance slots
 2. In WordPress, open **Plugins > Add New Plugin > Upload Plugin**
 3. Upload the ZIP and activate **Cosplay Event Attendees Manager**
 4. Open **Event Attendees** in the WordPress administration menu
+
+## Version 0.7.0 functionality
+
+- Added the `[ceam_event_registration]` shortcode for logged-in members
+- Members can select multiple open events and attendance activities in one submission
+- One character is selected per event date, and that choice applies to every activity selected on that date
+- Server-side registration-window, event, slot, character visibility and allocation-capacity checks
+- Transactional allocation checks with selected-slot row locking
+- New daily allocation table; existing event, slot, character and rule data retained
+- Database schema version 0.4.0
 
 ## Version 0.6.0 functionality
 
@@ -80,9 +90,13 @@ Deactivation does not delete plugin data.
 
 ## Not yet implemented
 
-- Member registration and amendment
+- Member registration list and dedicated amendment/withdrawal interface
+- Administrator registration management and reporting
 - Member-facing character directory
-- Member-facing character availability and allocation capacity enforcement
+
+- Member registration amendment/listing interface
+- Member-facing character directory
+- Member-facing character directory and availability filters
 - Member character proposals and member image uploads
 - Event-specific question management and responses
 - CSV export and email notifications
