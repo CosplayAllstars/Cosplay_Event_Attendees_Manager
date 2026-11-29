@@ -1,0 +1,305 @@
+# Cosplay Event Attendees Manager
+## Project context and handover
+
+**Project:** Cosplay Event Attendees Manager  
+**Plugin author/developer:** K2Joom  
+**Repository:** https://github.com/CosplayAllstars/Cosplay_Event_Attendees_Manager  
+**Proposed plugin slug:** `cosplay-event-attendees-manager`  
+**Proposed PHP prefix:** `CEAM`  
+**Status:** Requirements and architecture planning. No production plugin implementation has been started.
+
+This document is the working handover for any developer or AI continuing this project. Read it before proposing changes or writing code. It records the current direction, established requirements and decisions that still need to be confirmed. Do not treat proposed names or architecture as final where they are explicitly marked as proposed.
+
+## 1. Project purpose
+
+Build a standalone, reusable WordPress plugin to manage Cosplay Allstars members' registrations and character allocations for events.
+
+The immediate use case is managing attendance for events such as Worthing Carnival 2027. The plugin must not be hard-coded around Worthing Carnival: administrators should be able to create and configure different events, from a simple single-day appearance to a multi-day event with several activities and attendance slots.
+
+The intended replacement for the current Google Forms and Google Sheets workflow is a member-facing registration system backed by structured WordPress database tables and an administrative interface.
+
+## 2. User and project boundaries
+
+- The plugin is for Cosplay Allstars and its members
+- Members must have an existing WordPress account and be logged in to access registration and member-only functionality
+- The plugin must integrate with existing WordPress accounts and the site's existing PeepSo installation
+- It must not replace, duplicate or interfere with PeepSo's member/community functionality
+- Worthing Carnival 2027 is an example use case, not the plugin's sole purpose
+- Participation in an event does not imply responsibility for organising or managing that event
+
+## 3. Core functional requirements
+
+### 3.1 Events and attendance slots
+
+Administrators should be able to create and manage events, including:
+
+- Event name, description and status
+- Event dates
+- Registration opening and closing dates
+- One or more attendance slots, days or activities
+- Event-specific registration questions and options
+- Rules governing character selection and allocation
+- Draft, open, closed and archived states
+
+The front end should display events that are currently open for registration. The system must enforce registration windows on the server, not merely hide or disable a form in the browser.
+
+Members may register for multiple events in one visit or form session. Each event registration must nevertheless be stored separately so that it can be amended, withdrawn, reported on and exported independently.
+
+The exact relationship between an event day, an attendance slot and an activity still needs to be finalised. The data model must support more than one activity or slot on a day without assuming every event needs that complexity.
+
+### 3.2 Member accounts and profiles
+
+- Use the existing WordPress user account as the member identity
+- Require login for member registration, personal registration management and the member character directory
+- Use existing WordPress/PeepSo profile data for member identity and contact details wherever possible
+- Do not ask members to re-enter information already reliably available in their account profile
+- Members may view and amend only their own registrations, subject to event settings and deadlines
+- Administrators may view and manage all registrations
+
+The precise profile-completion check and the profile fields considered mandatory remain to be agreed.
+
+### 3.3 Character catalogue
+
+A managed character catalogue is required. Free-text character entry alone is not sufficient because spelling variations and duplicates make allocation and reporting unreliable.
+
+A character record may include:
+
+- Character name
+- Franchise or universe
+- Description
+- Character image
+- Active or archived status
+- Allocation type and limit
+- Wanted status
+- Administrative notes
+
+Members should be able to select an existing catalogue character. If a character is missing, they may propose one by supplying its name, franchise/universe and, where appropriate, a description and image.
+
+New character proposals require administrative review. Administrators should be able to approve, correct, amend, replace the image, merge duplicates or reject a proposal. A proposal awaiting review must have a clearly defined status and must not be represented to the member as an approved allocation.
+
+The behaviour of pending proposals in relation to allocation limits and duplicate proposals is an outstanding design decision.
+
+### 3.4 Character allocation rules
+
+Allocation is scoped to the relevant event attendance slot, not globally across all events or all days.
+
+The intended allocation types are:
+
+- **Single:** one member may take the character in that slot
+- **Multiple:** no fixed allocation cap
+- **Capped:** an administrator-defined maximum number of members may take the character in that slot
+
+Administrators must be able to override allocations and amend limits. The system must validate allocation availability on the server and protect against simultaneous submissions exceeding a limit.
+
+A member may attend multiple days or slots and may select the same or different characters in each, subject to the rules for each slot.
+
+### 3.5 Character directory
+
+Provide a member-only character directory that can be viewed even before a member registers for an event.
+
+The directory should support:
+
+- Search by character
+- Franchise/universe filtering
+- Event and attendance-slot filtering
+- Availability filtering
+- Wanted-only filtering
+- Character images
+- Availability labels such as Available, Taken, Full and Wanted
+- Allocation count and limit where relevant
+
+The directory must not expose members' contact details. Showing the names of members allocated to a character is not the default and would require an explicit administrative decision.
+
+Wanted characters should be visibly identified and filterable so members can see where additional participants are sought.
+
+### 3.6 Images and uploads
+
+Members may upload an image when proposing a character and, where the registration workflow requires it, provide an image reference for their costume/character.
+
+Initial accepted formats proposed: JPG/JPEG, PNG and WebP. A default maximum file size of 5 MB has been suggested.
+
+Uploads must use WordPress media handling where appropriate, with server-side file type, MIME and size validation. Do not trust file extensions or browser-side validation alone. Members should be able to replace their own permitted images before the relevant deadline. Administrators should be able to replace or remove images.
+
+The exact distinction between a catalogue character image and a member's costume reference image must be represented clearly in the data model.
+
+### 3.7 Administration
+
+The WordPress administration interface should provide:
+
+- Event creation and configuration
+- Attendance-slot/day/activity management
+- Registration search, filtering and management
+- Character catalogue management
+- Character proposal review
+- Allocation rule and limit management
+- Wanted-character management
+- Manual registration creation and amendment
+- Character/slot changes and administrative overrides
+- Registration status management
+- CSV export of filtered registration data
+- Event and slot summary figures
+
+Potential dashboard figures include registration totals, attendance by slot, parade participation where applicable, character allocations and wanted characters. Figures must be calculated from actual records and clearly scoped to the selected event.
+
+Member notes and private administrative notes should be stored separately.
+
+### 3.8 Registration status and communications
+
+Potential registration statuses include confirmed, withdrawn and awaiting character approval. The final status model and transitions need to be specified.
+
+Member confirmation emails, event-specific notifications and email notices about amendments are desirable. These can be implemented after the core registration and allocation workflows are stable.
+
+### 3.9 Configurable event questions
+
+Events should support additional administrator-defined questions, using a manageable set of field types such as:
+
+- Short text
+- Long text
+- Yes/no
+- Checkbox
+- Dropdown/select
+
+Questions may be required or optional and should be associated with the relevant event. The first implementation should avoid an unnecessarily complex general-purpose form builder.
+
+## 4. Proposed front-end integration
+
+Proposed shortcodes, subject to confirmation:
+
+- `[ceam_event_registration]` for member event registration
+- `[ceam_character_directory]` for the character availability directory
+- `[ceam_my_registrations]` for the logged-in member's registrations
+- `[ceam_event_list]` for open events
+
+Shortcodes should be usable in ordinary WordPress pages. Front-end CSS and JavaScript should only load on pages where the plugin's functionality is present, where technically practical.
+
+## 5. Styling and theme compatibility
+
+The plugin must have its own stylesheet, but the public-facing interface should inherit the active WordPress theme's design wherever practical.
+
+Styling requirements:
+
+- Inherit theme typography, fonts, colours and link presentation
+- Inherit theme form-control, button and table styling where possible
+- Avoid hard-coded theme colours, font families and generic control designs
+- Use plugin CSS for layout, spacing, responsive behaviour and components that are unique to this plugin
+- Scope selectors under a plugin-specific root class to prevent conflicts with the theme, PeepSo or other plugins
+- Avoid broad global selectors such as `button`, `input`, `table`, `h2` or `a`
+- Do not impose a separate visual identity on the plugin unless a later requirement calls for it
+- Check usability on desktop and mobile
+
+Proposed front-end stylesheet location: `assets/css/ceam-public.css`. The WordPress administration area should use native WordPress admin styling by default; add a separate admin stylesheet only if a genuine need is identified.
+
+## 6. Proposed database architecture
+
+Use dedicated plugin tables for structured event and registration data. WordPress users remain the source of member account identity.
+
+Proposed table names, using the WordPress installation's table prefix:
+
+- `ceam_events`
+- `ceam_event_slots`
+- `ceam_registrations`
+- `ceam_registration_slots`
+- `ceam_characters`
+- `ceam_character_allocations`
+- `ceam_event_fields`
+- `ceam_field_responses`
+
+This list is a starting point, not an approved final schema. Before implementation, produce a database design that defines each table's purpose, columns, primary keys, foreign-key relationships or equivalent integrity strategy, indexes, deletion behaviour and upgrade strategy.
+
+Keep distinct entities and relationships in separate records. Do not store multiple attendance slots or character allocations as comma-separated values in a single field.
+
+The database must support a member registering for several events, several slots within an event where allowed, and character allocations scoped to each relevant slot.
+
+## 7. Security, privacy and data integrity
+
+The implementation must include:
+
+- WordPress capability checks for administrative actions
+- Nonce checks for state-changing requests
+- Server-side validation and sanitisation
+- Prepared database queries
+- Ownership checks on member-facing read and update operations
+- Server-side enforcement of event opening/closing dates
+- Concurrency-safe character allocation limits
+- Secure upload validation and storage
+- Output escaping appropriate to the output context
+- Protection against exposing private member data
+- A considered data-retention and deletion approach
+
+Avoid collecting sensitive personal information unless there is a clear operational need. If accessibility or assistance information is required, define the minimum necessary data, who can access it and how long it is retained.
+
+## 8. Development conventions
+
+- Plugin author: K2Joom
+- Proposed slug: `cosplay-event-attendees-manager`
+- Proposed prefix: `CEAM`
+- Keep PHP, CSS and JavaScript in separate files
+- Use clear, consistent naming and WordPress coding/security practices
+- Keep functionality modular rather than building the entire plugin in one file
+- Load front-end assets only where needed
+- Use database versioning and safe install/upgrade routines
+- Maintain a changelog and update this handover document when important decisions or implementation milestones change
+- Prefer complete, reviewable files over isolated code fragments when delivering code for manual installation
+- The GitHub repository is the source of truth for project code and documentation
+
+Do not make broad architectural changes without explaining the reason and the impact on existing data and functionality.
+
+## 9. Proposed development sequence
+
+1. Confirm the functional specification and unresolved decisions
+2. Finalise the database schema and relationships
+3. Establish the plugin foundation, activation, database installation and upgrade mechanism
+4. Build event administration
+5. Build attendance-slot/day/activity management
+6. Build the character catalogue and allocation rules
+7. Build member registration and amendment workflows
+8. Add character proposals and secure image uploads
+9. Build the member character directory and filters
+10. Build administration tools, reporting and CSV export
+11. Add email notifications
+12. Complete security, privacy, accessibility, compatibility and regression testing
+
+Do not start the full registration interface before the foundation and data model have been reviewed and tested.
+
+## 10. Outstanding decisions
+
+The following need explicit agreement before the relevant implementation work:
+
+- Exact event, day, attendance-slot and activity relationships
+- Whether a member can register for multiple activities within one day
+- Whether registration is one record per member/event or one record per member/event/slot, and how these records relate
+- What happens to a proposed character while awaiting approval
+- Whether pending proposals temporarily reserve capacity, and how duplicate proposals are handled
+- Whether a member may select different characters for different slots on the same day
+- Which profile fields must be complete before registration
+- Which member-facing fields can be edited, and the deadlines for editing
+- Whether member names are ever displayed in the character directory
+- The final registration statuses and status transitions
+- The exact use of costume-reference images versus catalogue character images
+- Event question field types and validation options
+- Data retention, deletion and export requirements
+
+Do not silently invent answers to these questions. Record agreed decisions here and in the relevant technical specification.
+
+## 11. Current project state
+
+At the time this document was created:
+
+- The GitHub repository has been connected and is intended to be the source of truth
+- Requirements have been discussed and an initial functional direction established
+- The plugin implementation has not started
+- The database schema has not been finalised
+- The shortcode names and file structure are proposed, not yet frozen
+- The next milestone is to review and approve the functional specification, then document the database design
+
+## 12. Instructions for the next developer or AI
+
+1. Read this document fully before continuing
+2. Check the current repository contents and commit history; this document may have been updated since the last conversation
+3. Treat the current repository as authoritative for implemented code and recorded decisions
+4. Distinguish agreed requirements from proposals and outstanding decisions
+5. Do not assume access to previous chats or undocumented decisions
+6. Ask only for clarification on decisions that materially affect the design or implementation
+7. Before coding, explain the proposed files, database changes and test plan
+8. After each milestone, update the changelog, this document and relevant technical documentation
+9. Never claim code has been committed, tested or deployed unless the relevant action has actually succeeded
