@@ -55,9 +55,17 @@ class CEAM_Character_Admin {
 		wp_enqueue_script(
 			'ceam-character-admin',
 			CEAM_URL . 'assets/js/ceam-character-admin.js',
-			array( 'jquery' ),
+			array( 'jquery', 'media-editor' ),
 			CEAM_VERSION,
 			true
+		);
+		wp_localize_script(
+			'ceam-character-admin',
+			'ceamCharacterMedia',
+			array(
+				'title'  => __( 'Select a character image', 'cosplay-event-attendees-manager' ),
+				'button' => __( 'Use this image', 'cosplay-event-attendees-manager' ),
+			)
 		);
 	}
 
