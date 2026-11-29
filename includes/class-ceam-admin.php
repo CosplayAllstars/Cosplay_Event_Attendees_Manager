@@ -73,13 +73,19 @@ class CEAM_Admin {
 
 		global $wpdb;
 		$tables      = CEAM_Database::get_table_names();
-		$event_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['events']}" );
+		$db_ready    = CEAM_DB_VERSION === get_option( 'ceam_db_version' );
+		$event_count = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['events']}" ) : 0;
+		$db_error    = get_option( 'ceam_db_error' );
 
 		wp_enqueue_style( 'ceam-admin' );
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Cosplay Event Attendees Manager', 'cosplay-event-attendees-manager' ); ?></h1>
 			<p><?php esc_html_e( 'Manage Cosplay Allstars events and, as the system develops, member registrations and character allocations.', 'cosplay-event-attendees-manager' ); ?></p>
+
+			<?php if ( $db_error ) : ?>
+				<div class="notice notice-error inline"><p><?php echo esc_html( $db_error ); ?></p></div>
+			<?php endif; ?>
 
 			<div class="notice notice-info inline">
 				<p>
@@ -97,7 +103,7 @@ class CEAM_Admin {
 					</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Database version', 'cosplay-event-attendees-manager' ); ?></th>
-						<td><?php echo esc_html( get_option( 'ceam_db_version', 'Not installed' ) ); ?></td>
+						<td><?php echo esc_html( $db_ready ? get_option( 'ceam_db_version' ) : __( 'Not ready', 'cosplay-event-attendees-manager' ) ); ?></td>
 					</tr>
 				</tbody>
 			</table>
