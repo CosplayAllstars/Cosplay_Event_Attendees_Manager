@@ -1,0 +1,379 @@
+<?php
+/**
+ * Event administration.
+ *
+ * @package CosplayEventAttendeesManager
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class CEAM_Event_Admin {
+
+	/**
+	 * Register event administration hooks.
+	 *
+	 * @return void
+	 */
+	public function init() {
+		add_submenu_page(
+			'ceam-dashboard',
+			__( 'Events', 'cosplay-event-attendees-manager' ),
+			__( 'Events', 'cosplay-event-attendees-manager' ),
+			'manage_options',
+			'ceam-events',
+			array( $this, 'render_page' )
+		);
+
+		add_action( 'admin_post_ceam_save_event', array( $this, 'save_event' ) );
+		add_action( 'admin_post_ceam_delete_event', array( $this, 'delete_event' ) );
+	}
+
+	/**
+	 * Render the event list and create/edit form.
+	 *
+	 * @return void
+	 */
+	public function render_page() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+		}
+
+		global $wpdb;
+		$tables   = CEAM_Database::get_table_names();
+		$event_id = isset( $_GET['event_id'] ) ? absint( $_GET['event_id'] ) : 0;
+		$event    = null;
+
+		if ( $event_id ) {
+			$event = $wpdb->get_row(
+				$wpdb->prepare( "SELECT * FROM {$tables['events']} WHERE id = %d", $event_id )
+			);
+		}
+
+		$events = $wpdb->get_results( "SELECT * FROM {$tables['events']} ORDER BY start_date DESC, id DESC" );
+
+		wp_enqueue_style( 'ceam-admin' );
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Events', 'cosplay-event-attendees-manager' ); ?></h1>
+
+			<?php if ( isset( $_GET['ceam_message'] ) && 'saved' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Event saved.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'deleted' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Event deleted.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be saved. Check the details and try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php endif; ?>
+
+			<h2><?php echo $event ? esc_html__( 'Edit event', 'cosplay-event-attendees-manager' ) : esc_html__( 'Add an event', 'cosplay-event-attendees-manager' ); ?></h2>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" class="ceam-admin-event-form">
+				<input type="hidden" name="action" value="ceam_save_event">
+				<input type="hidden" name="event_id" value="<?php echo esc_attr( $event ? $event->id : 0 ); ?>">
+				<?php wp_nonce_field( 'ceam_save_event', 'ceam_event_nonce' ); ?>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><label for="ceam-title"><?php esc_html_e( 'Event name', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td><input name="title" id="ceam-title" type="text" class="regular-text" required maxlength="200" value="<?php echo esc_attr( $event ? $event->title : '' ); ?>"></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ceam-description"><?php esc_html_e( 'Description', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td><textarea name="description" id="ceam-description" class="large-text" rows="4"><?php echo esc_textarea( $event ? $event->description : '' ); ?></textarea></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ceam-start-date"><?php esc_html_e( 'Start date', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td><input name="start_date" id="ceam-start-date" type="date" value="<?php echo esc_attr( $event ? $event->start_date : '' ); ?>"></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ceam-end-date"><?php esc_html_e( 'End date', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td><input name="end_date" id="ceam-end-date" type="date" value="<?php echo esc_attr( $event ? $event->end_date : '' ); ?>"></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ceam-registration-open"><?php esc_html_e( 'Registration opens', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td>
+							<input name="registration_open" id="ceam-registration-open" type="datetime-local" value="<?php echo esc_attr( $this->mysql_to_datetime_local( $event ? $event->registration_open : '' ) ); ?>">
+							<p class="description"><?php esc_html_e( 'Optional. Uses the WordPress site timezone.', 'cosplay-event-attendees-manager' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ceam-registration-close"><?php esc_html_e( 'Registration closes', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td>
+							<input name="registration_close" id="ceam-registration-close" type="datetime-local" value="<?php echo esc_attr( $this->mysql_to_datetime_local( $event ? $event->registration_close : '' ) ); ?>">
+							<p class="description"><?php esc_html_e( 'Optional. Uses the WordPress site timezone.', 'cosplay-event-attendees-manager' ); ?></p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ceam-status"><?php esc_html_e( 'Status', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td>
+							<select name="status" id="ceam-status">
+								<?php foreach ( $this->get_statuses() as $status => $label ) : ?>
+									<option value="<?php echo esc_attr( $status ); ?>" <?php selected( $event ? $event->status : 'draft', $status ); ?>><?php echo esc_html( $label ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</td>
+					</tr>
+				</table>
+				<?php submit_button( $event ? __( 'Update event', 'cosplay-event-attendees-manager' ) : __( 'Create event', 'cosplay-event-attendees-manager' ) ); ?>
+				<?php if ( $event ) : ?>
+					<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-events' ) ); ?>"><?php esc_html_e( 'Cancel', 'cosplay-event-attendees-manager' ); ?></a>
+				<?php endif; ?>
+			</form>
+
+			<hr>
+			<h2><?php esc_html_e( 'Existing events', 'cosplay-event-attendees-manager' ); ?></h2>
+			<table class="widefat striped">
+				<thead>
+					<tr>
+						<th><?php esc_html_e( 'Event', 'cosplay-event-attendees-manager' ); ?></th>
+						<th><?php esc_html_e( 'Dates', 'cosplay-event-attendees-manager' ); ?></th>
+						<th><?php esc_html_e( 'Status', 'cosplay-event-attendees-manager' ); ?></th>
+						<th><?php esc_html_e( 'Actions', 'cosplay-event-attendees-manager' ); ?></th>
+					</tr>
+				</thead>
+				<tbody>
+					<?php if ( empty( $events ) ) : ?>
+						<tr><td colspan="4"><?php esc_html_e( 'No events have been created yet.', 'cosplay-event-attendees-manager' ); ?></td></tr>
+					<?php else : ?>
+						<?php foreach ( $events as $listed_event ) : ?>
+							<tr>
+								<td><strong><?php echo esc_html( $listed_event->title ); ?></strong></td>
+								<td><?php echo esc_html( $this->format_event_dates( $listed_event->start_date, $listed_event->end_date ) ); ?></td>
+								<td><?php echo esc_html( $this->get_statuses()[ $listed_event->status ] ?? $listed_event->status ); ?></td>
+								<td>
+									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-events', 'event_id' => $listed_event->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Edit', 'cosplay-event-attendees-manager' ); ?></a>
+									|
+									<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_delete_event&event_id=' . absint( $listed_event->id ) ), 'ceam_delete_event_' . absint( $listed_event->id ) ) ); ?>" onclick="return window.confirm('<?php echo esc_js( __( 'Delete this event? This action cannot be undone.', 'cosplay-event-attendees-manager' ) ); ?>');"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></a>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+					<?php endif; ?>
+				</tbody>
+			</table>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Save an event.
+	 *
+	 * @return void
+	 */
+	public function save_event() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+		}
+
+		check_admin_referer( 'ceam_save_event', 'ceam_event_nonce' );
+
+		$title              = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
+		$description        = isset( $_POST['description'] ) ? wp_kses_post( wp_unslash( $_POST['description'] ) ) : '';
+		$start_date         = $this->sanitize_date( $_POST['start_date'] ?? '' );
+		$end_date           = $this->sanitize_date( $_POST['end_date'] ?? '' );
+		$registration_open  = $this->sanitize_datetime_local( $_POST['registration_open'] ?? '' );
+		$registration_close = $this->sanitize_datetime_local( $_POST['registration_close'] ?? '' );
+		$status             = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : 'draft';
+		$event_id           = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
+
+		if ( '' === $title || ! isset( $this->get_statuses()[ $status ] ) ) {
+			$this->redirect( 'error' );
+		}
+
+		if ( $start_date && $end_date && $end_date < $start_date ) {
+			$this->redirect( 'error' );
+		}
+
+		if ( $registration_open && $registration_close && $registration_close < $registration_open ) {
+			$this->redirect( 'error' );
+		}
+
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$now    = current_time( 'mysql' );
+
+		$data = array(
+			'title'              => $title,
+			'slug'               => $this->unique_slug( $title, $event_id ),
+			'description'        => $description,
+			'start_date'         => $start_date,
+			'end_date'           => $end_date,
+			'registration_open'  => $registration_open,
+			'registration_close' => $registration_close,
+			'status'             => $status,
+			'updated_at'         => $now,
+		);
+
+		if ( $event_id ) {
+			$result = $wpdb->update( $tables['events'], $data, array( 'id' => $event_id ) );
+		} else {
+			$data['created_by'] = get_current_user_id();
+			$data['created_at'] = $now;
+			$result             = $wpdb->insert( $tables['events'], $data );
+		}
+
+		if ( false === $result ) {
+			$this->redirect( 'error' );
+		}
+
+		$this->redirect( 'saved' );
+	}
+
+	/**
+	 * Delete an event that has no dependent records.
+	 *
+	 * @return void
+	 */
+	public function delete_event() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+		}
+
+		$event_id = isset( $_GET['event_id'] ) ? absint( $_GET['event_id'] ) : 0;
+		check_admin_referer( 'ceam_delete_event_' . $event_id );
+
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+
+		$has_registrations = $wpdb->get_var(
+			$wpdb->prepare( "SELECT id FROM {$tables['registrations']} WHERE event_id = %d LIMIT 1", $event_id )
+		);
+		$has_slots = $wpdb->get_var(
+			$wpdb->prepare( "SELECT id FROM {$tables['slots']} WHERE event_id = %d LIMIT 1", $event_id )
+		);
+
+		if ( $has_registrations || $has_slots ) {
+			$this->redirect( 'error' );
+		}
+
+		$wpdb->delete( $tables['event_fields'], array( 'event_id' => $event_id ), array( '%d' ) );
+		$wpdb->delete( $tables['events'], array( 'id' => $event_id ), array( '%d' ) );
+
+		$this->redirect( 'deleted' );
+	}
+
+	/**
+	 * Return valid event statuses.
+	 *
+	 * @return array
+	 */
+	private function get_statuses() {
+		return array(
+			'draft'    => __( 'Draft', 'cosplay-event-attendees-manager' ),
+			'open'     => __( 'Open', 'cosplay-event-attendees-manager' ),
+			'closed'   => __( 'Closed', 'cosplay-event-attendees-manager' ),
+			'archived' => __( 'Archived', 'cosplay-event-attendees-manager' ),
+		);
+	}
+
+	/**
+	 * Validate a date input.
+	 *
+	 * @param string $value Submitted value.
+	 * @return string|null
+	 */
+	private function sanitize_date( $value ) {
+		$value = sanitize_text_field( wp_unslash( $value ) );
+
+		if ( '' === $value ) {
+			return null;
+		}
+
+		$date = DateTime::createFromFormat( '!Y-m-d', $value );
+		return $date && $date->format( 'Y-m-d' ) === $value ? $value : null;
+	}
+
+	/**
+	 * Convert a local datetime input to a database datetime.
+	 *
+	 * @param string $value Submitted value.
+	 * @return string|null
+	 */
+	private function sanitize_datetime_local( $value ) {
+		$value = sanitize_text_field( wp_unslash( $value ) );
+
+		if ( '' === $value ) {
+			return null;
+		}
+
+		$date = DateTime::createFromFormat( 'Y-m-d\TH:i', $value, wp_timezone() );
+		return $date ? $date->format( 'Y-m-d H:i:s' ) : null;
+	}
+
+	/**
+	 * Convert a database datetime to datetime-local format.
+	 *
+	 * @param string $value Database value.
+	 * @return string
+	 */
+	private function mysql_to_datetime_local( $value ) {
+		if ( empty( $value ) || '0000-00-00 00:00:00' === $value ) {
+			return '';
+		}
+
+		$date = DateTime::createFromFormat( 'Y-m-d H:i:s', $value, wp_timezone() );
+		return $date ? $date->format( 'Y-m-d\TH:i' ) : '';
+	}
+
+	/**
+	 * Create a unique event slug.
+	 *
+	 * @param string $title Event title.
+	 * @param int    $exclude_id Existing event ID.
+	 * @return string
+	 */
+	private function unique_slug( $title, $exclude_id = 0 ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$base   = sanitize_title( $title );
+		$slug   = $base ? $base : 'event';
+		$suffix = 2;
+
+		while ( $wpdb->get_var( $wpdb->prepare(
+			"SELECT id FROM {$tables['events']} WHERE slug = %s AND id != %d LIMIT 1",
+			$slug,
+			$exclude_id
+		) ) ) {
+			$slug = $base . '-' . $suffix;
+			++$suffix;
+		}
+
+		return $slug;
+	}
+
+	/**
+	 * Format event dates for the list.
+	 *
+	 * @param string|null $start Start date.
+	 * @param string|null $end End date.
+	 * @return string
+	 */
+	private function format_event_dates( $start, $end ) {
+		if ( ! $start && ! $end ) {
+			return '—';
+		}
+
+		if ( $start && $end && $start !== $end ) {
+			return $start . ' to ' . $end;
+		}
+
+		return $start ? $start : $end;
+	}
+
+	/**
+	 * Redirect to the event administration page.
+	 *
+	 * @param string $message Message key.
+	 * @return void
+	 */
+	private function redirect( $message ) {
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'         => 'ceam-events',
+					'ceam_message' => $message,
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
+	}
+}
