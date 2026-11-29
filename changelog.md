@@ -2,6 +2,24 @@
 
 All notable changes to this project will be documented here.
 
+## 0.3.0 - Attendance-slot administration
+
+- Added event-specific attendance-slot management
+- Added slot name, date, optional activity, start/end times, status and display order
+- Added event date-range validation for slots
+- Added attendee counts to slot administration
+- Prevented deletion of slots referenced by attendance or allocation records
+- Linked event administration to slot management
+- Added PHP syntax-check workflow
+- Tightened event date and local datetime validation
+
+### Known limitations
+
+- Member registration and amendment are not yet implemented
+- Character catalogue and allocation workflows are not yet implemented
+- Character capacity enforcement is not yet implemented
+- Event-specific questions are not yet configurable through the interface
+
 ## 0.2.0 - Database foundation and event administration
 
 - Added nine dedicated WordPress-prefixed database tables
@@ -12,13 +30,6 @@ All notable changes to this project will be documented here.
 - Added event date and registration-window fields
 - Added database design documentation
 - Updated project handover and readme
-
-### Known limitations
-
-- Attendance-slot administration is not yet implemented
-- Registration and character allocation workflows are not yet implemented
-- Character allocation capacity enforcement is not yet implemented
-- Event-specific questions are not yet configurable through the interface
 
 ## 0.1.0 - Initial foundation
 
