@@ -163,7 +163,7 @@ Event deletion is already blocked when attendance slots or registrations exist. 
 ## Known limitations in schema 0.4.0
 
 - Character catalogue administration is available from plugin version 0.5.0. The member registration allocation service consumes catalogue defaults unless a slot-specific override applies
-- Event-slot administration is available in plugin version 0.3.0, but slot data is not yet exposed to members
+- Event-slot administration is available from plugin version 0.3.0, and active slots are exposed through the member registration form from plugin version 0.7.0
 - Version 0.7.0 introduces the member registration shortcode and daily character allocation workflow
 - Character allocation limits are enforced by the member registration workflow for the selected slots
 - Character proposal moderation is not yet implemented
