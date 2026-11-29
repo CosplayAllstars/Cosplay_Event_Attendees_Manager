@@ -186,6 +186,7 @@ class CEAM_Public {
 
 		$user_id = get_current_user_id();
 		$event_ids = isset( $_POST['ceam_events'] ) ? array_values( array_unique( array_filter( array_map( 'absint', (array) wp_unslash( $_POST['ceam_events'] ) ) ) ) ) : array();
+		sort( $event_ids, SORT_NUMERIC );
 
 		if ( empty( $event_ids ) ) {
 			$this->set_result( 'error', __( 'Select at least one event before saving.', 'cosplay-event-attendees-manager' ) );
