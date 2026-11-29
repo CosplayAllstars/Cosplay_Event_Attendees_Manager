@@ -1,7 +1,7 @@
 # Cosplay Event Attendees Manager
 
 **Author:** K2Joom  
-**Version:** 0.3.2  
+**Version:** 0.4.0  
 **Status:** Early development
 
 ## Description
@@ -22,7 +22,14 @@ The plugin is designed to support multiple events, configurable attendance slots
 3. Upload the ZIP and activate **Cosplay Event Attendees Manager**
 4. Open **Event Attendees** in the WordPress administration menu
 
-## Version 0.3.2 functionality
+## Version 0.4.0 functionality
+
+- Added the database foundation for slot-specific character allocation rules
+- Supports inherited, single, multiple and capped allocation modes per attendance slot
+- Supports slot-specific wanted-status overrides and active/hidden rule status
+- Upgraded the database schema to version 0.3.0 without changing existing event or attendance data
+
+## Earlier functionality
 
 - Added a clear, deletion-specific message when an event cannot be deleted because attendance slots or registrations are attached
 
@@ -32,7 +39,7 @@ The plugin is designed to support multiple events, configurable attendance slots
 
 - WordPress plugin activation and deactivation hooks
 - Database installation and versioned upgrade routine
-- Nine dedicated WordPress-prefixed database tables
+- Ten dedicated WordPress-prefixed database tables
 - Event administration: create, edit, list and protected deletion
 - Event status management: Draft, Open, Closed and Archived
 - Event dates and optional registration opening/closing timestamps
@@ -48,7 +55,7 @@ Deactivation does not delete plugin data.
 
 - Member registration and amendment
 - Character catalogue administration
-- Character allocation and capacity enforcement
+- Character slot-rule administration interface and allocation capacity enforcement
 - Character proposals and image uploads
 - Member-facing character directory
 - Event-specific question management and responses
