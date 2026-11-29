@@ -50,14 +50,14 @@ class CEAM_Public {
 			)
 		);
 
-		if ( empty( $events ) ) {
-			return '<div class="ceam-registration"><p>' . esc_html__( 'There are no events currently open for registration.', 'cosplay-event-attendees-manager' ) . '</p></div>';
-		}
-
 		wp_enqueue_style( 'ceam-public' );
 		wp_enqueue_script( 'ceam-public' );
 
 		$output  = '<div class="ceam-registration">' . $this->get_result_markup();
+
+		if ( empty( $events ) ) {
+			return $output . '<p>' . esc_html__( 'There are no events currently open for registration.', 'cosplay-event-attendees-manager' ) . '</div>';
+		}
 		$output .= '<h2>' . esc_html__( 'Event registration', 'cosplay-event-attendees-manager' ) . '</h2>';
 		$output .= '<p>' . esc_html__( 'Select the events and attendance activities you wish to attend. Choose one character for each date you attend. That character applies to every activity you select on that date.', 'cosplay-event-attendees-manager' ) . '</p>';
 		$output .= '<form method="post" class="ceam-registration-form">';
@@ -147,11 +147,13 @@ class CEAM_Public {
 
 		$sql = "SELECT DISTINCT c.* FROM {$tables['characters']} c
 			WHERE c.status = 'active'
-			AND NOT EXISTS (
-				SELECT 1 FROM {$tables['slot_character_rules']} r
-				WHERE r.character_id = c.id
-				AND r.slot_id IN ({$placeholders})
-				AND r.status = 'hidden'
+			AND EXISTS (
+				SELECT 1 FROM {$tables['slots']} s
+				WHERE s.id IN ({$placeholders})
+				AND NOT EXISTS (
+					SELECT 1 FROM {$tables['slot_character_rules']} r
+					WHERE r.character_id = c.id AND r.slot_id = s.id AND r.status = 'hidden'
+				)
 			)
 			ORDER BY c.franchise ASC, c.character_name ASC, c.id ASC";
 
