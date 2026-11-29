@@ -89,8 +89,8 @@ class CEAM_Admin {
 
 			<div class="notice notice-info inline">
 				<p>
-					<strong><?php esc_html_e( 'Version 0.3.0', 'cosplay-event-attendees-manager' ); ?></strong>
-					<?php esc_html_e( 'Event and attendance-slot administration are available. Member registration and character management are still under development.', 'cosplay-event-attendees-manager' ); ?>
+					<strong><?php esc_html_e( 'Plugin version 0.4.1', 'cosplay-event-attendees-manager' ); ?></strong>
+					<?php esc_html_e( 'Event and attendance-slot administration are available. Slot-specific character allocation rules are now supported in the database. Member registration and character management are still under development.', 'cosplay-event-attendees-manager' ); ?>
 				</p>
 			</div>
 
