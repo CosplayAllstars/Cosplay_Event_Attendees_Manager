@@ -1,0 +1,17 @@
+/*
+ * Cosplay Event Attendees Manager
+ * Public-facing stylesheet
+ *
+ * Theme compatibility policy:
+ * - Inherit typography, colours, links, buttons and form-control styling from the active theme
+ * - Use this file for plugin layout, spacing, responsive behaviour and plugin-specific components
+ * - Scope all selectors beneath a CEAM root class
+ * - Do not introduce global element styling or reset theme styles
+ *
+ * Add component rules here as the front-end interfaces are implemented.
+ * Keep selectors specific to this plugin, for example:
+ * .ceam-registration { ... }
+ * .ceam-character-directory { ... }
+ *
+ * Author: K2Joom
+ */
