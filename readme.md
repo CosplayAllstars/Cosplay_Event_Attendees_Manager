@@ -32,9 +32,6 @@ The plugin is designed to support multiple events, configurable attendance slots
 ## Earlier functionality
 
 - Added a clear, deletion-specific message when an event cannot be deleted because attendance slots or registrations are attached
-
-## Earlier functionality
-
 - Fixed a PHP syntax error that prevented plugin activation
 
 - WordPress plugin activation and deactivation hooks
