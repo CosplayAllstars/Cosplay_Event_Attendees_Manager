@@ -1,7 +1,7 @@
 # Cosplay Event Attendees Manager
 
 **Author:** K2Joom  
-**Version:** 0.4.1  
+**Version:** 0.5.0  
 **Status:** Early development
 
 ## Description
@@ -21,6 +21,16 @@ The plugin is designed to support multiple events, configurable attendance slots
 2. In WordPress, open **Plugins > Add New Plugin > Upload Plugin**
 3. Upload the ZIP and activate **Cosplay Event Attendees Manager**
 4. Open **Event Attendees** in the WordPress administration menu
+
+## Version 0.5.0 functionality
+
+- Character catalogue administration: create, edit, list, archive and protected deletion
+- Character name, franchise/universe, description and Media Library image
+- Global allocation defaults: single, multiple or capped
+- Global wanted status
+- Duplicate detection for matching character name and franchise
+- Dashboard release version is taken from the plugin version constant
+- No database schema change; schema remains at 0.3.0
 
 ## Version 0.4.1 functionality
 
@@ -55,9 +65,9 @@ Deactivation does not delete plugin data.
 ## Not yet implemented
 
 - Member registration and amendment
-- Character catalogue administration
+- Member-facing character directory
 - Character slot-rule administration interface and allocation capacity enforcement
-- Character proposals and image uploads
+- Member character proposals and member image uploads
 - Member-facing character directory
 - Event-specific question management and responses
 - CSV export and email notifications
