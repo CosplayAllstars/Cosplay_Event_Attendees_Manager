@@ -149,7 +149,16 @@ class CEAM_Slot_Character_Rule_Admin {
 
 				<?php
 				$characters = $wpdb->get_results(
-					"SELECT * FROM {$tables['characters']} WHERE status = 'active' ORDER BY franchise ASC, character_name ASC, id ASC"
+					$wpdb->prepare(
+						"SELECT c.* FROM {$tables['characters']} c
+						WHERE c.status = 'active'
+						OR EXISTS (
+							SELECT 1 FROM {$tables['slot_character_rules']} r
+							WHERE r.slot_id = %d AND r.character_id = c.id
+						)
+						ORDER BY c.status ASC, c.franchise ASC, c.character_name ASC, c.id ASC",
+						$slot_id
+					)
 				);
 				$rules = $wpdb->get_results(
 					$wpdb->prepare(
@@ -186,6 +195,7 @@ class CEAM_Slot_Character_Rule_Admin {
 								$wanted_value = ! $rule || null === $rule->is_wanted ? 'inherit' : ( (int) $rule->is_wanted ? 'yes' : 'no' );
 								$rule_status = $rule ? $rule->status : 'active';
 								$form_id = 'ceam-slot-rule-' . absint( $character->id );
+								$is_archived = 'archived' === $character->status;
 								?>
 								<tr>
 									<td>
@@ -198,10 +208,13 @@ class CEAM_Slot_Character_Rule_Admin {
 										</form>
 										<strong><?php echo esc_html( $character->character_name ); ?></strong><br>
 										<small><?php echo esc_html( $character->franchise ); ?></small>
+										<?php if ( $is_archived ) : ?>
+											<br><small><?php esc_html_e( 'Archived', 'cosplay-event-attendees-manager' ); ?></small>
+										<?php endif; ?>
 									</td>
 									<td><?php echo esc_html( $this->format_allocation( $character->allocation_type, $character->allocation_limit ) ); ?><br><?php echo (int) $character->is_wanted ? esc_html__( 'Wanted by default', 'cosplay-event-attendees-manager' ) : esc_html__( 'Not wanted by default', 'cosplay-event-attendees-manager' ); ?></td>
 									<td>
-											<select form="<?php echo esc_attr( $form_id ); ?>" name="allocation_type" aria-label="<?php esc_attr_e( 'Slot allocation rule', 'cosplay-event-attendees-manager' ); ?>">
+											<select form="<?php echo esc_attr( $form_id ); ?>" name="allocation_type" aria-label="<?php esc_attr_e( 'Slot allocation rule', 'cosplay-event-attendees-manager' ); ?>" <?php disabled( $is_archived ); ?>>
 												<option value="inherit" <?php selected( $rule_type, 'inherit' ); ?>><?php esc_html_e( 'Inherit default', 'cosplay-event-attendees-manager' ); ?></option>
 												<option value="single" <?php selected( $rule_type, 'single' ); ?>><?php esc_html_e( 'Single', 'cosplay-event-attendees-manager' ); ?></option>
 												<option value="multiple" <?php selected( $rule_type, 'multiple' ); ?>><?php esc_html_e( 'Multiple / no cap', 'cosplay-event-attendees-manager' ); ?></option>
@@ -210,25 +223,29 @@ class CEAM_Slot_Character_Rule_Admin {
 											<p>
 												<label>
 													<?php esc_html_e( 'Maximum', 'cosplay-event-attendees-manager' ); ?>
-													<input form="<?php echo esc_attr( $form_id ); ?>" type="number" name="allocation_limit" min="1" step="1" value="<?php echo esc_attr( $rule_limit ); ?>" style="width:80px;">
+													<input form="<?php echo esc_attr( $form_id ); ?>" type="number" name="allocation_limit" min="1" step="1" value="<?php echo esc_attr( $rule_limit ); ?>" style="width:80px;" <?php disabled( $is_archived ); ?>>
 												</label>
 											</p>
 									</td>
 									<td>
-											<select form="<?php echo esc_attr( $form_id ); ?>" name="is_wanted" aria-label="<?php esc_attr_e( 'Wanted status for this slot', 'cosplay-event-attendees-manager' ); ?>">
+											<select form="<?php echo esc_attr( $form_id ); ?>" name="is_wanted" aria-label="<?php esc_attr_e( 'Wanted status for this slot', 'cosplay-event-attendees-manager' ); ?>" <?php disabled( $is_archived ); ?>>
 												<option value="inherit" <?php selected( $wanted_value, 'inherit' ); ?>><?php esc_html_e( 'Inherit default', 'cosplay-event-attendees-manager' ); ?></option>
 												<option value="yes" <?php selected( $wanted_value, 'yes' ); ?>><?php esc_html_e( 'Wanted', 'cosplay-event-attendees-manager' ); ?></option>
 												<option value="no" <?php selected( $wanted_value, 'no' ); ?>><?php esc_html_e( 'Not wanted', 'cosplay-event-attendees-manager' ); ?></option>
 											</select>
 									</td>
 									<td>
-											<select form="<?php echo esc_attr( $form_id ); ?>" name="status" aria-label="<?php esc_attr_e( 'Character visibility for this slot', 'cosplay-event-attendees-manager' ); ?>">
+											<select form="<?php echo esc_attr( $form_id ); ?>" name="status" aria-label="<?php esc_attr_e( 'Character visibility for this slot', 'cosplay-event-attendees-manager' ); ?>" <?php disabled( $is_archived ); ?>>
 												<option value="active" <?php selected( $rule_status, 'active' ); ?>><?php esc_html_e( 'Visible', 'cosplay-event-attendees-manager' ); ?></option>
 												<option value="hidden" <?php selected( $rule_status, 'hidden' ); ?>><?php esc_html_e( 'Hidden', 'cosplay-event-attendees-manager' ); ?></option>
 											</select>
 									</td>
 									<td>
-											<button type="submit" form="<?php echo esc_attr( $form_id ); ?>" class="button button-secondary"><?php esc_html_e( 'Save rule', 'cosplay-event-attendees-manager' ); ?></button>
+											<?php if ( ! $is_archived ) : ?>
+												<button type="submit" form="<?php echo esc_attr( $form_id ); ?>" class="button button-secondary"><?php esc_html_e( 'Save rule', 'cosplay-event-attendees-manager' ); ?></button>
+											<?php elseif ( $rule ) : ?>
+												<small><?php esc_html_e( 'Reset the existing rule to remove it from this slot.', 'cosplay-event-attendees-manager' ); ?></small>
+											<?php endif; ?>
 										<?php if ( $rule ) : ?>
 											<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-top:6px;">
 												<input type="hidden" name="action" value="ceam_delete_slot_character_rule">
