@@ -164,5 +164,5 @@ Event deletion is already blocked when attendance slots or registrations exist. 
 - Character proposal moderation is not yet implemented
 - Event question administration and response capture are not yet implemented
 - The allocation model currently permits one character per member attendance slot
-- Slot-specific character rules are stored, but no administration interface or allocation service consumes them yet
+- Slot-specific character rules have an administrator interface from plugin version 0.6.0. Administrators can set per-slot allocation overrides, wanted-status overrides and visibility. Member-facing directory and allocation services do not yet consume these rules
 - There is not yet an audit log for administrator overrides
