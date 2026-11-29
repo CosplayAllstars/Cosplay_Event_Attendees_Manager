@@ -68,7 +68,6 @@ Deactivation does not delete plugin data.
 - Member-facing character directory
 - Character slot-rule administration interface and allocation capacity enforcement
 - Member character proposals and member image uploads
-- Member-facing character directory
 - Event-specific question management and responses
 - CSV export and email notifications
 
