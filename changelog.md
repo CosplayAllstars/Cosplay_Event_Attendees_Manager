@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented here.
 
+## 0.6.0 - Slot-specific character rule administration
+
+- Added an administrator screen to configure character rules for each attendance slot
+- Added per-slot allocation overrides: inherit, single, multiple or capped
+- Added per-slot wanted-status overrides: inherit, wanted or not wanted
+- Added per-slot visibility controls: visible or hidden
+- Added reset-to-catalogue-defaults action for each character/slot rule
+- Added direct links from attendance-slot management to character rule administration
+- Prevented deletion of attendance slots that have dependent character rules
+- Improved the blocked-deletion notice to identify attendance, allocations and slot rules
+- No database schema changes; schema remains at 0.3.0
+- Member registration and allocation enforcement are not yet implemented
+
+
 ## 0.5.1 - Character catalogue capacity correction
 
 - Replaced absolute duplicate rejection with active-entry capacity checks based on the character's configured allocation mode
