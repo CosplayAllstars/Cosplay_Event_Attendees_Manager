@@ -19,10 +19,18 @@ class CEAM_Admin {
 	private $events;
 
 	/**
+	 * Attendance-slot administration component.
+	 *
+	 * @var CEAM_Slot_Admin
+	 */
+	private $slots;
+
+	/**
 	 * Initialise administration components.
 	 */
 	public function __construct() {
 		$this->events = new CEAM_Event_Admin();
+		$this->slots  = new CEAM_Slot_Admin();
 	}
 
 	/**
@@ -33,6 +41,7 @@ class CEAM_Admin {
 	public function init() {
 		add_action( 'admin_menu', array( $this, 'add_menu_page' ) );
 		$this->events->init();
+		$this->slots->init();
 	}
 
 	/**
@@ -74,8 +83,8 @@ class CEAM_Admin {
 
 			<div class="notice notice-info inline">
 				<p>
-					<strong><?php esc_html_e( 'Version 0.2.0', 'cosplay-event-attendees-manager' ); ?></strong>
-					<?php esc_html_e( 'Event creation and the initial database structure are now available. Attendance slots, registrations and character management are still under development.', 'cosplay-event-attendees-manager' ); ?>
+					<strong><?php esc_html_e( 'Version 0.3.0', 'cosplay-event-attendees-manager' ); ?></strong>
+					<?php esc_html_e( 'Event and attendance-slot administration are available. Member registration and character management are still under development.', 'cosplay-event-attendees-manager' ); ?>
 				</p>
 			</div>
 
