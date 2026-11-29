@@ -129,6 +129,24 @@ class CEAM_Database {
 			KEY status (status)
 		) $charset_collate;";
 
+		$sql[] = "CREATE TABLE {$tables['daily_allocations']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			registration_id bigint(20) unsigned NOT NULL,
+			event_id bigint(20) unsigned NOT NULL,
+			allocation_date date NOT NULL,
+			character_id bigint(20) unsigned NOT NULL,
+			user_id bigint(20) unsigned NOT NULL,
+			status varchar(20) NOT NULL DEFAULT 'active',
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY registration_date (registration_id,allocation_date),
+			KEY event_date_character (event_id,allocation_date,character_id),
+			KEY character_date (character_id,allocation_date),
+			KEY user_id (user_id),
+			KEY status (status)
+		) $charset_collate;";
+
 		$sql[] = "CREATE TABLE {$tables['proposals']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			proposed_by bigint(20) unsigned NOT NULL,
@@ -243,6 +261,7 @@ class CEAM_Database {
 			'registration_slots' => $wpdb->prefix . 'ceam_registration_slots',
 			'characters'       => $wpdb->prefix . 'ceam_characters',
 			'allocations'      => $wpdb->prefix . 'ceam_character_allocations',
+			'daily_allocations' => $wpdb->prefix . 'ceam_daily_character_allocations',
 			'proposals'        => $wpdb->prefix . 'ceam_character_proposals',
 			'event_fields'     => $wpdb->prefix . 'ceam_event_fields',
 			'field_responses'  => $wpdb->prefix . 'ceam_field_responses',
