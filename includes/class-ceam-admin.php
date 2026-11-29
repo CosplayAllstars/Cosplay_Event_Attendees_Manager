@@ -26,11 +26,19 @@ class CEAM_Admin {
 	private $slots;
 
 	/**
+	 * Character administration component.
+	 *
+	 * @var CEAM_Character_Admin
+	 */
+	private $characters;
+
+	/**
 	 * Initialise administration components.
 	 */
 	public function __construct() {
-		$this->events = new CEAM_Event_Admin();
-		$this->slots  = new CEAM_Slot_Admin();
+		$this->events     = new CEAM_Event_Admin();
+		$this->slots      = new CEAM_Slot_Admin();
+		$this->characters = new CEAM_Character_Admin();
 	}
 
 	/**
@@ -42,6 +50,7 @@ class CEAM_Admin {
 		add_action( 'admin_menu', array( $this, 'add_menu_page' ) );
 		$this->events->init();
 		$this->slots->init();
+		$this->characters->init();
 	}
 
 	/**
@@ -89,8 +98,8 @@ class CEAM_Admin {
 
 			<div class="notice notice-info inline">
 				<p>
-					<strong><?php esc_html_e( 'Plugin version 0.4.1', 'cosplay-event-attendees-manager' ); ?></strong>
-					<?php esc_html_e( 'Event and attendance-slot administration are available. Slot-specific character allocation rules are now supported in the database. Member registration and character management are still under development.', 'cosplay-event-attendees-manager' ); ?>
+					<strong><?php echo esc_html( sprintf( __( 'Plugin version %s', 'cosplay-event-attendees-manager' ), CEAM_VERSION ) ); ?></strong>
+					<?php esc_html_e( 'Event, attendance-slot and character catalogue administration are available. Slot-specific allocation rules are stored in the database but do not yet have an administration interface or allocation enforcement. Member registration is still under development.', 'cosplay-event-attendees-manager' ); ?>
 				</p>
 			</div>
 
