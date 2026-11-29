@@ -118,9 +118,9 @@ Event registration (one per user/event)
     v
 Registration slot ---------------- Event slot
     |                                   |
-    | one character per attendance      | belongs to one event
+    | one daily character allocation    | belongs to one event
     v                                   v
-Character allocation                Event
+Daily character allocation          Event
     |
     v
 Character catalogue
@@ -140,7 +140,7 @@ Character proposal ---- optionally approved into ----> Character catalogue
 
 ## Integrity and deletion policy
 
-The initial schema uses indexed identifiers rather than database foreign-key constraints. This is deliberate for compatibility with WordPress upgrade tooling and the range of MySQL/MariaDB versions used by WordPress hosts. The application must validate parent records before inserting or changing dependent records.
+The schema uses indexed identifiers rather than database foreign-key constraints. This is deliberate for compatibility with WordPress upgrade tooling and the range of MySQL/MariaDB versions used by WordPress hosts. The application must validate parent records before inserting or changing dependent records.
 
 Event deletion is already blocked when attendance slots or registrations exist. Attendance-slot deletion is blocked when registration-slot, character-allocation or slot-specific character-rule records refer to the slot. Administrators must remove slot rules before deleting an otherwise unused slot. Later administration workflows must use the same protective approach for characters, allocations and event questions. Historical registration data must not be silently deleted by deleting a catalogue item.
 
@@ -160,7 +160,7 @@ Event deletion is already blocked when attendance slots or registrations exist. 
 - Schema changes must be additive or accompanied by a tested migration
 - Never assume that a column or table can be dropped without a data migration and explicit retention decision
 
-## Known limitations in schema 0.3.0
+## Known limitations in schema 0.4.0
 
 - Character catalogue administration is available from plugin version 0.5.0, but the catalogue defaults are not yet consumed by an allocation service
 - Event-slot administration is available in plugin version 0.3.0, but slot data is not yet exposed to members
