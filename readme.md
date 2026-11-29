@@ -72,7 +72,7 @@ The plugin is designed to support multiple events, configurable attendance slots
 - Event dates and optional registration opening/closing timestamps
 - Attendance-slot administration per event
 - Slot dates, activity labels, optional start/end times, status and display order
-- Slot deletion blocked when attendance or allocation records exist
+- Slot deletion blocked when attendance, allocation or slot-specific character rule records exist
 - Event deletion blocked when slots or registrations exist
 - Automated PHP syntax checks through GitHub Actions
 
