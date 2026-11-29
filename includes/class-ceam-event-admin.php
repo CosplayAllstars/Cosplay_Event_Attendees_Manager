@@ -48,6 +48,11 @@ class CEAM_Event_Admin {
 			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
 		}
 
+		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
+			echo '<div class="wrap"><div class="notice notice-error"><p>' . esc_html__( 'The plugin database is not ready. Check the Event Attendees dashboard for installation details.', 'cosplay-event-attendees-manager' ) . '</p></div></div>';
+			return;
+		}
+
 		global $wpdb;
 		$tables   = CEAM_Database::get_table_names();
 		$event_id = isset( $_GET['event_id'] ) ? absint( $_GET['event_id'] ) : 0;
