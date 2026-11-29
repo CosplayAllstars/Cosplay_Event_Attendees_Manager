@@ -1,0 +1,44 @@
+<?php
+/**
+ * Plugin Name: Cosplay Event Attendees Manager
+ * Description: Event registration and character allocation management for Cosplay Allstars
+ * Version: 0.1.0
+ * Author: K2Joom
+ * Author URI: https://k2joom.com/
+ * Text Domain: cosplay-event-attendees-manager
+ * Requires at least: 6.0
+ * Requires PHP: 7.4
+ *
+ * @package CosplayEventAttendeesManager
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+define( 'CEAM_VERSION', '0.1.0' );
+define( 'CEAM_DB_VERSION', '0.1.0' );
+define( 'CEAM_FILE', __FILE__ );
+define( 'CEAM_PATH', plugin_dir_path( __FILE__ ) );
+define( 'CEAM_URL', plugin_dir_url( __FILE__ ) );
+define( 'CEAM_BASENAME', plugin_basename( __FILE__ ) );
+
+require_once CEAM_PATH . 'includes/class-ceam-activator.php';
+require_once CEAM_PATH . 'includes/class-ceam-deactivator.php';
+require_once CEAM_PATH . 'includes/class-ceam-admin.php';
+require_once CEAM_PATH . 'includes/class-ceam-public.php';
+require_once CEAM_PATH . 'includes/class-ceam-plugin.php';
+
+register_activation_hook( CEAM_FILE, array( 'CEAM_Activator', 'activate' ) );
+register_deactivation_hook( CEAM_FILE, array( 'CEAM_Deactivator', 'deactivate' ) );
+
+/**
+ * Start the plugin.
+ *
+ * @return void
+ */
+function ceam_run_plugin() {
+	$plugin = new CEAM_Plugin();
+	$plugin->run();
+}
+add_action( 'plugins_loaded', 'ceam_run_plugin' );
