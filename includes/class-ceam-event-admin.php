@@ -17,6 +17,17 @@ class CEAM_Event_Admin {
 	 * @return void
 	 */
 	public function init() {
+		add_action( 'admin_menu', array( $this, 'add_menu_page' ) );
+		add_action( 'admin_post_ceam_save_event', array( $this, 'save_event' ) );
+		add_action( 'admin_post_ceam_delete_event', array( $this, 'delete_event' ) );
+	}
+
+	/**
+	 * Register the Events submenu.
+	 *
+	 * @return void
+	 */
+	public function add_menu_page() {
 		add_submenu_page(
 			'ceam-dashboard',
 			__( 'Events', 'cosplay-event-attendees-manager' ),
@@ -25,9 +36,6 @@ class CEAM_Event_Admin {
 			'ceam-events',
 			array( $this, 'render_page' )
 		);
-
-		add_action( 'admin_post_ceam_save_event', array( $this, 'save_event' ) );
-		add_action( 'admin_post_ceam_delete_event', array( $this, 'delete_event' ) );
 	}
 
 	/**
