@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented here.
 
+## 0.3.2 - Clear event deletion feedback
+
+- Added a dedicated deletion-blocked notice when an event still has attendance slots or registrations
+- Kept the existing dependency safeguard; the event and its records are not deleted
+- No database schema changes
+
 ## 0.3.1 - Activation syntax fix
 
 - Fixed a missing closing parenthesis in the attendance-slot deletion link, which caused a PHP parse error and prevented plugin activation
