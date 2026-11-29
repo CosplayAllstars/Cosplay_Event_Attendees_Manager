@@ -137,7 +137,7 @@ Character proposal ---- optionally approved into ----> Character catalogue
 
 The initial schema uses indexed identifiers rather than database foreign-key constraints. This is deliberate for compatibility with WordPress upgrade tooling and the range of MySQL/MariaDB versions used by WordPress hosts. The application must validate parent records before inserting or changing dependent records.
 
-Event deletion is already blocked when attendance slots or registrations exist. Later administration workflows must use the same protective approach for characters, allocations and event questions. Historical registration data must not be silently deleted by deleting a catalogue item.
+Event deletion is already blocked when attendance slots or registrations exist. Attendance-slot deletion is blocked when registration-slot, character-allocation or slot-specific character-rule records refer to the slot. Administrators must remove slot rules before deleting an otherwise unused slot. Later administration workflows must use the same protective approach for characters, allocations and event questions. Historical registration data must not be silently deleted by deleting a catalogue item.
 
 ## Timestamp convention
 
