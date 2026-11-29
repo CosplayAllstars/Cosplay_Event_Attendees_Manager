@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented here.
 
+## 0.3.1 - Activation syntax fix
+
+- Fixed a missing closing parenthesis in the attendance-slot deletion link, which caused a PHP parse error and prevented plugin activation
+- No database schema changes
+
+
 ## 0.3.0 - Attendance-slot administration
 
 - Added event-specific attendance-slot management
