@@ -6,7 +6,7 @@
 **Repository:** https://github.com/CosplayAllstars/Cosplay_Event_Attendees_Manager  
 **Proposed plugin slug:** `cosplay-event-attendees-manager`  
 **Proposed PHP prefix:** `CEAM`  
-**Status:** Early implementation. Version 0.2.0 includes the database foundation and initial event administration; registration and character workflows remain under development.
+**Status:** Early implementation. Version 0.3.0 includes the database foundation, event administration and attendance-slot administration; registration and character workflows remain under development.
 
 This document is the working handover for any developer or AI continuing this project. Read it before proposing changes or writing code. It records the current direction, established requirements and decisions that still need to be confirmed. Do not treat proposed names or architecture as final where they are explicitly marked as proposed.
 
@@ -246,15 +246,14 @@ Do not make broad architectural changes without explaining the reason and the im
 
 ## 9. Development sequence
 
-1. Complete event administration and attendance-slot management
-2. Complete character catalogue administration and allocation policy management
-3. Build member registration and amendment workflows
-4. Add character proposals, moderation and secure image uploads
-5. Build the member character directory and filters
-6. Build administration tools, reporting and CSV export
-7. Add configurable event questions and response capture
-8. Add email notifications
-9. Complete security, privacy, accessibility, compatibility and regression testing
+1. Complete character catalogue administration and allocation policy management
+2. Build member registration and amendment workflows
+3. Add character proposals, moderation and secure image uploads
+4. Build the member character directory and filters
+5. Build administration tools, reporting and CSV export
+6. Add configurable event questions and response capture
+7. Add email notifications
+8. Complete security, privacy, accessibility, compatibility and regression testing
 
 Do not start the full registration interface before the foundation and data model have been reviewed and tested.
 
@@ -279,14 +278,14 @@ Do not silently invent answers to these questions. Record agreed decisions here 
 
 ## 11. Current project state
 
-As of version 0.2.0:
+As of version 0.3.0:
 
 - The GitHub repository is the source of truth for code and documentation
 - Version 0.1.0 established the plugin bootstrap, activation/deactivation handlers, initial dashboard and separated assets
-- Version 0.2.0 adds nine database tables, versioned schema installation, event creation/editing/listing and protected event deletion
+- Version 0.2.0 added nine database tables, versioned schema installation and event administration
+- Version 0.3.0 added attendance-slot administration, event date-range validation, attendee counts and protected slot deletion
 - The initial database model is documented in `docs/database-design.md`
 - A GitHub Actions workflow has been added to run PHP syntax checks on pushes and pull requests to `main`
-- Attendance-slot administration is not yet implemented
 - Member registration, character allocation, character proposals and public shortcodes are not yet implemented
 - The plugin has not been installed or tested on the live Cosplay Allstars WordPress site; no live-site access has been used
 - Automated lint results must be checked from the GitHub Actions run after the workflow executes
