@@ -280,7 +280,7 @@ class CEAM_Event_Admin {
 		}
 
 		$date = DateTime::createFromFormat( '!Y-m-d', $value );
-		return $date && $date->format( 'Y-m-d\TH:i' ) === $value ? $date->format( 'Y-m-d H:i:s' ) : false;
+		return $date && $date->format( 'Y-m-d' ) === $value ? $value : false;
 	}
 
 	/**
@@ -297,7 +297,7 @@ class CEAM_Event_Admin {
 		}
 
 		$date = DateTime::createFromFormat( 'Y-m-d\TH:i', $value, wp_timezone() );
-		return $date && $date->format( 'Y-m-d\\TH:i' ) === $value ? $date->format( 'Y-m-d H:i:s' ) : false;
+		return $date && $date->format( 'Y-m-d\TH:i' ) === $value ? $date->format( 'Y-m-d H:i:s' ) : false;
 	}
 
 	/**
