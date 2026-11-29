@@ -6,7 +6,7 @@
 **Repository:** https://github.com/CosplayAllstars/Cosplay_Event_Attendees_Manager  
 **Proposed plugin slug:** `cosplay-event-attendees-manager`  
 **Proposed PHP prefix:** `CEAM`  
-**Status:** Requirements and architecture planning. No production plugin implementation has been started.
+**Status:** Early implementation. Version 0.2.0 includes the database foundation and initial event administration; registration and character workflows remain under development.
 
 This document is the working handover for any developer or AI continuing this project. Read it before proposing changes or writing code. It records the current direction, established requirements and decisions that still need to be confirmed. Do not treat proposed names or architecture as final where they are explicitly marked as proposed.
 
@@ -45,7 +45,7 @@ The front end should display events that are currently open for registration. Th
 
 Members may register for multiple events in one visit or form session. Each event registration must nevertheless be stored separately so that it can be amended, withdrawn, reported on and exported independently.
 
-The exact relationship between an event day, an attendance slot and an activity still needs to be finalised. The data model must support more than one activity or slot on a day without assuming every event needs that complexity.
+The initial model treats each selectable attendance unit as an event slot. A slot has a date and may have an activity label and times. A simple event can have one slot; a multi-day event can have multiple slots, including more than one activity on the same date. A member has one parent registration per event and a separate registration-slot record for each selected slot. This is the adopted initial model.
 
 ### 3.2 Member accounts and profiles
 
@@ -189,7 +189,7 @@ Styling requirements:
 
 Proposed front-end stylesheet location: `assets/css/ceam-public.css`. The WordPress administration area should use native WordPress admin styling by default; add a separate admin stylesheet only if a genuine need is identified.
 
-## 6. Proposed database architecture
+## 6. Database architecture
 
 Use dedicated plugin tables for structured event and registration data. WordPress users remain the source of member account identity.
 
@@ -204,7 +204,7 @@ Proposed table names, using the WordPress installation's table prefix:
 - `ceam_event_fields`
 - `ceam_field_responses`
 
-This list is a starting point, not an approved final schema. Before implementation, produce a database design that defines each table's purpose, columns, primary keys, foreign-key relationships or equivalent integrity strategy, indexes, deletion behaviour and upgrade strategy.
+The initial schema has been implemented in version 0.2.0 and is documented in `docs/database-design.md`. It defines table purposes, key columns, indexes, relationship strategy, deletion safeguards and upgrade approach. Treat the implementation and database-design document as authoritative, and extend them through versioned migrations as requirements are implemented.
 
 Keep distinct entities and relationships in separate records. Do not store multiple attendance slots or character allocations as comma-separated values in a single field.
 
@@ -244,20 +244,17 @@ Avoid collecting sensitive personal information unless there is a clear operatio
 
 Do not make broad architectural changes without explaining the reason and the impact on existing data and functionality.
 
-## 9. Proposed development sequence
+## 9. Development sequence
 
-1. Confirm the functional specification and unresolved decisions
-2. Finalise the database schema and relationships
-3. Establish the plugin foundation, activation, database installation and upgrade mechanism
-4. Build event administration
-5. Build attendance-slot/day/activity management
-6. Build the character catalogue and allocation rules
-7. Build member registration and amendment workflows
-8. Add character proposals and secure image uploads
-9. Build the member character directory and filters
-10. Build administration tools, reporting and CSV export
-11. Add email notifications
-12. Complete security, privacy, accessibility, compatibility and regression testing
+1. Complete event administration and attendance-slot management
+2. Complete character catalogue administration and allocation policy management
+3. Build member registration and amendment workflows
+4. Add character proposals, moderation and secure image uploads
+5. Build the member character directory and filters
+6. Build administration tools, reporting and CSV export
+7. Add configurable event questions and response capture
+8. Add email notifications
+9. Complete security, privacy, accessibility, compatibility and regression testing
 
 Do not start the full registration interface before the foundation and data model have been reviewed and tested.
 
@@ -265,9 +262,8 @@ Do not start the full registration interface before the foundation and data mode
 
 The following need explicit agreement before the relevant implementation work:
 
-- Exact event, day, attendance-slot and activity relationships
-- Whether a member can register for multiple activities within one day
-- Whether registration is one record per member/event or one record per member/event/slot, and how these records relate
+- Whether a member can register for multiple activities within one day (the current schema supports multiple slots on the same date)
+- Whether a member may choose more than one character for a single attendance slot (the current schema allows one allocation per registration-slot)
 - What happens to a proposed character while awaiting approval
 - Whether pending proposals temporarily reserve capacity, and how duplicate proposals are handled
 - Whether a member may select different characters for different slots on the same day
@@ -283,16 +279,17 @@ Do not silently invent answers to these questions. Record agreed decisions here 
 
 ## 11. Current project state
 
-At the time this document was created:
+As of version 0.2.0:
 
-- The GitHub repository has been connected and is intended to be the source of truth
-- Requirements have been discussed and an initial functional direction established
-- The version 0.1.0 plugin foundation has been committed to the main branch
-- The foundation includes the plugin bootstrap, activation/deactivation handlers, version options, an initial administration dashboard, separate admin/public components, and separate CSS/JavaScript assets
-- No event or registration tables have been created; the data schema remains unfinalised
-- No functional registration, character-management or public shortcodes have been implemented
-- The code has been committed to GitHub but has not yet been installed or tested in a live WordPress environment
-- The next milestone is to install and smoke-test the foundation, then review and approve the functional specification and database design
+- The GitHub repository is the source of truth for code and documentation
+- Version 0.1.0 established the plugin bootstrap, activation/deactivation handlers, initial dashboard and separated assets
+- Version 0.2.0 adds nine database tables, versioned schema installation, event creation/editing/listing and protected event deletion
+- The initial database model is documented in `docs/database-design.md`
+- A GitHub Actions workflow has been added to run PHP syntax checks on pushes and pull requests to `main`
+- Attendance-slot administration is not yet implemented
+- Member registration, character allocation, character proposals and public shortcodes are not yet implemented
+- The plugin has not been installed or tested on the live Cosplay Allstars WordPress site; no live-site access has been used
+- Automated lint results must be checked from the GitHub Actions run after the workflow executes
 
 ## 12. Instructions for the next developer or AI
 
