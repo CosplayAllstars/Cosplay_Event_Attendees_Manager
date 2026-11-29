@@ -1,7 +1,7 @@
 # Cosplay Event Attendees Manager
 
 **Author:** K2Joom  
-**Version:** 0.3.1  
+**Version:** 0.3.2  
 **Status:** Early development
 
 ## Description
@@ -22,7 +22,11 @@ The plugin is designed to support multiple events, configurable attendance slots
 3. Upload the ZIP and activate **Cosplay Event Attendees Manager**
 4. Open **Event Attendees** in the WordPress administration menu
 
-## Version 0.3.1 functionality
+## Version 0.3.2 functionality
+
+- Added a clear, deletion-specific message when an event cannot be deleted because attendance slots or registrations are attached
+
+## Earlier functionality
 
 - Fixed a PHP syntax error that prevented plugin activation
 
