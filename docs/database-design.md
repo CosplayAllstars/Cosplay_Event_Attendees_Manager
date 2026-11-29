@@ -1,6 +1,6 @@
 # Database design
 
-**Schema version:** 0.2.0  
+**Schema version:** 0.2.0 (unchanged in plugin release 0.3.0)  
 **Status:** Initial implementation, subject to extension as later features are built
 
 ## Design principles
@@ -138,7 +138,7 @@ Event deletion is already blocked when attendance slots or registrations exist. 
 
 ## Known limitations in schema 0.2.0
 
-- Event-slot administration is not yet available
+- Event-slot administration is available in plugin version 0.3.0, but slot data is not yet exposed to members
 - Member registration workflows are not yet available
 - Character allocation enforcement is not yet implemented
 - Character proposal moderation is not yet implemented
