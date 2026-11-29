@@ -75,6 +75,8 @@ class CEAM_Event_Admin {
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Event saved.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'deleted' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Event deleted.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'delete_blocked' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be deleted because it has attendance slots or registrations attached. Remove its dependent records first, then try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be saved. Check the details and try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php endif; ?>
@@ -256,7 +258,7 @@ class CEAM_Event_Admin {
 		);
 
 		if ( $has_registrations || $has_slots ) {
-			$this->redirect( 'error' );
+			$this->redirect( 'delete_blocked' );
 		}
 
 		$wpdb->delete( $tables['event_fields'], array( 'event_id' => $event_id ), array( '%d' ) );
