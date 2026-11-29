@@ -96,6 +96,8 @@ class CEAM_Slot_Admin {
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Attendance slot saved.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'deleted' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Attendance slot deleted.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'delete_blocked' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'This attendance slot cannot be deleted because attendance, character allocations or slot-specific character rules refer to it. Remove those dependent records first.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The slot could not be saved or deleted. Check the dates and any existing attendance records.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php endif; ?>
@@ -176,6 +178,7 @@ class CEAM_Slot_Admin {
 								<td><?php echo esc_html( number_format_i18n( (int) $listed_slot->attendee_count ) ); ?></td>
 								<td>
 									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-slots', 'event_id' => $event_id, 'slot_id' => $listed_slot->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Edit', 'cosplay-event-attendees-manager' ); ?></a>
+									| <a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-slot-character-rules', 'event_id' => $event_id, 'slot_id' => $listed_slot->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Character rules', 'cosplay-event-attendees-manager' ); ?></a>
 									<?php if ( 0 === (int) $listed_slot->attendee_count ) : ?>
 										| <a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_delete_slot&event_id=' . $event_id . '&slot_id=' . absint( $listed_slot->id ) ), 'ceam_delete_slot_' . absint( $listed_slot->id ) ) ) ?>" onclick="return window.confirm('<?php echo esc_js( __( 'Delete this attendance slot?', 'cosplay-event-attendees-manager' ) ); ?>');"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></a>
 									<?php endif; ?>
@@ -282,9 +285,10 @@ class CEAM_Slot_Admin {
 
 		$attendees = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['registration_slots']} WHERE slot_id = %d LIMIT 1", $slot_id ) );
 		$allocated = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['allocations']} WHERE slot_id = %d LIMIT 1", $slot_id ) );
+		$rules     = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['slot_character_rules']} WHERE slot_id = %d LIMIT 1", $slot_id ) );
 
-		if ( $attendees || $allocated ) {
-			$this->redirect( $event_id, 'error' );
+		if ( $attendees || $allocated || $rules ) {
+			$this->redirect( $event_id, 'delete_blocked' );
 		}
 
 		$wpdb->delete( $tables['slots'], array( 'id' => $slot_id, 'event_id' => $event_id ), array( '%d', '%d' ) );
