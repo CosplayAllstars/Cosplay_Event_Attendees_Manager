@@ -6,7 +6,7 @@
 **Repository:** https://github.com/CosplayAllstars/Cosplay_Event_Attendees_Manager  
 **Proposed plugin slug:** `cosplay-event-attendees-manager`  
 **Proposed PHP prefix:** `CEAM`  
-**Status:** Early implementation. Version 0.3.0 includes the database foundation, event administration and attendance-slot administration; registration and character workflows remain under development.
+**Status:** Early implementation. Version 0.3.1 includes the database foundation, event administration and attendance-slot administration; registration and character workflows remain under development.
 
 This document is the working handover for any developer or AI continuing this project. Read it before proposing changes or writing code. It records the current direction, established requirements and decisions that still need to be confirmed. Do not treat proposed names or architecture as final where they are explicitly marked as proposed.
 
@@ -278,17 +278,19 @@ Do not silently invent answers to these questions. Record agreed decisions here 
 
 ## 11. Current project state
 
-As of version 0.3.0:
+As of version 0.3.1:
 
 - The GitHub repository is the source of truth for code and documentation
 - Version 0.1.0 established the plugin bootstrap, activation/deactivation handlers, initial dashboard and separated assets
 - Version 0.2.0 added nine database tables, versioned schema installation and event administration
-- Version 0.3.0 added attendance-slot administration, event date-range validation, attendee counts and protected slot deletion
+- Version 0.3.1 fixes a PHP parse error in the attendance-slot deletion link that prevented plugin activation; no database schema change was made
+- Version 0.3.1 retains the attendance-slot administration, event date-range validation, attendee counts and protected slot deletion
 - The initial database model is documented in `docs/database-design.md`
 - A GitHub Actions workflow has been added to run PHP syntax checks on pushes and pull requests to `main`
 - Member registration, character allocation, character proposals and public shortcodes are not yet implemented
 - The plugin has not been installed or tested on the live Cosplay Allstars WordPress site; no live-site access has been used
-- Automated lint results must be checked from the GitHub Actions run after the workflow executes
+- A PHP parse error discovered during the first WordPress activation attempt was fixed in version 0.3.1
+- The updated plugin must be repackaged and activation retested; automated lint results must be checked from the GitHub Actions run after the workflow executes
 
 ## 12. Instructions for the next developer or AI
 
