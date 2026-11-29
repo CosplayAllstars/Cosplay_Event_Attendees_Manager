@@ -147,6 +147,22 @@ class CEAM_Database {
 			KEY character_name (character_name)
 		) $charset_collate;";
 
+		$sql[] = "CREATE TABLE {$tables['slot_character_rules']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			slot_id bigint(20) unsigned NOT NULL,
+			character_id bigint(20) unsigned NOT NULL,
+			allocation_type varchar(20) NOT NULL DEFAULT 'inherit',
+			allocation_limit int(11) unsigned NULL DEFAULT NULL,
+			is_wanted tinyint(1) NULL DEFAULT NULL,
+			status varchar(20) NOT NULL DEFAULT 'active',
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY slot_character (slot_id,character_id),
+			KEY character_id (character_id),
+			KEY status (status)
+		) $charset_collate;";
+
 		$sql[] = "CREATE TABLE {$tables['event_fields']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			event_id bigint(20) unsigned NOT NULL,
@@ -230,6 +246,7 @@ class CEAM_Database {
 			'proposals'        => $wpdb->prefix . 'ceam_character_proposals',
 			'event_fields'     => $wpdb->prefix . 'ceam_event_fields',
 			'field_responses'  => $wpdb->prefix . 'ceam_field_responses',
+			'slot_character_rules' => $wpdb->prefix . 'ceam_slot_character_rules',
 		);
 	}
 }
