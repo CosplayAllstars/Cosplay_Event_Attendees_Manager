@@ -47,7 +47,7 @@ class CEAM_Character_Admin {
 	 * @return void
 	 */
 	public function enqueue_assets( $hook ) {
-		if ( 'event-attendees_page_ceam-characters' !== $hook ) {
+		if ( 'ceam-dashboard_page_ceam-characters' !== $hook ) {
 			return;
 		}
 
