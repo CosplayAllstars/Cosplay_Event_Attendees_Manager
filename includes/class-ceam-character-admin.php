@@ -240,7 +240,7 @@ class CEAM_Character_Admin {
 			'saved'           => array( 'success', __( 'Character saved.', 'cosplay-event-attendees-manager' ) ),
 			'deleted'         => array( 'success', __( 'Character deleted.', 'cosplay-event-attendees-manager' ) ),
 			'archived'        => array( 'success', __( 'Character archived. Existing allocation history has been retained.', 'cosplay-event-attendees-manager' ) ),
-			'duplicate'       => array( 'error', __( 'A character with the same name and franchise already exists. Edit the existing record instead of creating a duplicate.', 'cosplay-event-attendees-manager' ) ),
+			'cap_reached'     => array( 'error', __( 'The active character-entry limit for this name and franchise has been reached. Increase the cap or archive an existing entry before adding another.', 'cosplay-event-attendees-manager' ) ),
 			'delete_blocked'  => array( 'error', __( 'This character cannot be deleted because allocations, slot rules or approved proposals refer to it. Archive it instead.', 'cosplay-event-attendees-manager' ) ),
 			'error'           => array( 'error', __( 'The character could not be saved or deleted. Check the details and try again.', 'cosplay-event-attendees-manager' ) ),
 		);
@@ -284,20 +284,41 @@ class CEAM_Character_Admin {
 			$this->redirect( 'error' );
 		}
 
-		$duplicate = $wpdb->get_var(
-			$wpdb->prepare(
-				"SELECT id FROM {$tables['characters']}
-				WHERE LOWER(TRIM(character_name)) = LOWER(TRIM(%s))
-				AND LOWER(TRIM(franchise)) = LOWER(TRIM(%s))
-				AND id != %d LIMIT 1",
-				$name,
-				$franchise,
-				$character_id
-			)
-		);
+		if ( ! $character_id ) {
+			$character_id = 0;
+		} else {
+			$existing = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['characters']} WHERE id = %d", $character_id ) );
+			if ( ! $existing ) {
+				$this->redirect( 'error' );
+			}
+		}
 
-		if ( $duplicate ) {
-			$this->redirect( 'duplicate' );
+		/*
+		 * The configured character cap also controls how many active catalogue
+		 * entries may share the same normalised name and franchise. Archived
+		 * entries do not consume this capacity.
+		 */
+		if ( 'active' === $status ) {
+			$entry_limit = 'multiple' === $type ? 0 : ( 'single' === $type ? 1 : $limit );
+
+			if ( $entry_limit > 0 ) {
+				$active_entries = (int) $wpdb->get_var(
+					$wpdb->prepare(
+						"SELECT COUNT(*) FROM {$tables['characters']}
+						WHERE LOWER(TRIM(character_name)) = LOWER(TRIM(%s))
+						AND LOWER(TRIM(franchise)) = LOWER(TRIM(%s))
+						AND status = 'active'
+						AND id != %d",
+						$name,
+						$franchise,
+						$character_id
+					)
+				);
+
+				if ( $active_entries >= $entry_limit ) {
+					$this->redirect( 'cap_reached' );
+				}
+			}
 		}
 
 		if ( ! $character_id ) {
