@@ -6,7 +6,7 @@
 **Repository:** https://github.com/CosplayAllstars/Cosplay_Event_Attendees_Manager  
 **Proposed plugin slug:** `cosplay-event-attendees-manager`  
 **Proposed PHP prefix:** `CEAM`  
-**Status:** Early implementation. Version 0.4.0 includes the database foundation, event administration, attendance-slot administration and the slot-specific character-rule schema; registration and character workflows remain under development.
+**Status:** Early implementation. Version 0.5.0 includes event administration, attendance-slot administration, the slot-specific character-rule schema and administrator character catalogue management. Member registration, slot-rule administration and allocation enforcement remain under development.
 
 This document is the working handover for any developer or AI continuing this project. Read it before proposing changes or writing code. It records the current direction, established requirements and decisions that still need to be confirmed. Do not treat proposed names or architecture as final where they are explicitly marked as proposed.
 
@@ -279,7 +279,7 @@ Do not silently invent answers to these questions. Record agreed decisions here 
 
 ## 11. Current project state
 
-As of version 0.4.1:
+As of version 0.5.0:
 
 - The GitHub repository is the source of truth for code and documentation
 - Version 0.1.0 established the plugin bootstrap, activation/deactivation handlers, initial dashboard and separated assets
@@ -287,24 +287,27 @@ As of version 0.4.1:
 - Version 0.3.1 fixed a PHP parse error in the attendance-slot deletion link that prevented plugin activation
 - Version 0.3.2 gives event deletion dependency failures their own administrator notice instead of incorrectly reporting a save failure; no database schema change was made
 - Version 0.4.0 adds the `ceam_slot_character_rules` table and advances the database schema to 0.3.0
-- Version 0.4.1 corrects the dashboard notice to show the plugin release version separately from the database schema version
+- Version 0.4.1 corrects the dashboard notice to show the plugin release version separately from the database schema version; this correction is included in v0.5.0
+- Version 0.5.0 adds administrator character catalogue management, including Media Library images, global allocation defaults, wanted status, archiving and protected deletion
+- The dashboard now reads the release version from `CEAM_VERSION`, avoiding future hard-coded version mismatches
 - Slot rules support inherited/single/multiple/capped allocation modes, nullable wanted-status overrides, and active/hidden status
 - The schema installer verifies all ten expected tables before updating the stored database version; existing event and attendance data are retained
 - Slot-specific rule storage is implemented, but its admin interface and allocation enforcement are not yet implemented
+- Character catalogue administration is implemented in v0.5.0; it does not yet provide member-submitted proposals or enforce allocations
 - Version 0.3.0 introduced attendance-slot administration, event date-range validation, attendee counts and protected slot deletion
 - The current database model (schema 0.3.0) is documented in `docs/database-design.md`
 - A GitHub Actions workflow has been added to run PHP syntax checks on pushes and pull requests to `main`
-- Member registration, character catalogue administration, slot-rule administration, character allocation, character proposals and public shortcodes are not yet implemented
+- Member registration, slot-rule administration, character allocation enforcement, character proposals and public shortcodes are not yet implemented
 - The plugin has been installed and activated on the live Cosplay Allstars WordPress site
 - Live smoke tests confirmed the dashboard, event screen and attendance-slot screen load
 - Live functional tests confirmed event creation, event editing, attendance-slot creation and attendance-slot editing
 - A live attempt to delete an event with an attendance slot was blocked as intended, but initially displayed the generic save-error message; version 0.3.2 corrects this feedback
 - The live test event and attendance slot should be retained for further deletion-safeguard testing
 - Version 0.4.0 was installed on the live WordPress site; the user confirmed plugin version 0.4.0, database schema version 0.3.0 and intact existing event/attendance data
-- Version 0.4.1 is a dashboard-only correction with no database migration and has not yet been installed live
+- Version 0.4.1 was a dashboard-only correction and has been superseded by v0.5.0; the user intends to test the dashboard correction as part of the next functional release
 - A PHP parse error discovered during the first WordPress activation attempt was fixed in version 0.3.1
 - The user downloaded and installed version 0.3.2 on the live site and confirmed the deletion-blocked notice works as intended
-- Automated PHP lint results remain unverified: previous GitHub Actions runs failed during runner setup before linting, and the 0.4.0 commit currently has no reported combined status checks
+- Automated PHP lint results remain unverified until a successful GitHub Actions run is confirmed
 
 ## 12. Instructions for the next developer or AI
 
