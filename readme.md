@@ -32,6 +32,16 @@ The plugin is designed to support multiple events, configurable attendance slots
 - New daily allocation table; existing event, slot, character and rule data retained
 - Database schema version 0.4.0
 
+### Add the registration form
+
+Create a WordPress page for member registration and add the shortcode:
+
+```
+[ceam_event_registration]
+```
+
+Members must be logged in. Only events whose status is Open and whose registration window is currently active are displayed. The shortcode does not yet provide a registration history or a dedicated amendment/withdrawal screen.
+
 ## Version 0.6.0 functionality
 
 - Administrator interface for character rules scoped to an individual attendance slot
