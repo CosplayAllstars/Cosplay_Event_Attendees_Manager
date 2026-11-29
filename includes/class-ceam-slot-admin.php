@@ -17,6 +17,17 @@ class CEAM_Slot_Admin {
 	 * @return void
 	 */
 	public function init() {
+		add_action( 'admin_menu', array( $this, 'add_menu_page' ) );
+		add_action( 'admin_post_ceam_save_slot', array( $this, 'save_slot' ) );
+		add_action( 'admin_post_ceam_delete_slot', array( $this, 'delete_slot' ) );
+	}
+
+	/**
+	 * Register the attendance-slots submenu.
+	 *
+	 * @return void
+	 */
+	public function add_menu_page() {
 		add_submenu_page(
 			'ceam-dashboard',
 			__( 'Attendance slots', 'cosplay-event-attendees-manager' ),
@@ -25,9 +36,6 @@ class CEAM_Slot_Admin {
 			'ceam-slots',
 			array( $this, 'render_page' )
 		);
-
-		add_action( 'admin_post_ceam_save_slot', array( $this, 'save_slot' ) );
-		add_action( 'admin_post_ceam_delete_slot', array( $this, 'delete_slot' ) );
 	}
 
 	/**
