@@ -22,6 +22,7 @@
 - Member profile editor: `[ceam_member_profile]`
 - Member dashboard: `[ceam_member_portal]`, including upcoming events, registration status, selected activities and chosen characters
 - Opt-in member directory: `[ceam_member_directory]`; public visitors see public profiles, logged-in users also see members-only profiles. Private profiles and contact details are excluded
+- Directory entries open individual member profile views, with visibility enforced on every request. Private profiles are restricted to the member and administrators
 - Members can maintain a profile image, town/city, UK postcode outward code, biography, profile visibility and multiple character capability associations
 - Administrator-only Member character finder filters by character, Franchise / Theme and town/postcode area
 - Administrator-only map plots approximate outward-code area centroids. It does not plot home addresses; only outward codes are sent to Postcodes.io for geocoding and results are cached
