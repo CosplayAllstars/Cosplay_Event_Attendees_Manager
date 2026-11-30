@@ -21,6 +21,9 @@ class CEAM_Member_Portal {
 		if ( ! is_user_logged_in() || empty( $_POST['ceam_profile_save'] ) ) {
 			return;
 		}
+		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
+			wp_die( esc_html__( 'Member profile data is temporarily unavailable because the database upgrade has not completed.', 'cosplay-event-attendees-manager' ) );
+		}
 		if ( ! isset( $_POST['ceam_profile_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['ceam_profile_nonce'] ) ), 'ceam_save_member_profile' ) ) {
 			return;
 		}
@@ -108,6 +111,9 @@ class CEAM_Member_Portal {
 		wp_enqueue_style( 'ceam-public' );
 		if ( ! is_user_logged_in() ) {
 			return '<p>' . esc_html__( 'Please log in to view your member profile.', 'cosplay-event-attendees-manager' ) . '</p>';
+		}
+		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
+			return '<p>' . esc_html__( 'Member profile information is temporarily unavailable.', 'cosplay-event-attendees-manager' ) . '</p>';
 		}
 		global $wpdb;
 		$user_id = get_current_user_id();
