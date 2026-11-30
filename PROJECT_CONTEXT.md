@@ -425,6 +425,7 @@ As of version 0.12.0:
 - Profile visibility defaults to private. The directory shows public profiles to everyone and members-only profiles to logged-in members. It excludes private profiles and does not publish location or contact details
 - Added [ceam_member_portal] with profile summary, upcoming events, registration status, selected activities and character choices from active daily allocations
 - Added [ceam_member_directory] with search across member names, character names and Franchise / Theme
+- Directory entries link to individual profile views. Each view independently enforces visibility: public for everyone, members-only for logged-in users, and private for the owner and administrators. Contact details and location are not displayed
 - Added administrator-only Event Attendees → Member character finder with character, Franchise / Theme and town/postcode filters
 - Added administrator-only approximate location map. It uses postcode outward-code centroids returned by Postcodes.io, with cached coordinates, Leaflet and OpenStreetMap tiles. Only outward codes are sent to the geocoding API; member names and character details are not
 - Map markers represent approximate postcode areas, not residential addresses. Profiles with town/city only remain searchable in the table but are not plotted
