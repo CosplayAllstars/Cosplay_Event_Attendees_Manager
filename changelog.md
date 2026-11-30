@@ -1,5 +1,7 @@
 ## 0.18.0 (development)
 
+- Member profile editor and save handler now check the database version before querying or saving profile data, avoiding access during an incomplete upgrade.
+
 - Member dashboard event filtering now excludes past events where the end date is missing, while retaining undated open events.
 - Added member profile shortcode `[ceam_member_profile]` with profile image upload, town/city, UK postcode outward code, biography, visibility and multiple character associations
 - Added `[ceam_member_portal]` dashboard showing profile summary, upcoming events, registration status, selected activities and associated character choices
