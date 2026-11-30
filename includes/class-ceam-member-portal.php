@@ -168,9 +168,10 @@ class CEAM_Member_Portal {
 				r.id AS registration_id, r.status AS registration_status
 			FROM {$t['events']} e
 			LEFT JOIN {$t['registrations']} r ON r.event_id = e.id AND r.user_id = %d
-			WHERE e.status <> 'archived' AND (e.status = 'open' OR r.id IS NOT NULL) AND (e.end_date IS NULL OR e.end_date >= %s)
+			WHERE e.status <> 'archived' AND (e.status = 'open' OR r.id IS NOT NULL) AND (e.end_date >= %s OR (e.end_date IS NULL AND (e.start_date IS NULL OR e.start_date >= %s)))
 			ORDER BY e.start_date ASC, e.title ASC",
 			$user_id,
+			$now,
 			$now
 		) );
 		$character_rows = $wpdb->get_results( $wpdb->prepare(
