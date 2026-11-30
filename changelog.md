@@ -1,3 +1,13 @@
+# Changelog
+
+## 0.13.0
+- Activity date input is constrained to the parent event's configured date range
+- Event date changes are rejected if existing activities would fall outside the revised range; administrators must correct affected activities first
+- Existing event registrations and daily character allocations are pre-filled in the registration form to support member amendments
+- Submitting the form updates only the checked event registrations; other event registrations are not touched
+- Registration layout spacing and fieldset hierarchy refined with theme-inheriting styles
+- No database schema changes
+- Member withdrawal and further registration-management work remain outstanding for a subsequent update
 ## 0.12.1 - Critical activation/runtime fix
 
 - Fixed fatal error caused by renaming the slot administration class without updating its instantiation reference
