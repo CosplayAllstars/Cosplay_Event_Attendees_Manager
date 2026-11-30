@@ -53,6 +53,7 @@ class CEAM_Public {
 
 		wp_enqueue_style( 'ceam-public' );
 		wp_enqueue_script( 'ceam-public' );
+		wp_localize_script( 'ceam-public', 'ceamPublic', array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ) ) );
 
 		$output  = '<div class="ceam-registration">' . $this->get_result_markup();
 
