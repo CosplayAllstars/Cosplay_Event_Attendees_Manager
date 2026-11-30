@@ -22,7 +22,7 @@ The plugin is designed to support multiple events, configurable attendance slots
 3. Upload the ZIP and activate **Cosplay Event Attendees Manager**
 4. Open **Event Attendees** in the WordPress administration menu
 
-## Version 0.8.0 functionality
+## Version 0.9.0 functionality
 
 - Character catalogue CSV export, including active and archived records
 - Character catalogue CSV import with validation, matching by name/franchise and optional updates
@@ -32,7 +32,10 @@ The plugin is designed to support multiple events, configurable attendance slots
 
 ## Version 0.7.0 functionality
 
-- Added the `[ceam_event_registration]` shortcode for logged-in members
+- Added the `[ceam_event_registration]
+
+- `[ceam_my_registrations]`: logged-in member's registrations, with basic event filter and sort
+- `[ceam_event_characters event_id="123"]`: logged-in event character list for the supplied event ID, with search/date filtering` shortcode for logged-in members
 - Members can select multiple open events and attendance activities in one submission
 - One character is selected per event date, and that choice applies to every activity selected on that date
 - Server-side registration-window, event, slot, character visibility and allocation-capacity checks
