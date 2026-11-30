@@ -1,3 +1,9 @@
+## 0.18.0 (development)
+- Added member profile shortcode `[ceam_member_profile]` with location, biography, visibility and multiple character associations
+- Added administrator-only member character finder with character and Franchise / Theme filters
+- Added `ceam_member_characters` relationship table; database schema 0.5.0
+- Map plotting, profile images, public/member directories and dashboard integration remain outstanding
+
 ## 0.17.0
 - Added event-specific registration questions with short text, long text, yes/no, checkbox and dropdown answer types
 - Administrators can add, edit, activate, deactivate and order questions per event
