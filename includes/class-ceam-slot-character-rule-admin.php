@@ -30,8 +30,8 @@ class CEAM_Slot_Character_Rule_Admin {
 	public function add_menu_page() {
 		add_submenu_page(
 			'ceam-dashboard',
-			__( 'Slot character rules', 'cosplay-event-attendees-manager' ),
-			__( 'Slot character rules', 'cosplay-event-attendees-manager' ),
+			__( 'Activity character rules', 'cosplay-event-attendees-manager' ),
+			__( 'Activity character rules', 'cosplay-event-attendees-manager' ),
 			'manage_options',
 			'ceam-slot-character-rules',
 			array( $this, 'render_page' )
@@ -92,8 +92,8 @@ class CEAM_Slot_Character_Rule_Admin {
 		wp_enqueue_style( 'ceam-admin' );
 		?>
 		<div class="wrap">
-			<h1><?php esc_html_e( 'Slot character rules', 'cosplay-event-attendees-manager' ); ?></h1>
-			<p><?php esc_html_e( 'Set character availability, allocation limits and wanted status for an individual attendance slot. Any setting left as Inherit uses the character catalogue default.', 'cosplay-event-attendees-manager' ); ?></p>
+			<h1><?php esc_html_e( 'Activity character rules', 'cosplay-event-attendees-manager' ); ?></h1>
+			<p><?php esc_html_e( 'Set character availability, allocation limits and wanted status for an individual activity. Any setting left as Inherit uses the character catalogue default.', 'cosplay-event-attendees-manager' ); ?></p>
 
 			<?php $this->render_notice(); ?>
 
@@ -113,9 +113,9 @@ class CEAM_Slot_Character_Rule_Admin {
 				<hr>
 				<h2><?php echo esc_html( $event->title ); ?></h2>
 				<?php if ( empty( $slots ) ) : ?>
-					<p><?php esc_html_e( 'This event has no attendance slots. Create slots before configuring character rules.', 'cosplay-event-attendees-manager' ); ?></p>
+					<p><?php esc_html_e( 'This event has no activities. Create slots before configuring character rules.', 'cosplay-event-attendees-manager' ); ?></p>
 				<?php else : ?>
-					<h3><?php esc_html_e( 'Select an attendance slot', 'cosplay-event-attendees-manager' ); ?></h3>
+					<h3><?php esc_html_e( 'Select an activity', 'cosplay-event-attendees-manager' ); ?></h3>
 					<ul>
 						<?php foreach ( $slots as $listed_slot ) : ?>
 							<li>
@@ -264,7 +264,7 @@ class CEAM_Slot_Character_Rule_Admin {
 				</table>
 			<?php endif; ?>
 
-			<p><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-slots' . ( $event_id ? '&event_id=' . absint( $event_id ) : '' ) ) ); ?>"><?php esc_html_e( 'Back to attendance slots', 'cosplay-event-attendees-manager' ); ?></a></p>
+			<p><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-slots' . ( $event_id ? '&event_id=' . absint( $event_id ) : '' ) ) ); ?>"><?php esc_html_e( 'Back to activities', 'cosplay-event-attendees-manager' ); ?></a></p>
 		</div>
 		<?php
 	}
