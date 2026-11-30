@@ -406,3 +406,11 @@ As of version 0.12.0:
 - Duplicate active character name/franchise pairs are checked on member submission and approval
 - Proposal image upload and member-facing proposal history are not included in this milestone
 - Live WordPress testing has not been performed. Confirm PHP lint and GitHub Actions status before installation
+
+
+## Version 0.16.0 character directory
+- Added member-only shortcode `[ceam_character_directory]`
+- Browses active catalogue characters, with name, franchise, wanted and event/activity context filters
+- Availability is scoped to the selected activity and uses catalogue allocation settings and activity overrides
+- Directory does not disclose member identities or contact details
+- No schema changes. Historical participation, photographic archive and badge system remain future strategic scope; planned historical import uses 2024-2026 submissions, retaining revisions and excluding 2023
