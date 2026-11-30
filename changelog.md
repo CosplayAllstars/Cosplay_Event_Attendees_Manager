@@ -1,4 +1,6 @@
 ## 0.18.0 (development)
+
+- Member dashboard event filtering now excludes past events where the end date is missing, while retaining undated open events.
 - Added member profile shortcode `[ceam_member_profile]` with profile image upload, town/city, UK postcode outward code, biography, visibility and multiple character associations
 - Added `[ceam_member_portal]` dashboard showing profile summary, upcoming events, registration status, selected activities and associated character choices
 - Added `[ceam_member_directory]` with public and members-only visibility filtering; private profiles and contact details are excluded
