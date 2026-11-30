@@ -1,3 +1,15 @@
+## Version 0.12.0 update
+
+- Renamed administrator-facing attendance-slot terminology to Activities. Internal database table/column names, action identifiers and existing shortcodes remain unchanged for backwards compatibility
+- Activity management shows member attendance, legacy character allocation and activity-specific rule counts
+- Activity date changes preserve existing registrations. Daily character allocations move to the new date when the member has no other selected activity on the original date
+- If a member already has a different character allocation on the destination date, the date change is rejected and rolled back to preserve the one-character-per-day rule
+- Deletion remains blocked while attendance or legacy character allocation records refer to the activity
+- Unused activity-specific character rules are removed automatically when an otherwise unused activity is deleted
+- More specific validation and dependency messages
+- No database schema changes
+- Code committed to GitHub main; live installation and testing pending
+
 # Cosplay Event Attendees Manager
 ## Project context and handover
 
@@ -278,7 +290,7 @@ Do not silently invent answers to these questions. Record agreed decisions here 
 
 ## 11. Current project state
 
-As of version 0.11.1:
+As of version 0.12.0:
 
 - The GitHub repository is the source of truth for code and documentation
 - Version 0.1.0 established the plugin bootstrap, activation/deactivation handlers, initial dashboard and separated assets
