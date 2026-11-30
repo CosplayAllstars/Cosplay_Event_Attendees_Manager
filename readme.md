@@ -19,6 +19,7 @@
 - No database schema changes
 
 ## Version 0.18.0 (development)
+- Member profile editor and save handler now check the database version before querying or saving profile data, avoiding access during an incomplete upgrade.
 - Member profile editor: `[ceam_member_profile]`
 - Member dashboard: `[ceam_member_portal]`, including upcoming events, registration status, selected activities and chosen characters
 - Dashboard excludes past events when end dates are omitted, while retaining open undated events
