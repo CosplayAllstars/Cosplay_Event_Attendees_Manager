@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.0 - AJAX registration and live event reporting
+
+- Registration form now submits through WordPress AJAX and displays a result modal without redirecting
+- Event character table has separate Character and Franchise columns
+- Added live filtering by character, franchise and date
+- Added sortable Character, Franchise and Date headers
+- Expanded the administration dashboard with per-event unique character and allocation totals
+- No database schema changes
+- Member-owned editing and deletion are the next registration-management milestone
+
+
 ## 0.10.0 - Event IDs, consolidated character table and confirmation notices
 
 - Added numeric event ID and `[ceam_event_characters event_id="ID"]` shortcode to the Existing Events admin table
