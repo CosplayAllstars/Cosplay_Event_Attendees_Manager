@@ -39,6 +39,9 @@ class CEAM_Admin {
 	 */
 	private $slot_character_rules;
 
+	/** Catalogue tools component. */
+	private $catalogue_tools;
+
 	/**
 	 * Initialise administration components.
 	 */
@@ -47,6 +50,7 @@ class CEAM_Admin {
 		$this->slots                = new CEAM_Slot_Admin();
 		$this->characters           = new CEAM_Character_Admin();
 		$this->slot_character_rules = new CEAM_Slot_Character_Rule_Admin();
+		$this->catalogue_tools = new CEAM_Catalogue_Tools();
 	}
 
 	/**
@@ -60,6 +64,7 @@ class CEAM_Admin {
 		$this->slots->init();
 		$this->characters->init();
 		$this->slot_character_rules->init();
+		$this->catalogue_tools->init();
 	}
 
 	/**
