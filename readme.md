@@ -1,3 +1,8 @@
+## Version 0.12.1
+
+- Fixed critical error caused by the attendance-slot administration class rename
+- No database changes
+
 # Cosplay Event Attendees Manager
 
 ## Version 0.12.0 functionality
