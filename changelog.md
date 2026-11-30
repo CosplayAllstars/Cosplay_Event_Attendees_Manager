@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0 - Event IDs, consolidated character table and confirmation notices
+
+- Added numeric event ID and `[ceam_event_characters event_id="ID"]` shortcode to the Existing Events admin table
+- Consolidated event character attendance into a responsive table grouped by character and date, including activities, participant count and remaining places
+- Added Bootstrap-compatible informational alert styling for registration feedback, without Spectra dependencies
+- Registration results are stored briefly and shown after redirect, preventing the message from persisting on refresh and avoiding form resubmission
+- No database schema changes
+
+
 ## 0.9.0 - Member views and allocation reporting
 
 - Added `[ceam_my_registrations]` for logged-in members to view their own registrations, attendance slots and daily characters, with event filtering and sorting
