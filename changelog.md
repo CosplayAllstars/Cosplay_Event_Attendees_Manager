@@ -1,5 +1,5 @@
 ## 0.18.0 (development)
-- Added member profile shortcode `[ceam_member_profile]` with location, biography, visibility and multiple character associations
+- Added member profile shortcode `[ceam_member_profile]` with profile image upload, location, biography, visibility and multiple character associations
 - Added `[ceam_member_portal]` dashboard showing profile summary, upcoming events, registration status and character capabilities
 - Added `[ceam_member_directory]` with public and members-only visibility filtering; private profiles and contact details are excluded
 - Added town/postcode-area filtering to the administrator character finder
