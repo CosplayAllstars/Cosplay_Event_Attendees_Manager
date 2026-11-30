@@ -27,6 +27,10 @@ class CEAM_Plugin {
 
 	private $registration_views;
 
+	private $registration_admin;
+
+	private $character_proposals;
+
 	/**
 	 * Initialise components.
 	 */
@@ -34,6 +38,8 @@ class CEAM_Plugin {
 		$this->admin  = new CEAM_Admin();
 		$this->public = new CEAM_Public();
 		$this->registration_views = new CEAM_Registration_Views();
+		$this->registration_admin = new CEAM_Registration_Admin();
+		$this->character_proposals = new CEAM_Character_Proposals();
 	}
 
 	/**
@@ -47,6 +53,8 @@ class CEAM_Plugin {
 		$this->admin->init();
 		$this->public->init();
 		$this->registration_views->init();
+		$this->registration_admin->init();
+		$this->character_proposals->init();
 
 		add_action( 'admin_enqueue_scripts', array( $this, 'register_admin_assets' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_public_assets' ) );
