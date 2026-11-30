@@ -230,6 +230,59 @@ class CEAM_Member_Portal {
 
 
 	/**
+	 * Render an individual member profile with visibility enforcement.
+	 *
+	 * @param int $member_id WordPress user ID.
+	 * @return string
+	 */
+	private function render_member_detail( $member_id ) {
+		$member = get_userdata( $member_id );
+		if ( ! $member ) {
+			return '<p>' . esc_html__( 'Member profile not found.', 'cosplay-event-attendees-manager' ) . '</p>';
+		}
+		$visibility = get_user_meta( $member_id, 'ceam_profile_visibility', true );
+		$can_view   = 'public' === $visibility ||
+			( 'members' === $visibility && is_user_logged_in() ) ||
+			( is_user_logged_in() && get_current_user_id() === $member_id ) ||
+			current_user_can( 'manage_options' );
+		if ( ! $can_view ) {
+			return '<p>' . esc_html__( 'This member profile is not available to you.', 'cosplay-event-attendees-manager' ) . '</p>';
+		}
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$characters = $wpdb->get_results( $wpdb->prepare(
+			"SELECT c.character_name, c.franchise FROM {$tables['member_characters']} mc
+			INNER JOIN {$tables['characters']} c ON c.id = mc.character_id
+			WHERE mc.user_id = %d AND c.status = 'active'
+			ORDER BY c.franchise, c.character_name",
+			$member_id
+		) );
+		$image_id = absint( get_user_meta( $member_id, 'ceam_profile_image_id', true ) );
+		$image = $image_id
+			? wp_get_attachment_image( $image_id, 'medium', false, array( 'alt' => esc_attr( $member->display_name ) ) )
+			: get_avatar( $member_id, 128 );
+		$out  = '<article class="ceam-member-detail">';
+		$out .= '<p><a href="' . esc_url( remove_query_arg( 'ceam_member_id' ) ) . '">' . esc_html__( 'Back to member directory', 'cosplay-event-attendees-manager' ) . '</a></p>';
+		$out .= '<div class="ceam-member-detail-header">' . $image . '<div><h2>' . esc_html( $member->display_name ) . '</h2></div></div>';
+		$biography = get_user_meta( $member_id, 'ceam_biography', true );
+		if ( $biography ) {
+			$out .= '<section><h3>' . esc_html__( 'About', 'cosplay-event-attendees-manager' ) . '</h3><p>' . nl2br( esc_html( $biography ) ) . '</p></section>';
+		}
+		$out .= '<section><h3>' . esc_html__( 'Characters', 'cosplay-event-attendees-manager' ) . '</h3>';
+		if ( $characters ) {
+			$out .= '<ul>';
+			foreach ( $characters as $character ) {
+				$out .= '<li>' . esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ) . '</li>';
+			}
+			$out .= '</ul>';
+		} else {
+			$out .= '<p>' . esc_html__( 'No active character capabilities are listed.', 'cosplay-event-attendees-manager' ) . '</p>';
+		}
+		$out .= '</section></article>';
+		return $out;
+	}
+
+	/**
 	 * Render opt-in member directory entries without exposing contact details.
 	 *
 	 * @return string
@@ -238,6 +291,9 @@ class CEAM_Member_Portal {
 		wp_enqueue_style( 'ceam-public' );
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
 			return '<p>' . esc_html__( 'The member directory is temporarily unavailable.', 'cosplay-event-attendees-manager' ) . '</p>';
+		}
+		if ( isset( $_GET['ceam_member_id'] ) ) {
+			return $this->render_member_detail( absint( $_GET['ceam_member_id'] ) );
 		}
 		if ( ! is_user_logged_in() ) {
 			$visibility_sql = "um.meta_value = 'public'";
@@ -270,7 +326,8 @@ class CEAM_Member_Portal {
 			foreach ( $members as $member ) {
 				$image_id = absint( get_user_meta( (int) $member->ID, 'ceam_profile_image_id', true ) );
 				$member_image = $image_id ? wp_get_attachment_image( $image_id, 'thumbnail', false, array( 'alt' => esc_attr( $member->display_name ) ) ) : '<span class="ceam-member-image-placeholder" aria-hidden="true">' . esc_html__( 'Member', 'cosplay-event-attendees-manager' ) . '</span>';
-				$out .= '<article class="ceam-member-directory-card">' . $member_image . '<div><h3>' . esc_html( $member->display_name ) . '</h3>';
+				$detail_url = add_query_arg( 'ceam_member_id', absint( $member->ID ), remove_query_arg( array( 'ceam_member_search', 'ceam_member_id' ) ) );
+				$out .= '<article class="ceam-member-directory-card">' . $member_image . '<div><h3><a href="' . esc_url( $detail_url ) . '">' . esc_html( $member->display_name ) . '</a></h3>';
 				if ( $member->biography ) { $out .= '<p>' . esc_html( $member->biography ) . '</p>'; }
 				$member_characters = $wpdb->get_results( $wpdb->prepare(
 					"SELECT c.character_name, c.franchise FROM {$t['member_characters']} mc
