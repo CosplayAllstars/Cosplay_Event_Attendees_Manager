@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class CEAM_Slot_Admin {
+class CEAM_Activity_Admin {
 
 	/**
 	 * Register slot administration.
@@ -30,8 +30,8 @@ class CEAM_Slot_Admin {
 	public function add_menu_page() {
 		add_submenu_page(
 			'ceam-dashboard',
-			__( 'Attendance slots', 'cosplay-event-attendees-manager' ),
-			__( 'Attendance slots', 'cosplay-event-attendees-manager' ),
+			__( 'Activities', 'cosplay-event-attendees-manager' ),
+			__( 'Activities', 'cosplay-event-attendees-manager' ),
 			'manage_options',
 			'ceam-slots',
 			array( $this, 'render_page' )
@@ -59,7 +59,7 @@ class CEAM_Slot_Admin {
 		$event    = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['events']} WHERE id = %d", $event_id ) );
 
 		if ( ! $event ) {
-			echo '<div class="wrap"><h1>' . esc_html__( 'Attendance slots', 'cosplay-event-attendees-manager' ) . '</h1><p>' . esc_html__( 'Select an event from the Events screen to manage its attendance slots.', 'cosplay-event-attendees-manager' ) . '</p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=ceam-events' ) ) . '">' . esc_html__( 'Back to events', 'cosplay-event-attendees-manager' ) . '</a></div>';
+			echo '<div class="wrap"><h1>' . esc_html__( 'Activities', 'cosplay-event-attendees-manager' ) . '</h1><p>' . esc_html__( 'Select an event from the Events screen to manage its activities.', 'cosplay-event-attendees-manager' ) . '</p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=ceam-events' ) ) . '">' . esc_html__( 'Back to events', 'cosplay-event-attendees-manager' ) . '</a></div>';
 			return;
 		}
 
@@ -78,7 +78,10 @@ class CEAM_Slot_Admin {
 
 		$slots = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT s.*, (SELECT COUNT(*) FROM {$tables['registration_slots']} rs WHERE rs.slot_id = s.id) AS attendee_count
+				"SELECT s.*,
+				(SELECT COUNT(*) FROM {$tables['registration_slots']} rs WHERE rs.slot_id = s.id) AS attendee_count,
+				(SELECT COUNT(*) FROM {$tables['allocations']} a WHERE a.slot_id = s.id) AS allocation_count,
+				(SELECT COUNT(*) FROM {$tables['slot_character_rules']} cr WHERE cr.slot_id = s.id) AS rule_count
 				FROM {$tables['slots']} s
 				WHERE s.event_id = %d
 				ORDER BY s.slot_date ASC, s.sort_order ASC, s.id ASC",
@@ -89,20 +92,30 @@ class CEAM_Slot_Admin {
 		wp_enqueue_style( 'ceam-admin' );
 		?>
 		<div class="wrap">
-			<h1><?php esc_html_e( 'Attendance slots', 'cosplay-event-attendees-manager' ); ?></h1>
+			<h1><?php esc_html_e( 'Activities', 'cosplay-event-attendees-manager' ); ?></h1>
 			<p><strong><?php esc_html_e( 'Event:', 'cosplay-event-attendees-manager' ); ?></strong> <?php echo esc_html( $event->title ); ?></p>
 
 			<?php if ( isset( $_GET['ceam_message'] ) && 'saved' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Attendance slot saved.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Activity saved.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'deleted' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Attendance slot deleted.', 'cosplay-event-attendees-manager' ); ?></p></div>
-			<?php elseif ( isset( $_GET['ceam_message'] ) && 'delete_blocked' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'This attendance slot cannot be deleted because attendance, character allocations or slot-specific character rules refer to it. Remove those dependent records first.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Activity deleted.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'delete_blocked_attendance' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'This activity still has member attendance records. Remove or move those registrations before deleting it.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'delete_blocked_allocations' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'This activity still has legacy character allocation records. These must be resolved before deletion.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'date_conflict' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The date was not changed. At least one member already has a different character allocated on the new date. Resolve those registrations first, then retry.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'outside_event_dates' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The activity date must fall within the event start and end dates.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'invalid_time' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The activity end time must be later than its start time.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'invalid_details' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'Check the activity name, date, time and status fields.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The slot could not be saved or deleted. Check the dates and any existing attendance records.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The activity could not be saved or deleted because of a database or record error.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php endif; ?>
 
-			<h2><?php echo $slot ? esc_html__( 'Edit slot', 'cosplay-event-attendees-manager' ) : esc_html__( 'Add an attendance slot', 'cosplay-event-attendees-manager' ); ?></h2>
+			<h2><?php echo $slot ? esc_html__( 'Edit activity', 'cosplay-event-attendees-manager' ) : esc_html__( 'Add an activity', 'cosplay-event-attendees-manager' ); ?></h2>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="ceam_save_slot">
 				<input type="hidden" name="event_id" value="<?php echo esc_attr( $event_id ); ?>">
@@ -110,7 +123,7 @@ class CEAM_Slot_Admin {
 				<?php wp_nonce_field( 'ceam_save_slot_' . $event_id, 'ceam_slot_nonce' ); ?>
 				<table class="form-table" role="presentation">
 					<tr>
-						<th scope="row"><label for="ceam-slot-name"><?php esc_html_e( 'Slot name', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<th scope="row"><label for="ceam-slot-name"><?php esc_html_e( 'Activity name', 'cosplay-event-attendees-manager' ); ?></label></th>
 						<td><input type="text" class="regular-text" id="ceam-slot-name" name="slot_name" maxlength="200" required value="<?php echo esc_attr( $slot ? $slot->slot_name : '' ); ?>"></td>
 					</tr>
 					<tr>
@@ -144,29 +157,31 @@ class CEAM_Slot_Admin {
 						<td><input type="number" id="ceam-slot-order" name="sort_order" min="0" step="1" value="<?php echo esc_attr( $slot ? $slot->sort_order : 0 ); ?>"></td>
 					</tr>
 				</table>
-				<?php submit_button( $slot ? __( 'Update slot', 'cosplay-event-attendees-manager' ) : __( 'Add slot', 'cosplay-event-attendees-manager' ) ); ?>
+				<?php submit_button( $slot ? __( 'Update activity', 'cosplay-event-attendees-manager' ) : __( 'Add activity', 'cosplay-event-attendees-manager' ) ); ?>
 				<?php if ( $slot ) : ?>
 					<a class="button" href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-slots', 'event_id' => $event_id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Cancel', 'cosplay-event-attendees-manager' ); ?></a>
 				<?php endif; ?>
 			</form>
 
 			<hr>
-			<h2><?php esc_html_e( 'Slots for this event', 'cosplay-event-attendees-manager' ); ?></h2>
+			<h2><?php esc_html_e( 'Activities for this event', 'cosplay-event-attendees-manager' ); ?></h2>
 			<table class="widefat striped">
 				<thead>
 					<tr>
 						<th><?php esc_html_e( 'Date', 'cosplay-event-attendees-manager' ); ?></th>
-						<th><?php esc_html_e( 'Slot', 'cosplay-event-attendees-manager' ); ?></th>
+						<th><?php esc_html_e( 'Activity', 'cosplay-event-attendees-manager' ); ?></th>
 						<th><?php esc_html_e( 'Activity', 'cosplay-event-attendees-manager' ); ?></th>
 						<th><?php esc_html_e( 'Time', 'cosplay-event-attendees-manager' ); ?></th>
 						<th><?php esc_html_e( 'Status', 'cosplay-event-attendees-manager' ); ?></th>
-						<th><?php esc_html_e( 'Attendees', 'cosplay-event-attendees-manager' ); ?></th>
+						<th><?php esc_html_e( 'Registrations', 'cosplay-event-attendees-manager' ); ?></th>
+						<th><?php esc_html_e( 'Character allocations', 'cosplay-event-attendees-manager' ); ?></th>
+						<th><?php esc_html_e( 'Character rules', 'cosplay-event-attendees-manager' ); ?></th>
 						<th><?php esc_html_e( 'Actions', 'cosplay-event-attendees-manager' ); ?></th>
 					</tr>
 				</thead>
 				<tbody>
 					<?php if ( empty( $slots ) ) : ?>
-						<tr><td colspan="7"><?php esc_html_e( 'No attendance slots have been created.', 'cosplay-event-attendees-manager' ); ?></td></tr>
+						<tr><td colspan="9"><?php esc_html_e( 'No activities have been created.', 'cosplay-event-attendees-manager' ); ?></td></tr>
 					<?php else : ?>
 						<?php foreach ( $slots as $listed_slot ) : ?>
 							<tr>
@@ -176,11 +191,13 @@ class CEAM_Slot_Admin {
 								<td><?php echo esc_html( $this->format_time_range( $listed_slot->start_time, $listed_slot->end_time ) ); ?></td>
 								<td><?php echo esc_html( 'active' === $listed_slot->status ? __( 'Active', 'cosplay-event-attendees-manager' ) : __( 'Cancelled', 'cosplay-event-attendees-manager' ) ); ?></td>
 								<td><?php echo esc_html( number_format_i18n( (int) $listed_slot->attendee_count ) ); ?></td>
+								<td><?php echo esc_html( number_format_i18n( (int) $listed_slot->allocation_count ) ); ?></td>
+								<td><?php echo esc_html( number_format_i18n( (int) $listed_slot->rule_count ) ); ?></td>
 								<td>
 									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-slots', 'event_id' => $event_id, 'slot_id' => $listed_slot->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Edit', 'cosplay-event-attendees-manager' ); ?></a>
 									| <a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-slot-character-rules', 'event_id' => $event_id, 'slot_id' => $listed_slot->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Character rules', 'cosplay-event-attendees-manager' ); ?></a>
-									<?php if ( 0 === (int) $listed_slot->attendee_count ) : ?>
-										| <a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_delete_slot&event_id=' . $event_id . '&slot_id=' . absint( $listed_slot->id ) ), 'ceam_delete_slot_' . absint( $listed_slot->id ) ) ) ?>" onclick="return window.confirm('<?php echo esc_js( __( 'Delete this attendance slot?', 'cosplay-event-attendees-manager' ) ); ?>');"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></a>
+									<?php if ( 0 === (int) $listed_slot->attendee_count && 0 === (int) $listed_slot->allocation_count ) : ?>
+										| <a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_delete_slot&event_id=' . $event_id . '&slot_id=' . absint( $listed_slot->id ) ), 'ceam_delete_slot_' . absint( $listed_slot->id ) ) ) ?>" onclick="return window.confirm('<?php echo esc_js( __( 'Delete this activity?', 'cosplay-event-attendees-manager' ) ); ?>');"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></a>
 									<?php endif; ?>
 								</td>
 							</tr>
@@ -194,104 +211,129 @@ class CEAM_Slot_Admin {
 	}
 
 	/**
-	 * Save an attendance slot.
+	 * Save an activity.
 	 *
 	 * @return void
 	 */
 	public function save_slot() {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
-		}
-
+		if ( ! current_user_can( 'manage_options' ) ) wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
 		$event_id = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
 		check_admin_referer( 'ceam_save_slot_' . $event_id, 'ceam_slot_nonce' );
-
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
-		$event  = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['events']} WHERE id = %d", $event_id ) );
+		$event = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['events']} WHERE id = %d", $event_id ) );
+		if ( ! $event ) $this->redirect( $event_id, 'error' );
 
-		if ( ! $event ) {
-			$this->redirect( $event_id, 'error' );
-		}
-
-		$name       = isset( $_POST['slot_name'] ) ? sanitize_text_field( wp_unslash( $_POST['slot_name'] ) ) : '';
-		$date       = $this->sanitize_date( $_POST['slot_date'] ?? '' );
-		$activity   = isset( $_POST['activity'] ) ? sanitize_text_field( wp_unslash( $_POST['activity'] ) ) : '';
+		$name = isset( $_POST['slot_name'] ) ? sanitize_text_field( wp_unslash( $_POST['slot_name'] ) ) : '';
+		$date = $this->sanitize_date( $_POST['slot_date'] ?? '' );
+		$activity = isset( $_POST['activity'] ) ? sanitize_text_field( wp_unslash( $_POST['activity'] ) ) : '';
 		$start_time = $this->sanitize_time( $_POST['start_time'] ?? '' );
-		$end_time   = $this->sanitize_time( $_POST['end_time'] ?? '' );
-		$status     = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : 'active';
-		$order      = isset( $_POST['sort_order'] ) ? absint( $_POST['sort_order'] ) : 0;
-		$slot_id    = isset( $_POST['slot_id'] ) ? absint( $_POST['slot_id'] ) : 0;
+		$end_time = $this->sanitize_time( $_POST['end_time'] ?? '' );
+		$status = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : 'active';
+		$order = isset( $_POST['sort_order'] ) ? absint( $_POST['sort_order'] ) : 0;
+		$slot_id = isset( $_POST['slot_id'] ) ? absint( $_POST['slot_id'] ) : 0;
 
-		if ( '' === $name || ! $date || false === $start_time || false === $end_time || ! in_array( $status, array( 'active', 'cancelled' ), true ) ) {
-			$this->redirect( $event_id, 'error' );
-		}
+		if ( '' === $name || ! $date || false === $start_time || false === $end_time || ! in_array( $status, array( 'active', 'cancelled' ), true ) ) $this->redirect( $event_id, 'invalid_details' );
+		if ( ( $event->start_date && $date < $event->start_date ) || ( $event->end_date && $date > $event->end_date ) ) $this->redirect( $event_id, 'outside_event_dates' );
+		if ( $start_time && $end_time && $end_time < $start_time ) $this->redirect( $event_id, 'invalid_time' );
 
-		if ( ( $event->start_date && $date < $event->start_date ) || ( $event->end_date && $date > $event->end_date ) ) {
-			$this->redirect( $event_id, 'error' );
-		}
-
-		if ( $start_time && $end_time && $end_time < $start_time ) {
-			$this->redirect( $event_id, 'error' );
-		}
-
-		$now  = current_time( 'mysql' );
-		$data = array(
-			'event_id'   => $event_id,
-			'slot_name'  => $name,
-			'slot_date'  => $date,
-			'activity'   => $activity,
-			'start_time' => $start_time,
-			'end_time'   => $end_time,
-			'sort_order' => $order,
-			'status'     => $status,
-			'updated_at' => $now,
-		);
+		$now = current_time( 'mysql' );
+		$data = array( 'event_id' => $event_id, 'slot_name' => $name, 'slot_date' => $date, 'activity' => $activity, 'start_time' => $start_time, 'end_time' => $end_time, 'sort_order' => $order, 'status' => $status, 'updated_at' => $now );
 
 		if ( $slot_id ) {
-			$existing = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['slots']} WHERE id = %d AND event_id = %d", $slot_id, $event_id ) );
+			$wpdb->query( 'START TRANSACTION' );
+			$existing = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['slots']} WHERE id = %d AND event_id = %d FOR UPDATE", $slot_id, $event_id ) );
 			if ( ! $existing ) {
+				$wpdb->query( 'ROLLBACK' );
 				$this->redirect( $event_id, 'error' );
 			}
+			if ( $existing->slot_date !== $date && ! $this->migrate_daily_allocations_for_date_change( $slot_id, $existing->slot_date, $date, $now ) ) {
+				$wpdb->query( 'ROLLBACK' );
+				$this->redirect( $event_id, 'date_conflict' );
+			}
 			$result = $wpdb->update( $tables['slots'], $data, array( 'id' => $slot_id, 'event_id' => $event_id ) );
+			if ( false === $result ) {
+				$wpdb->query( 'ROLLBACK' );
+				$this->redirect( $event_id, 'error' );
+			}
+			$wpdb->query( 'COMMIT' );
 		} else {
 			$data['created_at'] = $now;
-			$result             = $wpdb->insert( $tables['slots'], $data );
+			$result = $wpdb->insert( $tables['slots'], $data );
+			if ( false === $result ) $this->redirect( $event_id, 'error' );
 		}
-
-		if ( false === $result ) {
-			$this->redirect( $event_id, 'error' );
-		}
-
 		$this->redirect( $event_id, 'saved' );
 	}
 
 	/**
-	 * Delete an unused attendance slot.
+	 * Move a member's daily character allocation when an activity date changes.
+	 * Retain it on the old date if the member has another selected activity
+	 * there. Reject conflicting destination-day characters to preserve the
+	 * one-character-per-day rule.
+	 *
+	 * @param int $slot_id Activity ID.
+	 * @param string $old_date Previous date.
+	 * @param string $new_date New date.
+	 * @param string $now Current timestamp.
+	 * @return bool
+	 */
+	private function migrate_daily_allocations_for_date_change( $slot_id, $old_date, $new_date, $now ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$registration_ids = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT registration_id FROM {$tables['registration_slots']} WHERE slot_id = %d AND status = 'attending'", $slot_id ) );
+		foreach ( $registration_ids as $registration_id ) {
+			$other_old_date = (int) $wpdb->get_var( $wpdb->prepare(
+				"SELECT COUNT(*) FROM {$tables['registration_slots']} rs INNER JOIN {$tables['slots']} s ON s.id = rs.slot_id WHERE rs.registration_id = %d AND rs.status = 'attending' AND rs.slot_id != %d AND s.slot_date = %s",
+				$registration_id, $slot_id, $old_date
+			) );
+			if ( $other_old_date ) continue;
+			$old_allocation = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['daily_allocations']} WHERE registration_id = %d AND allocation_date = %s FOR UPDATE", $registration_id, $old_date ) );
+			if ( ! $old_allocation ) continue;
+			$new_allocation = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['daily_allocations']} WHERE registration_id = %d AND allocation_date = %s FOR UPDATE", $registration_id, $new_date ) );
+			if ( $new_allocation ) {
+				if ( (int) $new_allocation->character_id !== (int) $old_allocation->character_id ) return false;
+				$deleted = $wpdb->delete( $tables['daily_allocations'], array( 'id' => (int) $old_allocation->id ), array( '%d' ) );
+				if ( false === $deleted ) return false;
+			} else {
+				$updated = $wpdb->update( $tables['daily_allocations'], array( 'allocation_date' => $new_date, 'updated_at' => $now ), array( 'id' => (int) $old_allocation->id ), array( '%s', '%s' ), array( '%d' ) );
+				if ( false === $updated ) return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Delete an activity with no member attendance or legacy allocations.
+	 * Unused activity-specific character rules are removed automatically.
 	 *
 	 * @return void
 	 */
 	public function delete_slot() {
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
-		}
-
+		if ( ! current_user_can( 'manage_options' ) ) wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
 		$event_id = isset( $_GET['event_id'] ) ? absint( $_GET['event_id'] ) : 0;
-		$slot_id  = isset( $_GET['slot_id'] ) ? absint( $_GET['slot_id'] ) : 0;
+		$slot_id = isset( $_GET['slot_id'] ) ? absint( $_GET['slot_id'] ) : 0;
 		check_admin_referer( 'ceam_delete_slot_' . $slot_id );
-
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
-
-		$attendees = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['registration_slots']} WHERE slot_id = %d LIMIT 1", $slot_id ) );
-		$allocated = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['allocations']} WHERE slot_id = %d LIMIT 1", $slot_id ) );
-		$rules     = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['slot_character_rules']} WHERE slot_id = %d LIMIT 1", $slot_id ) );
-
-		if ( $attendees || $allocated || $rules ) {
-			$this->redirect( $event_id, 'delete_blocked' );
+		$wpdb->query( 'START TRANSACTION' );
+		$slot = $wpdb->get_row( $wpdb->prepare( "SELECT id FROM {$tables['slots']} WHERE id = %d AND event_id = %d FOR UPDATE", $slot_id, $event_id ) );
+		if ( ! $slot ) {
+			$wpdb->query( 'ROLLBACK' );
+			$this->redirect( $event_id, 'error' );
 		}
-
-		$wpdb->delete( $tables['slots'], array( 'id' => $slot_id, 'event_id' => $event_id ), array( '%d', '%d' ) );
+		$attendees = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tables['registration_slots']} WHERE slot_id = %d", $slot_id ) );
+		$allocated = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tables['allocations']} WHERE slot_id = %d", $slot_id ) );
+		if ( $attendees || $allocated ) {
+			$wpdb->query( 'ROLLBACK' );
+			$this->redirect( $event_id, $attendees ? 'delete_blocked_attendance' : 'delete_blocked_allocations' );
+		}
+		$rules_deleted = $wpdb->delete( $tables['slot_character_rules'], array( 'slot_id' => $slot_id ), array( '%d' ) );
+		$slot_deleted = $wpdb->delete( $tables['slots'], array( 'id' => $slot_id, 'event_id' => $event_id ), array( '%d', '%d' ) );
+		if ( false === $rules_deleted || 1 !== (int) $slot_deleted ) {
+			$wpdb->query( 'ROLLBACK' );
+			$this->redirect( $event_id, 'error' );
+		}
+		$wpdb->query( 'COMMIT' );
 		$this->redirect( $event_id, 'deleted' );
 	}
 
