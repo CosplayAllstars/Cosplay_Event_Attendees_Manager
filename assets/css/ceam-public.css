@@ -100,3 +100,16 @@
 
 /* Character directory layout */
 .ceam-character-directory .ceam-directory-wanted{display:flex;flex-direction:row;align-items:center;gap:.5em;flex:0 1 auto}.ceam-character-directory .ceam-directory-wanted input{width:auto}.ceam-character-directory .ceam-character-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr));gap:1.25em}.ceam-character-directory .ceam-character-card{display:flex;flex-direction:column;border:1px solid currentColor;border-radius:.35em;overflow:hidden}.ceam-character-directory .ceam-character-card-image{padding:.75em;display:flex;justify-content:center}.ceam-character-directory .ceam-character-card-image img{width:100%;max-height:22rem;object-fit:contain}.ceam-character-directory .ceam-character-card-content{padding:1em;overflow-wrap:anywhere}.ceam-character-directory .ceam-character-card-content h3{margin-top:0}.ceam-character-directory .ceam-character-franchise{font-weight:600}.ceam-character-directory .ceam-character-wanted{border:1px solid currentColor;padding:.5em;border-radius:.25em}
+
+/* Member portal */
+.ceam-member-portal { display: grid; gap: 1.5rem; }
+.ceam-portal-profile { display: flex; align-items: center; gap: 1rem; }
+.ceam-portal-profile img { border-radius: 50%; width: 96px; height: 96px; }
+.ceam-portal-profile h2 { margin: 0 0 .35rem; }
+.ceam-portal-profile p { margin: .25rem 0; }
+.ceam-member-portal section,
+.ceam-member-portal nav { padding: 1rem; border: 1px solid #ddd; border-radius: 6px; }
+.ceam-member-portal section h2,
+.ceam-member-portal nav h2 { margin-top: 0; }
+.ceam-member-portal ul { margin-bottom: 0; }
+.ceam-registration-status { display: inline-block; margin-left: .4rem; font-size: .9em; }
