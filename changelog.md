@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.11.1 - Refresh after registration confirmation
+
+- After a successful AJAX registration, the modal confirmation button now reloads the current page so updated registration and character data are visible
+- Closing an error modal does not trigger a refresh
+- No database schema changes
+
+
 ## 0.11.0 - AJAX registration and live event reporting
 
 - Registration form now submits through WordPress AJAX and displays a result modal without redirecting
