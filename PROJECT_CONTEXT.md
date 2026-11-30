@@ -6,7 +6,7 @@
 **Repository:** https://github.com/CosplayAllstars/Cosplay_Event_Attendees_Manager  
 **Proposed plugin slug:** `cosplay-event-attendees-manager`  
 **Proposed PHP prefix:** `CEAM`  
-**Status:** Early implementation. Latest committed release is 0.10.0. Version 0.7.0 includes event and attendance-slot administration, character catalogue and slot-specific rules, plus an initial member registration shortcode with daily character allocation enforcement. Registration listing/amendment, admin registration management, proposals and the member directory remain under development.
+**Status:** Early implementation. Latest committed release is 0.11.0. Version 0.7.0 includes event and attendance-slot administration, character catalogue and slot-specific rules, plus an initial member registration shortcode with daily character allocation enforcement. Registration listing/amendment, admin registration management, proposals and the member directory remain under development.
 
 This document is the working handover for any developer or AI continuing this project. Read it before proposing changes or writing code. It records the current direction, established requirements and decisions that still need to be confirmed. Do not treat proposed names or architecture as final where they are explicitly marked as proposed.
 
@@ -278,7 +278,7 @@ Do not silently invent answers to these questions. Record agreed decisions here 
 
 ## 11. Current project state
 
-As of version 0.9.0:
+As of version 0.11.0:
 
 - The GitHub repository is the source of truth for code and documentation
 - Version 0.1.0 established the plugin bootstrap, activation/deactivation handlers, initial dashboard and separated assets
@@ -308,7 +308,7 @@ As of version 0.9.0:
 - Each selected event is stored as a separate parent registration. Existing registrations for selected events are replaced by the submitted slot and daily character selections
 - Registration windows, event status, slot ownership/status, active character status, slot-specific hidden rules and effective per-slot allocation limits are checked server-side
 - Allocation capacity checks run inside a transaction after selected attendance-slot rows are locked
-- Registration listing/amendment/withdrawal, admin registration management, character proposals, member directory, event questions and email notifications remain unimplemented
+- Member-owned registration editing/deletion, admin registration management, character proposals, member directory, event questions and email notifications remain unimplemented
 - The plugin has been installed and activated on the live Cosplay Allstars WordPress site
 - Live smoke tests confirmed the dashboard, event screen and attendance-slot screen load
 - Live functional tests confirmed event creation, event editing, attendance-slot creation and attendance-slot editing
@@ -322,6 +322,17 @@ As of version 0.9.0:
 - The user live-tested v0.5.1 and confirmed the configured active catalogue-entry cap: a cap of two permits two active matching entries, blocks a third, archiving releases capacity, reactivation is checked, and Single/Capped changes behave as expected
 - Version 0.6.0 implements slot-specific character rule administration without changing the database schema. The user confirmed all v0.6.0 functionality working
 - Automated PHP lint results remain unverified until a successful GitHub Actions run is confirmed
+
+## Version 0.11.0 update
+
+- Registration submission now uses a WordPress AJAX endpoint. The front-end form submits without navigating away and displays success/error feedback in an accessible modal. Server-side validation and transaction-based allocation checks remain in the existing registration handler
+- The event character table now separates Character and Franchise columns
+- Character, Franchise and Date filters update the visible table dynamically in the browser without a page reload
+- Character, Franchise and Date table headers are sortable
+- The administration dashboard now lists each event with status, unique character count and total active daily allocation records
+- No database schema changes
+- Live testing and PHP lint/CI validation for 0.11.0 are pending
+- Member-owned registration editing and deletion are not yet implemented and remain the immediate next development task
 
 ## Version 0.10.0 update
 
