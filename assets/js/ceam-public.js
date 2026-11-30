@@ -53,6 +53,7 @@
 				document.body.appendChild(modal);
 			}
 			modal.querySelector('.ceam-modal-message').textContent = message;
+			modal.dataset.refreshOnConfirm = response.success ? '1' : '0';
 			modal.classList.toggle('is-error', !response.success);
 			modal.hidden = false;
 			modal.setAttribute('tabindex', '-1');
@@ -65,7 +66,17 @@
 		});
 	});
 	document.addEventListener('click', function (event) {
-		if (event.target.closest('.ceam-modal-close, .ceam-modal-ok, .ceam-modal-backdrop')) {
+		var confirmButton = event.target.closest('.ceam-modal-ok');
+		if (confirmButton) {
+			var confirmModal = confirmButton.closest('.ceam-result-modal');
+			if (confirmModal) {
+				var shouldRefresh = confirmModal.dataset.refreshOnConfirm === '1';
+				confirmModal.hidden = true;
+				if (shouldRefresh) window.location.reload();
+			}
+			return;
+		}
+		if (event.target.closest('.ceam-modal-close, .ceam-modal-backdrop')) {
 			var modal = event.target.closest('.ceam-result-modal') || document.querySelector('.ceam-result-modal');
 			if (modal) modal.hidden = true;
 		}
