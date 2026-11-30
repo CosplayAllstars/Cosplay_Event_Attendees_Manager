@@ -127,7 +127,7 @@ class CEAM_Character_Admin {
 						<td><input type="text" class="regular-text" id="ceam-character-name" name="character_name" maxlength="200" required value="<?php echo esc_attr( $character ? $character->character_name : '' ); ?>"></td>
 					</tr>
 					<tr>
-						<th scope="row"><label for="ceam-character-franchise"><?php esc_html_e( 'Franchise / universe', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<th scope="row"><label for="ceam-character-franchise"><?php esc_html_e( 'Franchise / Theme', 'cosplay-event-attendees-manager' ); ?></label></th>
 						<td><input type="text" class="regular-text" id="ceam-character-franchise" name="franchise" maxlength="200" value="<?php echo esc_attr( $character ? $character->franchise : '' ); ?>"></td>
 					</tr>
 					<tr>
@@ -191,7 +191,7 @@ class CEAM_Character_Admin {
 				<thead>
 					<tr>
 						<th><?php esc_html_e( 'Character', 'cosplay-event-attendees-manager' ); ?></th>
-						<th><?php esc_html_e( 'Franchise / universe', 'cosplay-event-attendees-manager' ); ?></th>
+						<th><?php esc_html_e( 'Franchise / Theme', 'cosplay-event-attendees-manager' ); ?></th>
 						<th><?php esc_html_e( 'Default allocation', 'cosplay-event-attendees-manager' ); ?></th>
 						<th><?php esc_html_e( 'Wanted', 'cosplay-event-attendees-manager' ); ?></th>
 						<th><?php esc_html_e( 'Status', 'cosplay-event-attendees-manager' ); ?></th>
