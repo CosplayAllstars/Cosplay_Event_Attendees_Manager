@@ -97,7 +97,7 @@ class CEAM_Character_Admin {
 
 		$characters = $wpdb->get_results(
 			"SELECT c.*,
-				(SELECT COUNT(*) FROM {$tables['allocations']} a WHERE a.character_id = c.id AND a.status = 'active') AS allocation_count,
+				(SELECT COUNT(DISTINCT da.id) FROM {$tables['daily_allocations']} da WHERE da.character_id = c.id AND da.status = 'active') AS allocation_count,
 				(SELECT COUNT(*) FROM {$tables['slot_character_rules']} r WHERE r.character_id = c.id) AS rule_count
 			FROM {$tables['characters']} c
 			ORDER BY c.status ASC, c.franchise ASC, c.character_name ASC"
