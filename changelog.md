@@ -1,3 +1,8 @@
+## 0.12.1 - Critical activation/runtime fix
+
+- Fixed fatal error caused by renaming the slot administration class without updating its instantiation reference
+- No database changes
+
 ## 0.12.0 - Activity terminology and safer activity maintenance
 
 - Renamed administrator-facing attendance-slot terminology to Activities while retaining existing database tables, columns, action identifiers and shortcode compatibility
