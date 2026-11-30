@@ -19,13 +19,15 @@
 - No database schema changes
 
 ## Version 0.18.0 (development)
-- Added member profile management shortcode `[ceam_member_profile]`
-- Added member dashboard shortcode `[ceam_member_portal]`, showing profile summary, upcoming events, registration status and associated characters
-- Added opt-in member directory shortcode `[ceam_member_directory]`; public visitors see public profiles, logged-in users also see members-only profiles. Private profiles and contact details are excluded
-- Members can maintain a profile image, town/city, outward postcode area, biography, profile visibility and multiple character capability associations
-- Added administrator-only Member character finder with character and Franchise / Theme filters
-- Added `ceam_member_characters` relationship table; database schema 0.5.0
-- The finder currently provides a filtered member list with town/postcode-area filtering. Map plotting and the full member dashboard/directory remain in development
+- Member profile editor: `[ceam_member_profile]`
+- Member dashboard: `[ceam_member_portal]`, including upcoming events, registration status, selected activities and chosen characters
+- Opt-in member directory: `[ceam_member_directory]`; public visitors see public profiles, logged-in users also see members-only profiles. Private profiles and contact details are excluded
+- Members can maintain a profile image, town/city, UK postcode outward code, biography, profile visibility and multiple character capability associations
+- Administrator-only Member character finder filters by character, Franchise / Theme and town/postcode area
+- Administrator-only map plots approximate outward-code area centroids. It does not plot home addresses; only outward codes are sent to Postcodes.io for geocoding and results are cached
+- Archived characters are excluded from the directory and finder
+- Database schema 0.5.0 adds the `ceam_member_characters` many-to-many relationship table
+- PHP lint, automated workflow results and live WordPress testing remain to be confirmed
 
 ## Shortcodes
 - `[ceam_event_registration]`: member event registration
