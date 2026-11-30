@@ -13,7 +13,7 @@
 **Repository:** https://github.com/CosplayAllstars/Cosplay_Event_Attendees_Manager  
 **Proposed plugin slug:** `cosplay-event-attendees-manager`  
 **Proposed PHP prefix:** `CEAM`  
-**Status:** Early implementation. Latest committed release is 0.12.0. Version 0.7.0 includes event and attendance-slot administration, character catalogue and slot-specific rules, plus an initial member registration shortcode with daily character allocation enforcement. Registration listing/amendment, admin registration management, proposals and the member directory remain under development.
+**Status:** Version 0.18.0 is under development. The repository contains event and activity administration, member registration and amendment, administrator registration management, character proposals/moderation, character directory, configurable event questions, and the initial Members Portal foundation. PHP lint, CI results and live WordPress testing for the current 0.18.0 changes remain to be confirmed.
 
 This document is the working handover for any developer or AI continuing this project. Read it before proposing changes or writing code. It records the current direction, established requirements and decisions that still need to be confirmed. Do not treat proposed names or architecture as final where they are explicitly marked as proposed.
 
@@ -417,18 +417,27 @@ As of version 0.12.0:
 
 
 ## Version 0.18.0 development update
-- The 0.18.0 foundation is in progress
-- Database schema 0.5.0 adds `ceam_member_characters`, a proper many-to-many relationship between WordPress users and approved character catalogue entries
-- Added `[ceam_member_profile]` for members to maintain town/city, outward postcode area, biography, profile visibility and multiple character associations
-- Added administrator-only Event Attendees → Member character finder, filtered by character and Franchise / Theme
-- Character administration, proposal and directory labels now use Franchise / Theme while retaining the existing `franchise` database column
-- The finder currently presents a filtered member list, not a map. Map plotting, profile images, public/member directories, dashboard integration and the registration workflow redesign remain outstanding
-- Member location and profile visibility are stored in WordPress user meta. Email, telephone and residential address are not exposed by the profile shortcode
 
-- Added `[ceam_member_portal]` dashboard shortcode with profile summary, upcoming events, registration status and member character list
-- Administrator character finder now filters by character, Franchise / Theme and town/postcode area
-- Public/member directory and interactive map remain outstanding; the finder is currently a private administrator table, not a map
+- Version 0.18.0 is the Members Portal milestone. It uses existing WordPress accounts and does not introduce a separate authentication system
+- Database schema 0.5.0 adds the ceam_member_characters table, a many-to-many relationship between WordPress users and approved character catalogue entries. Multiple members may select the same character, and each member may select multiple characters
+- Added [ceam_member_profile] for profile image, town/city, UK postcode outward code, biography, visibility and character capability management
+- Postcode input stores only the first outward-code token and rejects values that do not match the UK outward-code format. Town/city and postcode are optional
+- Profile visibility defaults to private. The directory shows public profiles to everyone and members-only profiles to logged-in members. It excludes private profiles and does not publish location or contact details
+- Added [ceam_member_portal] with profile summary, upcoming events, registration status, selected activities and character choices from active daily allocations
+- Added [ceam_member_directory] with search across member names, character names and Franchise / Theme
+- Added administrator-only Event Attendees → Member character finder with character, Franchise / Theme and town/postcode filters
+- Added administrator-only approximate location map. It uses postcode outward-code centroids returned by Postcodes.io, with cached coordinates, Leaflet and OpenStreetMap tiles. Only outward codes are sent to the geocoding API; member names and character details are not
+- Map markers represent approximate postcode areas, not residential addresses. Profiles with town/city only remain searchable in the table but are not plotted
+- Archived characters are excluded from the member directory and administrator finder
+- Profile character association replacement is transaction-protected. If that database update fails, the user is shown an error rather than a false success message
+- The dashboard and directory enqueue the plugin's public stylesheet when rendered
+- Remaining work includes review of map behaviour and external-service privacy implications, finer profile-field privacy controls, profile detail pages, complete registration workflow integration and full regression testing
+- No PHP lint, successful CI result or live WordPress test has yet been confirmed for this 0.18.0 development work
 
-- Added `[ceam_member_directory]`: public visitors see profiles explicitly marked public; logged-in members see public and members-only profiles; private profiles are excluded. Directory omits email, telephone and residential address
+## 0.18.0 implementation review notes
 
-- Member profile editor now supports JPG, PNG and WebP image uploads; uploaded images are used in the member portal and opt-in directory. Public directory cards do not display town/postcode location or contact details
+- Confirm the event status values and event visibility rules against the event administration workflow before changing dashboard event discovery
+- The member finder uses the existing ceam_member_characters table and WordPress user-meta location fields; no precise address is collected
+- The map is loaded only on the administrator finder page. Leaflet is loaded from unpkg and map tiles from OpenStreetMap, so an administrator's browser contacts those providers when viewing the map
+- Postcodes.io geocoding requests contain only a validated outward postcode code. Coordinates are cached for 30 days; failed lookups are cached for a shorter period
+- Do not add radius-distance filtering until the location coordinate model and desired distance semantics have been agreed and tested
