@@ -98,6 +98,7 @@ class CEAM_Admin {
 		$tables      = CEAM_Database::get_table_names();
 		$db_ready    = CEAM_DB_VERSION === get_option( 'ceam_db_version' );
 		$event_count = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['events']}" ) : 0;
+		$dashboard_events = $db_ready ? $wpdb->get_results( "SELECT e.id, e.title, e.status, COUNT(DISTINCT da.character_id) AS character_count, COUNT(DISTINCT da.id) AS allocation_count FROM {$tables['events']} e LEFT JOIN {$tables['daily_allocations']} da ON da.event_id = e.id AND da.status = 'active' GROUP BY e.id ORDER BY e.start_date ASC, e.id ASC" ) : array();
 		$db_error    = get_option( 'ceam_db_error' );
 
 		wp_enqueue_style( 'ceam-admin' );
@@ -130,6 +131,19 @@ class CEAM_Admin {
 					</tr>
 				</tbody>
 			</table>
+
+			<h2><?php esc_html_e( 'Event overview', 'cosplay-event-attendees-manager' ); ?></h2>
+			<?php if ( empty( $dashboard_events ) ) : ?>
+				<p><?php esc_html_e( 'No events have been created yet.', 'cosplay-event-attendees-manager' ); ?></p>
+			<?php else : ?>
+				<table class="widefat striped" style="max-width: 900px;">
+					<thead><tr><th><?php esc_html_e( 'Event', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Status', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Unique characters', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Character allocations', 'cosplay-event-attendees-manager' ); ?></th></tr></thead><tbody>
+					<?php foreach ( $dashboard_events as $dashboard_event ) : ?>
+						<tr><td><a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-events' ) ); ?>"><strong><?php echo esc_html( $dashboard_event->title ); ?></strong></a><br><small><?php echo esc_html( sprintf( __( 'Event ID: %d', 'cosplay-event-attendees-manager' ), $dashboard_event->id ) ); ?></small></td><td><?php echo esc_html( ucfirst( $dashboard_event->status ) ); ?></td><td><?php echo esc_html( number_format_i18n( $dashboard_event->character_count ) ); ?></td><td><?php echo esc_html( number_format_i18n( $dashboard_event->allocation_count ) ); ?></td></tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php endif; ?>
 
 			<p><a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-events' ) ); ?>"><?php esc_html_e( 'Manage events', 'cosplay-event-attendees-manager' ); ?></a></p>
 		</div>
