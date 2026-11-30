@@ -74,3 +74,41 @@
 		if (event.key === 'Escape') { var modal = document.querySelector('.ceam-result-modal:not([hidden])'); if (modal) modal.hidden = true; }
 	});
 })();
+
+(function () {
+	'use strict';
+	document.addEventListener('input', function (event) {
+		if (!event.target.matches('.ceam-event-characters [data-ceam-filter]')) return;
+		var root = event.target.closest('.ceam-event-characters');
+		var filters = root.querySelectorAll('[data-ceam-filter]');
+		var values = {};
+		filters.forEach(function (input) { values[input.dataset.ceamFilter] = (input.value || '').toLocaleLowerCase(); });
+		root.querySelectorAll('tbody tr').forEach(function (row) {
+			if (row.querySelector('td[colspan]')) return;
+			var cells = row.querySelectorAll('td');
+			var character = (cells[0] ? cells[0].textContent : '').toLocaleLowerCase();
+			var franchise = (cells[1] ? cells[1].textContent : '').toLocaleLowerCase();
+			var date = row.dataset.date || '';
+			row.hidden = (values.character && character.indexOf(values.character) === -1) ||
+				(values.franchise && franchise.indexOf(values.franchise) === -1) ||
+				(values.date && date !== values.date);
+		});
+	});
+	document.addEventListener('click', function (event) {
+		var button = event.target.closest('.ceam-event-characters .ceam-sort');
+		if (!button) return;
+		var table = button.closest('table');
+		var index = Array.prototype.indexOf.call(button.closest('tr').children, button.parentElement);
+		var body = table.querySelector('tbody');
+		var rows = Array.prototype.slice.call(body.querySelectorAll('tr')).filter(function (row) { return !row.querySelector('td[colspan]'); });
+		var direction = button.dataset.direction === 'asc' ? 'desc' : 'asc';
+		table.querySelectorAll('.ceam-sort').forEach(function (b) { delete b.dataset.direction; });
+		button.dataset.direction = direction;
+		rows.sort(function (a, b) {
+			var av = a.children[index].dataset.sortValue || a.children[index].textContent.trim();
+			var bv = b.children[index].dataset.sortValue || b.children[index].textContent.trim();
+			return av.localeCompare(bv, undefined, {numeric:true, sensitivity:'base'}) * (direction === 'asc' ? 1 : -1);
+		});
+		rows.forEach(function (row) { body.appendChild(row); });
+	});
+})();
