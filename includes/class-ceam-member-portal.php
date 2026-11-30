@@ -40,7 +40,13 @@ class CEAM_Member_Portal {
 			}
 		}
 		update_user_meta( $user_id, 'ceam_town_city', isset( $_POST['ceam_town_city'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_town_city'] ) ) : '' );
-		update_user_meta( $user_id, 'ceam_postcode_area', isset( $_POST['ceam_postcode_area'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_POST['ceam_postcode_area'] ) ) ) : '' );
+		$postcode_input = isset( $_POST['ceam_postcode_area'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_POST['ceam_postcode_area'] ) ) ) : '';
+		$postcode_parts = preg_split( '/\\s+/', trim( $postcode_input ) );
+		$postcode_area  = isset( $postcode_parts[0] ) ? $postcode_parts[0] : '';
+		if ( ! preg_match( '/^[A-Z]{1,2}[0-9][0-9A-Z]?$/', $postcode_area ) ) {
+			$postcode_area = '';
+		}
+		update_user_meta( $user_id, 'ceam_postcode_area', $postcode_area );
 		update_user_meta( $user_id, 'ceam_biography', isset( $_POST['ceam_biography'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ceam_biography'] ) ) : '' );
 		$visibility = isset( $_POST['ceam_profile_visibility'] ) ? sanitize_key( wp_unslash( $_POST['ceam_profile_visibility'] ) ) : 'private';
 		if ( ! in_array( $visibility, array( 'private', 'members', 'public' ), true ) ) {
@@ -51,13 +57,35 @@ class CEAM_Member_Portal {
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		$character_ids = isset( $_POST['ceam_character_ids'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['ceam_character_ids'] ) ) : array();
-		$character_ids = array_unique( array_filter( $character_ids ) );
-		$wpdb->delete( $tables['member_characters'], array( 'user_id' => $user_id ), array( '%d' ) );
+		$character_ids = array_values( array_unique( array_filter( $character_ids ) ) );
+		if ( $character_ids ) {
+			$placeholders = implode( ',', array_fill( 0, count( $character_ids ), '%d' ) );
+			$active_ids   = $wpdb->get_col( $wpdb->prepare(
+				"SELECT id FROM {$tables['characters']} WHERE status = 'active' AND id IN ({$placeholders})",
+				$character_ids
+			) );
+			$character_ids = array_map( 'absint', $active_ids );
+		}
+		$wpdb->query( 'START TRANSACTION' );
+		$deleted = $wpdb->delete( $tables['member_characters'], array( 'user_id' => $user_id ), array( '%d' ) );
+		$save_ok = false !== $deleted;
 		foreach ( $character_ids as $character_id ) {
-			$active = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['characters']} WHERE id = %d AND status = 'active'", $character_id ) );
-			if ( $active ) {
-				$wpdb->insert( $tables['member_characters'], array( 'user_id' => $user_id, 'character_id' => $character_id, 'created_at' => current_time( 'mysql' ) ), array( '%d', '%d', '%s' ) );
+			if ( ! $save_ok ) {
+				break;
 			}
+			$inserted = $wpdb->insert(
+				$tables['member_characters'],
+				array( 'user_id' => $user_id, 'character_id' => $character_id, 'created_at' => current_time( 'mysql' ) ),
+				array( '%d', '%d', '%s' )
+			);
+			if ( false === $inserted ) {
+				$save_ok = false;
+			}
+		}
+		if ( $save_ok ) {
+			$wpdb->query( 'COMMIT' );
+		} else {
+			$wpdb->query( 'ROLLBACK' );
 		}
 		$redirect = add_query_arg( 'ceam_profile_saved', '1', wp_get_referer() ? wp_get_referer() : get_permalink() );
 		wp_safe_redirect( $redirect );
@@ -86,7 +114,7 @@ class CEAM_Member_Portal {
 				<p><?php echo $profile_image_id ? wp_get_attachment_image( $profile_image_id, 'thumbnail' ) : get_avatar( $user_id, 96 ); ?></p>
 				<p><label for="ceam_profile_image"><?php esc_html_e( 'Profile image (JPG, PNG or WebP)', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_profile_image" name="ceam_profile_image" type="file" accept="image/jpeg,image/png,image/webp"></p>
 				<p><label for="ceam_town_city"><?php esc_html_e( 'Town or city', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_town_city" name="ceam_town_city" type="text" value="<?php echo esc_attr( get_user_meta( $user_id, 'ceam_town_city', true ) ); ?>" maxlength="100"></p>
-				<p><label for="ceam_postcode_area"><?php esc_html_e( 'Postcode area (outward code only)', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_postcode_area" name="ceam_postcode_area" type="text" value="<?php echo esc_attr( get_user_meta( $user_id, 'ceam_postcode_area', true ) ); ?>" maxlength="10"></p>
+				<p><label for="ceam_postcode_area"><?php esc_html_e( 'Postcode area (outward code only)', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_postcode_area" name="ceam_postcode_area" type="text" value="<?php echo esc_attr( get_user_meta( $user_id, 'ceam_postcode_area', true ) ); ?>" maxlength="4" placeholder="e.g. BN11"></p>
 				<p><label for="ceam_biography"><?php esc_html_e( 'Biography', 'cosplay-event-attendees-manager' ); ?></label><br><textarea id="ceam_biography" name="ceam_biography" rows="4"><?php echo esc_textarea( get_user_meta( $user_id, 'ceam_biography', true ) ); ?></textarea></p>
 				<p><label for="ceam_profile_visibility"><?php esc_html_e( 'Profile visibility', 'cosplay-event-attendees-manager' ); ?></label><br><select id="ceam_profile_visibility" name="ceam_profile_visibility"><option value="private" <?php selected( $visibility, 'private' ); ?>><?php esc_html_e( 'Private', 'cosplay-event-attendees-manager' ); ?></option><option value="members" <?php selected( $visibility, 'members' ); ?>><?php esc_html_e( 'Members only', 'cosplay-event-attendees-manager' ); ?></option><option value="public" <?php selected( $visibility, 'public' ); ?>><?php esc_html_e( 'Public', 'cosplay-event-attendees-manager' ); ?></option></select></p>
 				<fieldset><legend><?php esc_html_e( 'Characters I can portray', 'cosplay-event-attendees-manager' ); ?></legend>
@@ -193,7 +221,7 @@ class CEAM_Member_Portal {
 			INNER JOIN {$wpdb->usermeta} um ON um.user_id = u.ID AND um.meta_key = 'ceam_profile_visibility' AND {$visibility_sql}
 			LEFT JOIN {$wpdb->usermeta} bio ON bio.user_id = u.ID AND bio.meta_key = 'ceam_biography'
 			LEFT JOIN {$wpdb->usermeta} town ON town.user_id = u.ID AND town.meta_key = 'ceam_town_city'
-			WHERE EXISTS (SELECT 1 FROM {$t['member_characters']} mc WHERE mc.user_id = u.ID)";
+			WHERE EXISTS (SELECT 1 FROM {$t['member_characters']} mc INNER JOIN {$t['characters']} active_c ON active_c.id = mc.character_id AND active_c.status = 'active' WHERE mc.user_id = u.ID)";
 		$args = array();
 		if ( '' !== $search ) {
 			$sql .= " AND (u.display_name LIKE %s OR EXISTS (
@@ -249,7 +277,7 @@ class CEAM_Member_Portal {
 		if ( $character_id ) { $where .= ' AND mc.character_id = %d'; $args[] = $character_id; }
 		if ( '' !== $franchise ) { $where .= ' AND c.franchise = %s'; $args[] = $franchise; }
 		if ( '' !== $location ) { $where .= " AND (um1.meta_value LIKE %s OR um2.meta_value LIKE %s)"; $args[] = '%' . $wpdb->esc_like( $location ) . '%'; $args[] = '%' . $wpdb->esc_like( $location ) . '%'; }
-		$sql = "SELECT u.ID, u.display_name, c.character_name, c.franchise, um1.meta_value AS town, um2.meta_value AS postcode FROM {$tables['member_characters']} mc INNER JOIN {$tables['characters']} c ON c.id = mc.character_id INNER JOIN {$wpdb->users} u ON u.ID = mc.user_id LEFT JOIN {$wpdb->usermeta} um1 ON um1.user_id = u.ID AND um1.meta_key = 'ceam_town_city' LEFT JOIN {$wpdb->usermeta} um2 ON um2.user_id = u.ID AND um2.meta_key = 'ceam_postcode_area' WHERE {$where} ORDER BY c.character_name, u.display_name";
+		$sql = "SELECT u.ID, u.display_name, c.character_name, c.franchise, um1.meta_value AS town, um2.meta_value AS postcode FROM {$tables['member_characters']} mc INNER JOIN {$tables['characters']} c ON c.id = mc.character_id INNER JOIN {$wpdb->users} u ON u.ID = mc.user_id LEFT JOIN {$wpdb->usermeta} um1 ON um1.user_id = u.ID AND um1.meta_key = 'ceam_town_city' LEFT JOIN {$wpdb->usermeta} um2 ON um2.user_id = u.ID AND um2.meta_key = 'ceam_postcode_area' WHERE c.status = 'active' AND {$where} ORDER BY c.character_name, u.display_name";
 		$results = $args ? $wpdb->get_results( $wpdb->prepare( $sql, $args ) ) : $wpdb->get_results( $sql );
 		$franchises = $wpdb->get_col( "SELECT DISTINCT franchise FROM {$tables['characters']} WHERE status = 'active' AND franchise <> '' ORDER BY franchise" );
 		?>
