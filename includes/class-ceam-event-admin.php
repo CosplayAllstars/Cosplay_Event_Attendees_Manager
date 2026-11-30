@@ -77,6 +77,8 @@ class CEAM_Event_Admin {
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Event deleted.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'delete_blocked' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be deleted because it has activities or registrations attached. Remove its dependent records first, then try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'date_range_conflict' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The event dates were not changed because one or more activities would fall outside the new date range. Edit those activities first, then update the event dates.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be saved. Check the details and try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php endif; ?>
@@ -210,6 +212,21 @@ class CEAM_Event_Admin {
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		$now    = current_time( 'mysql' );
+
+		// Reject event date changes that would leave existing activities out of range.
+		if ( $event_id ) {
+			$outside_activities = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT COUNT(*) FROM {$tables['slots']}
+					WHERE event_id = %d
+					AND ( (%s IS NOT NULL AND slot_date < %s) OR (%s IS NOT NULL AND slot_date > %s) )",
+					$event_id, $start_date, $start_date, $end_date, $end_date
+				)
+			);
+			if ( $outside_activities > 0 ) {
+				$this->redirect( 'date_range_conflict' );
+			}
+		}
 
 		$data = array(
 			'title'              => $title,
