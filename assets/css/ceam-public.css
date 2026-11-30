@@ -97,3 +97,6 @@
 .ceam-registration .ceam-day-section { border-radius: .25em; }
 .ceam-registration .ceam-day-section > legend { font-weight: 600; }
 .ceam-registration .ceam-character-choice { margin: 1em 0 .25em; }
+
+/* Character directory layout */
+.ceam-character-directory .ceam-directory-wanted{display:flex;flex-direction:row;align-items:center;gap:.5em;flex:0 1 auto}.ceam-character-directory .ceam-directory-wanted input{width:auto}.ceam-character-directory .ceam-character-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr));gap:1.25em}.ceam-character-directory .ceam-character-card{display:flex;flex-direction:column;border:1px solid currentColor;border-radius:.35em;overflow:hidden}.ceam-character-directory .ceam-character-card-image{padding:.75em;display:flex;justify-content:center}.ceam-character-directory .ceam-character-card-image img{width:100%;max-height:22rem;object-fit:contain}.ceam-character-directory .ceam-character-card-content{padding:1em;overflow-wrap:anywhere}.ceam-character-directory .ceam-character-card-content h3{margin-top:0}.ceam-character-directory .ceam-character-franchise{font-weight:600}.ceam-character-directory .ceam-character-wanted{border:1px solid currentColor;padding:.5em;border-radius:.25em}
