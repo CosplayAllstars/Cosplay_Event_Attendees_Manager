@@ -278,7 +278,7 @@ Do not silently invent answers to these questions. Record agreed decisions here 
 
 ## 11. Current project state
 
-As of version 0.11.0:
+As of version 0.11.1:
 
 - The GitHub repository is the source of truth for code and documentation
 - Version 0.1.0 established the plugin bootstrap, activation/deactivation handlers, initial dashboard and separated assets
@@ -355,3 +355,13 @@ As of version 0.11.0:
 8. Before coding, define the intended files, database changes and test plan in the development notes
 9. After each milestone, update the changelog, this document and relevant technical documentation
 10. Never claim code has been committed, tested or deployed unless the relevant action has actually succeeded
+
+
+## Version 0.11.1 update
+
+- Updated the plugin release version to 0.11.1
+- After a successful AJAX registration, the result modal's confirmation button reloads the current page so refreshed registration and character data are displayed
+- Dismissing an error modal does not reload the page
+- No database schema changes
+- The change is committed to GitHub `main`; live installation and testing are pending
+- The next implementation milestone remains member-owned registration editing and deletion, with prefilled selections and server-side ownership/allocation validation
