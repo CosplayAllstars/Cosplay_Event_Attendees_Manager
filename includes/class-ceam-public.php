@@ -108,10 +108,23 @@ class CEAM_Public {
 			$output .= '<fieldset class="ceam-event-section">';
 			$output .= '<legend><label><input type="checkbox" name="ceam_events[]" value="' . esc_attr( $event->id ) . '" ' . checked( $existing_registration_id > 0, true, false ) . '> <strong>' . esc_html( $event->title ) . '</strong></label></legend>';
 
+			$field_rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tables['event_fields']} WHERE event_id = %d AND is_active = 1 ORDER BY sort_order,id", $event->id ) );
+			$saved_responses = array();
+			if ( $existing_registration_id ) { $saved = $wpdb->get_results( $wpdb->prepare( "SELECT event_field_id,response_value FROM {$tables['field_responses']} WHERE registration_id=%d", $existing_registration_id ) ); foreach ( $saved as $row ) { $saved_responses[(int)$row->event_field_id] = $row->response_value; } }
 			if ( $event->description ) {
 				$output .= '<div class="ceam-event-description">' . wp_kses_post( wpautop( $event->description ) ) . '</div>';
 			}
 
+			foreach ( $field_rows as $field ) {
+				$fid=(int)$field->id; $name='ceam_field_responses['.absint($event->id).']['.$fid.']'; $value=$saved_responses[$fid]??'';
+				$output .= '<p class="ceam-event-question"><label>'.esc_html($field->field_label).($field->is_required?' *':'');
+				if ( in_array($field->field_type,array('textarea','long_text'),true) ) { $output .= '<textarea name="'.esc_attr($name).'"'.($field->is_required?' required':'').'>'.esc_textarea($value).'</textarea>'; }
+				elseif ( in_array($field->field_type,array('yesno','yes_no'),true) ) { $output .= '<select name="'.esc_attr($name).'"'.($field->is_required?' required':'').'><option value="">'.esc_html__('Select an answer','cosplay-event-attendees-manager').'</option><option value="yes" '.selected($value,'yes',false).'>'.esc_html__('Yes','cosplay-event-attendees-manager').'</option><option value="no" '.selected($value,'no',false).'>'.esc_html__('No','cosplay-event-attendees-manager').'</option></select>'; }
+				elseif ( 'checkbox' === $field->field_type ) { $output .= '<input type="checkbox" name="'.esc_attr($name).'" value="1" '.checked($value,'1',false).'>'; }
+				elseif ( in_array($field->field_type,array('select','dropdown'),true) ) { $output .= '<select name="'.esc_attr($name).'"'.($field->is_required?' required':'').'><option value="">'.esc_html__('Select an option','cosplay-event-attendees-manager').'</option>'; foreach(preg_split('/\\r?\\n/',(string)$field->field_options) as $option){$option=trim($option);if($option!=='')$output.='<option value="'.esc_attr($option).'" '.selected($value,$option,false).'>'.esc_html($option).'</option>';} $output.='</select>'; }
+				else { $output .= '<input type="text" name="'.esc_attr($name).'" value="'.esc_attr($value).'"'.($field->is_required?' required':'').'>'; }
+				$output .= '</label></p>';
+			}
 			foreach ( $by_date as $date => $date_slots ) {
 				$output .= '<fieldset class="ceam-day-section">';
 				$output .= '<legend>' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $date . ' 12:00:00' ) ) ) . '</legend>';
@@ -273,6 +286,16 @@ class CEAM_Public {
 				break;
 			}
 
+			$submitted_fields = isset($_POST['ceam_field_responses'][$event_id]) ? (array)wp_unslash($_POST['ceam_field_responses'][$event_id]) : array();
+			$active_fields = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$tables['event_fields']} WHERE event_id=%d AND is_active=1",$event_id));
+			$field_values=array();
+			foreach($active_fields as $field){$fid=(int)$field->id;$value=isset($submitted_fields[$fid])?$submitted_fields[$fid]:'';if('checkbox'===$field->field_type){$value=isset($submitted_fields[$fid])?'1':'0';}elseif(in_array($field->field_type,array('textarea','long_text'),true)){$value=sanitize_textarea_field($value);}else{$value=sanitize_text_field($value);}
+				if($field->is_required&&''===trim($value)){$error=sprintf(__('Please answer the required question: %s','cosplay-event-attendees-manager'),$field->field_label);break;}
+				if(in_array($field->field_type,array('select','dropdown'),true)&&''!==$value&&!in_array($value,array_map('trim',preg_split('/\\r?\\n/',(string)$field->field_options)),true)){$error=__('Invalid event question answer.','cosplay-event-attendees-manager');break;}
+				if(in_array($field->field_type,array('yesno','yes_no'),true)&&''!==$value&&!in_array($value,array('yes','no'),true)){$error=__('Invalid event question answer.','cosplay-event-attendees-manager');break;}
+				$field_values[$fid]=$value;
+			}
+			if($error){break;}
 			$slots_by_date = array();
 			foreach ( $locked_slots as $slot ) {
 				$slots_by_date[ $slot->slot_date ][] = $slot;
@@ -315,6 +338,7 @@ class CEAM_Public {
 				$registration_id = (int) $wpdb->insert_id;
 			}
 
+			foreach($field_values as $field_id=>$field_value){$saved=$wpdb->query($wpdb->prepare("INSERT INTO {$tables['field_responses']} (registration_id,event_field_id,response_value,created_at,updated_at) VALUES (%d,%d,%s,%s,%s) ON DUPLICATE KEY UPDATE response_value=VALUES(response_value),updated_at=VALUES(updated_at)",$registration_id,$field_id,$field_value,$now,$now));if(false===$saved){$error=__('Event question responses could not be saved.','cosplay-event-attendees-manager');break 2;}}
 			foreach ( $slots_by_date as $date => $date_slots ) {
 				$character_id = isset( $chars_input[ $event_id ][ $date ] ) ? absint( $chars_input[ $event_id ][ $date ] ) : 0;
 				if ( ! $character_id ) {
