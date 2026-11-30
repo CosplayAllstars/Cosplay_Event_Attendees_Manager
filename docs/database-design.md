@@ -166,7 +166,7 @@ Event deletion is already blocked when attendance slots or registrations exist. 
 - Event-slot administration is available from plugin version 0.3.0, and active slots are exposed through the member registration form from plugin version 0.7.0
 - Version 0.7.0 introduces the member registration shortcode and daily character allocation workflow
 - Character allocation limits are enforced by the member registration workflow for the selected slots
-- Character proposal moderation is not yet implemented
+- Character proposals are submitted through the [ceam_character_proposal] shortcode and moderated by administrators. Proposal approval creates a catalogue record; merge records the existing catalogue character ID in approved_character_id
 - Event question administration and response capture are not yet implemented
 - The original slot-level allocation table remains for compatibility. The member registration workflow uses one daily character allocation per event date, shared across all selected activities on that date
 - Slot-specific character rules have an administrator interface from plugin version 0.6.0. The v0.7.0 registration workflow consumes per-slot allocation overrides and hidden status; wanted status is stored for future directory presentation
