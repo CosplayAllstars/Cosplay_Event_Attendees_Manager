@@ -32,6 +32,9 @@ class CEAM_Catalogue_Tools {
 			<?php if ( $msg ) : ?>
 				<div class="notice notice-info"><p><?php echo esc_html( $this->message( $msg ) ); ?></p></div>
 			<?php endif; ?>
+			<?php $report = get_option( 'ceam_import_report' ); if ( $report ) : ?>
+				<div class="notice notice-success"><p><?php echo esc_html( $report ); ?></p></div>
+			<?php endif; ?>
 			<h2><?php esc_html_e( 'Export catalogue', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'Export active and archived characters to UTF-8 CSV. Image attachment IDs are included for same-site reference, not portable image transfer.', 'cosplay-event-attendees-manager' ); ?></p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -170,11 +173,11 @@ class CEAM_Catalogue_Tools {
 		if ( $existing ) { $this->redirect( 'demo_exists' ); }
 		$characters = array(
 			array('Luke Skywalker','Star Wars','Single',1),array('Leia Organa','Star Wars','Single',1),array('Darth Vader','Star Wars','Single',1),array('Han Solo','Star Wars','Single',1),array('Chewbacca','Star Wars','Single',1),
-			array('Obi-Wan Kenobi','Star Wars','Capped',2),array('Ahsoka Tano','Star Wars','Single',1),array('Grogu','Star Wars','Multiple',0),
+			array('Obi-Wan Kenobi','Star Wars','Capped',2),array('Ahsoka Tano','Star Wars','Single',1),
 			array('Spider-Man','Marvel','Single',1),array('Iron Man','Marvel','Single',1),array('Captain America','Marvel','Single',1),array('Thor','Marvel','Single',1),array('Loki','Marvel','Capped',2),
 			array('Deadpool','Marvel','Multiple',0),array('Black Widow','Marvel','Single',1),
 			array('Batman','DC','Single',1),array('Superman','DC','Single',1),array('Wonder Woman','DC','Single',1),array('Harley Quinn','DC','Capped',2),
-			array('Buzz Lightyear','Pixar','Multiple',0),array('Woody','Pixar','Multiple',0)
+			array('Buzz Lightyear','Pixar','Multiple',0)
 		);
 		$now = current_time( 'mysql' );
 		$day1 = ( new DateTime( 'now', wp_timezone() ) )->modify( '+14 days' );
