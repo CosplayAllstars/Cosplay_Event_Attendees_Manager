@@ -86,3 +86,14 @@
 .ceam-result-modal .ceam-modal-message{padding:.85rem 1rem;margin:1rem 0;background:#f1f6fd;border:1px solid #b6d4fe;border-radius:.375rem}
 .ceam-result-modal.is-error .ceam-modal-message{background:#fdf1f1;border-color:#f1b6b6}
 @media(max-width:600px){.ceam-result-modal{align-items:flex-end;padding:.5rem}.ceam-result-modal .ceam-modal-dialog{width:100%;border-radius:.5rem .5rem 0 0}}
+
+
+/* Registration layout refinement */
+.ceam-registration .ceam-registration-guidance { margin: 1em 0 1.5em; }
+.ceam-registration .ceam-event-section { border-radius: .35em; }
+.ceam-registration .ceam-event-section > legend,
+.ceam-registration .ceam-day-section > legend { padding: 0 .35em; }
+.ceam-registration .ceam-event-section > legend label { display: inline-flex; align-items: center; gap: .5em; }
+.ceam-registration .ceam-day-section { border-radius: .25em; }
+.ceam-registration .ceam-day-section > legend { font-weight: 600; }
+.ceam-registration .ceam-character-choice { margin: 1em 0 .25em; }
