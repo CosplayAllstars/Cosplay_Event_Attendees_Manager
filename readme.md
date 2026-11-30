@@ -1,14 +1,14 @@
+# Cosplay Event Attendees Manager
+
 ## Version 0.12.0 functionality
 
-- Administrator-facing attendance slots are now labelled Activities
-- Activity administration reports member attendance, character allocations and activity-specific character rules
-- Activity dates can be changed while preserving member registrations and their daily character allocations, subject to the one-character-per-date rule
-- Conflicting character allocations prevent the date change and produce a specific error
+- Administrator-facing attendance units are labelled Activities
+- Activity administration reports registrations, active daily character allocations, legacy character allocations and activity-specific rules
+- Activity dates can be changed while preserving registrations and daily character allocations, subject to the one-character-per-date rule
+- Conflicting character allocations prevent a date change and produce a specific error
 - Unused activity-specific rules are removed when an otherwise unused activity is deleted
 - Attendance and legacy character allocations continue to protect activities from deletion
 - No database schema changes
-
-# Cosplay Event Attendees Manager
 
 **Author:** K2Joom  
 **Version:** 0.12.0  
@@ -18,7 +18,7 @@
 
 Cosplay Event Attendees Manager is a WordPress plugin being developed to manage Cosplay Allstars event registrations and character allocations.
 
-The plugin is designed to support multiple events, configurable attendance slots, a managed character catalogue, member registrations and administrative reporting.
+The plugin is designed to support multiple events, configurable activities, a managed character catalogue, member registrations and administrative reporting.
 
 ## Requirements
 
@@ -58,7 +58,7 @@ The plugin is designed to support multiple events, configurable attendance slots
 - Character catalogue CSV export, including active and archived records
 - Character catalogue CSV import with validation, matching by name/franchise and optional updates
 - Import report for added, updated and skipped records
-- Demo dataset tool creates one open test event, three attendance slots and 20 sample characters from Star Wars, Marvel, DC and Pixar
+- Demo dataset tool creates one open test event, three activities and 20 sample characters from Star Wars, Marvel, DC and Pixar
 - Demo event is idempotent and avoids duplicate event creation
 
 ## Version 0.7.0 functionality
@@ -86,7 +86,7 @@ Members must be logged in. Only events whose status is Open and whose registrati
 
 ## Version 0.6.0 functionality
 
-- Administrator interface for character rules scoped to an individual attendance slot
+- Administrator interface for character rules scoped to an individual activity
 - Per-slot allocation overrides: inherit, single, multiple or capped
 - Per-slot wanted-status overrides: inherit, wanted or not wanted
 - Per-slot visibility: visible or hidden
