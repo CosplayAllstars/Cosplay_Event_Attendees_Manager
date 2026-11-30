@@ -22,7 +22,7 @@
 - Added member profile management shortcode `[ceam_member_profile]`
 - Added member dashboard shortcode `[ceam_member_portal]`, showing profile summary, upcoming events, registration status and associated characters
 - Added opt-in member directory shortcode `[ceam_member_directory]`; public visitors see public profiles, logged-in users also see members-only profiles. Private profiles and contact details are excluded
-- Members can maintain town/city, outward postcode area, biography, profile visibility and multiple character capability associations
+- Members can maintain a profile image, town/city, outward postcode area, biography, profile visibility and multiple character capability associations
 - Added administrator-only Member character finder with character and Franchise / Theme filters
 - Added `ceam_member_characters` relationship table; database schema 0.5.0
 - The finder currently provides a filtered member list with town/postcode-area filtering. Map plotting and the full member dashboard/directory remain in development
