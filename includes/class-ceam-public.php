@@ -177,7 +177,7 @@ class CEAM_Public {
 	 * Process a member registration submission.
 	 *
 	 * Each event is stored separately. A single daily allocation is shared by
-	 * all selected attendance slots on that date.
+	 * all selected activities on that date.
 	 *
 	 * @return void
 	 */
