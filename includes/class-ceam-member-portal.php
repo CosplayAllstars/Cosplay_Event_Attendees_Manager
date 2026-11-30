@@ -155,7 +155,7 @@ class CEAM_Member_Portal {
 				r.id AS registration_id, r.status AS registration_status
 			FROM {$t['events']} e
 			LEFT JOIN {$t['registrations']} r ON r.event_id = e.id AND r.user_id = %d
-			WHERE e.status IN ('open','published') AND (e.end_date IS NULL OR e.end_date >= %s)
+			WHERE e.status <> 'archived' AND (e.status = 'open' OR r.id IS NOT NULL) AND (e.end_date IS NULL OR e.end_date >= %s)
 			ORDER BY e.start_date ASC, e.title ASC",
 			$user_id,
 			$now
@@ -204,6 +204,8 @@ class CEAM_Member_Portal {
 						}
 						$out .= '</ul>';
 					}
+				} elseif ( $event->registration_id && 'pending_approval' === $event->registration_status ) {
+					$out .= ' <span class="ceam-registration-status">' . esc_html__( 'Pending approval', 'cosplay-event-attendees-manager' ) . '</span>';
 				} elseif ( $event->registration_id && 'withdrawn' === $event->registration_status ) {
 					$out .= ' <span class="ceam-registration-status">' . esc_html__( 'Withdrawn', 'cosplay-event-attendees-manager' ) . '</span>';
 				} elseif ( 'open' === $event->status ) {
