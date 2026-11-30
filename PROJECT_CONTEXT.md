@@ -6,7 +6,7 @@
 **Repository:** https://github.com/CosplayAllstars/Cosplay_Event_Attendees_Manager  
 **Proposed plugin slug:** `cosplay-event-attendees-manager`  
 **Proposed PHP prefix:** `CEAM`  
-**Status:** Early implementation. Version 0.7.0 includes event and attendance-slot administration, character catalogue and slot-specific rules, plus an initial member registration shortcode with daily character allocation enforcement. Registration listing/amendment, admin registration management, proposals and the member directory remain under development.
+**Status:** Early implementation. Latest committed release is 0.10.0. Version 0.7.0 includes event and attendance-slot administration, character catalogue and slot-specific rules, plus an initial member registration shortcode with daily character allocation enforcement. Registration listing/amendment, admin registration management, proposals and the member directory remain under development.
 
 This document is the working handover for any developer or AI continuing this project. Read it before proposing changes or writing code. It records the current direction, established requirements and decisions that still need to be confirmed. Do not treat proposed names or architecture as final where they are explicitly marked as proposed.
 
@@ -322,6 +322,15 @@ As of version 0.9.0:
 - The user live-tested v0.5.1 and confirmed the configured active catalogue-entry cap: a cap of two permits two active matching entries, blocks a third, archiving releases capacity, reactivation is checked, and Single/Capped changes behave as expected
 - Version 0.6.0 implements slot-specific character rule administration without changing the database schema. The user confirmed all v0.6.0 functionality working
 - Automated PHP lint results remain unverified until a successful GitHub Actions run is confirmed
+
+## Version 0.10.0 update
+
+- The Existing Events administration table now displays event IDs and each event's character-list shortcode
+- `[ceam_event_characters event_id="123"]` now presents consolidated character/date rows with all relevant activities, attendee count and remaining places, rather than repeating the same character per slot
+- Remaining capacity uses effective slot rules and the configured cap; unlimited characters are shown as unlimited
+- Registration confirmation/error results now use short-lived user transients, a redirect-after-post pattern and a Bootstrap-compatible alert style. The message is consumed once on page rendering and does not persist after a refresh
+- No schema changes
+- Version 0.10.0 code is committed but live testing and CI validation are pending
 
 ## 12. Instructions for the next developer or AI
 
