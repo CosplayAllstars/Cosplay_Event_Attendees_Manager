@@ -87,12 +87,13 @@ class CEAM_Member_Portal {
 		} else {
 			$wpdb->query( 'ROLLBACK' );
 		}
-		$redirect = add_query_arg( 'ceam_profile_saved', '1', wp_get_referer() ? wp_get_referer() : get_permalink() );
+		$redirect = add_query_arg( $save_ok ? 'ceam_profile_saved' : 'ceam_profile_error', '1', wp_get_referer() ? wp_get_referer() : get_permalink() );
 		wp_safe_redirect( $redirect );
 		exit;
 	}
 
 	public function render_profile() {
+		wp_enqueue_style( 'ceam-public' );
 		if ( ! is_user_logged_in() ) {
 			return '<p>' . esc_html__( 'Please log in to view your member profile.', 'cosplay-event-attendees-manager' ) . '</p>';
 		}
@@ -106,7 +107,7 @@ class CEAM_Member_Portal {
 		ob_start();
 		?>
 		<div class="ceam-member-profile">
-			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
+			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile details were saved, but the character list could not be updated. Please try again.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 			<h2><?php esc_html_e( 'My member profile', 'cosplay-event-attendees-manager' ); ?></h2>
 			<form method="post" enctype="multipart/form-data">
 				<?php wp_nonce_field( 'ceam_save_member_profile', 'ceam_profile_nonce' ); ?>
@@ -135,6 +136,7 @@ class CEAM_Member_Portal {
 	 * @return string
 	 */
 	public function render_portal() {
+		wp_enqueue_style( 'ceam-public' );
 		if ( isset( $_GET['ceam_edit_profile'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['ceam_edit_profile'] ) ) ) {
 			return $this->render_profile() . '<p><a href="' . esc_url( remove_query_arg( 'ceam_edit_profile' ) ) . '">' . esc_html__( 'Return to member dashboard', 'cosplay-event-attendees-manager' ) . '</a></p>';
 		}
@@ -231,6 +233,7 @@ class CEAM_Member_Portal {
 	 * @return string
 	 */
 	public function render_directory() {
+		wp_enqueue_style( 'ceam-public' );
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
 			return '<p>' . esc_html__( 'The member directory is temporarily unavailable.', 'cosplay-event-attendees-manager' ) . '</p>';
 		}
