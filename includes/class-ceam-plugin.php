@@ -25,12 +25,15 @@ class CEAM_Plugin {
 	 */
 	private $public;
 
+	private $registration_views;
+
 	/**
 	 * Initialise components.
 	 */
 	public function __construct() {
 		$this->admin  = new CEAM_Admin();
 		$this->public = new CEAM_Public();
+		$this->registration_views = new CEAM_Registration_Views();
 	}
 
 	/**
@@ -43,6 +46,7 @@ class CEAM_Plugin {
 
 		$this->admin->init();
 		$this->public->init();
+		$this->registration_views->init();
 
 		add_action( 'admin_enqueue_scripts', array( $this, 'register_admin_assets' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'register_public_assets' ) );
