@@ -414,3 +414,13 @@ As of version 0.12.0:
 - Availability is scoped to the selected activity and uses catalogue allocation settings and activity overrides
 - Directory does not disclose member identities or contact details
 - No schema changes. Historical participation, photographic archive and badge system remain future strategic scope; planned historical import uses 2024-2026 submissions, retaining revisions and excluding 2023
+
+
+## Version 0.18.0 development update
+- The 0.18.0 foundation is in progress
+- Database schema 0.5.0 adds `ceam_member_characters`, a proper many-to-many relationship between WordPress users and approved character catalogue entries
+- Added `[ceam_member_profile]` for members to maintain town/city, outward postcode area, biography, profile visibility and multiple character associations
+- Added administrator-only Event Attendees → Member character finder, filtered by character and Franchise / Theme
+- Character administration, proposal and directory labels now use Franchise / Theme while retaining the existing `franchise` database column
+- The finder currently presents a filtered member list, not a map. Map plotting, profile images, public/member directories, dashboard integration and the registration workflow redesign remain outstanding
+- Member location and profile visibility are stored in WordPress user meta. Email, telephone and residential address are not exposed by the profile shortcode
