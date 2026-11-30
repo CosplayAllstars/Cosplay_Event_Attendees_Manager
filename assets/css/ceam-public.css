@@ -119,3 +119,5 @@
 .ceam-member-directory-card img { flex: 0 0 64px; border-radius: 50%; }
 .ceam-member-directory-card h3 { margin: 0 0 .35rem; }
 .ceam-member-directory-card p { margin: .35rem 0; }
+
+.ceam-member-image-placeholder { display: inline-flex; align-items: center; justify-content: center; width: 64px; min-height: 64px; border-radius: 50%; background: #eee; color: #555; font-size: .75rem; }
