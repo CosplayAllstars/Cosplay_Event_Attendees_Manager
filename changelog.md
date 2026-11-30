@@ -1,11 +1,14 @@
 ## 0.18.0 (development)
-- Added member profile shortcode `[ceam_member_profile]` with profile image upload, location, biography, visibility and multiple character associations
-- Added `[ceam_member_portal]` dashboard showing profile summary, upcoming events, registration status and character capabilities
+- Added member profile shortcode `[ceam_member_profile]` with profile image upload, town/city, UK postcode outward code, biography, visibility and multiple character associations
+- Added `[ceam_member_portal]` dashboard showing profile summary, upcoming events, registration status, selected activities and associated character choices
 - Added `[ceam_member_directory]` with public and members-only visibility filtering; private profiles and contact details are excluded
-- Added town/postcode-area filtering to the administrator character finder
-- Added administrator-only member character finder with character and Franchise / Theme filters
 - Added `ceam_member_characters` relationship table; database schema 0.5.0
-- Map plotting, profile images, public/member directories and dashboard integration remain outstanding
+- Added administrator-only Member character finder with character, Franchise / Theme and town/postcode filters
+- Added administrator-only approximate location map using postcode outward-code centroids from Postcodes.io and Leaflet/OpenStreetMap
+- Map markers are approximate area locations, not home addresses; only outward codes are sent to Postcodes.io, and coordinates are cached
+- Excluded archived characters from the member directory and administrator finder
+- Profile updates now validate active character IDs and use a database transaction for relationship replacement
+- PHP lint, automated workflow results and live WordPress testing remain to be confirmed
 
 ## 0.17.0
 - Added event-specific registration questions with short text, long text, yes/no, checkbox and dropdown answer types
