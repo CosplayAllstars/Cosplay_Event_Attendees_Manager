@@ -281,22 +281,73 @@ class CEAM_Activity_Admin {
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		$registration_ids = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT registration_id FROM {$tables['registration_slots']} WHERE slot_id = %d AND status = 'attending'", $slot_id ) );
+
 		foreach ( $registration_ids as $registration_id ) {
 			$other_old_date = (int) $wpdb->get_var( $wpdb->prepare(
-				"SELECT COUNT(*) FROM {$tables['registration_slots']} rs INNER JOIN {$tables['slots']} s ON s.id = rs.slot_id WHERE rs.registration_id = %d AND rs.status = 'attending' AND rs.slot_id != %d AND s.slot_date = %s",
+				"SELECT COUNT(*) FROM {$tables['registration_slots']} rs
+				INNER JOIN {$tables['slots']} s ON s.id = rs.slot_id
+				WHERE rs.registration_id = %d AND rs.status = 'attending'
+				AND rs.slot_id != %d AND s.slot_date = %s",
 				$registration_id, $slot_id, $old_date
 			) );
-			if ( $other_old_date ) continue;
-			$old_allocation = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['daily_allocations']} WHERE registration_id = %d AND allocation_date = %s FOR UPDATE", $registration_id, $old_date ) );
-			if ( ! $old_allocation ) continue;
-			$new_allocation = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['daily_allocations']} WHERE registration_id = %d AND allocation_date = %s FOR UPDATE", $registration_id, $new_date ) );
+
+			$old_allocation = $wpdb->get_row( $wpdb->prepare(
+				"SELECT * FROM {$tables['daily_allocations']}
+				WHERE registration_id = %d AND allocation_date = %s FOR UPDATE",
+				$registration_id, $old_date
+			) );
+			if ( ! $old_allocation ) {
+				continue;
+			}
+
+			$new_allocation = $wpdb->get_row( $wpdb->prepare(
+				"SELECT * FROM {$tables['daily_allocations']}
+				WHERE registration_id = %d AND allocation_date = %s FOR UPDATE",
+				$registration_id, $new_date
+			) );
+
 			if ( $new_allocation ) {
-				if ( (int) $new_allocation->character_id !== (int) $old_allocation->character_id ) return false;
-				$deleted = $wpdb->delete( $tables['daily_allocations'], array( 'id' => (int) $old_allocation->id ), array( '%d' ) );
-				if ( false === $deleted ) return false;
+				if ( (int) $new_allocation->character_id !== (int) $old_allocation->character_id ) {
+					return false;
+				}
+				if ( ! $other_old_date ) {
+					$deleted = $wpdb->delete( $tables['daily_allocations'], array( 'id' => (int) $old_allocation->id ), array( '%d' ) );
+					if ( false === $deleted ) {
+						return false;
+					}
+				}
+				continue;
+			}
+
+			if ( $other_old_date ) {
+				$inserted = $wpdb->insert(
+					$tables['daily_allocations'],
+					array(
+						'registration_id' => (int) $old_allocation->registration_id,
+						'event_id'        => (int) $old_allocation->event_id,
+						'allocation_date' => $new_date,
+						'character_id'    => (int) $old_allocation->character_id,
+						'user_id'         => (int) $old_allocation->user_id,
+						'status'          => $old_allocation->status,
+						'created_at'      => $now,
+						'updated_at'      => $now,
+					),
+					array( '%d', '%d', '%s', '%d', '%d', '%s', '%s', '%s' )
+				);
+				if ( false === $inserted ) {
+					return false;
+				}
 			} else {
-				$updated = $wpdb->update( $tables['daily_allocations'], array( 'allocation_date' => $new_date, 'updated_at' => $now ), array( 'id' => (int) $old_allocation->id ), array( '%s', '%s' ), array( '%d' ) );
-				if ( false === $updated ) return false;
+				$updated = $wpdb->update(
+					$tables['daily_allocations'],
+					array( 'allocation_date' => $new_date, 'updated_at' => $now ),
+					array( 'id' => (int) $old_allocation->id ),
+					array( '%s', '%s' ),
+					array( '%d' )
+				);
+				if ( false === $updated ) {
+					return false;
+				}
 			}
 		}
 		return true;
