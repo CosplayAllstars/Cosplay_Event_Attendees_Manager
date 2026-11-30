@@ -67,3 +67,12 @@
 .ceam-view-card li { margin:.5em 0; }
 .ceam-view-character { display:block; }
 @media(max-width:600px){.ceam-view-filters{align-items:stretch;flex-direction:column}.ceam-view-filters label{width:100%;flex-basis:auto}.ceam-view-card{padding:.8em}}
+
+/* Consolidated event character table */
+.ceam-event-characters .ceam-table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.ceam-event-characters .ceam-character-table{width:100%;border-collapse:collapse}
+.ceam-event-characters .ceam-character-table th,.ceam-event-characters .ceam-character-table td{padding:.65em .75em;text-align:left;vertical-align:top;border-bottom:1px solid currentColor}
+.ceam-event-characters .ceam-character-table td ul{margin:0;padding-left:1.2em}
+.ceam-event-characters .ceam-character-table td li{margin:.25em 0}
+.ceam-registration .ceam-notice.alert{border:1px solid #b6d4fe;border-radius:.375rem;background:#f1f6fd;color:#292e3d;padding:1rem;margin:1rem 0}
+.ceam-registration .ceam-notice.alert p{margin:0}
