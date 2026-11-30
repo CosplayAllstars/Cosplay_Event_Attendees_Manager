@@ -448,3 +448,6 @@ As of version 0.12.0:
 - The map is loaded only on the administrator finder page. Leaflet is loaded from unpkg and map tiles from OpenStreetMap, so an administrator's browser contacts those providers when viewing the map
 - Postcodes.io geocoding requests contain only a validated outward postcode code. Coordinates are cached for 30 days; failed lookups are cached for a shorter period
 - Do not add radius-distance filtering until the location coordinate model and desired distance semantics have been agreed and tested
+
+
+Integration review note: Member dashboard event filtering now excludes past events where the end date is missing, while retaining undated open events.
