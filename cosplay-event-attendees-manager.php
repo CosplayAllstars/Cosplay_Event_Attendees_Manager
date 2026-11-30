@@ -32,6 +32,7 @@ require_once CEAM_PATH . 'includes/class-ceam-slot-admin.php';
 require_once CEAM_PATH . 'includes/class-ceam-character-admin.php';
 require_once CEAM_PATH . 'includes/class-ceam-slot-character-rule-admin.php';
 require_once CEAM_PATH . 'includes/class-ceam-public.php';
+require_once CEAM_PATH . 'includes/class-ceam-catalogue-tools.php';
 require_once CEAM_PATH . 'includes/class-ceam-plugin.php';
 
 register_activation_hook( CEAM_FILE, array( 'CEAM_Activator', 'activate' ) );
