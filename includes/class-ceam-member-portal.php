@@ -24,18 +24,27 @@ class CEAM_Member_Portal {
 		if ( ! isset( $_POST['ceam_profile_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['ceam_profile_nonce'] ) ), 'ceam_save_member_profile' ) ) {
 			return;
 		}
-		$user_id = get_current_user_id();
+		$user_id      = get_current_user_id();
+		$upload_error = false;
 		if ( ! empty( $_FILES['ceam_profile_image']['name'] ) ) {
-			require_once ABSPATH . 'wp-admin/includes/file.php';
-			require_once ABSPATH . 'wp-admin/includes/media.php';
-			require_once ABSPATH . 'wp-admin/includes/image.php';
-			$upload = media_handle_upload( 'ceam_profile_image', 0 );
-			if ( ! is_wp_error( $upload ) ) {
-				$mime = get_post_mime_type( $upload );
-				if ( in_array( $mime, array( 'image/jpeg', 'image/png', 'image/webp' ), true ) ) {
-					update_user_meta( $user_id, 'ceam_profile_image_id', absint( $upload ) );
+			$max_image_size = 5 * MB_IN_BYTES;
+			if ( ! empty( $_FILES['ceam_profile_image']['size'] ) && (int) $_FILES['ceam_profile_image']['size'] > $max_image_size ) {
+				$upload_error = true;
+			} else {
+				require_once ABSPATH . 'wp-admin/includes/file.php';
+				require_once ABSPATH . 'wp-admin/includes/media.php';
+				require_once ABSPATH . 'wp-admin/includes/image.php';
+				$upload = media_handle_upload( 'ceam_profile_image', 0 );
+				if ( ! is_wp_error( $upload ) ) {
+					$mime = get_post_mime_type( $upload );
+					if ( in_array( $mime, array( 'image/jpeg', 'image/png', 'image/webp' ), true ) ) {
+						update_user_meta( $user_id, 'ceam_profile_image_id', absint( $upload ) );
+					} else {
+						wp_delete_attachment( $upload, true );
+						$upload_error = true;
+					}
 				} else {
-					wp_delete_attachment( $upload, true );
+					$upload_error = true;
 				}
 			}
 		}
@@ -88,6 +97,9 @@ class CEAM_Member_Portal {
 			$wpdb->query( 'ROLLBACK' );
 		}
 		$redirect = add_query_arg( $save_ok ? 'ceam_profile_saved' : 'ceam_profile_error', '1', wp_get_referer() ? wp_get_referer() : get_permalink() );
+		if ( $upload_error ) {
+			$redirect = add_query_arg( 'ceam_profile_upload_error', '1', $redirect );
+		}
 		wp_safe_redirect( $redirect );
 		exit;
 	}
@@ -108,6 +120,7 @@ class CEAM_Member_Portal {
 		?>
 		<div class="ceam-member-profile">
 			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile details were saved, but the character list could not be updated. Please try again.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
+			<?php if ( isset( $_GET['ceam_profile_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The profile image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 			<h2><?php esc_html_e( 'My member profile', 'cosplay-event-attendees-manager' ); ?></h2>
 			<form method="post" enctype="multipart/form-data">
 				<?php wp_nonce_field( 'ceam_save_member_profile', 'ceam_profile_nonce' ); ?>
