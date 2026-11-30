@@ -140,6 +140,8 @@ class CEAM_Event_Admin {
 				<thead>
 					<tr>
 						<th><?php esc_html_e( 'Event', 'cosplay-event-attendees-manager' ); ?></th>
+						<th><?php esc_html_e( 'ID', 'cosplay-event-attendees-manager' ); ?></th>
+						<th><?php esc_html_e( 'Registration shortcode', 'cosplay-event-attendees-manager' ); ?></th>
 						<th><?php esc_html_e( 'Dates', 'cosplay-event-attendees-manager' ); ?></th>
 						<th><?php esc_html_e( 'Status', 'cosplay-event-attendees-manager' ); ?></th>
 						<th><?php esc_html_e( 'Actions', 'cosplay-event-attendees-manager' ); ?></th>
@@ -147,11 +149,13 @@ class CEAM_Event_Admin {
 				</thead>
 				<tbody>
 					<?php if ( empty( $events ) ) : ?>
-						<tr><td colspan="4"><?php esc_html_e( 'No events have been created yet.', 'cosplay-event-attendees-manager' ); ?></td></tr>
+						<tr><td colspan="6"><?php esc_html_e( 'No events have been created yet.', 'cosplay-event-attendees-manager' ); ?></td></tr>
 					<?php else : ?>
 						<?php foreach ( $events as $listed_event ) : ?>
 							<tr>
 								<td><strong><?php echo esc_html( $listed_event->title ); ?></strong></td>
+								<td><?php echo absint( $listed_event->id ); ?></td>
+								<td><code>[ceam_event_characters event_id="<?php echo absint( $listed_event->id ); ?>"]</code></td>
 								<td><?php echo esc_html( $this->format_event_dates( $listed_event->start_date, $listed_event->end_date ) ); ?></td>
 								<td><?php echo esc_html( $this->get_statuses()[ $listed_event->status ] ?? $listed_event->status ); ?></td>
 								<td>
