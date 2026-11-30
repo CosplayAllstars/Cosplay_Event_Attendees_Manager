@@ -290,7 +290,7 @@ class CEAM_Public {
 			$active_fields = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$tables['event_fields']} WHERE event_id=%d AND is_active=1",$event_id));
 			$field_values=array();
 			foreach($active_fields as $field){$fid=(int)$field->id;$value=isset($submitted_fields[$fid])?$submitted_fields[$fid]:'';if('checkbox'===$field->field_type){$value=isset($submitted_fields[$fid])?'1':'0';}elseif(in_array($field->field_type,array('textarea','long_text'),true)){$value=sanitize_textarea_field($value);}else{$value=sanitize_text_field($value);}
-				if($field->is_required&&''===trim($value)){$error=sprintf(__('Please answer the required question: %s','cosplay-event-attendees-manager'),$field->field_label);break;}
+				if($field->is_required&&(''===trim($value)||('checkbox'===$field->field_type&&'1'!==$value))){$error=sprintf(__('Please answer the required question: %s','cosplay-event-attendees-manager'),$field->field_label);break;}
 				if(in_array($field->field_type,array('select','dropdown'),true)&&''!==$value&&!in_array($value,array_map('trim',preg_split('/\\r?\\n/',(string)$field->field_options)),true)){$error=__('Invalid event question answer.','cosplay-event-attendees-manager');break;}
 				if(in_array($field->field_type,array('yesno','yes_no'),true)&&''!==$value&&!in_array($value,array('yes','no'),true)){$error=__('Invalid event question answer.','cosplay-event-attendees-manager');break;}
 				$field_values[$fid]=$value;
