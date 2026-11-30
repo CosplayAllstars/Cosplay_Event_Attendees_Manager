@@ -424,3 +424,7 @@ As of version 0.12.0:
 - Character administration, proposal and directory labels now use Franchise / Theme while retaining the existing `franchise` database column
 - The finder currently presents a filtered member list, not a map. Map plotting, profile images, public/member directories, dashboard integration and the registration workflow redesign remain outstanding
 - Member location and profile visibility are stored in WordPress user meta. Email, telephone and residential address are not exposed by the profile shortcode
+
+- Added `[ceam_member_portal]` dashboard shortcode with profile summary, upcoming events, registration status and member character list
+- Administrator character finder now filters by character, Franchise / Theme and town/postcode area
+- Public/member directory and interactive map remain outstanding; the finder is currently a private administrator table, not a map
