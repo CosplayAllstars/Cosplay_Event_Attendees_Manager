@@ -181,6 +181,16 @@ class CEAM_Database {
 			KEY status (status)
 		) $charset_collate;";
 
+		$sql[] = "CREATE TABLE {$tables['member_characters']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			user_id bigint(20) unsigned NOT NULL,
+			character_id bigint(20) unsigned NOT NULL,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY member_character (user_id,character_id),
+			KEY character_id (character_id)
+		) $charset_collate;";
+
 		$sql[] = "CREATE TABLE {$tables['event_fields']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			event_id bigint(20) unsigned NOT NULL,
@@ -266,6 +276,7 @@ class CEAM_Database {
 			'event_fields'     => $wpdb->prefix . 'ceam_event_fields',
 			'field_responses'  => $wpdb->prefix . 'ceam_field_responses',
 			'slot_character_rules' => $wpdb->prefix . 'ceam_slot_character_rules',
+			'member_characters' => $wpdb->prefix . 'ceam_member_characters',
 		);
 	}
 }
