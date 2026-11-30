@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Cosplay Event Attendees Manager
  * Description: Event registration and character allocation management for Cosplay Allstars
- * Version: 0.8.0
+ * Version: 0.9.0
  * Author: K2Joom
  * Author URI: https://k2joom.com/
  * Text Domain: cosplay-event-attendees-manager
