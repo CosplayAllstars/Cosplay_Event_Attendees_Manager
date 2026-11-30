@@ -128,7 +128,8 @@ class CEAM_Slot_Admin {
 					</tr>
 					<tr>
 						<th scope="row"><label for="ceam-slot-date"><?php esc_html_e( 'Date', 'cosplay-event-attendees-manager' ); ?></label></th>
-						<td><input type="date" id="ceam-slot-date" name="slot_date" required value="<?php echo esc_attr( $slot ? $slot->slot_date : '' ); ?>"></td>
+						<td><input type="date" id="ceam-slot-date" name="slot_date" required min="<?php echo esc_attr( $event->start_date ? $event->start_date : '' ); ?>" max="<?php echo esc_attr( $event->end_date ? $event->end_date : '' ); ?>" value="<?php echo esc_attr( $slot ? $slot->slot_date : '' ); ?>">
+						<p class="description"><?php esc_html_e( 'The activity date must fall within the parent event dates.', 'cosplay-event-attendees-manager' ); ?></p></td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="ceam-slot-activity"><?php esc_html_e( 'Activity', 'cosplay-event-attendees-manager' ); ?></label></th>
