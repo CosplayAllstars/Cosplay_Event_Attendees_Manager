@@ -2,6 +2,7 @@
 - Added member profile shortcode `[ceam_member_profile]` with profile image upload, town/city, UK postcode outward code, biography, visibility and multiple character associations
 - Added `[ceam_member_portal]` dashboard showing profile summary, upcoming events, registration status, selected activities and associated character choices
 - Added `[ceam_member_directory]` with public and members-only visibility filtering; private profiles and contact details are excluded
+- Directory entries link to individual member profile views with visibility checks; private profiles remain limited to their owner and administrators
 - Added `ceam_member_characters` relationship table; database schema 0.5.0
 - Added administrator-only Member character finder with character, Franchise / Theme and town/postcode filters
 - Added administrator-only approximate location map using postcode outward-code centroids from Postcodes.io and Leaflet/OpenStreetMap
