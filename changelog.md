@@ -1,3 +1,11 @@
+## 0.17.0
+- Added event-specific registration questions with short text, long text, yes/no, checkbox and dropdown answer types
+- Administrators can add, edit, activate, deactivate and order questions per event
+- Member registration displays active event questions and pre-fills saved answers
+- Required answers and dropdown/yes-no values are validated server-side
+- Responses are stored against the registration and question; deactivated question responses are retained
+- No database schema changes
+
 # Changelog
 
 ## 0.16.0
