@@ -179,8 +179,34 @@ class CEAM_Member_Portal {
 			foreach ( $events as $event ) {
 				$out .= '<li><strong>' . esc_html( $event->title ) . '</strong>';
 				if ( $event->start_date ) { $out .= ' <span>' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $event->start_date . ' 12:00:00' ) ) ); if ( $event->end_date && $event->end_date !== $event->start_date ) { $out .= ' to ' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $event->end_date . ' 12:00:00' ) ) ); } $out .= '</span>'; }
-				if ( $event->registration_id && 'confirmed' === $event->registration_status ) { $out .= ' <span class="ceam-registration-status">' . esc_html__( 'Registered', 'cosplay-event-attendees-manager' ) . '</span>'; }
-				elseif ( 'open' === $event->status ) { $out .= ' <span class="ceam-registration-status">' . esc_html__( 'Registration open', 'cosplay-event-attendees-manager' ) . '</span>'; }
+				if ( $event->registration_id && 'confirmed' === $event->registration_status ) {
+					$out .= ' <span class="ceam-registration-status">' . esc_html__( 'Registered', 'cosplay-event-attendees-manager' ) . '</span>';
+					$attendance = $wpdb->get_results( $wpdb->prepare(
+						"SELECT s.slot_date, s.slot_name, s.activity, s.start_time, s.end_time, c.character_name, c.franchise
+						FROM {$t['registration_slots']} rs
+						INNER JOIN {$t['slots']} s ON s.id = rs.slot_id
+						LEFT JOIN {$t['daily_allocations']} da ON da.registration_id = rs.registration_id AND da.allocation_date = s.slot_date AND da.status = 'active'
+						LEFT JOIN {$t['characters']} c ON c.id = da.character_id
+						WHERE rs.registration_id = %d AND rs.status = 'attending'
+						ORDER BY s.slot_date, s.sort_order, s.id",
+						$event->registration_id
+					) );
+					if ( $attendance ) {
+						$out .= '<ul class="ceam-portal-attendance">';
+						foreach ( $attendance as $attendee_slot ) {
+							$slot_label = $attendee_slot->slot_name;
+							if ( $attendee_slot->activity ) { $slot_label .= ' (' . $attendee_slot->activity . ')'; }
+						if ( $attendee_slot->start_time ) { $slot_label .= ' ' . substr( $attendee_slot->start_time, 0, 5 ) . ( $attendee_slot->end_time ? ' to ' . substr( $attendee_slot->end_time, 0, 5 ) : '' ); }
+						$character_label = $attendee_slot->character_name ? $attendee_slot->character_name . ( $attendee_slot->franchise ? ' (' . $attendee_slot->franchise . ')' : '' ) : __( 'Character not selected', 'cosplay-event-attendees-manager' );
+						$out .= '<li>' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $attendee_slot->slot_date . ' 12:00:00' ) ) ) . ': ' . esc_html( $slot_label ) . ' | ' . esc_html( $character_label ) . '</li>';
+						}
+						$out .= '</ul>';
+					}
+				} elseif ( $event->registration_id && 'withdrawn' === $event->registration_status ) {
+					$out .= ' <span class="ceam-registration-status">' . esc_html__( 'Withdrawn', 'cosplay-event-attendees-manager' ) . '</span>';
+				} elseif ( 'open' === $event->status ) {
+					$out .= ' <span class="ceam-registration-status">' . esc_html__( 'Registration open', 'cosplay-event-attendees-manager' ) . '</span>';
+				}
 				$out .= '</li>';
 			}
 			$out .= '</ul>';
