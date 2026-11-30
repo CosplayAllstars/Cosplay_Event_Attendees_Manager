@@ -430,3 +430,5 @@ As of version 0.12.0:
 - Public/member directory and interactive map remain outstanding; the finder is currently a private administrator table, not a map
 
 - Added `[ceam_member_directory]`: public visitors see profiles explicitly marked public; logged-in members see public and members-only profiles; private profiles are excluded. Directory omits email, telephone and residential address
+
+- Member profile editor now supports JPG, PNG and WebP image uploads; uploaded images are used in the member portal and opt-in directory. Public directory cards do not display town/postcode location or contact details
