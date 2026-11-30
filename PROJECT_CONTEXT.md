@@ -1,3 +1,7 @@
+### 0.18.0 integration review update
+
+- Member profile editor and save handler now check the database version before querying or saving profile data, avoiding access during an incomplete upgrade.
+
 ### 0.18.0 profile image validation update
 
 - Profile image uploads are limited to JPG, PNG or WebP and 5 MB
