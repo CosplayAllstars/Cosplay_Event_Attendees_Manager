@@ -121,3 +121,14 @@
 .ceam-member-directory-card p { margin: .35rem 0; }
 
 .ceam-member-image-placeholder { display: inline-flex; align-items: center; justify-content: center; width: 64px; min-height: 64px; border-radius: 50%; background: #eee; color: #555; font-size: .75rem; }
+
+
+/* Member profile detail */
+.ceam-member-detail { max-width: 56rem; }
+.ceam-member-detail > p:first-child { margin-bottom: 1.25rem; }
+.ceam-member-detail-header { display: flex; align-items: center; gap: 1.25rem; margin-bottom: 1.5rem; }
+.ceam-member-detail-header img { width: 128px; height: 128px; border-radius: 50%; object-fit: cover; }
+.ceam-member-detail-header h2 { margin: 0; }
+.ceam-member-detail section { margin: 1.25rem 0; padding: 1rem; border: 1px solid #ddd; border-radius: 6px; }
+.ceam-member-detail section h3 { margin-top: 0; }
+@media(max-width:600px){.ceam-member-detail-header{align-items:flex-start;gap:.8rem}.ceam-member-detail-header img{width:88px;height:88px}}
