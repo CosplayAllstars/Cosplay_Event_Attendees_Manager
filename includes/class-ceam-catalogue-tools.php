@@ -183,7 +183,7 @@ class CEAM_Catalogue_Tools {
 		$day1 = ( new DateTime( 'now', wp_timezone() ) )->modify( '+14 days' );
 		$day2 = clone $day1; $day2->modify( '+1 day' );
 		$day3 = clone $day1; $day3->modify( '+2 days' );
-		$start = $day1->format( 'Y-m-d' ); $end = $day3->format( 'Y-m-d' );
+		$start = $day1->format( 'Y-m-d' ); $end = $day2->format( 'Y-m-d' );
 		$event = array('title'=>'CEAM Demonstration Event','slug'=>'ceam-demo-event','description'=>'Demonstration event created by CEAM catalogue tools. Use this event for test registrations only.','start_date'=>$start,'end_date'=>$end,'registration_open'=>null,'registration_close'=>null,'status'=>'open','created_by'=>get_current_user_id(),'created_at'=>$now,'updated_at'=>$now);
 		if ( false === $wpdb->insert( $t['events'], $event ) ) { $this->redirect( 'bad_file' ); }
 		$event_id = (int) $wpdb->insert_id;
