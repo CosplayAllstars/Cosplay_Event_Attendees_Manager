@@ -25,6 +25,20 @@ class CEAM_Member_Portal {
 			return;
 		}
 		$user_id = get_current_user_id();
+		if ( ! empty( $_FILES['ceam_profile_image']['name'] ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+			require_once ABSPATH . 'wp-admin/includes/media.php';
+			require_once ABSPATH . 'wp-admin/includes/image.php';
+			$upload = media_handle_upload( 'ceam_profile_image', 0 );
+			if ( ! is_wp_error( $upload ) ) {
+				$mime = get_post_mime_type( $upload );
+				if ( in_array( $mime, array( 'image/jpeg', 'image/png', 'image/webp' ), true ) ) {
+					update_user_meta( $user_id, 'ceam_profile_image_id', absint( $upload ) );
+				} else {
+					wp_delete_attachment( $upload, true );
+				}
+			}
+		}
 		update_user_meta( $user_id, 'ceam_town_city', isset( $_POST['ceam_town_city'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_town_city'] ) ) : '' );
 		update_user_meta( $user_id, 'ceam_postcode_area', isset( $_POST['ceam_postcode_area'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_POST['ceam_postcode_area'] ) ) ) : '' );
 		update_user_meta( $user_id, 'ceam_biography', isset( $_POST['ceam_biography'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ceam_biography'] ) ) : '' );
@@ -66,8 +80,11 @@ class CEAM_Member_Portal {
 		<div class="ceam-member-profile">
 			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 			<h2><?php esc_html_e( 'My member profile', 'cosplay-event-attendees-manager' ); ?></h2>
-			<form method="post">
+			<form method="post" enctype="multipart/form-data">
 				<?php wp_nonce_field( 'ceam_save_member_profile', 'ceam_profile_nonce' ); ?>
+				<?php $profile_image_id = absint( get_user_meta( $user_id, 'ceam_profile_image_id', true ) ); ?>
+				<p><?php echo $profile_image_id ? wp_get_attachment_image( $profile_image_id, 'thumbnail' ) : get_avatar( $user_id, 96 ); ?></p>
+				<p><label for="ceam_profile_image"><?php esc_html_e( 'Profile image (JPG, PNG or WebP)', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_profile_image" name="ceam_profile_image" type="file" accept="image/jpeg,image/png,image/webp"></p>
 				<p><label for="ceam_town_city"><?php esc_html_e( 'Town or city', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_town_city" name="ceam_town_city" type="text" value="<?php echo esc_attr( get_user_meta( $user_id, 'ceam_town_city', true ) ); ?>" maxlength="100"></p>
 				<p><label for="ceam_postcode_area"><?php esc_html_e( 'Postcode area (outward code only)', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_postcode_area" name="ceam_postcode_area" type="text" value="<?php echo esc_attr( get_user_meta( $user_id, 'ceam_postcode_area', true ) ); ?>" maxlength="10"></p>
 				<p><label for="ceam_biography"><?php esc_html_e( 'Biography', 'cosplay-event-attendees-manager' ); ?></label><br><textarea id="ceam_biography" name="ceam_biography" rows="4"><?php echo esc_textarea( get_user_meta( $user_id, 'ceam_biography', true ) ); ?></textarea></p>
@@ -190,8 +207,9 @@ class CEAM_Member_Portal {
 		$out = '<div class="ceam-member-directory"><form method="get" class="ceam-view-filters"><label>' . esc_html__( 'Search members or characters', 'cosplay-event-attendees-manager' ) . ' <input type="search" name="ceam_member_search" value="' . esc_attr( $search ) . '"></label><button type="submit">' . esc_html__( 'Search', 'cosplay-event-attendees-manager' ) . '</button></form>';
 		if ( $members ) {
 			foreach ( $members as $member ) {
-				$out .= '<article class="ceam-member-directory-card">' . get_avatar( (int) $member->ID, 64 ) . '<div><h3>' . esc_html( $member->display_name ) . '</h3>';
-				if ( $member->town ) { $out .= '<p>' . esc_html( $member->town ) . '</p>'; }
+				$image_id = absint( get_user_meta( (int) $member->ID, 'ceam_profile_image_id', true ) );
+				$member_image = $image_id ? wp_get_attachment_image( $image_id, 'thumbnail', false, array( 'alt' => esc_attr( $member->display_name ) ) ) : get_avatar( (int) $member->ID, 64 );
+				$out .= '<article class="ceam-member-directory-card">' . $member_image . '<div><h3>' . esc_html( $member->display_name ) . '</h3>';
 				if ( $member->biography ) { $out .= '<p>' . esc_html( $member->biography ) . '</p>'; }
 				$member_characters = $wpdb->get_results( $wpdb->prepare(
 					"SELECT c.character_name, c.franchise FROM {$t['member_characters']} mc
