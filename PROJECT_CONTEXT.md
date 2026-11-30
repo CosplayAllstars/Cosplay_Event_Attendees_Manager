@@ -1,3 +1,10 @@
+## Version 0.12.1 emergency fix
+
+- 0.12.0 renamed the implementation class to `CEAM_Activity_Admin` but `CEAM_Admin` still instantiates `CEAM_Slot_Admin`, causing a fatal class-not-found error
+- Restored class declaration to `CEAM_Slot_Admin` while keeping Activities wording in the UI
+- Version bumped to 0.12.1; no database changes
+- PHP syntax workflow and live test pending
+
 # Cosplay Event Attendees Manager
 ## Project context and handover
 
