@@ -13,7 +13,7 @@
 **Repository:** https://github.com/CosplayAllstars/Cosplay_Event_Attendees_Manager  
 **Proposed plugin slug:** `cosplay-event-attendees-manager`  
 **Proposed PHP prefix:** `CEAM`  
-**Status:** Version 0.18.0 is under development. The repository contains event and activity administration, member registration and amendment, administrator registration management, character proposals/moderation, character directory, configurable event questions, and the initial Members Portal foundation. PHP lint, CI results and live WordPress testing for the current 0.18.0 changes remain to be confirmed.
+**Status:** Version 0.18.0 is under development. The repository contains event and activity administration, member registration and amendment, administrator registration management, character proposals/moderation, character directory, configurable event questions, and the initial Members Portal foundation. GitHub Actions PHP syntax checks have passed for the current 0.18.0 code. Live WordPress testing and functional verification remain outstanding.
 
 This document is the working handover for any developer or AI continuing this project. Read it before proposing changes or writing code. It records the current direction, established requirements and decisions that still need to be confirmed. Do not treat proposed names or architecture as final where they are explicitly marked as proposed.
 
@@ -432,7 +432,7 @@ As of version 0.12.0:
 - Profile character association replacement is transaction-protected. If that database update fails, the user is shown an error rather than a false success message
 - The dashboard and directory enqueue the plugin's public stylesheet when rendered
 - Remaining work includes review of map behaviour and external-service privacy implications, finer profile-field privacy controls, profile detail pages, complete registration workflow integration and full regression testing
-- No PHP lint, successful CI result or live WordPress test has yet been confirmed for this 0.18.0 development work
+- GitHub Actions PHP syntax checks passed for the 0.18.0 code on 30 November 2026; live WordPress testing and functional verification remain outstanding
 
 ## 0.18.0 implementation review notes
 
