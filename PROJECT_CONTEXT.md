@@ -436,7 +436,7 @@ As of version 0.12.0:
 
 ## 0.18.0 implementation review notes
 
-- Confirm the event status values and event visibility rules against the event administration workflow before changing dashboard event discovery
+- Event status values are draft, open, closed and archived; registration statuses are confirmed, pending_approval and withdrawn. The dashboard lists open events plus events with an existing registration, excludes archived events, and labels all three registration states
 - The member finder uses the existing ceam_member_characters table and WordPress user-meta location fields; no precise address is collected
 - The map is loaded only on the administrator finder page. Leaflet is loaded from unpkg and map tiles from OpenStreetMap, so an administrator's browser contacts those providers when viewing the map
 - Postcodes.io geocoding requests contain only a validated outward postcode code. Coordinates are cached for 30 days; failed lookups are cached for a shorter period
