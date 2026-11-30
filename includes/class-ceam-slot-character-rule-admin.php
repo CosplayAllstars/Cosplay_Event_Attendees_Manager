@@ -1,6 +1,6 @@
 <?php
 /**
- * Attendance-slot character rule administration.
+ * Attendance-activity character rule administration.
  *
  * @package CosplayEventAttendeesManager
  */
@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class CEAM_Slot_Character_Rule_Admin {
 
 	/**
-	 * Register slot character rule administration.
+	 * Register activity character rule administration.
 	 *
 	 * @return void
 	 */
@@ -145,7 +145,7 @@ class CEAM_Slot_Character_Rule_Admin {
 						<?php echo ' | ' . esc_html( $slot->activity ); ?>
 					<?php endif; ?>
 				</p>
-				<p class="description"><?php esc_html_e( 'These controls configure this slot only. They do not change the character catalogue defaults or enforce member allocations yet.', 'cosplay-event-attendees-manager' ); ?></p>
+				<p class="description"><?php esc_html_e( 'These controls configure this activity only. They do not change the character catalogue defaults or enforce member allocations yet.', 'cosplay-event-attendees-manager' ); ?></p>
 
 				<?php
 				$characters = $wpdb->get_results(
@@ -270,7 +270,7 @@ class CEAM_Slot_Character_Rule_Admin {
 	}
 
 	/**
-	 * Save a slot-specific rule.
+	 * Save a activity-specific rule.
 	 *
 	 * @return void
 	 */
@@ -359,7 +359,7 @@ class CEAM_Slot_Character_Rule_Admin {
 	}
 
 	/**
-	 * Remove a slot-specific rule so catalogue defaults apply again.
+	 * Remove a activity-specific rule so catalogue defaults apply again.
 	 *
 	 * @return void
 	 */
@@ -407,9 +407,9 @@ class CEAM_Slot_Character_Rule_Admin {
 	private function render_notice() {
 		$message = isset( $_GET['ceam_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) : '';
 		$messages = array(
-			'saved' => array( 'success', __( 'Slot character rule saved.', 'cosplay-event-attendees-manager' ) ),
-			'reset' => array( 'success', __( 'Slot character rule removed. Catalogue defaults now apply.', 'cosplay-event-attendees-manager' ) ),
-			'error' => array( 'error', __( 'The slot character rule could not be saved or reset. Check the selected event, slot and character.', 'cosplay-event-attendees-manager' ) ),
+			'saved' => array( 'success', __( 'Activity character rule saved.', 'cosplay-event-attendees-manager' ) ),
+			'reset' => array( 'success', __( 'Activity character rule removed. Catalogue defaults now apply.', 'cosplay-event-attendees-manager' ) ),
+			'error' => array( 'error', __( 'The activity character rule could not be saved or reset. Check the selected event, slot and character.', 'cosplay-event-attendees-manager' ) ),
 		);
 
 		if ( isset( $messages[ $message ] ) ) {
