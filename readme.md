@@ -2,6 +2,8 @@
 
 **Author:** K2Joom  
 **Version:** 0.18.0  
+
+Member dashboard event filtering now excludes past events where the end date is missing, while retaining undated open events.
 **Database schema:** 0.5.0
 
 ## Version 0.17.0
