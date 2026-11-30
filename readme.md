@@ -1,7 +1,17 @@
+## Version 0.12.0 functionality
+
+- Administrator-facing attendance slots are now labelled Activities
+- Activity administration reports member attendance, character allocations and activity-specific character rules
+- Activity dates can be changed while preserving member registrations and their daily character allocations, subject to the one-character-per-date rule
+- Conflicting character allocations prevent the date change and produce a specific error
+- Unused activity-specific rules are removed when an otherwise unused activity is deleted
+- Attendance and legacy character allocations continue to protect activities from deletion
+- No database schema changes
+
 # Cosplay Event Attendees Manager
 
 **Author:** K2Joom  
-**Version:** 0.11.1  
+**Version:** 0.12.0  
 **Status:** Early development
 
 ## Description
@@ -22,7 +32,7 @@ The plugin is designed to support multiple events, configurable attendance slots
 3. Upload the ZIP and activate **Cosplay Event Attendees Manager**
 4. Open **Event Attendees** in the WordPress administration menu
 
-## Version 0.11.1 functionality
+## Version 0.12.0 functionality
 
 - Successful registration modal confirmation refreshes the current page so updated data is displayed
 - Error modal dismissal does not refresh the page
