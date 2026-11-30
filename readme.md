@@ -27,6 +27,7 @@
 - Administrator-only Member character finder filters by character, Franchise / Theme and town/postcode area
 - Administrator-only map plots approximate outward-code area centroids. It does not plot home addresses; only outward codes are sent to Postcodes.io for geocoding and results are cached
 - Archived characters are excluded from the directory and finder
+- Profile image uploads accept JPG, PNG or WebP up to 5 MB, with visible feedback if an upload fails
 - Database schema 0.5.0 adds the `ceam_member_characters` many-to-many relationship table
 - GitHub Actions PHP syntax checks passed for the 0.18.0 code; live WordPress testing and functional verification remain outstanding
 
