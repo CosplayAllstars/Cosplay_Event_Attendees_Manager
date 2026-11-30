@@ -2,8 +2,6 @@
 
 **Author:** K2Joom  
 **Version:** 0.18.0  
-
-Member dashboard event filtering now excludes past events where the end date is missing, while retaining undated open events.
 **Database schema:** 0.5.0
 
 ## Version 0.17.0
@@ -23,6 +21,7 @@ Member dashboard event filtering now excludes past events where the end date is 
 ## Version 0.18.0 (development)
 - Member profile editor: `[ceam_member_profile]`
 - Member dashboard: `[ceam_member_portal]`, including upcoming events, registration status, selected activities and chosen characters
+- Dashboard excludes past events when end dates are omitted, while retaining open undated events
 - Opt-in member directory: `[ceam_member_directory]`; public visitors see public profiles, logged-in users also see members-only profiles. Private profiles and contact details are excluded
 - Directory entries open individual member profile views, with visibility enforced on every request. Private profiles are restricted to the member and administrators
 - Members can maintain a profile image, town/city, UK postcode outward code, biography, profile visibility and multiple character capability associations
