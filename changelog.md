@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.0 - Member views and allocation reporting
+
+- Added `[ceam_my_registrations]` for logged-in members to view their own registrations, attendance slots and daily characters, with event filtering and sorting
+- Added `[ceam_event_characters event_id="123"]` for event-specific character attendance lists with search and date filters, plus participant counts
+- Added responsive card and filter styling for mobile layouts
+- Updated character catalogue allocation counts to use the daily allocation records created by the current registration system
+- No database schema changes
+
+
 All notable changes to this project will be documented here.
 
 ## 0.8.0 - Catalogue tools and demonstration dataset
