@@ -12,6 +12,7 @@ class CEAM_Member_Portal {
 	public function init() {
 		add_shortcode( 'ceam_member_profile', array( $this, 'render_profile' ) );
 		add_shortcode( 'ceam_member_portal', array( $this, 'render_portal' ) );
+		add_shortcode( 'ceam_member_directory', array( $this, 'render_directory' ) );
 		add_action( 'init', array( $this, 'handle_profile_save' ) );
 		add_action( 'admin_menu', array( $this, 'add_admin_pages' ) );
 	}
@@ -148,6 +149,68 @@ class CEAM_Member_Portal {
 		$out .= '<li><a href="' . esc_url( wp_logout_url( home_url( '/' ) ) ) . '">' . esc_html__( 'Log out', 'cosplay-event-attendees-manager' ) . '</a></li>';
 		$out .= '</ul></nav></div>';
 		return $out;
+	}
+
+
+	/**
+	 * Render opt-in member directory entries without exposing contact details.
+	 *
+	 * @return string
+	 */
+	public function render_directory() {
+		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
+			return '<p>' . esc_html__( 'The member directory is temporarily unavailable.', 'cosplay-event-attendees-manager' ) . '</p>';
+		}
+		if ( ! is_user_logged_in() ) {
+			$visibility_sql = "um.meta_value = 'public'";
+		} else {
+			$visibility_sql = "um.meta_value IN ('public','members')";
+		}
+		global $wpdb;
+		$t = CEAM_Database::get_table_names();
+		$search = isset( $_GET['ceam_member_search'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_member_search'] ) ) : '';
+		$sql = "SELECT u.ID, u.display_name, bio.meta_value AS biography, town.meta_value AS town
+			FROM {$wpdb->users} u
+			INNER JOIN {$wpdb->usermeta} um ON um.user_id = u.ID AND um.meta_key = 'ceam_profile_visibility' AND {$visibility_sql}
+			LEFT JOIN {$wpdb->usermeta} bio ON bio.user_id = u.ID AND bio.meta_key = 'ceam_biography'
+			LEFT JOIN {$wpdb->usermeta} town ON town.user_id = u.ID AND town.meta_key = 'ceam_town_city'
+			WHERE EXISTS (SELECT 1 FROM {$t['member_characters']} mc WHERE mc.user_id = u.ID)";
+		$args = array();
+		if ( '' !== $search ) {
+			$sql .= " AND (u.display_name LIKE %s OR EXISTS (
+				SELECT 1 FROM {$t['member_characters']} mc2
+				INNER JOIN {$t['characters']} c2 ON c2.id = mc2.character_id
+				WHERE mc2.user_id = u.ID AND c2.status = 'active' AND (c2.character_name LIKE %s OR c2.franchise LIKE %s)
+			))";
+			$like = '%' . $wpdb->esc_like( $search ) . '%';
+			$args = array( $like, $like, $like );
+		}
+		$sql .= ' ORDER BY u.display_name ASC LIMIT 200';
+		$members = $args ? $wpdb->get_results( $wpdb->prepare( $sql, $args ) ) : $wpdb->get_results( $sql );
+		$out = '<div class="ceam-member-directory"><form method="get" class="ceam-view-filters"><label>' . esc_html__( 'Search members or characters', 'cosplay-event-attendees-manager' ) . ' <input type="search" name="ceam_member_search" value="' . esc_attr( $search ) . '"></label><button type="submit">' . esc_html__( 'Search', 'cosplay-event-attendees-manager' ) . '</button></form>';
+		if ( $members ) {
+			foreach ( $members as $member ) {
+				$out .= '<article class="ceam-member-directory-card">' . get_avatar( (int) $member->ID, 64 ) . '<div><h3>' . esc_html( $member->display_name ) . '</h3>';
+				if ( $member->town ) { $out .= '<p>' . esc_html( $member->town ) . '</p>'; }
+				if ( $member->biography ) { $out .= '<p>' . esc_html( $member->biography ) . '</p>'; }
+				$member_characters = $wpdb->get_results( $wpdb->prepare(
+					"SELECT c.character_name, c.franchise FROM {$t['member_characters']} mc
+					INNER JOIN {$t['characters']} c ON c.id = mc.character_id
+					WHERE mc.user_id = %d AND c.status = 'active' ORDER BY c.franchise, c.character_name",
+					$member->ID
+				) );
+				if ( $member_characters ) {
+					$out .= '<p><strong>' . esc_html__( 'Characters', 'cosplay-event-attendees-manager' ) . ':</strong> ';
+					$labels = array();
+					foreach ( $member_characters as $character ) { $labels[] = $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ); }
+					$out .= esc_html( implode( ', ', $labels ) ) . '</p>';
+				}
+				$out .= '</div></article>';
+			}
+		} else {
+			$out .= '<p>' . esc_html__( 'No members have opted to appear in this directory, or no members match your search.', 'cosplay-event-attendees-manager' ) . '</p>';
+		}
+		return $out . '</div>';
 	}
 
 	public function add_admin_pages() {
