@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-class CEAM_Activity_Admin {
+class CEAM_Slot_Admin {
 
 	/**
 	 * Register slot administration.
