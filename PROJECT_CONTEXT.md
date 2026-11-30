@@ -394,3 +394,15 @@ As of version 0.12.0:
 - Registration layout spacing and fieldset hierarchy have been refined while retaining theme-inheriting styles
 - No database schema changes
 - Member withdrawal is available from the My Registrations view. It retains registration and attendance history, marks attendance withdrawn and daily character allocations inactive
+
+
+## Version 0.14.0 and 0.15.0 implementation
+- Plugin release version is 0.15.0. Database schema remains 0.4.0; the existing character proposals table was already present, so no migration was required
+- New administrator registration screen is available under Event Attendees → Registrations. It lists registrations and provides a detail editor for attendance activities, daily character choices, registration status and admin notes
+- Administrators can create registrations for an existing WordPress member and event, amend existing registrations, and withdraw registrations. Withdrawal and removed selections are retained as inactive/withdrawn records
+- Registration edits validate that selected activities belong to the event and are active, characters are active and not hidden for selected activities, and allocation limits are respected. Selected activity rows are locked within the transaction before capacity checks
+- New shortcode [ceam_character_proposal] provides logged-in members with a proposal form for character name, franchise and description/reference notes
+- Event Attendees → Character proposals provides moderation actions: approve into the catalogue, correct/standardise the name and franchise, merge by linking the proposal to an existing character ID, or reject
+- Duplicate active character name/franchise pairs are checked on member submission and approval
+- Proposal image upload and member-facing proposal history are not included in this milestone
+- Live WordPress testing has not been performed. Confirm PHP lint and GitHub Actions status before installation
