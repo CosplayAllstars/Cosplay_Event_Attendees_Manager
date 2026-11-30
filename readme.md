@@ -1,3 +1,11 @@
+## Version 0.13.0
+
+- Activity dates are constrained to parent event dates
+- Event date changes are blocked if existing activities would fall outside the revised range
+- Member registration selections are pre-filled for amendment
+- Members can withdraw from confirmed registrations while retaining historical records
+- No database schema changes
+
 ## Version 0.12.1
 
 - Fixed critical error caused by the attendance-slot administration class rename
