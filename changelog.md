@@ -1,3 +1,14 @@
+## 0.12.0 - Activity terminology and safer activity maintenance
+
+- Renamed administrator-facing attendance-slot terminology to Activities while retaining existing database tables, columns, action identifiers and shortcode compatibility
+- Activity administration now shows member attendance, legacy character allocations and activity-specific character-rule counts
+- Activity dates can be changed when members are registered; daily character allocations move with the activity where this preserves the one-character-per-member-per-date rule
+- If moving an activity would give a member two different characters on the same date, the entire change is rolled back with a specific explanation
+- Deleting an activity remains blocked while attendance or legacy character allocations depend on it
+- Unused activity-specific character rules are removed automatically when an otherwise unused activity is deleted
+- Improved validation and deletion error messages
+- No database schema changes
+
 # Changelog
 
 ## 0.11.1 - Refresh after registration confirmation
