@@ -19,6 +19,7 @@ class CEAM_Public {
 	public function init() {
 		add_shortcode( 'ceam_event_registration', array( $this, 'render_registration' ) );
 		add_action( 'init', array( $this, 'handle_registration' ) );
+		add_action( 'wp_ajax_ceam_submit_registration', array( $this, 'handle_registration_ajax' ) );
 	}
 
 	/**
@@ -158,6 +159,17 @@ class CEAM_Public {
 			ORDER BY c.franchise ASC, c.character_name ASC, c.id ASC";
 
 		return $wpdb->get_results( $wpdb->prepare( $sql, $slot_ids ) );
+	}
+
+	/**
+	 * Handle an AJAX registration submission.
+	 *
+	 * @return void
+	 */
+	public function handle_registration_ajax() {
+		$_POST['ceam_submit_registration'] = 1;
+		$this->handle_registration();
+		wp_send_json_error( array( 'message' => __( 'The registration could not be processed.', 'cosplay-event-attendees-manager' ) ) );
 	}
 
 	/**
@@ -407,6 +419,12 @@ class CEAM_Public {
 	 * @return void
 	 */
 	private function set_result( $type, $message ) {
+		if ( wp_doing_ajax() ) {
+			if ( 'success' === $type ) {
+				wp_send_json_success( array( 'message' => $message ) );
+			}
+			wp_send_json_error( array( 'message' => $message ) );
+		}
 		set_transient( 'ceam_registration_result_' . get_current_user_id(), array( 'type' => $type, 'message' => $message ), 60 );
 		wp_safe_redirect( wp_get_referer() ? wp_get_referer() : home_url( '/' ) );
 		exit;
