@@ -139,7 +139,9 @@ class CEAM_Member_Portal {
 		) );
 		$user = get_userdata( $user_id );
 		$out  = '<div class="ceam-member-portal">';
-		$out .= '<section class="ceam-portal-profile">' . get_avatar( $user_id, 96 ) . '<div><h2>' . esc_html( $user->display_name ) . '</h2>';
+		$profile_image_id = absint( get_user_meta( $user_id, 'ceam_profile_image_id', true ) );
+		$profile_image = $profile_image_id ? wp_get_attachment_image( $profile_image_id, 'thumbnail', false, array( 'alt' => esc_attr( $user->display_name ) ) ) : get_avatar( $user_id, 96 );
+		$out .= '<section class="ceam-portal-profile">' . $profile_image . '<div><h2>' . esc_html( $user->display_name ) . '</h2>';
 		$town = get_user_meta( $user_id, 'ceam_town_city', true );
 		if ( $town ) { $out .= '<p>' . esc_html( $town ) . '</p>'; }
 		$out .= '<p><a href="' . esc_url( add_query_arg( 'ceam_edit_profile', '1', get_permalink() ) ) . '">' . esc_html__( 'Edit member profile', 'cosplay-event-attendees-manager' ) . '</a></p></div></section>';
@@ -208,7 +210,7 @@ class CEAM_Member_Portal {
 		if ( $members ) {
 			foreach ( $members as $member ) {
 				$image_id = absint( get_user_meta( (int) $member->ID, 'ceam_profile_image_id', true ) );
-				$member_image = $image_id ? wp_get_attachment_image( $image_id, 'thumbnail', false, array( 'alt' => esc_attr( $member->display_name ) ) ) : get_avatar( (int) $member->ID, 64 );
+				$member_image = $image_id ? wp_get_attachment_image( $image_id, 'thumbnail', false, array( 'alt' => esc_attr( $member->display_name ) ) ) : '<span class="ceam-member-image-placeholder" aria-hidden="true">' . esc_html__( 'Member', 'cosplay-event-attendees-manager' ) . '</span>';
 				$out .= '<article class="ceam-member-directory-card">' . $member_image . '<div><h3>' . esc_html( $member->display_name ) . '</h3>';
 				if ( $member->biography ) { $out .= '<p>' . esc_html( $member->biography ) . '</p>'; }
 				$member_characters = $wpdb->get_results( $wpdb->prepare(
