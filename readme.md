@@ -27,7 +27,7 @@
 - Administrator-only map plots approximate outward-code area centroids. It does not plot home addresses; only outward codes are sent to Postcodes.io for geocoding and results are cached
 - Archived characters are excluded from the directory and finder
 - Database schema 0.5.0 adds the `ceam_member_characters` many-to-many relationship table
-- PHP lint, automated workflow results and live WordPress testing remain to be confirmed
+- GitHub Actions PHP syntax checks passed for the 0.18.0 code; live WordPress testing and functional verification remain outstanding
 
 ## Shortcodes
 - `[ceam_event_registration]`: member event registration
