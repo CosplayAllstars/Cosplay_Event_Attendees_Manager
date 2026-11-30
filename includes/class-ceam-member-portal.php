@@ -157,10 +157,12 @@ class CEAM_Member_Portal {
 		$tables = CEAM_Database::get_table_names();
 		$character_id = isset( $_GET['character_id'] ) ? absint( $_GET['character_id'] ) : 0;
 		$franchise = isset( $_GET['franchise'] ) ? sanitize_text_field( wp_unslash( $_GET['franchise'] ) ) : '';
+		$location = isset( $_GET['location'] ) ? sanitize_text_field( wp_unslash( $_GET['location'] ) ) : '';
 		$characters = $wpdb->get_results( "SELECT id, character_name, franchise FROM {$tables['characters']} WHERE status = 'active' ORDER BY character_name ASC" );
 		$where = '1=1'; $args = array();
 		if ( $character_id ) { $where .= ' AND mc.character_id = %d'; $args[] = $character_id; }
 		if ( '' !== $franchise ) { $where .= ' AND c.franchise = %s'; $args[] = $franchise; }
+		if ( '' !== $location ) { $where .= " AND (um1.meta_value LIKE %s OR um2.meta_value LIKE %s)"; $args[] = '%' . $wpdb->esc_like( $location ) . '%'; $args[] = '%' . $wpdb->esc_like( $location ) . '%'; }
 		$sql = "SELECT u.ID, u.display_name, c.character_name, c.franchise, um1.meta_value AS town, um2.meta_value AS postcode FROM {$tables['member_characters']} mc INNER JOIN {$tables['characters']} c ON c.id = mc.character_id INNER JOIN {$wpdb->users} u ON u.ID = mc.user_id LEFT JOIN {$wpdb->usermeta} um1 ON um1.user_id = u.ID AND um1.meta_key = 'ceam_town_city' LEFT JOIN {$wpdb->usermeta} um2 ON um2.user_id = u.ID AND um2.meta_key = 'ceam_postcode_area' WHERE {$where} ORDER BY c.character_name, u.display_name";
 		$results = $args ? $wpdb->get_results( $wpdb->prepare( $sql, $args ) ) : $wpdb->get_results( $sql );
 		$franchises = $wpdb->get_col( "SELECT DISTINCT franchise FROM {$tables['characters']} WHERE status = 'active' AND franchise <> '' ORDER BY franchise" );
@@ -169,6 +171,7 @@ class CEAM_Member_Portal {
 		<form method="get"><input type="hidden" name="page" value="ceam-member-finder">
 		<label><?php esc_html_e( 'Character', 'cosplay-event-attendees-manager' ); ?> <select name="character_id"><option value="0"><?php esc_html_e( 'All characters', 'cosplay-event-attendees-manager' ); ?></option><?php foreach ( $characters as $c ) : ?><option value="<?php echo esc_attr( $c->id ); ?>" <?php selected( $character_id, $c->id ); ?>><?php echo esc_html( $c->character_name ); ?></option><?php endforeach; ?></select></label>
 		<label><?php esc_html_e( 'Franchise / Theme', 'cosplay-event-attendees-manager' ); ?> <select name="franchise"><option value=""><?php esc_html_e( 'All franchises / themes', 'cosplay-event-attendees-manager' ); ?></option><?php foreach ( $franchises as $f ) : ?><option value="<?php echo esc_attr( $f ); ?>" <?php selected( $franchise, $f ); ?>><?php echo esc_html( $f ); ?></option><?php endforeach; ?></select></label>
+		<label><?php esc_html_e( 'Town or postcode area', 'cosplay-event-attendees-manager' ); ?> <input type="search" name="location" value="<?php echo esc_attr( $location ); ?>"></label>
 		<button class="button"><?php esc_html_e( 'Filter', 'cosplay-event-attendees-manager' ); ?></button></form>
 		<table class="widefat striped" style="margin-top:15px"><thead><tr><th><?php esc_html_e( 'Member', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Character', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Franchise / Theme', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Town / postcode area', 'cosplay-event-attendees-manager' ); ?></th></tr></thead><tbody>
 		<?php if ( $results ) : foreach ( $results as $row ) : ?><tr><td><?php echo esc_html( $row->display_name ); ?></td><td><?php echo esc_html( $row->character_name ); ?></td><td><?php echo esc_html( $row->franchise ); ?></td><td><?php echo esc_html( trim( $row->town . ' ' . $row->postcode ) ); ?></td></tr><?php endforeach; else : ?><tr><td colspan="4"><?php esc_html_e( 'No matching member character associations found.', 'cosplay-event-attendees-manager' ); ?></td></tr><?php endif; ?>
