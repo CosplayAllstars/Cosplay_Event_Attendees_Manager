@@ -76,7 +76,7 @@ class CEAM_Event_Admin {
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'deleted' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Event deleted.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'delete_blocked' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be deleted because it has attendance slots or registrations attached. Remove its dependent records first, then try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be deleted because it has activities or registrations attached. Remove its dependent records first, then try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be saved. Check the details and try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php endif; ?>
@@ -161,7 +161,7 @@ class CEAM_Event_Admin {
 								<td>
 									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-events', 'event_id' => $listed_event->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Edit', 'cosplay-event-attendees-manager' ); ?></a>
 									|
-									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-slots', 'event_id' => $listed_event->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Manage slots', 'cosplay-event-attendees-manager' ); ?></a>
+									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-slots', 'event_id' => $listed_event->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Manage activities', 'cosplay-event-attendees-manager' ); ?></a>
 									|
 									<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_delete_event&event_id=' . absint( $listed_event->id ) ), 'ceam_delete_event_' . absint( $listed_event->id ) ) ); ?>" onclick="return window.confirm('<?php echo esc_js( __( 'Delete this event? This action cannot be undone.', 'cosplay-event-attendees-manager' ) ); ?>');"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></a>
 								</td>
