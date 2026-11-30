@@ -80,7 +80,7 @@ class CEAM_Activity_Admin {
 			$wpdb->prepare(
 				"SELECT s.*,
 				(SELECT COUNT(*) FROM {$tables['registration_slots']} rs WHERE rs.slot_id = s.id) AS attendee_count,
-				(SELECT COUNT(*) FROM {$tables['allocations']} a WHERE a.slot_id = s.id) AS allocation_count,
+				((SELECT COUNT(*) FROM {$tables['allocations']} a WHERE a.slot_id = s.id) + (SELECT COUNT(DISTINCT da.id) FROM {$tables['daily_allocations']} da INNER JOIN {$tables['registration_slots']} rs ON rs.registration_id = da.registration_id WHERE rs.slot_id = s.id AND rs.status = 'attending' AND da.status = 'active')) AS allocation_count,
 				(SELECT COUNT(*) FROM {$tables['slot_character_rules']} cr WHERE cr.slot_id = s.id) AS rule_count
 				FROM {$tables['slots']} s
 				WHERE s.event_id = %d
