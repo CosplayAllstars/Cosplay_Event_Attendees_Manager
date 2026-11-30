@@ -9,6 +9,7 @@
 - Map markers are approximate area locations, not home addresses; only outward codes are sent to Postcodes.io, and coordinates are cached
 - Excluded archived characters from the member directory and administrator finder
 - Profile updates now validate active character IDs and use a database transaction for relationship replacement
+- Profile image uploads are restricted to JPG, PNG or WebP and capped at 5 MB; upload failures are reported to the member
 - GitHub Actions PHP syntax checks passed for the 0.18.0 code; live WordPress testing and functional verification remain outstanding
 
 ## 0.17.0
