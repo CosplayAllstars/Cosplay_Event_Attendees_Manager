@@ -407,10 +407,9 @@ class CEAM_Public {
 	 * @return void
 	 */
 	private function set_result( $type, $message ) {
-		$GLOBALS['ceam_registration_result'] = array(
-			'type'    => $type,
-			'message' => $message,
-		);
+		set_transient( 'ceam_registration_result_' . get_current_user_id(), array( 'type' => $type, 'message' => $message ), 60 );
+		wp_safe_redirect( wp_get_referer() ? wp_get_referer() : home_url( '/' ) );
+		exit;
 	}
 
 	/**
@@ -419,13 +418,12 @@ class CEAM_Public {
 	 * @return string
 	 */
 	private function get_result_markup() {
-		if ( empty( $GLOBALS['ceam_registration_result'] ) ) {
+		$result = get_transient( 'ceam_registration_result_' . get_current_user_id() );
+		if ( empty( $result ) ) {
 			return '';
 		}
-
-		$result = $GLOBALS['ceam_registration_result'];
-		$class  = 'success' === $result['type'] ? 'ceam-notice-success' : 'ceam-notice-error';
-
-		return '<div class="ceam-notice ' . esc_attr( $class ) . '"><p>' . esc_html( $result['message'] ) . '</p></div>';
+		delete_transient( 'ceam_registration_result_' . get_current_user_id() );
+		$class = 'success' === $result['type'] ? 'alert alert-info ceam-notice-success' : 'alert alert-danger ceam-notice-error';
+		return '<div class="ceam-notice ' . esc_attr( $class ) . '" role="alert"><p>' . esc_html( $result['message'] ) . '</p></div>';
 	}
 }
