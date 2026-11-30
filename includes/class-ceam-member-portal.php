@@ -11,6 +11,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class CEAM_Member_Portal {
 	public function init() {
 		add_shortcode( 'ceam_member_profile', array( $this, 'render_profile' ) );
+		add_shortcode( 'ceam_member_portal', array( $this, 'render_portal' ) );
 		add_action( 'init', array( $this, 'handle_profile_save' ) );
 		add_action( 'admin_menu', array( $this, 'add_admin_pages' ) );
 	}
@@ -79,6 +80,71 @@ class CEAM_Member_Portal {
 		</div>
 		<?php
 		return ob_get_clean();
+	}
+
+
+	/**
+	 * Render the member dashboard.
+	 *
+	 * @return string
+	 */
+	public function render_portal() {
+		if ( ! is_user_logged_in() ) {
+			return '<p>' . esc_html__( 'Please log in to view the member portal.', 'cosplay-event-attendees-manager' ) . '</p>';
+		}
+		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
+			return '<p>' . esc_html__( 'Member information is temporarily unavailable.', 'cosplay-event-attendees-manager' ) . '</p>';
+		}
+		global $wpdb;
+		$user_id = get_current_user_id();
+		$t       = CEAM_Database::get_table_names();
+		$now     = current_time( 'Y-m-d' );
+		$events  = $wpdb->get_results( $wpdb->prepare(
+			"SELECT e.id, e.title, e.start_date, e.end_date, e.status,
+				r.id AS registration_id, r.status AS registration_status
+			FROM {$t['events']} e
+			LEFT JOIN {$t['registrations']} r ON r.event_id = e.id AND r.user_id = %d
+			WHERE e.status IN ('open','published') AND (e.end_date IS NULL OR e.end_date >= %s)
+			ORDER BY e.start_date ASC, e.title ASC",
+			$user_id,
+			$now
+		) );
+		$character_rows = $wpdb->get_results( $wpdb->prepare(
+			"SELECT c.character_name, c.franchise FROM {$t['member_characters']} mc
+			INNER JOIN {$t['characters']} c ON c.id = mc.character_id
+			WHERE mc.user_id = %d AND c.status = 'active'
+			ORDER BY c.franchise, c.character_name",
+			$user_id
+		) );
+		$user = get_userdata( $user_id );
+		$out  = '<div class="ceam-member-portal">';
+		$out .= '<section class="ceam-portal-profile">' . get_avatar( $user_id, 96 ) . '<div><h2>' . esc_html( $user->display_name ) . '</h2>';
+		$town = get_user_meta( $user_id, 'ceam_town_city', true );
+		if ( $town ) { $out .= '<p>' . esc_html( $town ) . '</p>'; }
+		$out .= '<p><a href="' . esc_url( add_query_arg( 'ceam_edit_profile', '1', get_permalink() ) ) . '">' . esc_html__( 'Edit member profile', 'cosplay-event-attendees-manager' ) . '</a></p></div></section>';
+		$out .= '<section class="ceam-portal-events"><h2>' . esc_html__( 'Upcoming events', 'cosplay-event-attendees-manager' ) . '</h2>';
+		if ( $events ) {
+			$out .= '<ul>';
+			foreach ( $events as $event ) {
+				$out .= '<li><strong>' . esc_html( $event->title ) . '</strong>';
+				if ( $event->start_date ) { $out .= ' <span>' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $event->start_date . ' 12:00:00' ) ) ); if ( $event->end_date && $event->end_date !== $event->start_date ) { $out .= ' to ' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $event->end_date . ' 12:00:00' ) ) ); } $out .= '</span>'; }
+				if ( $event->registration_id && 'confirmed' === $event->registration_status ) { $out .= ' <span class="ceam-registration-status">' . esc_html__( 'Registered', 'cosplay-event-attendees-manager' ) . '</span>'; }
+				elseif ( 'open' === $event->status ) { $out .= ' <span class="ceam-registration-status">' . esc_html__( 'Registration open', 'cosplay-event-attendees-manager' ) . '</span>'; }
+				$out .= '</li>';
+			}
+			$out .= '</ul>';
+		} else { $out .= '<p>' . esc_html__( 'There are no upcoming events currently listed.', 'cosplay-event-attendees-manager' ) . '</p>'; }
+		$out .= '</section><section class="ceam-portal-characters"><h2>' . esc_html__( 'My characters', 'cosplay-event-attendees-manager' ) . '</h2>';
+		if ( $character_rows ) {
+			$out .= '<ul>';
+			foreach ( $character_rows as $character ) { $out .= '<li>' . esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ) . '</li>'; }
+			$out .= '</ul>';
+		} else { $out .= '<p>' . esc_html__( 'You have not added any character capabilities yet.', 'cosplay-event-attendees-manager' ) . '</p>'; }
+		$out .= '</section><nav class="ceam-portal-links"><h2>' . esc_html__( 'Member links', 'cosplay-event-attendees-manager' ) . '</h2><ul>';
+		$out .= '<li><a href="' . esc_url( add_query_arg( 'ceam_edit_profile', '1', get_permalink() ) ) . '">' . esc_html__( 'Edit profile and characters', 'cosplay-event-attendees-manager' ) . '</a></li>';
+		$out .= '<li><a href="' . esc_url( wp_logout_url( home_url( '/' ) ) ) . '">' . esc_html__( 'Log out', 'cosplay-event-attendees-manager' ) . '</a></li>';
+		$out .= '</ul></nav></div>';
+		return $out;
 	}
 
 	public function add_admin_pages() {
