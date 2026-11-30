@@ -49,7 +49,7 @@ class CEAM_Registration_Admin {
 				$cs=$wpdb->get_results("SELECT id,character_name,franchise FROM {$t['characters']} WHERE status='active' ORDER BY franchise,character_name");foreach($cs as $c){echo '<option value="'.absint($c->id).'" '.selected(isset($chars[$date])?$chars[$date]:0,$c->id,false).'>'.esc_html($c->character_name.($c->franchise?' ('.$c->franchise.')':'')).'</option>';}
 				echo '</select></label></fieldset>';
 			}
-			echo '</form><p><button class="button button-primary" form="" onclick="this.closest('.wrap').querySelector('form').requestSubmit();">'.esc_html__('Save registration','cosplay-event-attendees-manager').'</button> <a class="button" href="'.esc_url(admin_url('admin.php?page=ceam-registrations')).'">'.esc_html__('Back to registrations','cosplay-event-attendees-manager').'</a></p>';
+			echo '<p><button type="submit" class="button button-primary">'.esc_html__('Save registration','cosplay-event-attendees-manager').'</button> <a class="button" href="'.esc_url(admin_url('admin.php?page=ceam-registrations')).'">'.esc_html__('Back to registrations','cosplay-event-attendees-manager').'</a></p></form>';
 			echo '</div>';return;
 		}
 		$rows=$wpdb->get_results("SELECT r.id,r.status,r.user_id,e.title,e.start_date,u.display_name,u.user_email,(SELECT COUNT(*) FROM {$t['registration_slots']} rs WHERE rs.registration_id=r.id AND rs.status='attending') attendance_count FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id=r.event_id LEFT JOIN {$wpdb->users} u ON u.ID=r.user_id ORDER BY e.start_date DESC,r.id DESC");
@@ -69,6 +69,7 @@ class CEAM_Registration_Admin {
 		if($is_new&&isset($_POST['slot_ids_text']))$slot_ids=array_values(array_unique(array_filter(array_map('absint',explode(',',sanitize_text_field(wp_unslash($_POST['slot_ids_text'])))))));
 		$slot_ids=isset($_POST['slot_ids'])?array_values(array_unique(array_filter(array_map('absint',(array)wp_unslash($_POST['slot_ids']))))):($slot_ids??array());$slots=array();if($slot_ids){$ph=implode(',',array_fill(0,count($slot_ids),'%d'));$slots=$wpdb->get_results($wpdb->prepare("SELECT * FROM {$t['slots']} WHERE event_id=%d AND id IN ($ph) ORDER BY id FOR UPDATE",array_merge(array($event_id),$slot_ids)));if(count($slots)!==count($slot_ids))wp_die(esc_html__('Invalid activity selection.','cosplay-event-attendees-manager'));}
 		$bydate=array();foreach($slots as $s){if($s->status!=='active')wp_die(esc_html__('An inactive activity cannot be selected.','cosplay-event-attendees-manager'));$bydate[$s->slot_date][]=$s;}
+		if('confirmed'===$status&&!$slots)wp_die(esc_html__('A confirmed registration must include at least one active activity.','cosplay-event-attendees-manager'));
 		$chars=isset($_POST['characters'])?(array)wp_unslash($_POST['characters']):array();
 		if($is_new&&isset($_POST['character_pairs'])){foreach(preg_split('/\\r?\\n/',sanitize_textarea_field(wp_unslash($_POST['character_pairs']))) as $pair){if(strpos($pair,'=')!==false){list($date,$cid)=array_map('trim',explode('=',$pair,2));if(preg_match('/^\\d{4}-\\d{2}-\\d{2}$/',$date))$chars[$date]=absint($cid);}}}
 		$now=current_time('mysql');
