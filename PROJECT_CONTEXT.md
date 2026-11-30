@@ -384,3 +384,13 @@ As of version 0.12.0:
 - No database schema changes
 - The change is committed to GitHub `main`; live installation and testing are pending
 - The next implementation milestone remains member-owned registration editing and deletion, with prefilled selections and server-side ownership/allocation validation
+
+
+## Version 0.13.0 update
+- Activity date inputs include minimum and maximum values derived from the parent event dates. Server-side validation continues to enforce the range
+- Event date changes are rejected if any existing activity would fall outside the proposed date range. Administrators must correct those activities first
+- The member registration form pre-populates existing activity selections and daily character allocations for each event
+- Submitting the form updates only checked events, leaving other event registrations unchanged
+- Registration layout spacing and fieldset hierarchy have been refined while retaining theme-inheriting styles
+- No database schema changes
+- Member withdrawal has not yet been implemented and remains outstanding
