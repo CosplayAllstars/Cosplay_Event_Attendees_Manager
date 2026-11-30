@@ -61,7 +61,7 @@ class CEAM_Public {
 			return $output . '<p>' . esc_html__( 'There are no events currently open for registration.', 'cosplay-event-attendees-manager' ) . '</div>';
 		}
 		$output .= '<h2>' . esc_html__( 'Event registration', 'cosplay-event-attendees-manager' ) . '</h2>';
-		$output .= '<p>' . esc_html__( 'Select the events and attendance activities you wish to attend. Choose one character for each date you attend. That character applies to every activity you select on that date.', 'cosplay-event-attendees-manager' ) . '</p>';
+		$output .= '<p class="ceam-registration-guidance">' . esc_html__( 'Select the events and activities you wish to attend. Existing selections are pre-filled so you can amend them. Choose one character for each date; it applies to every activity selected on that date. Saving updates checked events only.', 'cosplay-event-attendees-manager' ) . '</p>';
 		$output .= '<form method="post" class="ceam-registration-form">';
 		$output .= wp_nonce_field( 'ceam_member_registration', 'ceam_registration_nonce', true, false );
 
@@ -79,13 +79,34 @@ class CEAM_Public {
 				continue;
 			}
 
+			$existing_registration_id = (int) $wpdb->get_var( $wpdb->prepare(
+				"SELECT id FROM {$tables['registrations']} WHERE event_id = %d AND user_id = %d",
+				$event->id,
+				get_current_user_id()
+			) );
+			$existing_slot_ids = array();
+			$existing_characters = array();
+			if ( $existing_registration_id ) {
+				$existing_slot_ids = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare(
+					"SELECT slot_id FROM {$tables['registration_slots']} WHERE registration_id = %d AND status = 'attending'",
+					$existing_registration_id
+				) ) );
+				$allocations = $wpdb->get_results( $wpdb->prepare(
+					"SELECT allocation_date, character_id FROM {$tables['daily_allocations']} WHERE registration_id = %d AND status = 'active'",
+					$existing_registration_id
+				) );
+				foreach ( $allocations as $allocation ) {
+					$existing_characters[ $allocation->allocation_date ] = (int) $allocation->character_id;
+				}
+			}
+
 			$by_date = array();
 			foreach ( $slots as $slot ) {
 				$by_date[ $slot->slot_date ][] = $slot;
 			}
 
 			$output .= '<fieldset class="ceam-event-section">';
-			$output .= '<legend><label><input type="checkbox" name="ceam_events[]" value="' . esc_attr( $event->id ) . '"> <strong>' . esc_html( $event->title ) . '</strong></label></legend>';
+			$output .= '<legend><label><input type="checkbox" name="ceam_events[]" value="' . esc_attr( $event->id ) . '" ' . checked( $existing_registration_id > 0, true, false ) . '> <strong>' . esc_html( $event->title ) . '</strong></label></legend>';
 
 			if ( $event->description ) {
 				$output .= '<div class="ceam-event-description">' . wp_kses_post( wpautop( $event->description ) ) . '</div>';
@@ -106,7 +127,7 @@ class CEAM_Public {
 							$label .= ' to ' . substr( $slot->end_time, 0, 5 );
 						}
 					}
-					$output .= '<label class="ceam-slot-option"><input type="checkbox" name="ceam_slots[' . absint( $event->id ) . '][]" value="' . absint( $slot->id ) . '"> ' . esc_html( $label ) . '</label>';
+					$output .= '<label class="ceam-slot-option"><input type="checkbox" name="ceam_slots[' . absint( $event->id ) . '][]" value="' . absint( $slot->id ) . '" ' . checked( in_array( (int) $slot->id, $existing_slot_ids, true ), true, false ) . '> ' . esc_html( $label ) . '</label>';
 				}
 				$output .= '</div>';
 
@@ -119,7 +140,7 @@ class CEAM_Public {
 					if ( $character->franchise ) {
 						$label .= ' (' . $character->franchise . ')';
 					}
-					$output .= '<option value="' . absint( $character->id ) . '">' . esc_html( $label ) . '</option>';
+					$output .= '<option value="' . absint( $character->id ) . '" ' . selected( isset( $existing_characters[ $date ] ) ? $existing_characters[ $date ] : 0, (int) $character->id, false ) . '>' . esc_html( $label ) . '</option>';
 				}
 				$output .= '</select></label></p>';
 				$output .= '</fieldset>';
