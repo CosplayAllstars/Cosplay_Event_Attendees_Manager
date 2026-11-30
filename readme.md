@@ -21,6 +21,7 @@
 ## Version 0.18.0 (development)
 - Added member profile management shortcode `[ceam_member_profile]`
 - Added member dashboard shortcode `[ceam_member_portal]`, showing profile summary, upcoming events, registration status and associated characters
+- Added opt-in member directory shortcode `[ceam_member_directory]`; public visitors see public profiles, logged-in users also see members-only profiles. Private profiles and contact details are excluded
 - Members can maintain town/city, outward postcode area, biography, profile visibility and multiple character capability associations
 - Added administrator-only Member character finder with character and Franchise / Theme filters
 - Added `ceam_member_characters` relationship table; database schema 0.5.0
@@ -30,6 +31,7 @@
 - `[ceam_event_registration]`: member event registration
 - `[ceam_my_registrations]`: member registration history
 - `[ceam_member_portal]`: member dashboard
+- `[ceam_member_directory]`: opt-in member directory
 - `[ceam_member_profile]`: member profile editor
 - `[ceam_event_characters event_id="123"]`: event-specific allocation listing
 - `[ceam_character_proposal]`: character proposal
