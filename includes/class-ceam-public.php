@@ -80,7 +80,7 @@ class CEAM_Public {
 			}
 
 			$existing_registration_id = (int) $wpdb->get_var( $wpdb->prepare(
-				"SELECT id FROM {$tables['registrations']} WHERE event_id = %d AND user_id = %d",
+				"SELECT id FROM {$tables['registrations']} WHERE event_id = %d AND user_id = %d AND status = 'confirmed'",
 				$event->id,
 				get_current_user_id()
 			) );
