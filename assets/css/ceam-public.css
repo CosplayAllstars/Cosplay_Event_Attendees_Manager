@@ -56,3 +56,14 @@
 .ceam-registration .ceam-event-description {
 	margin: 0.75em 0;
 }
+
+/* Member registration and event character views */
+.ceam-view-filters { display:flex; flex-wrap:wrap; align-items:flex-end; gap:1em; margin:1em 0; }
+.ceam-view-filters label { display:flex; flex-direction:column; gap:.35em; flex:1 1 12em; }
+.ceam-view-filters input,.ceam-view-filters select { max-width:100%; width:100%; }
+.ceam-view-card { border:1px solid currentColor; padding:1em; margin:1em 0; border-radius:.25em; overflow-wrap:anywhere; }
+.ceam-view-card h3 { margin-top:0; }
+.ceam-view-card ul { padding-left:1.25em; }
+.ceam-view-card li { margin:.5em 0; }
+.ceam-view-character { display:block; }
+@media(max-width:600px){.ceam-view-filters{align-items:stretch;flex-direction:column}.ceam-view-filters label{width:100%;flex-basis:auto}.ceam-view-card{padding:.8em}}
