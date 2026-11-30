@@ -89,6 +89,9 @@ class CEAM_Member_Portal {
 	 * @return string
 	 */
 	public function render_portal() {
+		if ( isset( $_GET['ceam_edit_profile'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['ceam_edit_profile'] ) ) ) {
+			return $this->render_profile() . '<p><a href="' . esc_url( remove_query_arg( 'ceam_edit_profile' ) ) . '">' . esc_html__( 'Return to member dashboard', 'cosplay-event-attendees-manager' ) . '</a></p>';
+		}
 		if ( ! is_user_logged_in() ) {
 			return '<p>' . esc_html__( 'Please log in to view the member portal.', 'cosplay-event-attendees-manager' ) . '</p>';
 		}
