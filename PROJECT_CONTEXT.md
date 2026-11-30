@@ -393,4 +393,4 @@ As of version 0.12.0:
 - Submitting the form updates only checked events, leaving other event registrations unchanged
 - Registration layout spacing and fieldset hierarchy have been refined while retaining theme-inheriting styles
 - No database schema changes
-- Member withdrawal has not yet been implemented and remains outstanding
+- Member withdrawal is available from the My Registrations view. It retains registration and attendance history, marks attendance withdrawn and daily character allocations inactive
