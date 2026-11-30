@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'CEAM_VERSION', '0.8.0' );
+define( 'CEAM_VERSION', '0.9.0' );
 define( 'CEAM_DB_VERSION', '0.4.0' );
 define( 'CEAM_FILE', __FILE__ );
 define( 'CEAM_PATH', plugin_dir_path( __FILE__ ) );
@@ -32,6 +32,7 @@ require_once CEAM_PATH . 'includes/class-ceam-slot-admin.php';
 require_once CEAM_PATH . 'includes/class-ceam-character-admin.php';
 require_once CEAM_PATH . 'includes/class-ceam-slot-character-rule-admin.php';
 require_once CEAM_PATH . 'includes/class-ceam-public.php';
+require_once CEAM_PATH . 'includes/class-ceam-registration-views.php';
 require_once CEAM_PATH . 'includes/class-ceam-catalogue-tools.php';
 require_once CEAM_PATH . 'includes/class-ceam-plugin.php';
 
