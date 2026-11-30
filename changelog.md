@@ -8,7 +8,7 @@
 - Map markers are approximate area locations, not home addresses; only outward codes are sent to Postcodes.io, and coordinates are cached
 - Excluded archived characters from the member directory and administrator finder
 - Profile updates now validate active character IDs and use a database transaction for relationship replacement
-- PHP lint, automated workflow results and live WordPress testing remain to be confirmed
+- GitHub Actions PHP syntax checks passed for the 0.18.0 code; live WordPress testing and functional verification remain outstanding
 
 ## 0.17.0
 - Added event-specific registration questions with short text, long text, yes/no, checkbox and dropdown answer types
