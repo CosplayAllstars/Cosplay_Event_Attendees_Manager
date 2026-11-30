@@ -113,3 +113,9 @@
 .ceam-member-portal nav h2 { margin-top: 0; }
 .ceam-member-portal ul { margin-bottom: 0; }
 .ceam-registration-status { display: inline-block; margin-left: .4rem; font-size: .9em; }
+
+.ceam-member-directory { display: grid; gap: 1rem; }
+.ceam-member-directory-card { display: flex; align-items: flex-start; gap: 1rem; padding: 1rem; border: 1px solid #ddd; border-radius: 6px; }
+.ceam-member-directory-card img { flex: 0 0 64px; border-radius: 50%; }
+.ceam-member-directory-card h3 { margin: 0 0 .35rem; }
+.ceam-member-directory-card p { margin: .35rem 0; }
