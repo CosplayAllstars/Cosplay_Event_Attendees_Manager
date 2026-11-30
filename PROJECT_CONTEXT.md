@@ -1,15 +1,3 @@
-## Version 0.12.0 update
-
-- Renamed administrator-facing attendance-slot terminology to Activities. Internal database table/column names, action identifiers and existing shortcodes remain unchanged for backwards compatibility
-- Activity management shows member attendance, legacy character allocation and activity-specific rule counts
-- Activity date changes preserve existing registrations. Daily character allocations move to the new date when the member has no other selected activity on the original date
-- If a member already has a different character allocation on the destination date, the date change is rejected and rolled back to preserve the one-character-per-day rule
-- Deletion remains blocked while attendance or legacy character allocation records refer to the activity
-- Unused activity-specific character rules are removed automatically when an otherwise unused activity is deleted
-- More specific validation and dependency messages
-- No database schema changes
-- Code committed to GitHub main; live installation and testing pending
-
 # Cosplay Event Attendees Manager
 ## Project context and handover
 
@@ -18,7 +6,7 @@
 **Repository:** https://github.com/CosplayAllstars/Cosplay_Event_Attendees_Manager  
 **Proposed plugin slug:** `cosplay-event-attendees-manager`  
 **Proposed PHP prefix:** `CEAM`  
-**Status:** Early implementation. Latest committed release is 0.11.0. Version 0.7.0 includes event and attendance-slot administration, character catalogue and slot-specific rules, plus an initial member registration shortcode with daily character allocation enforcement. Registration listing/amendment, admin registration management, proposals and the member directory remain under development.
+**Status:** Early implementation. Latest committed release is 0.12.0. Version 0.7.0 includes event and attendance-slot administration, character catalogue and slot-specific rules, plus an initial member registration shortcode with daily character allocation enforcement. Registration listing/amendment, admin registration management, proposals and the member directory remain under development.
 
 This document is the working handover for any developer or AI continuing this project. Read it before proposing changes or writing code. It records the current direction, established requirements and decisions that still need to be confirmed. Do not treat proposed names or architecture as final where they are explicitly marked as proposed.
 
@@ -368,6 +356,18 @@ As of version 0.12.0:
 9. After each milestone, update the changelog, this document and relevant technical documentation
 10. Never claim code has been committed, tested or deployed unless the relevant action has actually succeeded
 
+
+## Version 0.12.0 update
+
+- Renamed administrator-facing attendance-slot terminology to Activities. Internal database table/column names, action identifiers and existing shortcodes remain unchanged for backwards compatibility
+- Activity management shows member attendance, active daily character allocations, legacy character allocations and activity-specific rule counts
+- Activity date changes preserve existing registrations. Daily character allocations move to the new date when the member has no other selected activity on the original date; where the member still has another activity on the original date, the allocation is retained there and copied to the new date
+- If a member already has a different character allocation on the destination date, the date change is rejected and rolled back to preserve the one-character-per-day rule
+- Deletion remains blocked while attendance or legacy character allocation records refer to the activity
+- Unused activity-specific character rules are removed automatically when an otherwise unused activity is deleted
+- More specific validation and dependency messages
+- No database schema changes
+- Code committed to GitHub main; PHP syntax workflow passed for the latest code commit; live installation and testing pending
 
 ## Version 0.11.1 update
 
