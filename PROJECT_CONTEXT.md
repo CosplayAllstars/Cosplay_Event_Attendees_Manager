@@ -1,3 +1,9 @@
+### 0.18.0 profile image validation update
+
+- Profile image uploads are limited to JPG, PNG or WebP and 5 MB
+- Upload failures are surfaced to the member rather than silently ignored
+- PHP syntax validation is required for the resulting commit; live WordPress upload testing remains outstanding
+
 ## Version 0.12.1 emergency fix
 
 - 0.12.0 renamed the implementation class to `CEAM_Activity_Admin` but `CEAM_Admin` still instantiates `CEAM_Slot_Admin`, causing a fatal class-not-found error
