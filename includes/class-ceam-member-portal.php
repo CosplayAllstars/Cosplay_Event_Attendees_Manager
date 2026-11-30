@@ -291,6 +291,46 @@ class CEAM_Member_Portal {
 		add_submenu_page( 'ceam-dashboard', __( 'Member character finder', 'cosplay-event-attendees-manager' ), __( 'Member character finder', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-member-finder', array( $this, 'render_finder' ) );
 	}
 
+	/**
+	 * Resolve an outward postcode to approximate coordinates and cache the result.
+	 *
+	 * Only the outward postcode is sent to the public Postcodes.io API. Member names
+	 * and character information are never sent to the geocoding service.
+	 *
+	 * @param string $outcode UK postcode outward code.
+	 * @return array|false
+	 */
+	private function get_outcode_coordinates( $outcode ) {
+		$outcode = strtoupper( preg_replace( '/[^A-Z0-9]/', '', $outcode ) );
+		if ( ! preg_match( '/^[A-Z]{1,2}[0-9][0-9A-Z]?$/', $outcode ) ) {
+			return false;
+		}
+		$cache_key = 'ceam_outcode_' . md5( $outcode );
+		$cached    = get_transient( $cache_key );
+		if ( false !== $cached ) {
+			return $cached;
+		}
+		$response = wp_remote_get(
+			'https://api.postcodes.io/outcodes/' . rawurlencode( $outcode ),
+			array( 'timeout' => 5, 'redirection' => 2 )
+		);
+		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
+			set_transient( $cache_key, array(), HOUR_IN_SECONDS );
+			return false;
+		}
+		$body = json_decode( wp_remote_retrieve_body( $response ), true );
+		if ( empty( $body['result']['latitude'] ) || empty( $body['result']['longitude'] ) ) {
+			set_transient( $cache_key, array(), DAY_IN_SECONDS );
+			return false;
+		}
+		$coordinates = array(
+			'lat' => (float) $body['result']['latitude'],
+			'lon' => (float) $body['result']['longitude'],
+		);
+		set_transient( $cache_key, $coordinates, 30 * DAY_IN_SECONDS );
+		return $coordinates;
+	}
+
 	public function render_finder() {
 		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ); }
 		global $wpdb;
@@ -306,6 +346,42 @@ class CEAM_Member_Portal {
 		$sql = "SELECT u.ID, u.display_name, c.character_name, c.franchise, um1.meta_value AS town, um2.meta_value AS postcode FROM {$tables['member_characters']} mc INNER JOIN {$tables['characters']} c ON c.id = mc.character_id INNER JOIN {$wpdb->users} u ON u.ID = mc.user_id LEFT JOIN {$wpdb->usermeta} um1 ON um1.user_id = u.ID AND um1.meta_key = 'ceam_town_city' LEFT JOIN {$wpdb->usermeta} um2 ON um2.user_id = u.ID AND um2.meta_key = 'ceam_postcode_area' WHERE c.status = 'active' AND {$where} ORDER BY c.character_name, u.display_name";
 		$results = $args ? $wpdb->get_results( $wpdb->prepare( $sql, $args ) ) : $wpdb->get_results( $sql );
 		$franchises = $wpdb->get_col( "SELECT DISTINCT franchise FROM {$tables['characters']} WHERE status = 'active' AND franchise <> '' ORDER BY franchise" );
+
+		$map_groups = array();
+		foreach ( $results as $result ) {
+			$outcode = strtoupper( trim( $result->postcode ) );
+			if ( '' === $outcode ) {
+				continue;
+			}
+			$coordinates = $this->get_outcode_coordinates( $outcode );
+			if ( ! $coordinates ) {
+				continue;
+			}
+			$key = $outcode;
+			if ( ! isset( $map_groups[ $key ] ) ) {
+				$map_groups[ $key ] = array(
+					'lat'     => $coordinates['lat'],
+					'lon'     => $coordinates['lon'],
+					'outcode' => $outcode,
+					'members' => array(),
+				);
+			}
+			$member_key = absint( $result->ID );
+			if ( ! isset( $map_groups[ $key ]['members'][ $member_key ] ) ) {
+				$map_groups[ $key ]['members'][ $member_key ] = array(
+					'name'       => $result->display_name,
+					'characters' => array(),
+				);
+			}
+			$map_groups[ $key ]['members'][ $member_key ]['characters'][] = $result->character_name;
+		}
+		$map_points = array_values( $map_groups );
+		if ( $map_points ) {
+			wp_enqueue_style( 'ceam-leaflet', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', array(), '1.9.4' );
+			wp_enqueue_script( 'ceam-leaflet', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', array(), '1.9.4', true );
+			$map_script = 'document.addEventListener("DOMContentLoaded",function(){var el=document.getElementById("ceam-member-finder-map");if(!el||typeof L==="undefined"){return;}var points=' . wp_json_encode( $map_points ) . ';var map=L.map(el).setView([54.5,-3.2],6);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"&copy; OpenStreetMap contributors"}).addTo(map);var bounds=[];points.forEach(function(point){var names=[];point.members.forEach(function(member){names.push(member.name+" ("+member.characters.join(", ")+")");});L.marker([point.lat,point.lon]).addTo(map).bindPopup("<strong>"+point.outcode+"</strong><br>"+names.join("<br>"));bounds.push([point.lat,point.lon]);});if(bounds.length>1){map.fitBounds(bounds,{padding:[24,24]});}else if(bounds.length===1){map.setView(bounds[0],10);}});';
+			wp_add_inline_script( 'ceam-leaflet', $map_script );
+		}
 		?>
 		<div class="wrap"><h1><?php esc_html_e( 'Member character finder', 'cosplay-event-attendees-manager' ); ?></h1>
 		<form method="get"><input type="hidden" name="page" value="ceam-member-finder">
@@ -313,9 +389,12 @@ class CEAM_Member_Portal {
 		<label><?php esc_html_e( 'Franchise / Theme', 'cosplay-event-attendees-manager' ); ?> <select name="franchise"><option value=""><?php esc_html_e( 'All franchises / themes', 'cosplay-event-attendees-manager' ); ?></option><?php foreach ( $franchises as $f ) : ?><option value="<?php echo esc_attr( $f ); ?>" <?php selected( $franchise, $f ); ?>><?php echo esc_html( $f ); ?></option><?php endforeach; ?></select></label>
 		<label><?php esc_html_e( 'Town or postcode area', 'cosplay-event-attendees-manager' ); ?> <input type="search" name="location" value="<?php echo esc_attr( $location ); ?>"></label>
 		<button class="button"><?php esc_html_e( 'Filter', 'cosplay-event-attendees-manager' ); ?></button></form>
+		<h2><?php esc_html_e( 'Approximate member locations', 'cosplay-event-attendees-manager' ); ?></h2>
+		<p><?php esc_html_e( 'Markers represent postcode outward-code areas, not home addresses. Members who have not supplied an outward code cannot be plotted. Only outward codes are sent to Postcodes.io to obtain approximate area coordinates.', 'cosplay-event-attendees-manager' ); ?></p>
+		<?php if ( $map_points ) : ?><div id="ceam-member-finder-map" style="height:480px;max-width:100%;margin:15px 0;border:1px solid #c3c4c7"></div><?php else : ?><p><?php esc_html_e( 'No mappable outward postcode areas were found for these results.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 		<table class="widefat striped" style="margin-top:15px"><thead><tr><th><?php esc_html_e( 'Member', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Character', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Franchise / Theme', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Town / postcode area', 'cosplay-event-attendees-manager' ); ?></th></tr></thead><tbody>
 		<?php if ( $results ) : foreach ( $results as $row ) : ?><tr><td><?php echo esc_html( $row->display_name ); ?></td><td><?php echo esc_html( $row->character_name ); ?></td><td><?php echo esc_html( $row->franchise ); ?></td><td><?php echo esc_html( trim( $row->town . ' ' . $row->postcode ) ); ?></td></tr><?php endforeach; else : ?><tr><td colspan="4"><?php esc_html_e( 'No matching member character associations found.', 'cosplay-event-attendees-manager' ); ?></td></tr><?php endif; ?>
-		</tbody></table><p><?php esc_html_e( 'This finder is administrator-only. It currently provides a filtered member list; map plotting will be added after location geocoding and privacy handling are settled.', 'cosplay-event-attendees-manager' ); ?></p></div>
+		</tbody></table><p><?php esc_html_e( 'This finder and its map are administrator-only. Locations are approximate postcode-area centroids; town-only profiles appear in the table but are not plotted.', 'cosplay-event-attendees-manager' ); ?></p></div>
 		<?php
 	}
 }
