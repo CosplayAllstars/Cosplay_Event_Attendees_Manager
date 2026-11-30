@@ -7,7 +7,7 @@
 - Submitting the form updates only the checked event registrations; other event registrations are not touched
 - Registration layout spacing and fieldset hierarchy refined with theme-inheriting styles
 - No database schema changes
-- Member withdrawal and further registration-management work remain outstanding for a subsequent update
+- Added member withdrawal from the My Registrations view. Withdrawn registrations and attendance rows are retained with withdrawn status; daily allocations are marked inactive to release capacity
 ## 0.12.1 - Critical activation/runtime fix
 
 - Fixed fatal error caused by renaming the slot administration class without updating its instantiation reference
