@@ -1,8 +1,8 @@
 # Cosplay Event Attendees Manager
 
 **Author:** K2Joom  
-**Version:** 0.17.0  
-**Database schema:** 0.4.0
+**Version:** 0.18.0  
+**Database schema:** 0.5.0
 
 ## Version 0.17.0
 - Configure event-specific questions from Event Attendees → Registration questions
@@ -17,6 +17,13 @@
 - Select an event and activity to view availability
 - Displays images, descriptions and allocation availability without exposing members
 - No database schema changes
+
+## Version 0.18.0 (development)
+- Added member profile management shortcode `[ceam_member_profile]`
+- Members can maintain town/city, outward postcode area, biography, profile visibility and multiple character capability associations
+- Added administrator-only Member character finder with character and Franchise / Theme filters
+- Added `ceam_member_characters` relationship table; database schema 0.5.0
+- The finder currently provides a filtered member list. Map plotting and the full member dashboard/directory remain in development
 
 ## Shortcodes
 - `[ceam_event_registration]`: member event registration
