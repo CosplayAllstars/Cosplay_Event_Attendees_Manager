@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented here.
 
+## 0.8.0 - Catalogue tools and demonstration dataset
+
+- Added CSV export for active and archived character catalogue entries
+- Added CSV import with validation and name/franchise matching, update-or-skip behaviour, and import reporting
+- Added demo data creator for an open test event, three attendance slots and 20 characters from Star Wars, Marvel, DC and Pixar
+- Demo event dates are relative to installation and registration opens immediately
+- Updated dashboard implementation status
+
+
 ## 0.7.0 - Member event registration and daily character allocation
 
 - Added the `ceam_daily_character_allocations` table
