@@ -114,7 +114,7 @@ class CEAM_Admin {
 			<div class="notice notice-info inline">
 				<p>
 					<strong><?php echo esc_html( sprintf( __( 'Plugin version %s', 'cosplay-event-attendees-manager' ), CEAM_VERSION ) ); ?></strong>
-					<?php esc_html_e( 'Event, activity, character catalogue, activity-specific rules, initial member registration, catalogue import/export and demo dataset tools are available. Registration management, character proposals and the member directory are still under development.', 'cosplay-event-attendees-manager' ); ?>
+					<?php esc_html_e( 'Event, activity, character catalogue, activity-specific rules, initial member registration, catalogue import/export and demo dataset tools are available. Administrator registration management and character proposal submission/moderation are available. The member character directory remains under development.', 'cosplay-event-attendees-manager' ); ?>
 				</p>
 			</div>
 
