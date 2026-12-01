@@ -1,3 +1,10 @@
+## Unreleased (frontend-refresh branch — not yet released)
+
+- Frontend refresh to match cosplay-allstars.co.uk (blue #0685e3, hot pink #ea4fb1, yellow #fbe006, cream #ebe9e1, sharp corners)
+- Sharp-cornered panels, colour-block section headers, flat pink/blue buttons, status pills for Available / Taken / Full / Unlimited and registration statuses, consistent notices, and a cream result modal matching the site's subscribe modal
+- Availability and registration status text now wrapped in pill spans (no logic, database or allocation changes)
+- Live WordPress testing still outstanding
+
 ## 0.18.0 (development)
 
 - Member profile editor and save handler now check the database version before querying or saving profile data, avoiding access during an incomplete upgrade.
