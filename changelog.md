@@ -1,3 +1,11 @@
+## Unreleased (frontend-refresh branch — not yet released)
+
+- Frontend refresh to match cosplay-allstars.co.uk (blue #0685e3, hot pink #ea4fb1, yellow #fbe006, cream #ebe9e1, sharp corners)
+- Sharp-cornered panels, colour-block section headers, flat pink/blue buttons, status pills for Available / Taken / Full / Unlimited and registration statuses, consistent notices, and a cream result modal matching the site's subscribe modal
+- Availability and registration status text now wrapped in pill spans (no logic, database or allocation changes)
+- Layout fixes from logged-in testing (2026-12-01): pale-pink body text forced back to near-black ink; dashboard and registration slot lists split into separate spaced blocks with the character as a chip; profile form fields widened to full width and the character checklist set as a two-column grid; character proposal form widened with a proper pink submit button; character cards given equal heights and a placeholder image area when no image; Member Links enlarged and darkened; event character table spacing improved (no logic, database or allocation changes)
+- Live WordPress testing still outstanding
+
 ## 0.18.0 (development)
 
 - Member profile editor and save handler now check the database version before querying or saving profile data, avoiding access during an incomplete upgrade.

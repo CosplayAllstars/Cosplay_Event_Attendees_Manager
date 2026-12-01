@@ -1,134 +1,1390 @@
 /*
  * Cosplay Event Attendees Manager
- * Public-facing stylesheet
+ * Public-facing stylesheet — frontend refresh (frontend-refresh branch)
  *
- * Theme compatibility policy:
- * - Inherit typography, colours, links, buttons and form-control styling from the active theme
- * - Use this file for plugin layout, spacing, responsive behaviour and plugin-specific components
- * - Scope all selectors beneath a CEAM root class
- * - Do not introduce global element styling or reset theme styles
+ * Design reference: cosplay-allstars.co.uk, sampled 2026-11-30
+ *   Primary blue   #0685e3  (header / hero blues #25a5ee, #0c8ee2)
+ *   Hot pink       #ea4fb1  (samples #e953b2 / #ed54b4)
+ *   Accent yellow  #fbe006  (also #fac308 on dividers)
+ *   Cream          #ebe9e1  (page / footer background)
+ *   Headings       near-black, heavy, uppercase; site headings are a
+ *                  rounded comic-book style — the exact font name was
+ *                  not verified, so no font-family is declared here and
+ *                  the active theme's fonts are inherited instead.
+ *   Corners        sharp (border-radius 0) almost everywhere on the
+ *                  site; only the logo badge and dots are round. That
+ *                  is why cards, panels, buttons and the modal are
+ *                  square here, while avatars stay circular and status
+ *                  pills are small rounded chips.
+ *   Buttons        flat, rectangular, solid hot pink, white bold
+ *                  uppercase text, generous padding, no shadow.
+ *   Cards          the site does not box its group cards — logos sit
+ *                  on cream with a bold hot-pink name underneath. The
+ *                  plugin still needs visible grouping for forms, so
+ *                  panels use cream/white fills, a 2px near-black
+ *                  border and a thick pink or blue top bar instead of
+ *                  shadows or rounded corners.
  *
- * Add component rules here as the front-end interfaces are implemented.
- * Keep selectors specific to this plugin, for example:
- * .ceam-registration { ... }
- * .ceam-character-directory { ... }
+ * Deliberate policy note: PROJECT_CONTEXT.md section 5 says the plugin
+ * should inherit theme typography/colours and not impose a separate
+ * visual identity. The site owner has now explicitly asked for the
+ * plugin to match cosplay-allstars.co.uk, so this refresh uses the
+ * site palette as scoped .ceam-* accents only. Nothing here targets
+ * elements outside a .ceam-* root, no global selectors are used, and
+ * the theme's fonts, link styling and form controls are still
+ * inherited wherever this file does not need to be specific.
+ *
+ * Accessibility: pink and yellow are used as accents only where
+ * contrast is safe. Body text is near-black on cream/white. Buttons
+ * use deepened pink (#c2187a) and deep blue (#0b6ec2) fills so white
+ * bold uppercase text meets contrast for large/bold text; yellow is
+ * only ever paired with black text. Focus states are always visible.
  *
  * Author: K2Joom
  */
 
+/* Shared design tokens, scoped to plugin roots only. */
+.ceam-registration,
+.ceam-character-directory,
+.ceam-event-characters,
+.ceam-my-registrations,
+.ceam-member-portal,
+.ceam-member-directory,
+.ceam-member-detail,
+.ceam-member-profile {
+	--ceam-blue: #0685e3;
+	--ceam-blue-deep: #0b6ec2;
+	--ceam-blue-tint: #eaf5fe;
+	--ceam-pink: #ea4fb1;
+	--ceam-pink-deep: #c2187a;
+	--ceam-pink-tint: #fdeef7;
+	--ceam-yellow: #fbe006;
+	--ceam-cream: #ebe9e1;
+	--ceam-cream-light: #f7f5ef;
+	--ceam-ink: #141414;
+	--ceam-body: #1f1f1f;
+	--ceam-line: #d8d3c5;
+}
+
+/* Headings inside the plugin: heavy, uppercase, black, with the
+   site's thin yellow rule under section headings. */
+.ceam-registration h2,
+.ceam-character-directory h2,
+.ceam-event-characters h2,
+.ceam-my-registrations h2,
+.ceam-member-portal h2,
+.ceam-member-directory h2,
+.ceam-member-detail h2,
+.ceam-member-profile h2 {
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.02em;
+	color: var(--ceam-ink);
+	border-bottom: 4px solid var(--ceam-yellow);
+	padding-bottom: 0.35em;
+	margin-top: 0;
+}
+
+.ceam-registration h3,
+.ceam-character-directory h3,
+.ceam-event-characters h3,
+.ceam-my-registrations h3,
+.ceam-member-portal h3,
+.ceam-member-directory h3,
+.ceam-member-detail h3 {
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.02em;
+	color: var(--ceam-ink);
+}
+
+/* Visible keyboard focus everywhere in the plugin. */
+.ceam-registration :focus-visible,
+.ceam-character-directory :focus-visible,
+.ceam-event-characters :focus-visible,
+.ceam-my-registrations :focus-visible,
+.ceam-member-portal :focus-visible,
+.ceam-member-directory :focus-visible,
+.ceam-member-detail :focus-visible,
+.ceam-member-profile :focus-visible {
+	outline: 3px solid var(--ceam-pink-deep);
+	outline-offset: 2px;
+}
+
+/* Primary buttons: flat, rectangular, solid hot pink, white bold
+   uppercase text — the site's CONTACT US / SUBSCRIBE style. */
+.ceam-registration-form button[type="submit"],
+.ceam-member-profile button[type="submit"],
+.ceam-result-modal .ceam-modal-ok {
+	background: var(--ceam-pink-deep);
+	color: #ffffff;
+	border: 0;
+	border-radius: 0;
+	padding: 0.8em 1.6em;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	cursor: pointer;
+}
+
+.ceam-registration-form button[type="submit"]:hover,
+.ceam-member-profile button[type="submit"]:hover,
+.ceam-result-modal .ceam-modal-ok:hover {
+	background: #9e1464;
+}
+
+.ceam-registration-form button[type="submit"]:disabled,
+.ceam-member-profile button[type="submit"]:disabled {
+	opacity: 0.65;
+	cursor: wait;
+}
+
+/* Filter / Apply buttons: solid deep blue, same flat treatment. */
+.ceam-view-filters button[type="submit"] {
+	background: var(--ceam-blue-deep);
+	color: #ffffff;
+	border: 0;
+	border-radius: 0;
+	padding: 0.7em 1.4em;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	cursor: pointer;
+}
+
+.ceam-view-filters button[type="submit"]:hover {
+	background: #095a9e;
+}
+
+/* Withdraw is destructive: outlined black button, not pink. */
+.ceam-withdraw-form button[type="submit"] {
+	background: #ffffff;
+	color: var(--ceam-ink);
+	border: 2px solid var(--ceam-ink);
+	border-radius: 0;
+	padding: 0.6em 1.2em;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	cursor: pointer;
+}
+
+.ceam-withdraw-form button[type="submit"]:hover {
+	background: var(--ceam-ink);
+	color: #ffffff;
+}
+
+/* ---- Registration form ---- */
+
+.ceam-registration {
+	color: var(--ceam-body);
+}
+
+.ceam-registration .ceam-registration-guidance {
+	margin: 1em 0 1.5em;
+	max-width: 60rem;
+}
 
 .ceam-registration .ceam-event-section {
 	margin: 1.5em 0;
-	padding: 1em;
-	border: 1px solid currentColor;
+	padding: 1.25em 1.25em 1em;
+	background: var(--ceam-cream-light);
+	border: 2px solid var(--ceam-ink);
+	border-top: 6px solid var(--ceam-pink);
+	border-radius: 0;
+}
+
+.ceam-registration .ceam-event-section > legend {
+	padding: 0.15em 0.5em;
+	background: var(--ceam-yellow);
+	color: var(--ceam-ink);
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+}
+
+.ceam-registration .ceam-event-section > legend label {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5em;
 }
 
 .ceam-registration .ceam-day-section {
 	margin: 1em 0;
-	padding: 0.75em;
-	border: 1px solid currentColor;
+	padding: 1em 1em 0.75em;
+	background: #ffffff;
+	border: 2px solid var(--ceam-ink);
+	border-left: 6px solid var(--ceam-blue);
+	border-radius: 0;
 }
 
-.ceam-registration .ceam-slot-options {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.5em 1.25em;
-}
-
-.ceam-registration .ceam-slot-option {
-	display: inline-flex;
-	align-items: flex-start;
-	gap: 0.35em;
-}
-
-.ceam-registration .ceam-character-choice select {
-	display: block;
-	max-width: 100%;
-	width: 100%;
-}
-
-.ceam-registration .ceam-notice {
-	margin: 1em 0;
-	padding: 0.75em 1em;
-	border: 1px solid currentColor;
+.ceam-registration .ceam-day-section > legend {
+	padding: 0 0.35em;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	color: var(--ceam-ink);
 }
 
 .ceam-registration .ceam-event-description {
 	margin: 0.75em 0;
 }
 
-/* Member registration and event character views */
-.ceam-view-filters { display:flex; flex-wrap:wrap; align-items:flex-end; gap:1em; margin:1em 0; }
-.ceam-view-filters label { display:flex; flex-direction:column; gap:.35em; flex:1 1 12em; }
-.ceam-view-filters input,.ceam-view-filters select { max-width:100%; width:100%; }
-.ceam-view-card { border:1px solid currentColor; padding:1em; margin:1em 0; border-radius:.25em; overflow-wrap:anywhere; }
-.ceam-view-card h3 { margin-top:0; }
-.ceam-view-card ul { padding-left:1.25em; }
-.ceam-view-card li { margin:.5em 0; }
-.ceam-view-character { display:block; }
-@media(max-width:600px){.ceam-view-filters{align-items:stretch;flex-direction:column}.ceam-view-filters label{width:100%;flex-basis:auto}.ceam-view-card{padding:.8em}}
+.ceam-registration .ceam-slot-options {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5em 0.75em;
+}
 
-/* Consolidated event character table */
-.ceam-event-characters .ceam-table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
-.ceam-event-characters .ceam-character-table{width:100%;border-collapse:collapse}
-.ceam-event-characters .ceam-character-table th,.ceam-event-characters .ceam-character-table td{padding:.65em .75em;text-align:left;vertical-align:top;border-bottom:1px solid currentColor}
-.ceam-event-characters .ceam-character-table td ul{margin:0;padding-left:1.2em}
-.ceam-event-characters .ceam-character-table td li{margin:.25em 0}
-.ceam-registration .ceam-notice.alert{border:1px solid #b6d4fe;border-radius:.375rem;background:#f1f6fd;color:#292e3d;padding:1rem;margin:1rem 0}
-.ceam-registration .ceam-notice.alert p{margin:0}
+.ceam-registration .ceam-slot-option {
+	display: inline-flex;
+	align-items: flex-start;
+	gap: 0.5em;
+	background: #ffffff;
+	border: 2px solid var(--ceam-ink);
+	border-radius: 0;
+	padding: 0.5em 0.75em;
+	cursor: pointer;
+}
 
-/* Registration result modal */
-.ceam-result-modal[hidden]{display:none}
-.ceam-result-modal{position:fixed;inset:0;z-index:999999;display:flex;align-items:center;justify-content:center;padding:1rem}
-.ceam-result-modal .ceam-modal-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.55)}
-.ceam-result-modal .ceam-modal-dialog{position:relative;z-index:1;width:min(100%,32rem);max-height:90vh;overflow:auto;background:#fff;color:#292e3d;border-radius:.5rem;padding:1.5rem;box-shadow:0 1rem 3rem rgba(0,0,0,.25)}
-.ceam-result-modal .ceam-modal-close{position:absolute;top:.5rem;right:.75rem;border:0;background:transparent;font-size:1.75rem;line-height:1;cursor:pointer}
-.ceam-result-modal .ceam-modal-message{padding:.85rem 1rem;margin:1rem 0;background:#f1f6fd;border:1px solid #b6d4fe;border-radius:.375rem}
-.ceam-result-modal.is-error .ceam-modal-message{background:#fdf1f1;border-color:#f1b6b6}
-@media(max-width:600px){.ceam-result-modal{align-items:flex-end;padding:.5rem}.ceam-result-modal .ceam-modal-dialog{width:100%;border-radius:.5rem .5rem 0 0}}
+.ceam-registration .ceam-slot-option:hover {
+	background: var(--ceam-cream-light);
+}
 
+.ceam-registration .ceam-slot-option:has(input:checked) {
+	background: var(--ceam-pink-tint);
+	border-color: var(--ceam-pink-deep);
+	font-weight: 700;
+}
 
-/* Registration layout refinement */
-.ceam-registration .ceam-registration-guidance { margin: 1em 0 1.5em; }
-.ceam-registration .ceam-event-section { border-radius: .35em; }
-.ceam-registration .ceam-event-section > legend,
-.ceam-registration .ceam-day-section > legend { padding: 0 .35em; }
-.ceam-registration .ceam-event-section > legend label { display: inline-flex; align-items: center; gap: .5em; }
-.ceam-registration .ceam-day-section { border-radius: .25em; }
-.ceam-registration .ceam-day-section > legend { font-weight: 600; }
-.ceam-registration .ceam-character-choice { margin: 1em 0 .25em; }
+.ceam-registration .ceam-slot-option:focus-within {
+	outline: 3px solid var(--ceam-pink-deep);
+	outline-offset: 2px;
+}
 
-/* Character directory layout */
-.ceam-character-directory .ceam-directory-wanted{display:flex;flex-direction:row;align-items:center;gap:.5em;flex:0 1 auto}.ceam-character-directory .ceam-directory-wanted input{width:auto}.ceam-character-directory .ceam-character-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr));gap:1.25em}.ceam-character-directory .ceam-character-card{display:flex;flex-direction:column;border:1px solid currentColor;border-radius:.35em;overflow:hidden}.ceam-character-directory .ceam-character-card-image{padding:.75em;display:flex;justify-content:center}.ceam-character-directory .ceam-character-card-image img{width:100%;max-height:22rem;object-fit:contain}.ceam-character-directory .ceam-character-card-content{padding:1em;overflow-wrap:anywhere}.ceam-character-directory .ceam-character-card-content h3{margin-top:0}.ceam-character-directory .ceam-character-franchise{font-weight:600}.ceam-character-directory .ceam-character-wanted{border:1px solid currentColor;padding:.5em;border-radius:.25em}
+.ceam-registration .ceam-character-choice {
+	margin: 1em 0 0.25em;
+}
 
-/* Member portal */
-.ceam-member-portal { display: grid; gap: 1.5rem; }
-.ceam-portal-profile { display: flex; align-items: center; gap: 1rem; }
-.ceam-portal-profile img { border-radius: 50%; width: 96px; height: 96px; }
-.ceam-portal-profile h2 { margin: 0 0 .35rem; }
-.ceam-portal-profile p { margin: .25rem 0; }
+.ceam-registration .ceam-character-choice label {
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	font-size: 0.9em;
+}
+
+.ceam-registration .ceam-character-choice select,
+.ceam-registration .ceam-event-question input[type="text"],
+.ceam-registration .ceam-event-question select,
+.ceam-registration .ceam-event-question textarea {
+	display: block;
+	max-width: 100%;
+	width: 100%;
+	border: 2px solid var(--ceam-ink);
+	border-radius: 0;
+	background: #ffffff;
+	padding: 0.6em 0.65em;
+	margin-top: 0.35em;
+}
+
+.ceam-registration .ceam-event-question {
+	margin: 1em 0;
+}
+
+.ceam-registration .ceam-event-question > label {
+	font-weight: 700;
+}
+
+.ceam-registration .ceam-event-question input[type="checkbox"] {
+	width: auto;
+	margin-top: 0.5em;
+}
+
+/* Notices: colour-block left bar, black text on a tint — never
+   coloured text on a coloured background. */
+.ceam-registration .ceam-notice,
+.ceam-my-registrations .ceam-notice,
+.ceam-member-profile .ceam-notice {
+	margin: 1em 0;
+	padding: 0.85em 1em;
+	background: var(--ceam-blue-tint);
+	border: 2px solid var(--ceam-ink);
+	border-left: 6px solid var(--ceam-blue-deep);
+	border-radius: 0;
+	color: var(--ceam-ink);
+}
+
+.ceam-registration .ceam-notice p,
+.ceam-my-registrations .ceam-notice p,
+.ceam-member-profile .ceam-notice p {
+	margin: 0;
+}
+
+.ceam-registration .ceam-notice.alert,
+.ceam-registration .ceam-notice.ceam-notice-success,
+.ceam-my-registrations .ceam-notice.ceam-notice-success,
+.ceam-member-profile .ceam-notice.ceam-notice-success {
+	background: var(--ceam-blue-tint);
+	border-left-color: var(--ceam-blue-deep);
+}
+
+.ceam-registration .ceam-notice.ceam-notice-error,
+.ceam-my-registrations .ceam-notice.ceam-notice-error,
+.ceam-member-profile .ceam-notice.ceam-notice-error {
+	background: var(--ceam-pink-tint);
+	border-left-color: var(--ceam-pink-deep);
+}
+
+/* ---- Member registration and event character views ---- */
+
+.ceam-view-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 1em;
+	margin: 1em 0;
+	padding: 1em;
+	background: var(--ceam-cream-light);
+	border: 2px solid var(--ceam-ink);
+	border-radius: 0;
+}
+
+.ceam-view-filters label {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35em;
+	flex: 1 1 12em;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	font-size: 0.85em;
+	color: var(--ceam-ink);
+}
+
+.ceam-view-filters input,
+.ceam-view-filters select {
+	max-width: 100%;
+	width: 100%;
+	border: 2px solid var(--ceam-ink);
+	border-radius: 0;
+	background: #ffffff;
+	padding: 0.55em 0.65em;
+	font-weight: 400;
+	text-transform: none;
+	letter-spacing: normal;
+}
+
+.ceam-view-card {
+	background: #ffffff;
+	border: 2px solid var(--ceam-ink);
+	border-top: 6px solid var(--ceam-blue);
+	border-radius: 0;
+	padding: 1.25em;
+	margin: 1em 0;
+	overflow-wrap: anywhere;
+}
+
+.ceam-view-card h3 {
+	margin-top: 0;
+}
+
+.ceam-view-card ul {
+	padding-left: 1.25em;
+}
+
+.ceam-view-card li {
+	margin: 0.5em 0;
+}
+
+.ceam-view-character {
+	display: block;
+}
+
+@media (max-width: 600px) {
+	.ceam-view-filters {
+		align-items: stretch;
+		flex-direction: column;
+	}
+
+	.ceam-view-filters label {
+		width: 100%;
+		flex-basis: auto;
+	}
+
+	.ceam-view-card {
+		padding: 0.8em;
+	}
+}
+
+/* Status pills (My Registrations, member portal). The small rounded
+   chip is the one deliberately round element, echoing the site's
+   circular logo badge. */
+.ceam-status,
+.ceam-registration-status {
+	display: inline-block;
+	margin-left: 0.4rem;
+	padding: 0.25em 0.7em;
+	border-radius: 999px;
+	font-size: 0.8em;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	line-height: 1.4;
+	background: var(--ceam-blue-deep);
+	color: #ffffff;
+}
+
+.ceam-status--confirmed,
+.ceam-registration-status--confirmed {
+	background: var(--ceam-blue-deep);
+	color: #ffffff;
+}
+
+.ceam-status--pending_approval,
+.ceam-registration-status--pending_approval {
+	background: var(--ceam-yellow);
+	color: var(--ceam-ink);
+	border: 2px solid var(--ceam-ink);
+}
+
+.ceam-status--withdrawn,
+.ceam-registration-status--withdrawn {
+	background: var(--ceam-ink);
+	color: #ffffff;
+}
+
+.ceam-registration-status-line {
+	margin: 0.5em 0;
+}
+
+/* ---- Consolidated event character table ---- */
+
+.ceam-event-characters .ceam-table-wrap {
+	width: 100%;
+	overflow-x: auto;
+	-webkit-overflow-scrolling: touch;
+	border: 2px solid var(--ceam-ink);
+}
+
+.ceam-event-characters .ceam-character-table {
+	width: 100%;
+	border-collapse: collapse;
+	margin: 0;
+}
+
+.ceam-event-characters .ceam-character-table th {
+	background: var(--ceam-blue-deep);
+	color: #ffffff;
+	padding: 0.65em 0.75em;
+	text-align: left;
+	vertical-align: top;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	font-size: 0.9em;
+}
+
+.ceam-event-characters .ceam-character-table td {
+	padding: 0.65em 0.75em;
+	text-align: left;
+	vertical-align: top;
+	border-bottom: 1px solid var(--ceam-line);
+	color: var(--ceam-body);
+}
+
+.ceam-event-characters .ceam-character-table tbody tr:nth-child(even) {
+	background: var(--ceam-cream-light);
+}
+
+.ceam-event-characters .ceam-character-table td ul {
+	margin: 0;
+	padding-left: 1.2em;
+}
+
+.ceam-event-characters .ceam-character-table td li {
+	margin: 0.25em 0;
+}
+
+.ceam-event-characters .ceam-sort {
+	background: transparent;
+	border: 0;
+	padding: 0;
+	color: #ffffff;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	font-size: 1em;
+	cursor: pointer;
+	text-decoration: underline;
+	text-underline-offset: 3px;
+}
+
+.ceam-event-characters .ceam-sort:focus-visible {
+	outline: 3px solid var(--ceam-yellow);
+	outline-offset: 2px;
+}
+
+/* ---- Registration result modal ----
+   Matches the site's subscribe modal: cream/off-white dialog,
+   black/pink headings, solid pink button, pink close. */
+.ceam-result-modal[hidden] {
+	display: none;
+}
+
+.ceam-result-modal {
+	position: fixed;
+	inset: 0;
+	z-index: 999999;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 1rem;
+}
+
+.ceam-result-modal .ceam-modal-backdrop {
+	position: absolute;
+	inset: 0;
+	background: rgba(0, 0, 0, 0.55);
+}
+
+.ceam-result-modal .ceam-modal-dialog {
+	position: relative;
+	z-index: 1;
+	width: min(100%, 32rem);
+	max-height: 90vh;
+	overflow: auto;
+	background: var(--ceam-cream-light);
+	color: var(--ceam-ink);
+	border: 2px solid var(--ceam-ink);
+	border-top: 6px solid var(--ceam-pink);
+	border-radius: 0;
+	padding: 1.5rem;
+	box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.35);
+}
+
+.ceam-result-modal .ceam-modal-dialog h2 {
+	border-bottom-color: var(--ceam-yellow);
+}
+
+.ceam-result-modal .ceam-modal-close {
+	position: absolute;
+	top: 0.5rem;
+	right: 0.75rem;
+	border: 0;
+	background: transparent;
+	color: var(--ceam-pink-deep);
+	font-size: 1.75rem;
+	line-height: 1;
+	cursor: pointer;
+	padding: 0.25rem 0.5rem;
+}
+
+.ceam-result-modal .ceam-modal-close:hover {
+	background: var(--ceam-pink-tint);
+}
+
+.ceam-result-modal .ceam-modal-message {
+	padding: 0.85rem 1rem;
+	margin: 1rem 0;
+	background: var(--ceam-blue-tint);
+	border: 2px solid var(--ceam-ink);
+	border-left: 6px solid var(--ceam-blue-deep);
+	border-radius: 0;
+	color: var(--ceam-ink);
+}
+
+.ceam-result-modal.is-error .ceam-modal-message {
+	background: var(--ceam-pink-tint);
+	border-left-color: var(--ceam-pink-deep);
+}
+
+@media (max-width: 600px) {
+	.ceam-result-modal {
+		align-items: flex-end;
+		padding: 0.5rem;
+	}
+
+	.ceam-result-modal .ceam-modal-dialog {
+		width: 100%;
+		border-radius: 0;
+	}
+}
+
+/* ---- Character directory ---- */
+
+.ceam-character-directory .ceam-directory-wanted {
+	display: flex;
+	flex-direction: row;
+	align-items: center;
+	gap: 0.5em;
+	flex: 0 1 auto;
+}
+
+.ceam-character-directory .ceam-directory-wanted input {
+	width: auto;
+}
+
+.ceam-character-directory .ceam-character-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+	gap: 1.25em;
+}
+
+.ceam-character-directory .ceam-character-card {
+	display: flex;
+	flex-direction: column;
+	background: #ffffff;
+	border: 2px solid var(--ceam-ink);
+	border-top: 6px solid var(--ceam-blue);
+	border-radius: 0;
+	overflow: hidden;
+}
+
+.ceam-character-directory .ceam-character-card:nth-child(even) {
+	border-top-color: var(--ceam-pink);
+}
+
+.ceam-character-directory .ceam-character-card-image {
+	padding: 0.75em;
+	display: flex;
+	justify-content: center;
+	background: var(--ceam-cream-light);
+	border-bottom: 2px solid var(--ceam-ink);
+}
+
+.ceam-character-directory .ceam-character-card-image img {
+	width: 100%;
+	max-height: 22rem;
+	object-fit: contain;
+}
+
+.ceam-character-directory .ceam-character-card-content {
+	padding: 1em 1.25em 1.25em;
+	overflow-wrap: anywhere;
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 auto;
+}
+
+.ceam-character-directory .ceam-character-card-content h3 {
+	margin-top: 0;
+	margin-bottom: 0.25em;
+	color: var(--ceam-pink-deep);
+}
+
+.ceam-character-directory .ceam-character-franchise {
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	color: var(--ceam-ink);
+	margin: 0 0 0.5em;
+}
+
+/* Availability pills: Available blue, Taken black, Full pink,
+   Unlimited yellow with black text. */
+.ceam-character-availability {
+	margin-top: auto;
+	padding-top: 0.75em;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5em;
+}
+
+.ceam-pill {
+	display: inline-block;
+	padding: 0.25em 0.7em;
+	border-radius: 999px;
+	font-size: 0.8em;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	line-height: 1.4;
+}
+
+.ceam-pill--available {
+	background: var(--ceam-blue-deep);
+	color: #ffffff;
+}
+
+.ceam-pill--taken {
+	background: var(--ceam-ink);
+	color: #ffffff;
+}
+
+.ceam-pill--full {
+	background: var(--ceam-pink-deep);
+	color: #ffffff;
+}
+
+.ceam-pill--unlimited {
+	background: var(--ceam-yellow);
+	color: var(--ceam-ink);
+	border: 2px solid var(--ceam-ink);
+}
+
+.ceam-availability-places {
+	font-size: 0.85em;
+	color: var(--ceam-body);
+}
+
+.ceam-character-directory .ceam-character-wanted {
+	background: var(--ceam-yellow);
+	color: var(--ceam-ink);
+	border: 2px solid var(--ceam-ink);
+	padding: 0.5em 0.75em;
+	border-radius: 0;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	font-size: 0.85em;
+	margin: 0.75em 0 0;
+}
+
+/* ---- Member portal ---- */
+
+.ceam-member-portal {
+	display: grid;
+	gap: 1.5rem;
+	color: var(--ceam-body);
+}
+
+.ceam-portal-profile {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	background: var(--ceam-cream-light);
+	border: 2px solid var(--ceam-ink);
+	border-left: 6px solid var(--ceam-yellow);
+	border-radius: 0;
+	padding: 1rem 1.25rem;
+}
+
+.ceam-portal-profile img {
+	border-radius: 50%;
+	border: 3px solid var(--ceam-pink);
+	width: 96px;
+	height: 96px;
+	object-fit: cover;
+}
+
+.ceam-portal-profile h2 {
+	margin: 0 0 0.35rem;
+	border-bottom: 0;
+	padding-bottom: 0;
+}
+
+.ceam-portal-profile p {
+	margin: 0.25rem 0;
+}
+
 .ceam-member-portal section,
-.ceam-member-portal nav { padding: 1rem; border: 1px solid #ddd; border-radius: 6px; }
+.ceam-member-portal nav {
+	padding: 1.25rem;
+	background: #ffffff;
+	border: 2px solid var(--ceam-ink);
+	border-top: 6px solid var(--ceam-blue);
+	border-radius: 0;
+}
+
+.ceam-member-portal nav {
+	border-top-color: var(--ceam-pink);
+}
+
 .ceam-member-portal section h2,
-.ceam-member-portal nav h2 { margin-top: 0; }
-.ceam-member-portal ul { margin-bottom: 0; }
-.ceam-registration-status { display: inline-block; margin-left: .4rem; font-size: .9em; }
+.ceam-member-portal nav h2 {
+	margin-top: 0;
+}
 
-.ceam-member-directory { display: grid; gap: 1rem; }
-.ceam-member-directory-card { display: flex; align-items: flex-start; gap: 1rem; padding: 1rem; border: 1px solid #ddd; border-radius: 6px; }
-.ceam-member-directory-card img { flex: 0 0 64px; border-radius: 50%; }
-.ceam-member-directory-card h3 { margin: 0 0 .35rem; }
-.ceam-member-directory-card p { margin: .35rem 0; }
+.ceam-member-portal ul {
+	margin-bottom: 0;
+}
 
-.ceam-member-image-placeholder { display: inline-flex; align-items: center; justify-content: center; width: 64px; min-height: 64px; border-radius: 50%; background: #eee; color: #555; font-size: .75rem; }
+/* ---- Member directory ---- */
 
+.ceam-member-directory {
+	display: grid;
+	gap: 1rem;
+	color: var(--ceam-body);
+}
 
-/* Member profile detail */
-.ceam-member-detail { max-width: 56rem; }
-.ceam-member-detail > p:first-child { margin-bottom: 1.25rem; }
-.ceam-member-detail-header { display: flex; align-items: center; gap: 1.25rem; margin-bottom: 1.5rem; }
-.ceam-member-detail-header img { width: 128px; height: 128px; border-radius: 50%; object-fit: cover; }
-.ceam-member-detail-header h2 { margin: 0; }
-.ceam-member-detail section { margin: 1.25rem 0; padding: 1rem; border: 1px solid #ddd; border-radius: 6px; }
-.ceam-member-detail section h3 { margin-top: 0; }
-@media(max-width:600px){.ceam-member-detail-header{align-items:flex-start;gap:.8rem}.ceam-member-detail-header img{width:88px;height:88px}}
+.ceam-member-directory-card {
+	display: flex;
+	align-items: flex-start;
+	gap: 1rem;
+	padding: 1rem 1.25rem;
+	background: #ffffff;
+	border: 2px solid var(--ceam-ink);
+	border-top: 6px solid var(--ceam-pink);
+	border-radius: 0;
+}
+
+.ceam-member-directory-card img {
+	flex: 0 0 64px;
+	border-radius: 50%;
+	border: 3px solid var(--ceam-blue);
+	width: 64px;
+	height: 64px;
+	object-fit: cover;
+}
+
+.ceam-member-directory-card h3 {
+	margin: 0 0 0.35rem;
+}
+
+.ceam-member-directory-card p {
+	margin: 0.35rem 0;
+}
+
+.ceam-member-image-placeholder {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 64px;
+	min-height: 64px;
+	border-radius: 50%;
+	background: var(--ceam-cream);
+	border: 3px solid var(--ceam-blue);
+	color: var(--ceam-ink);
+	font-size: 0.75rem;
+	font-weight: 800;
+	text-transform: uppercase;
+}
+
+/* ---- Member profile editor ---- */
+
+.ceam-member-profile {
+	color: var(--ceam-body);
+}
+
+.ceam-member-profile fieldset {
+	border: 2px solid var(--ceam-ink);
+	border-radius: 0;
+	padding: 1em 1.25em;
+	margin: 1em 0;
+}
+
+.ceam-member-profile fieldset legend {
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	padding: 0 0.35em;
+}
+
+.ceam-member-profile input[type="text"],
+.ceam-member-profile select,
+.ceam-member-profile textarea {
+	border: 2px solid var(--ceam-ink);
+	border-radius: 0;
+	background: #ffffff;
+	padding: 0.55em 0.65em;
+	max-width: 100%;
+}
+
+.ceam-member-profile textarea {
+	width: 100%;
+}
+
+.ceam-member-profile label {
+	font-weight: 700;
+}
+
+/* ---- Member profile detail ---- */
+
+.ceam-member-detail {
+	max-width: 56rem;
+	color: var(--ceam-body);
+}
+
+.ceam-member-detail > p:first-child {
+	margin-bottom: 1.25rem;
+}
+
+.ceam-member-detail-header {
+	display: flex;
+	align-items: center;
+	gap: 1.25rem;
+	margin-bottom: 1.5rem;
+	padding-bottom: 1rem;
+	border-bottom: 4px solid var(--ceam-yellow);
+}
+
+.ceam-member-detail-header img {
+	width: 128px;
+	height: 128px;
+	border-radius: 50%;
+	border: 3px solid var(--ceam-pink);
+	object-fit: cover;
+}
+
+.ceam-member-detail-header h2 {
+	margin: 0;
+	border-bottom: 0;
+	padding-bottom: 0;
+}
+
+.ceam-member-detail section {
+	margin: 1.25rem 0;
+	padding: 1.25rem;
+	background: #ffffff;
+	border: 2px solid var(--ceam-ink);
+	border-top: 6px solid var(--ceam-blue);
+	border-radius: 0;
+}
+
+.ceam-member-detail section h3 {
+	margin-top: 0;
+}
+
+@media (max-width: 600px) {
+	.ceam-member-detail-header {
+		align-items: flex-start;
+		gap: 0.8rem;
+	}
+
+	.ceam-member-detail-header img {
+		width: 88px;
+		height: 88px;
+	}
+
+	.ceam-portal-profile {
+		flex-wrap: wrap;
+	}
+
+	.ceam-member-directory-card {
+		flex-wrap: wrap;
+	}
+
+	.ceam-registration .ceam-slot-options {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.ceam-registration .ceam-slot-option {
+		width: 100%;
+	}
+
+	.ceam-registration-form button[type="submit"],
+	.ceam-view-filters button[type="submit"],
+	.ceam-member-profile button[type="submit"] {
+		width: 100%;
+	}
+}
+
+/* ============================================================
+ * Frontend refresh v2 — layout fixes from Simon's logged-in
+ * screenshots, 2026-12-01 (My Dashboard, My Profile, My
+ * Registrations, Event Registration, Characters, Character
+ * Proposal, Event Characters).
+ *
+ * CSS-only except for three one-line markup changes in the
+ * PHP files: a class on the registration slot character span,
+ * spans on the portal attendance line, and an always-rendered
+ * character-card image area. No logic, database, allocation
+ * or wording changes. Tokens unchanged: blue #0685e3 / deep
+ * #0b6ec2, hot pink #ea4fb1 / deep #c2187a, yellow #fbe006,
+ * cream #ebe9e1, sharp corners, theme fonts inherited.
+ * ============================================================ */
+
+/* --- 1. Theme pink leaking into body text ---
+   The theme colours plain plugin text pale pink in places
+   (registration slot lines, directory descriptions). Force
+   body/list/table text back to near-black ink inside the
+   plugin roots; pink stays only on headings, pills, links
+   and accents, where it is large/bold enough to read. Links
+   inside the plugin use deep pink (#c2187a), not the theme's
+   pale pink, so they stay readable on white/cream. */
+.ceam-member-portal li,
+.ceam-member-portal p,
+.ceam-my-registrations .ceam-view-card li,
+.ceam-my-registrations .ceam-view-card p,
+.ceam-character-directory .ceam-character-card-content > div,
+.ceam-character-directory .ceam-character-card-content > div p,
+.ceam-event-characters .ceam-character-table td,
+.ceam-member-directory .ceam-member-directory-card p {
+	color: var(--ceam-body);
+}
+
+.ceam-member-portal a,
+.ceam-my-registrations a,
+.ceam-character-directory a,
+.ceam-event-characters a,
+.ceam-member-directory a,
+.ceam-member-profile a {
+	color: var(--ceam-pink-deep);
+}
+
+/* --- 2. Dashboard Upcoming Events + My Registrations slots ---
+   Each event is its own spaced block; each attendance slot
+   is its own tinted block with a bold date and the character
+   as a small chip. */
+.ceam-portal-events > ul {
+	list-style: none;
+	padding-left: 0;
+	margin: 0;
+}
+
+.ceam-portal-events > ul > li {
+	padding: 0.85em 0;
+	border-top: 2px solid var(--ceam-line);
+	color: var(--ceam-body);
+	line-height: 1.55;
+}
+
+.ceam-portal-events > ul > li:first-child {
+	border-top: 0;
+	padding-top: 0;
+}
+
+.ceam-portal-events > ul > li > strong {
+	display: block;
+	font-size: 1.05em;
+	color: var(--ceam-ink);
+}
+
+.ceam-portal-attendance {
+	list-style: none;
+	padding-left: 0;
+	margin: 0.6em 0 0.25em;
+	display: grid;
+	gap: 0.5em;
+}
+
+.ceam-portal-attendance li {
+	padding: 0.6em 0.75em;
+	background: var(--ceam-cream-light);
+	border-left: 4px solid var(--ceam-blue);
+	color: var(--ceam-body);
+	line-height: 1.55;
+}
+
+.ceam-portal-slot-date {
+	color: var(--ceam-ink);
+}
+
+.ceam-portal-character,
+.ceam-slot-character {
+	display: inline-block;
+	margin: 0.3em 0 0 0.35em;
+	padding: 0.15em 0.65em;
+	border-radius: 999px;
+	background: var(--ceam-blue-tint);
+	border: 2px solid var(--ceam-blue-deep);
+	color: var(--ceam-blue-deep);
+	font-size: 0.85em;
+	font-weight: 700;
+	line-height: 1.4;
+}
+
+.ceam-my-registrations .ceam-view-card ul {
+	list-style: none;
+	padding-left: 0;
+}
+
+.ceam-my-registrations .ceam-view-card li {
+	padding: 0.65em 0.8em;
+	margin: 0.6em 0;
+	background: var(--ceam-cream-light);
+	border-left: 4px solid var(--ceam-blue);
+	color: var(--ceam-body);
+	line-height: 1.55;
+}
+
+.ceam-my-registrations .ceam-view-card li strong {
+	color: var(--ceam-ink);
+}
+
+.ceam-my-registrations .ceam-withdraw-form {
+	margin-top: 1em;
+}
+
+/* --- 3. My Profile form ---
+   Inputs were theme-narrow (~20 chars) in a wide panel.
+   Full-width fields (capped at 32rem, postcode field kept
+   short), dark bold block labels, and a darker, larger
+   explanatory note. The character checklist was one long
+   single column; it is now a two-column grid (one column
+   on mobile) with larger checkboxes. */
+.ceam-member-profile form > p {
+	margin: 1.1em 0;
+}
+
+.ceam-member-profile form > p > label {
+	display: block;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	font-size: 0.9em;
+	color: var(--ceam-ink);
+	margin-bottom: 0.35em;
+}
+
+.ceam-member-profile input[type="text"],
+.ceam-member-profile select,
+.ceam-member-profile textarea {
+	width: 100%;
+	max-width: 32rem;
+	box-sizing: border-box;
+}
+
+.ceam-member-profile #ceam_postcode_area {
+	max-width: 10rem;
+}
+
+.ceam-member-profile input[type="file"] {
+	max-width: 100%;
+}
+
+.ceam-member-profile small {
+	display: block;
+	margin-top: 0.4em;
+	color: #4a4a4a;
+	font-size: 0.92em;
+	line-height: 1.55;
+}
+
+.ceam-member-profile fieldset {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.4em 1.5em;
+}
+
+.ceam-member-profile fieldset legend {
+	grid-column: 1 / -1;
+}
+
+.ceam-member-profile fieldset label {
+	display: flex !important; /* overrides the inline style="display:block" in the markup */
+	align-items: flex-start;
+	gap: 0.5em;
+	font-weight: 400;
+	text-transform: none;
+	letter-spacing: normal;
+	padding: 0.25em 0;
+	line-height: 1.4;
+}
+
+.ceam-member-profile fieldset input[type="checkbox"] {
+	flex: 0 0 auto;
+	width: 1.25em;
+	height: 1.25em;
+	margin-top: 0.1em;
+	accent-color: var(--ceam-pink-deep);
+}
+
+/* --- 4. Character Proposal form ---
+   Fields were a narrow centred column and the submit control
+   looked like a plain pink text link. Fields are now
+   left-aligned and full width (capped at 32rem), labels are
+   dark and bold, and the submit button matches the other
+   primary pink buttons. */
+.ceam-character-proposal {
+	color: var(--ceam-body);
+}
+
+.ceam-character-proposal form {
+	max-width: 32rem;
+	text-align: left;
+}
+
+.ceam-character-proposal form > p {
+	margin: 1.1em 0;
+}
+
+.ceam-character-proposal label {
+	display: block;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	font-size: 0.9em;
+	color: var(--ceam-ink);
+	margin-bottom: 0.35em;
+}
+
+.ceam-character-proposal input[type="text"],
+.ceam-character-proposal textarea {
+	display: block;
+	width: 100%;
+	max-width: 32rem;
+	box-sizing: border-box;
+	margin-top: 0.35em;
+	border: 2px solid var(--ceam-ink);
+	border-radius: 0;
+	background: #ffffff;
+	padding: 0.6em 0.65em;
+	color: var(--ceam-body);
+}
+
+.ceam-character-proposal button[type="submit"] {
+	background: var(--ceam-pink-deep);
+	color: #ffffff;
+	border: 0;
+	border-radius: 0;
+	padding: 0.8em 1.6em;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	cursor: pointer;
+}
+
+.ceam-character-proposal button[type="submit"]:hover {
+	background: #9e1464;
+}
+
+.ceam-character-proposal button[type="submit"]:disabled {
+	opacity: 0.65;
+	cursor: wait;
+}
+
+/* --- 5. Characters directory cards ---
+   Cards with no image were mostly empty white space and rows
+   were uneven. The image area now has a fixed minimum height
+   (with a neutral striped treatment when there is no image,
+   via the --empty class added in the PHP), cards in a row are
+   equal height, and text-only cards get a content floor so
+   they do not collapse. */
+.ceam-character-directory .ceam-character-grid {
+	align-items: stretch;
+}
+
+.ceam-character-directory .ceam-character-card {
+	height: 100%;
+}
+
+.ceam-character-directory .ceam-character-card-image {
+	min-height: 12rem;
+	align-items: center;
+}
+
+.ceam-character-directory .ceam-character-card-image--empty {
+	background-color: var(--ceam-cream);
+	background-image: repeating-linear-gradient(45deg, transparent 0 12px, rgba(20, 20, 20, 0.05) 12px 24px);
+}
+
+.ceam-character-directory .ceam-character-card-content {
+	min-height: 9rem;
+}
+
+.ceam-character-directory .ceam-character-card-content > div,
+.ceam-character-directory .ceam-character-card-content > div p {
+	color: var(--ceam-body);
+}
+
+/* --- 6. Dashboard Member Links ---
+   Simon asked for these to be buttons, not small pale pink
+   text links: the edit action is a flat deep-pink button
+   and Log out is the blue secondary, both white bold
+   uppercase with sharp corners — the theme's button style.
+   The same treatment applies to the "Edit member profile"
+   link in the portal profile card. Non-action text (slot
+   lines, descriptions) is NOT buttonised — it just gets
+   dark readable text (see section 1). */
+.ceam-portal-links ul {
+	list-style: none;
+	padding-left: 0;
+}
+
+.ceam-portal-links li {
+	margin: 0.6em 0;
+}
+
+.ceam-portal-links a,
+.ceam-portal-profile a {
+	display: inline-block;
+	background: var(--ceam-pink-deep);
+	color: #ffffff;
+	border: 0;
+	border-radius: 0;
+	padding: 0.6em 1.2em;
+	font-size: 0.9em;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	line-height: 1.4;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.ceam-portal-links a:hover,
+.ceam-portal-profile a:hover {
+	background: #9e1464;
+	color: #ffffff;
+}
+
+.ceam-portal-links li:last-child a {
+	background: var(--ceam-blue-deep);
+}
+
+.ceam-portal-links li:last-child a:hover {
+	background: #095a9e;
+}
+
+/* --- 7. Event Characters table ---
+   Horizontal scroll on mobile is kept (table min-width
+   inside the scrolling wrap). Cell spacing is increased,
+   Registered / Places Remaining do not wrap awkwardly, and
+   the empty state is a clear centred tinted row. */
+.ceam-event-characters .ceam-character-table {
+	min-width: 44rem;
+}
+
+.ceam-event-characters .ceam-character-table th,
+.ceam-event-characters .ceam-character-table td {
+	padding: 0.75em 0.9em;
+}
+
+.ceam-event-characters .ceam-character-table th:nth-child(5),
+.ceam-event-characters .ceam-character-table th:nth-child(6),
+.ceam-event-characters .ceam-character-table td:nth-child(5),
+.ceam-event-characters .ceam-character-table td:nth-child(6) {
+	white-space: nowrap;
+	text-align: center;
+}
+
+.ceam-event-characters .ceam-character-table td[colspan] {
+	padding: 1.25em 1em;
+	font-weight: 700;
+	color: var(--ceam-ink);
+	background: var(--ceam-pink-tint);
+	text-align: center;
+}
+
+/* --- 8. Event Registration form ---
+   Generally good already; only question spacing is tightened
+   and question labels are set in ink so the required
+   asterisk (part of the label text) stays visible. No
+   behaviour changes. */
+.ceam-registration .ceam-event-question {
+	margin: 1.25em 0;
+}
+
+.ceam-registration .ceam-event-question > label {
+	color: var(--ceam-ink);
+}
+
+.ceam-registration .ceam-character-choice {
+	margin-top: 1.25em;
+}
+
+@media (max-width: 600px) {
+	.ceam-member-profile fieldset {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.ceam-member-profile input[type="text"],
+	.ceam-member-profile select,
+	.ceam-member-profile textarea,
+	.ceam-character-proposal input[type="text"],
+	.ceam-character-proposal textarea {
+		max-width: 100%;
+	}
+
+	.ceam-character-directory .ceam-character-card-content {
+		min-height: 0;
+	}
+
+	.ceam-my-registrations .ceam-view-card li,
+	.ceam-portal-attendance li {
+		padding: 0.6em;
+	}
+}
