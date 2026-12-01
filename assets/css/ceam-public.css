@@ -304,7 +304,13 @@
    coloured text on a coloured background. */
 .ceam-registration .ceam-notice,
 .ceam-my-registrations .ceam-notice,
-.ceam-member-profile .ceam-notice {
+.ceam-member-profile .ceam-notice,
+.ceam-character-proposal .ceam-notice,
+.ceam-character-directory .ceam-notice,
+.ceam-member-portal .ceam-notice,
+.ceam-member-directory .ceam-notice,
+.ceam-event-characters .ceam-notice,
+.ceam-login-box .ceam-notice {
 	margin: 1em 0;
 	padding: 0.85em 1em;
 	background: var(--ceam-blue-tint);
@@ -316,21 +322,48 @@
 
 .ceam-registration .ceam-notice p,
 .ceam-my-registrations .ceam-notice p,
-.ceam-member-profile .ceam-notice p {
+.ceam-member-profile .ceam-notice p,
+.ceam-character-proposal .ceam-notice p,
+.ceam-character-directory .ceam-notice p,
+.ceam-member-portal .ceam-notice p,
+.ceam-member-directory .ceam-notice p,
+.ceam-event-characters .ceam-notice p,
+.ceam-login-box .ceam-notice p {
 	margin: 0;
 }
 
 .ceam-registration .ceam-notice.alert,
 .ceam-registration .ceam-notice.ceam-notice-success,
+.ceam-registration .ceam-notice.ceam-notice-info,
 .ceam-my-registrations .ceam-notice.ceam-notice-success,
-.ceam-member-profile .ceam-notice.ceam-notice-success {
+.ceam-my-registrations .ceam-notice.ceam-notice-info,
+.ceam-member-profile .ceam-notice.ceam-notice-success,
+.ceam-member-profile .ceam-notice.ceam-notice-info,
+.ceam-character-proposal .ceam-notice.ceam-notice-success,
+.ceam-character-proposal .ceam-notice.ceam-notice-info,
+.ceam-character-directory .ceam-notice.ceam-notice-success,
+.ceam-character-directory .ceam-notice.ceam-notice-info,
+.ceam-member-portal .ceam-notice.ceam-notice-success,
+.ceam-member-portal .ceam-notice.ceam-notice-info,
+.ceam-member-directory .ceam-notice.ceam-notice-success,
+.ceam-member-directory .ceam-notice.ceam-notice-info,
+.ceam-event-characters .ceam-notice.ceam-notice-success,
+.ceam-event-characters .ceam-notice.ceam-notice-info,
+.ceam-login-box .ceam-notice.ceam-notice-success,
+.ceam-login-box .ceam-notice.ceam-notice-info {
 	background: var(--ceam-blue-tint);
 	border-left-color: var(--ceam-blue-deep);
 }
 
 .ceam-registration .ceam-notice.ceam-notice-error,
 .ceam-my-registrations .ceam-notice.ceam-notice-error,
-.ceam-member-profile .ceam-notice.ceam-notice-error {
+.ceam-member-profile .ceam-notice.ceam-notice-error,
+.ceam-character-proposal .ceam-notice.ceam-notice-error,
+.ceam-character-directory .ceam-notice.ceam-notice-error,
+.ceam-member-portal .ceam-notice.ceam-notice-error,
+.ceam-member-directory .ceam-notice.ceam-notice-error,
+.ceam-event-characters .ceam-notice.ceam-notice-error,
+.ceam-login-box .ceam-notice.ceam-notice-error {
 	background: var(--ceam-pink-tint);
 	border-left-color: var(--ceam-pink-deep);
 }
@@ -1387,4 +1420,67 @@
 	.ceam-portal-attendance li {
 		padding: 0.6em;
 	}
+}
+
+/* --- 9. Logged-out login box (0.18.2) ---
+   Shared by every member-only shortcode: a notice box with a native
+   WordPress login form that returns the user to the same page. The
+   form fields match the other frontend forms; the submit button
+   matches the other primary pink buttons. */
+.ceam-login-box {
+	max-width: 32rem;
+}
+
+.ceam-login-box form {
+	margin: 1em 0;
+}
+
+.ceam-login-box form p {
+	margin: 1.1em 0;
+}
+
+.ceam-login-box form label {
+	display: block;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	font-size: 0.9em;
+	color: var(--ceam-ink);
+	margin-bottom: 0.35em;
+}
+
+.ceam-login-box form input[type="text"],
+.ceam-login-box form input[type="password"] {
+	display: block;
+	width: 100%;
+	max-width: 32rem;
+	box-sizing: border-box;
+	margin-top: 0.35em;
+	border: 2px solid var(--ceam-ink);
+	border-radius: 0;
+	background: #ffffff;
+	padding: 0.6em 0.65em;
+	color: var(--ceam-body);
+}
+
+.ceam-login-box form input[type="checkbox"] {
+	width: 1.25em;
+	height: 1.25em;
+	accent-color: var(--ceam-pink-deep);
+}
+
+.ceam-login-box form input[type="submit"] {
+	background: var(--ceam-pink-deep);
+	color: #ffffff;
+	border: 0;
+	border-radius: 0;
+	padding: 0.8em 1.6em;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	cursor: pointer;
+}
+
+.ceam-login-box form input[type="submit"]:hover {
+	background: #9e1464;
 }

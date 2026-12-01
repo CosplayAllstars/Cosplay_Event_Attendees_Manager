@@ -9,7 +9,8 @@ class CEAM_Registration_Views {
 	}
 	private function assets() { wp_enqueue_style( 'ceam-public' ); }
 	public function mine() {
-		if ( ! is_user_logged_in() ) return '<p>' . esc_html__( 'Please log in to view your registrations.', 'cosplay-event-attendees-manager' ) . '</p>';
+		$this->assets();
+		if ( ! is_user_logged_in() ) return CEAM_Login_Box::render( __( 'Please log in to view your registrations.', 'cosplay-event-attendees-manager' ) );
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) return '<p>' . esc_html__( 'Registration data is unavailable.', 'cosplay-event-attendees-manager' ) . '</p>';
 		global $wpdb; $t=CEAM_Database::get_table_names(); $uid=get_current_user_id();
 		$rows=$wpdb->get_results($wpdb->prepare("SELECT r.id rid,r.status,e.id eid,e.title,e.start_date FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id=r.event_id WHERE r.user_id=%d ORDER BY e.start_date,e.title",$uid));
@@ -79,11 +80,12 @@ class CEAM_Registration_Views {
 	}
 
 	public function characters($atts){
+		$this->assets();
 		$atts=shortcode_atts(array('event_id'=>0),$atts,'ceam_event_characters');$eid=absint($atts['event_id']);if(!$eid&&isset($_GET['ceam_event_id']))$eid=absint($_GET['ceam_event_id']);
-		if(!$eid)return '<p>'.esc_html__('Please specify an event ID in the shortcode.','cosplay-event-attendees-manager').'</p>';if(!is_user_logged_in())return '<p>'.esc_html__('Please log in to view this list.','cosplay-event-attendees-manager').'</p>';if(CEAM_DB_VERSION!==get_option('ceam_db_version'))return '<p>'.esc_html__('Event data is unavailable.','cosplay-event-attendees-manager').'</p>';
+		if(!$eid)return '<p>'.esc_html__('Please specify an event ID in the shortcode.','cosplay-event-attendees-manager').'</p>';if(!is_user_logged_in())return CEAM_Login_Box::render(__('Please log in to view this list.','cosplay-event-attendees-manager'));if(CEAM_DB_VERSION!==get_option('ceam_db_version'))return '<p>'.esc_html__('Event data is unavailable.','cosplay-event-attendees-manager').'</p>';
 		global $wpdb;$t=CEAM_Database::get_table_names();$e=$wpdb->get_row($wpdb->prepare("SELECT title FROM {$t['events']} WHERE id=%d",$eid));if(!$e)return '<p>'.esc_html__('Event not found.','cosplay-event-attendees-manager').'</p>';
 		$rows=$wpdb->get_results($wpdb->prepare("SELECT DISTINCT s.id slot_id,s.slot_date,s.slot_name,s.activity,s.start_time,s.end_time,c.id character_id,c.character_name,c.franchise,c.allocation_type,c.allocation_limit,r.id registration_id,da.user_id FROM {$t['slots']} s JOIN {$t['registration_slots']} rs ON rs.slot_id=s.id AND rs.status='attending' JOIN {$t['registrations']} r ON r.id=rs.registration_id AND r.status='confirmed' JOIN {$t['daily_allocations']} da ON da.registration_id=r.id AND da.allocation_date=s.slot_date AND da.status='active' JOIN {$t['characters']} c ON c.id=da.character_id WHERE s.event_id=%d ORDER BY s.slot_date,s.sort_order,c.franchise,c.character_name",$eid));
-		$this->assets();$q=isset($_GET['ceam_character_search'])?sanitize_text_field(wp_unslash($_GET['ceam_character_search'])):'';$date=isset($_GET['ceam_character_date'])?sanitize_text_field(wp_unslash($_GET['ceam_character_date'])):'';
+		$q=isset($_GET['ceam_character_search'])?sanitize_text_field(wp_unslash($_GET['ceam_character_search'])):'';$date=isset($_GET['ceam_character_date'])?sanitize_text_field(wp_unslash($_GET['ceam_character_date'])):'';
 		$groups=array();foreach($rows as $r){$key=$r->character_id.'|'.$r->slot_date;if(!isset($groups[$key]))$groups[$key]=array('name'=>$r->character_name,'franchise'=>$r->franchise,'date'=>$r->slot_date,'activities'=>array(),'people'=>array(),'remaining'=>null,'unlimited'=>true);$activity=$r->slot_name;if($r->activity)$activity.=' ('.$r->activity.')';if($r->start_time)$activity.=' '.substr($r->start_time,0,5).($r->end_time?' to '.substr($r->end_time,0,5):'');$groups[$key]['activities'][$r->slot_id]=$activity;$groups[$key]['people'][$r->registration_id]=true;
 			$rule=$wpdb->get_row($wpdb->prepare("SELECT allocation_type,allocation_limit FROM {$t['slot_character_rules']} WHERE slot_id=%d AND character_id=%d AND status='active'",$r->slot_id,$r->character_id));
 			$type=$rule&&$rule->allocation_type!=='inherit'?$rule->allocation_type:$r->allocation_type;$cap=$type==='single'?1:($type==='capped'?(int)($rule&&$rule->allocation_type==='capped'?$rule->allocation_limit:$r->allocation_limit):0);

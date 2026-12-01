@@ -1,3 +1,15 @@
+## 0.18.2 — 2026-12-01
+
+Proposal fixes, admin proposals and login boxes. No database changes (schema stays 0.5.0) and no changes to event registration, allocation or member data.
+
+- Character proposal form now loads the plugin stylesheet (`ceam-public`), so the "Submit character proposal" button is a proper pink button on its standalone page
+- Proposal result messages are now shown in a noticeable notice box: blue success variant for a submitted proposal, pink error variant for a missing name, a duplicate character or a failed save. Proposal results are now stored as a typed transient (success/error) instead of a plain string
+- Admin Character proposals list: status filter tabs (All / Pending / Approved / Rejected / Hidden) with counts; per-item Hide and a Clear all actioned button for actioned proposals only. Hidden proposal IDs are stored in the `ceam_proposals_hidden` option; hidden proposals are removed from the list but kept in the database and can be shown again. Pending proposals cannot be hidden. Both actions need a WordPress nonce, a `manage_options` capability check and a confirmation step. Hiding a proposal does not delete the catalogue character created from it
+- Admin proposals layout (plain WordPress admin styling, in `assets/css/ceam-admin.css`): status pills (Pending yellow, Approved blue, Rejected black), franchise shown only when one exists, description or "No description given", submitted date, and the outcome (approved character name/ID or moderation notes) shown after actioning; moderation fields laid out in a grid with labels above the inputs
+- Logged-out visitors on all seven member-only shortcodes (`ceam_member_portal`, `ceam_member_profile`, `ceam_my_registrations`, `ceam_event_registration`, `ceam_character_directory`, `ceam_character_proposal`, `ceam_event_characters`) now see a styled notice box with a native WordPress login form (`wp_login_form()`, redirecting back to the same page) instead of a plain "Please log in…" line. The public member directory (`ceam_member_directory`) is unchanged. New shared helper `CEAM_Login_Box` in `includes/class-ceam-login-box.php` so the planned `[ceam_login]` shortcode can reuse it; no `[ceam_login]` shortcode is added in this release
+- Sweep: every shortcode now enqueues `ceam-public` before its logged-out return (character directory, my registrations, event characters and event registration fixed); `.ceam-notice` CSS now also covers the character proposal, character directory, member portal, member directory, event characters and login box, with success/info and error variants; unused Bootstrap `alert` classes removed from the registration result message
+- Live WordPress testing by Simon on this branch is still outstanding; GitHub Actions PHP syntax check (php-lint) is the first syntax check
+
 ## 0.18.1 — 2026-12-01
 
 Frontend refresh, tested. No database changes (schema stays 0.5.0) and no logic, allocation or admin changes — presentation only.

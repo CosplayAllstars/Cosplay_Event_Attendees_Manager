@@ -1,7 +1,7 @@
 # Cosplay Event Attendees Manager
 
 **Author:** K2Joom  
-**Version:** 0.18.1  
+**Version:** 0.18.2  
 **Database schema:** 0.5.0
 
 ## Version 0.17.0
@@ -17,6 +17,18 @@
 - Select an event and activity to view availability
 - Displays images, descriptions and allocation availability without exposing members
 - No database schema changes
+
+## Version 0.18.2 — 2026-12-01
+
+Proposal fixes, admin proposals and login boxes. No database changes (schema stays 0.5.0) and no changes to event registration, allocation or member data — presentation, login prompts and admin list handling only.
+
+- Character proposal form now loads the plugin stylesheet, so the "Submit character proposal" button is a proper pink button on its standalone page, as on the other forms
+- Proposal result messages are now shown in a noticeable notice box: blue for success ("Your proposal has been submitted for administrator review"), pink for errors (missing name, duplicate character, save failed)
+- Admin Character proposals list: status filter tabs (All / Pending / Approved / Rejected / Hidden) with counts; per-item Hide and a Clear all actioned button for actioned proposals only. Hidden proposals are removed from the list but kept in the database, and can be shown again — nothing is deleted, and hiding a proposal does not delete the catalogue character created from it
+- Admin proposals layout (plain WordPress admin styling): status pills, franchise shown only when one exists, description or "No description given", submitted date, and the outcome shown after actioning; moderation fields laid out in a grid with labels above the inputs
+- Logged-out visitors on all seven member-only pages now see a styled notice box with a native WordPress login form that returns them to the same page after login, instead of a plain "Please log in…" line. The public member directory is unchanged. A shared login-box helper is used so the planned `[ceam_login]` shortcode can reuse it
+- Swept every shortcode for the same two gaps: stylesheet not loaded on every path (including the logged-out return) and notices with no matching CSS scope; fixed the character directory, my registrations, event characters and event registration returns the same way, and removed the unused Bootstrap alert classes from the registration result message
+- Live WordPress testing by Simon on this branch is still outstanding; GitHub Actions PHP syntax check (php-lint) is the first syntax check
 
 ## Version 0.18.1 — 2026-12-01
 

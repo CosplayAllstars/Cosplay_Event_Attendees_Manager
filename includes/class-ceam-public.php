@@ -28,8 +28,11 @@ class CEAM_Public {
 	 * @return string
 	 */
 	public function render_registration() {
+		wp_enqueue_style( 'ceam-public' );
+		wp_enqueue_script( 'ceam-public' );
+		wp_localize_script( 'ceam-public', 'ceamPublic', array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ) ) );
 		if ( ! is_user_logged_in() ) {
-			return '<div class="ceam-registration"><p>' . esc_html__( 'Please log in to register for events.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+			return '<div class="ceam-registration">' . CEAM_Login_Box::render( __( 'Please log in to register for events.', 'cosplay-event-attendees-manager' ) ) . '</div>';
 		}
 
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
@@ -50,10 +53,6 @@ class CEAM_Public {
 				$now
 			)
 		);
-
-		wp_enqueue_style( 'ceam-public' );
-		wp_enqueue_script( 'ceam-public' );
-		wp_localize_script( 'ceam-public', 'ceamPublic', array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ) ) );
 
 		$output  = '<div class="ceam-registration">' . $this->get_result_markup();
 
@@ -487,7 +486,7 @@ class CEAM_Public {
 			return '';
 		}
 		delete_transient( 'ceam_registration_result_' . get_current_user_id() );
-		$class = 'success' === $result['type'] ? 'alert alert-info ceam-notice-success' : 'alert alert-danger ceam-notice-error';
+		$class = 'success' === $result['type'] ? 'ceam-notice-success' : 'ceam-notice-error';
 		return '<div class="ceam-notice ' . esc_attr( $class ) . '" role="alert"><p>' . esc_html( $result['message'] ) . '</p></div>';
 	}
 }

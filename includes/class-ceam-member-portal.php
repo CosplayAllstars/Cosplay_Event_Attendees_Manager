@@ -110,7 +110,7 @@ class CEAM_Member_Portal {
 	public function render_profile() {
 		wp_enqueue_style( 'ceam-public' );
 		if ( ! is_user_logged_in() ) {
-			return '<p>' . esc_html__( 'Please log in to view your member profile.', 'cosplay-event-attendees-manager' ) . '</p>';
+			return CEAM_Login_Box::render( __( 'Please log in to view your member profile.', 'cosplay-event-attendees-manager' ) );
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
 			return '<p>' . esc_html__( 'Member profile information is temporarily unavailable.', 'cosplay-event-attendees-manager' ) . '</p>';
@@ -160,7 +160,7 @@ class CEAM_Member_Portal {
 			return $this->render_profile() . '<p><a href="' . esc_url( remove_query_arg( 'ceam_edit_profile' ) ) . '">' . esc_html__( 'Return to member dashboard', 'cosplay-event-attendees-manager' ) . '</a></p>';
 		}
 		if ( ! is_user_logged_in() ) {
-			return '<p>' . esc_html__( 'Please log in to view the member portal.', 'cosplay-event-attendees-manager' ) . '</p>';
+			return CEAM_Login_Box::render( __( 'Please log in to view the member portal.', 'cosplay-event-attendees-manager' ) );
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
 			return '<p>' . esc_html__( 'Member information is temporarily unavailable.', 'cosplay-event-attendees-manager' ) . '</p>';
