@@ -220,7 +220,7 @@ class CEAM_Member_Portal {
 							if ( $attendee_slot->activity ) { $slot_label .= ' (' . $attendee_slot->activity . ')'; }
 						if ( $attendee_slot->start_time ) { $slot_label .= ' ' . substr( $attendee_slot->start_time, 0, 5 ) . ( $attendee_slot->end_time ? ' to ' . substr( $attendee_slot->end_time, 0, 5 ) : '' ); }
 						$character_label = $attendee_slot->character_name ? $attendee_slot->character_name . ( $attendee_slot->franchise ? ' (' . $attendee_slot->franchise . ')' : '' ) : __( 'Character not selected', 'cosplay-event-attendees-manager' );
-						$out .= '<li>' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $attendee_slot->slot_date . ' 12:00:00' ) ) ) . ': ' . esc_html( $slot_label ) . ' | ' . esc_html( $character_label ) . '</li>';
+						$out .= '<li><strong class="ceam-portal-slot-date">' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $attendee_slot->slot_date . ' 12:00:00' ) ) ) . ':</strong> ' . esc_html( $slot_label ) . ' <span class="ceam-portal-character">' . esc_html( $character_label ) . '</span></li>';
 						}
 						$out .= '</ul>';
 					}

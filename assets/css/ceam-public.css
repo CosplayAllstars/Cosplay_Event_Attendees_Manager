@@ -970,3 +970,421 @@
 		width: 100%;
 	}
 }
+
+/* ============================================================
+ * Frontend refresh v2 — layout fixes from Simon's logged-in
+ * screenshots, 2026-12-01 (My Dashboard, My Profile, My
+ * Registrations, Event Registration, Characters, Character
+ * Proposal, Event Characters).
+ *
+ * CSS-only except for three one-line markup changes in the
+ * PHP files: a class on the registration slot character span,
+ * spans on the portal attendance line, and an always-rendered
+ * character-card image area. No logic, database, allocation
+ * or wording changes. Tokens unchanged: blue #0685e3 / deep
+ * #0b6ec2, hot pink #ea4fb1 / deep #c2187a, yellow #fbe006,
+ * cream #ebe9e1, sharp corners, theme fonts inherited.
+ * ============================================================ */
+
+/* --- 1. Theme pink leaking into body text ---
+   The theme colours plain plugin text pale pink in places
+   (registration slot lines, directory descriptions). Force
+   body/list/table text back to near-black ink inside the
+   plugin roots; pink stays only on headings, pills, links
+   and accents, where it is large/bold enough to read. Links
+   inside the plugin use deep pink (#c2187a), not the theme's
+   pale pink, so they stay readable on white/cream. */
+.ceam-member-portal li,
+.ceam-member-portal p,
+.ceam-my-registrations .ceam-view-card li,
+.ceam-my-registrations .ceam-view-card p,
+.ceam-character-directory .ceam-character-card-content > div,
+.ceam-character-directory .ceam-character-card-content > div p,
+.ceam-event-characters .ceam-character-table td,
+.ceam-member-directory .ceam-member-directory-card p {
+	color: var(--ceam-body);
+}
+
+.ceam-member-portal a,
+.ceam-my-registrations a,
+.ceam-character-directory a,
+.ceam-event-characters a,
+.ceam-member-directory a,
+.ceam-member-profile a {
+	color: var(--ceam-pink-deep);
+}
+
+/* --- 2. Dashboard Upcoming Events + My Registrations slots ---
+   Each event is its own spaced block; each attendance slot
+   is its own tinted block with a bold date and the character
+   as a small chip. */
+.ceam-portal-events > ul {
+	list-style: none;
+	padding-left: 0;
+	margin: 0;
+}
+
+.ceam-portal-events > ul > li {
+	padding: 0.85em 0;
+	border-top: 2px solid var(--ceam-line);
+	color: var(--ceam-body);
+	line-height: 1.55;
+}
+
+.ceam-portal-events > ul > li:first-child {
+	border-top: 0;
+	padding-top: 0;
+}
+
+.ceam-portal-events > ul > li > strong {
+	display: block;
+	font-size: 1.05em;
+	color: var(--ceam-ink);
+}
+
+.ceam-portal-attendance {
+	list-style: none;
+	padding-left: 0;
+	margin: 0.6em 0 0.25em;
+	display: grid;
+	gap: 0.5em;
+}
+
+.ceam-portal-attendance li {
+	padding: 0.6em 0.75em;
+	background: var(--ceam-cream-light);
+	border-left: 4px solid var(--ceam-blue);
+	color: var(--ceam-body);
+	line-height: 1.55;
+}
+
+.ceam-portal-slot-date {
+	color: var(--ceam-ink);
+}
+
+.ceam-portal-character,
+.ceam-slot-character {
+	display: inline-block;
+	margin: 0.3em 0 0 0.35em;
+	padding: 0.15em 0.65em;
+	border-radius: 999px;
+	background: var(--ceam-blue-tint);
+	border: 2px solid var(--ceam-blue-deep);
+	color: var(--ceam-blue-deep);
+	font-size: 0.85em;
+	font-weight: 700;
+	line-height: 1.4;
+}
+
+.ceam-my-registrations .ceam-view-card ul {
+	list-style: none;
+	padding-left: 0;
+}
+
+.ceam-my-registrations .ceam-view-card li {
+	padding: 0.65em 0.8em;
+	margin: 0.6em 0;
+	background: var(--ceam-cream-light);
+	border-left: 4px solid var(--ceam-blue);
+	color: var(--ceam-body);
+	line-height: 1.55;
+}
+
+.ceam-my-registrations .ceam-view-card li strong {
+	color: var(--ceam-ink);
+}
+
+.ceam-my-registrations .ceam-withdraw-form {
+	margin-top: 1em;
+}
+
+/* --- 3. My Profile form ---
+   Inputs were theme-narrow (~20 chars) in a wide panel.
+   Full-width fields (capped at 32rem, postcode field kept
+   short), dark bold block labels, and a darker, larger
+   explanatory note. The character checklist was one long
+   single column; it is now a two-column grid (one column
+   on mobile) with larger checkboxes. */
+.ceam-member-profile form > p {
+	margin: 1.1em 0;
+}
+
+.ceam-member-profile form > p > label {
+	display: block;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	font-size: 0.9em;
+	color: var(--ceam-ink);
+	margin-bottom: 0.35em;
+}
+
+.ceam-member-profile input[type="text"],
+.ceam-member-profile select,
+.ceam-member-profile textarea {
+	width: 100%;
+	max-width: 32rem;
+	box-sizing: border-box;
+}
+
+.ceam-member-profile #ceam_postcode_area {
+	max-width: 10rem;
+}
+
+.ceam-member-profile input[type="file"] {
+	max-width: 100%;
+}
+
+.ceam-member-profile small {
+	display: block;
+	margin-top: 0.4em;
+	color: #4a4a4a;
+	font-size: 0.92em;
+	line-height: 1.55;
+}
+
+.ceam-member-profile fieldset {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.4em 1.5em;
+}
+
+.ceam-member-profile fieldset legend {
+	grid-column: 1 / -1;
+}
+
+.ceam-member-profile fieldset label {
+	display: flex !important; /* overrides the inline style="display:block" in the markup */
+	align-items: flex-start;
+	gap: 0.5em;
+	font-weight: 400;
+	text-transform: none;
+	letter-spacing: normal;
+	padding: 0.25em 0;
+	line-height: 1.4;
+}
+
+.ceam-member-profile fieldset input[type="checkbox"] {
+	flex: 0 0 auto;
+	width: 1.25em;
+	height: 1.25em;
+	margin-top: 0.1em;
+	accent-color: var(--ceam-pink-deep);
+}
+
+/* --- 4. Character Proposal form ---
+   Fields were a narrow centred column and the submit control
+   looked like a plain pink text link. Fields are now
+   left-aligned and full width (capped at 32rem), labels are
+   dark and bold, and the submit button matches the other
+   primary pink buttons. */
+.ceam-character-proposal {
+	color: var(--ceam-body);
+}
+
+.ceam-character-proposal form {
+	max-width: 32rem;
+	text-align: left;
+}
+
+.ceam-character-proposal form > p {
+	margin: 1.1em 0;
+}
+
+.ceam-character-proposal label {
+	display: block;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	font-size: 0.9em;
+	color: var(--ceam-ink);
+	margin-bottom: 0.35em;
+}
+
+.ceam-character-proposal input[type="text"],
+.ceam-character-proposal textarea {
+	display: block;
+	width: 100%;
+	max-width: 32rem;
+	box-sizing: border-box;
+	margin-top: 0.35em;
+	border: 2px solid var(--ceam-ink);
+	border-radius: 0;
+	background: #ffffff;
+	padding: 0.6em 0.65em;
+	color: var(--ceam-body);
+}
+
+.ceam-character-proposal button[type="submit"] {
+	background: var(--ceam-pink-deep);
+	color: #ffffff;
+	border: 0;
+	border-radius: 0;
+	padding: 0.8em 1.6em;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	cursor: pointer;
+}
+
+.ceam-character-proposal button[type="submit"]:hover {
+	background: #9e1464;
+}
+
+.ceam-character-proposal button[type="submit"]:disabled {
+	opacity: 0.65;
+	cursor: wait;
+}
+
+/* --- 5. Characters directory cards ---
+   Cards with no image were mostly empty white space and rows
+   were uneven. The image area now has a fixed minimum height
+   (with a neutral striped treatment when there is no image,
+   via the --empty class added in the PHP), cards in a row are
+   equal height, and text-only cards get a content floor so
+   they do not collapse. */
+.ceam-character-directory .ceam-character-grid {
+	align-items: stretch;
+}
+
+.ceam-character-directory .ceam-character-card {
+	height: 100%;
+}
+
+.ceam-character-directory .ceam-character-card-image {
+	min-height: 12rem;
+	align-items: center;
+}
+
+.ceam-character-directory .ceam-character-card-image--empty {
+	background-color: var(--ceam-cream);
+	background-image: repeating-linear-gradient(45deg, transparent 0 12px, rgba(20, 20, 20, 0.05) 12px 24px);
+}
+
+.ceam-character-directory .ceam-character-card-content {
+	min-height: 9rem;
+}
+
+.ceam-character-directory .ceam-character-card-content > div,
+.ceam-character-directory .ceam-character-card-content > div p {
+	color: var(--ceam-body);
+}
+
+/* --- 6. Dashboard Member Links ---
+   Simon asked for these to be buttons, not small pale pink
+   text links: the edit action is a flat deep-pink button
+   and Log out is the blue secondary, both white bold
+   uppercase with sharp corners — the theme's button style.
+   The same treatment applies to the "Edit member profile"
+   link in the portal profile card. Non-action text (slot
+   lines, descriptions) is NOT buttonised — it just gets
+   dark readable text (see section 1). */
+.ceam-portal-links ul {
+	list-style: none;
+	padding-left: 0;
+}
+
+.ceam-portal-links li {
+	margin: 0.6em 0;
+}
+
+.ceam-portal-links a,
+.ceam-portal-profile a {
+	display: inline-block;
+	background: var(--ceam-pink-deep);
+	color: #ffffff;
+	border: 0;
+	border-radius: 0;
+	padding: 0.6em 1.2em;
+	font-size: 0.9em;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	line-height: 1.4;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.ceam-portal-links a:hover,
+.ceam-portal-profile a:hover {
+	background: #9e1464;
+	color: #ffffff;
+}
+
+.ceam-portal-links li:last-child a {
+	background: var(--ceam-blue-deep);
+}
+
+.ceam-portal-links li:last-child a:hover {
+	background: #095a9e;
+}
+
+/* --- 7. Event Characters table ---
+   Horizontal scroll on mobile is kept (table min-width
+   inside the scrolling wrap). Cell spacing is increased,
+   Registered / Places Remaining do not wrap awkwardly, and
+   the empty state is a clear centred tinted row. */
+.ceam-event-characters .ceam-character-table {
+	min-width: 44rem;
+}
+
+.ceam-event-characters .ceam-character-table th,
+.ceam-event-characters .ceam-character-table td {
+	padding: 0.75em 0.9em;
+}
+
+.ceam-event-characters .ceam-character-table th:nth-child(5),
+.ceam-event-characters .ceam-character-table th:nth-child(6),
+.ceam-event-characters .ceam-character-table td:nth-child(5),
+.ceam-event-characters .ceam-character-table td:nth-child(6) {
+	white-space: nowrap;
+	text-align: center;
+}
+
+.ceam-event-characters .ceam-character-table td[colspan] {
+	padding: 1.25em 1em;
+	font-weight: 700;
+	color: var(--ceam-ink);
+	background: var(--ceam-pink-tint);
+	text-align: center;
+}
+
+/* --- 8. Event Registration form ---
+   Generally good already; only question spacing is tightened
+   and question labels are set in ink so the required
+   asterisk (part of the label text) stays visible. No
+   behaviour changes. */
+.ceam-registration .ceam-event-question {
+	margin: 1.25em 0;
+}
+
+.ceam-registration .ceam-event-question > label {
+	color: var(--ceam-ink);
+}
+
+.ceam-registration .ceam-character-choice {
+	margin-top: 1.25em;
+}
+
+@media (max-width: 600px) {
+	.ceam-member-profile fieldset {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.ceam-member-profile input[type="text"],
+	.ceam-member-profile select,
+	.ceam-member-profile textarea,
+	.ceam-character-proposal input[type="text"],
+	.ceam-character-proposal textarea {
+		max-width: 100%;
+	}
+
+	.ceam-character-directory .ceam-character-card-content {
+		min-height: 0;
+	}
+
+	.ceam-my-registrations .ceam-view-card li,
+	.ceam-portal-attendance li {
+		padding: 0.6em;
+	}
+}
