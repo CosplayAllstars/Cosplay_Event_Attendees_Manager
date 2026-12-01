@@ -1,7 +1,7 @@
 # Cosplay Event Attendees Manager
 
 **Author:** K2Joom  
-**Version:** 0.18.0  
+**Version:** 0.18.1  
 **Database schema:** 0.5.0
 
 ## Version 0.17.0
@@ -18,7 +18,17 @@
 - Displays images, descriptions and allocation availability without exposing members
 - No database schema changes
 
-## Version 0.18.0 (development)
+## Version 0.18.1 — 2026-12-01
+
+Frontend refresh, tested. No database changes (schema stays 0.5.0) and no logic, allocation or admin changes — presentation only.
+
+- Whole frontend restyled to match cosplay-allstars.co.uk: blue #0685E3, hot pink #EA4FB1–#EE56B5, yellow #FBE006, cream #EBE9E1, sharp corners, Astra + Spectra theme
+- Sharp-cornered panels, colour-block section headers, flat pink/blue buttons, status pills for Available / Taken / Full / Unlimited and for registration statuses, consistent notices, and a cream result modal matching the site's subscribe modal
+- Availability and registration status text wrapped in pill spans
+- Layout fixes from logged-in testing: pale-pink body text forced back to near-black ink; dashboard and registration slot lists split into separate spaced blocks with the character shown as a chip; profile form fields widened to full width and the character checklist set as a two-column grid; character proposal form widened with a proper pink submit button; character cards given equal heights and a placeholder image area when no image; Member Links and Edit profile shown as theme-style buttons; event character table spacing improved
+- Tested 2026-12-01: GitHub Actions PHP syntax check (php-lint) passed, and live WordPress testing on cosplay-allstars.co.uk — all eight test pages checked logged out, and the dashboard, profile, registrations, event registration, characters, character proposal and event characters pages checked logged in with no layout issues found
+
+## Version 0.18.0
 - Member profile editor and save handler now check the database version before querying or saving profile data, avoiding access during an incomplete upgrade.
 - Member profile editor: `[ceam_member_profile]`
 - Member dashboard: `[ceam_member_portal]`, including upcoming events, registration status, selected activities and chosen characters
@@ -31,7 +41,7 @@
 - Archived characters are excluded from the directory and finder
 - Profile image uploads accept JPG, PNG or WebP up to 5 MB, with visible feedback if an upload fails
 - Database schema 0.5.0 adds the `ceam_member_characters` many-to-many relationship table
-- GitHub Actions PHP syntax checks passed for the 0.18.0 code; live WordPress testing and functional verification remain outstanding
+- GitHub Actions PHP syntax checks passed for the 0.18.0 code; live WordPress testing was completed as part of 0.18.1 (see above)
 
 ## Shortcodes
 - `[ceam_event_registration]`: member event registration

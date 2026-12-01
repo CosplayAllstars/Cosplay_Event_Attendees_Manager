@@ -1,10 +1,12 @@
-## Unreleased (frontend-refresh branch — not yet released)
+## 0.18.1 — 2026-12-01
+
+Frontend refresh, tested. No database changes (schema stays 0.5.0) and no logic, allocation or admin changes — presentation only.
 
 - Frontend refresh to match cosplay-allstars.co.uk (blue #0685e3, hot pink #ea4fb1, yellow #fbe006, cream #ebe9e1, sharp corners)
 - Sharp-cornered panels, colour-block section headers, flat pink/blue buttons, status pills for Available / Taken / Full / Unlimited and registration statuses, consistent notices, and a cream result modal matching the site's subscribe modal
 - Availability and registration status text now wrapped in pill spans (no logic, database or allocation changes)
-- Layout fixes from logged-in testing (2026-12-01): pale-pink body text forced back to near-black ink; dashboard and registration slot lists split into separate spaced blocks with the character as a chip; profile form fields widened to full width and the character checklist set as a two-column grid; character proposal form widened with a proper pink submit button; character cards given equal heights and a placeholder image area when no image; Member Links enlarged and darkened; event character table spacing improved (no logic, database or allocation changes)
-- Live WordPress testing still outstanding
+- Layout fixes from logged-in testing (2026-12-01): pale-pink body text forced back to near-black ink; dashboard and registration slot lists split into separate spaced blocks with the character as a chip; profile form fields widened to full width and the character checklist set as a two-column grid; character proposal form widened with a proper pink submit button; character cards given equal heights and a placeholder image area when no image; Member Links and Edit profile shown as theme-style buttons; event character table spacing improved (no logic, database or allocation changes)
+- Tested 2026-12-01: GitHub Actions PHP syntax check (php-lint) passed, and live WordPress testing on cosplay-allstars.co.uk — all eight test pages checked logged out, and the dashboard, profile, registrations, event registration, characters, character proposal and event characters pages checked logged in with no layout issues found
 
 ## 0.18.0 (development)
 
@@ -22,7 +24,7 @@
 - Excluded archived characters from the member directory and administrator finder
 - Profile updates now validate active character IDs and use a database transaction for relationship replacement
 - Profile image uploads are restricted to JPG, PNG or WebP and capped at 5 MB; upload failures are reported to the member
-- GitHub Actions PHP syntax checks passed for the 0.18.0 code; live WordPress testing and functional verification remain outstanding
+- GitHub Actions PHP syntax checks passed for the 0.18.0 code; live WordPress testing was completed as part of 0.18.1 (see above)
 
 ## 0.17.0
 - Added event-specific registration questions with short text, long text, yes/no, checkbox and dropdown answer types
