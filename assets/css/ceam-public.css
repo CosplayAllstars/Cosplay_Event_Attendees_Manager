@@ -105,6 +105,21 @@
 	padding-top: 1rem;
 }
 
+/* Event Characters event title (0.18.3 feedback): the H2 is back for
+   this view only, styled like the Event Registration legend — yellow
+   background, near-black bold uppercase text. */
+.ceam-event-characters .ceam-event-characters-title {
+	display: inline-block;
+	padding: 0.15em 0.5em;
+	background: var(--ceam-yellow);
+	color: var(--ceam-ink);
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	border-bottom: 0;
+	margin: 0 0 1rem;
+}
+
 .ceam-registration h3,
 .ceam-character-directory h3,
 .ceam-event-characters h3,
@@ -316,8 +331,32 @@
 }
 
 .ceam-registration .ceam-event-question input[type="checkbox"] {
-	width: auto;
-	margin-top: 0.5em;
+	flex: 0 0 auto;
+	width: 1.25em;
+	height: 1.25em;
+	margin-top: 0.1em;
+	accent-color: var(--ceam-pink-deep);
+}
+
+.ceam-registration .ceam-slot-option input[type="checkbox"] {
+	flex: 0 0 auto;
+	width: 1.25em;
+	height: 1.25em;
+	margin-top: 0.1em;
+	accent-color: var(--ceam-pink-deep);
+}
+
+/* Larger checkboxes everywhere in the plugin forms (0.18.3 feedback):
+   the same 1.25em deep-pink treatment the My Profile checklist already
+   uses, so slot, question, proposal and login checkboxes all match. */
+.ceam-registration input[type="checkbox"],
+.ceam-my-registrations input[type="checkbox"],
+.ceam-character-proposal input[type="checkbox"],
+.ceam-member-portal input[type="checkbox"],
+.ceam-member-directory input[type="checkbox"] {
+	width: 1.25em;
+	height: 1.25em;
+	accent-color: var(--ceam-pink-deep);
 }
 
 /* Notices: colour-block left bar, black text on a tint — never
@@ -1254,6 +1293,12 @@
 	font-size: 0.9em;
 	color: var(--ceam-ink);
 	margin-bottom: 0.35em;
+}
+
+.ceam-character-proposal .ceam-proposal-intro {
+	max-width: 32rem;
+	margin: 0 0 1em;
+	color: var(--ceam-body);
 }
 
 .ceam-character-proposal input[type="text"],

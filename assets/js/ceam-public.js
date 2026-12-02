@@ -58,7 +58,6 @@
 			modal.hidden = false;
 			modal.setAttribute('tabindex', '-1');
 			modal.querySelector('.ceam-modal-close').focus();
-			if (response.success) form.reset();
 		}).catch(function () {
 			window.alert('The registration request failed. Please try again.');
 		}).finally(function () {
@@ -78,11 +77,15 @@
 		}
 		if (event.target.closest('.ceam-modal-close, .ceam-modal-backdrop')) {
 			var modal = event.target.closest('.ceam-result-modal') || document.querySelector('.ceam-result-modal');
-			if (modal) modal.hidden = true;
+			if (modal) {
+				var dismissRefresh = modal.dataset.refreshOnConfirm === '1';
+				modal.hidden = true;
+				if (dismissRefresh) window.location.reload();
+			}
 		}
 	});
 	document.addEventListener('keydown', function (event) {
-		if (event.key === 'Escape') { var modal = document.querySelector('.ceam-result-modal:not([hidden])'); if (modal) modal.hidden = true; }
+		if (event.key === 'Escape') { var modal = document.querySelector('.ceam-result-modal:not([hidden])'); if (modal) { var escapeRefresh = modal.dataset.refreshOnConfirm === '1'; modal.hidden = true; if (escapeRefresh) window.location.reload(); } }
 	});
 })();
 
