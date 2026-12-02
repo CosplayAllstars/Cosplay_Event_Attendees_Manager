@@ -43,15 +43,16 @@
  * Author: K2Joom
  */
 
-/* Shared design tokens, scoped to plugin roots only. */
-.ceam-registration,
-.ceam-character-directory,
-.ceam-event-characters,
-.ceam-my-registrations,
-.ceam-member-portal,
-.ceam-member-directory,
-.ceam-member-detail,
-.ceam-member-profile {
+/* Shared design tokens, on :root (0.18.3). They were previously defined
+   only on a list of plugin roots, which did not include
+   .ceam-character-proposal or .ceam-login-box, so var() was undefined
+   there: the proposal submit button had white text on a transparent
+   background, field text inherited the theme pink, the confirmation
+   notice had no box, and the login boxes on several pages were
+   unstyled. On :root every plugin root inherits the same tokens.
+   These are variable definitions only; no visual rule here targets
+   anything outside a .ceam-* root. */
+:root {
 	--ceam-blue: #0685e3;
 	--ceam-blue-deep: #0b6ec2;
 	--ceam-blue-tint: #eaf5fe;

@@ -60,9 +60,7 @@ class CEAM_Public {
 			return $output . '<p>' . esc_html__( 'There are no events currently open for registration.', 'cosplay-event-attendees-manager' ) . '</div>';
 		}
 		$output .= '<h2>' . esc_html__( 'Event registration', 'cosplay-event-attendees-manager' ) . '</h2>';
-		$output .= '<p class="ceam-registration-guidance">' . esc_html__( 'Select the events and activities you wish to attend. Existing selections are pre-filled so you can amend them. Choose one character for each date; it applies to every activity selected on that date. Saving updates checked events only.', 'cosplay-event-attendees-manager' ) . '</p>';
-		$output .= '<form method="post" class="ceam-registration-form">';
-		$output .= wp_nonce_field( 'ceam_member_registration', 'ceam_registration_nonce', true, false );
+		$output .= '<p class="ceam-registration-guidance">' . esc_html__( 'Each event has its own form — save each event separately. Existing selections are pre-filled so you can amend them. Choose one character for each date; it applies to every activity selected on that date. You do not need to attend every event listed.', 'cosplay-event-attendees-manager' ) . '</p>';
 
 		foreach ( $events as $event ) {
 			$slots = $wpdb->get_results(
@@ -77,6 +75,10 @@ class CEAM_Public {
 			if ( empty( $slots ) ) {
 				continue;
 			}
+
+			$output .= '<form method="post" class="ceam-registration-form">';
+			$output .= wp_nonce_field( 'ceam_member_registration', 'ceam_registration_nonce', true, false );
+			$output .= '<input type="hidden" name="ceam_events[]" value="' . absint( $event->id ) . '">';
 
 			$existing_registration_id = (int) $wpdb->get_var( $wpdb->prepare(
 				"SELECT id FROM {$tables['registrations']} WHERE event_id = %d AND user_id = %d AND status = 'confirmed'",
@@ -105,7 +107,7 @@ class CEAM_Public {
 			}
 
 			$output .= '<fieldset class="ceam-event-section">';
-			$output .= '<legend><label><input type="checkbox" name="ceam_events[]" value="' . esc_attr( $event->id ) . '" ' . checked( $existing_registration_id > 0, true, false ) . '> <strong>' . esc_html( $event->title ) . '</strong></label></legend>';
+			$output .= '<legend><strong>' . esc_html( $event->title ) . '</strong></legend>';
 
 			$field_rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tables['event_fields']} WHERE event_id = %d AND is_active = 1 ORDER BY sort_order,id", $event->id ) );
 			$saved_responses = array();
@@ -158,10 +160,11 @@ class CEAM_Public {
 				$output .= '</fieldset>';
 			}
 			$output .= '</fieldset>';
+			$output .= '<p><button type="submit" name="ceam_submit_registration" value="1">' . esc_html( sprintf( __( 'Save registration for %s', 'cosplay-event-attendees-manager' ), $event->title ) ) . '</button></p>';
+			$output .= '</form>';
 		}
 
-		$output .= '<p><button type="submit" name="ceam_submit_registration" value="1">' . esc_html__( 'Save event registration', 'cosplay-event-attendees-manager' ) . '</button></p>';
-		$output .= '</form></div>';
+		$output .= '</div>';
 
 		return $output;
 	}
@@ -215,6 +218,10 @@ class CEAM_Public {
 	 * @return void
 	 */
 	public function handle_registration() {
+		// Per-event forms (0.18.3): each form submits a single event id in
+		// ceam_events[] (hidden field), so only that event's required
+		// questions, slots and character allocations are validated.
+		// A multi-event submission still works the same way, event by event.
 		if ( empty( $_POST['ceam_submit_registration'] ) ) {
 			return;
 		}

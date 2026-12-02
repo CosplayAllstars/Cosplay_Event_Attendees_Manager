@@ -13,6 +13,9 @@ class CEAM_Character_Proposals {
 		add_action('admin_post_ceam_moderate_proposal',array($this,'moderate'));
 		add_action('admin_post_ceam_hide_proposal',array($this,'hide'));
 		add_action('admin_post_ceam_clear_actioned_proposals',array($this,'clear_actioned'));
+		add_action('admin_post_ceam_revoke_proposal',array($this,'revoke'));
+		add_action('admin_post_ceam_delete_proposal',array($this,'delete_proposal'));
+		add_action('admin_post_ceam_bulk_proposals',array($this,'bulk'));
 	}
 	public function form() {
 		wp_enqueue_style('ceam-public');
@@ -30,6 +33,7 @@ class CEAM_Character_Proposals {
 		global $wpdb;$t=CEAM_Database::get_table_names();$name=isset($_POST['ceam_proposal_name'])?sanitize_text_field(wp_unslash($_POST['ceam_proposal_name'])):'';$fr=isset($_POST['ceam_proposal_franchise'])?sanitize_text_field(wp_unslash($_POST['ceam_proposal_franchise'])):'';$desc=isset($_POST['ceam_proposal_description'])?sanitize_textarea_field(wp_unslash($_POST['ceam_proposal_description'])):'';
 		if(!$name){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>__('Enter a character name.','cosplay-event-attendees-manager')),60);return;}
 		$dupe=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['characters']} WHERE LOWER(TRIM(character_name))=LOWER(TRIM(%s)) AND LOWER(TRIM(franchise))=LOWER(TRIM(%s)) AND status='active' LIMIT 1",$name,$fr));if($dupe){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>__('This character already appears in the active catalogue. Contact an administrator if you believe a separate entry is required.','cosplay-event-attendees-manager')),60);return;}
+		$pending_dupe=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['proposals']} WHERE LOWER(TRIM(character_name))=LOWER(TRIM(%s)) AND LOWER(TRIM(franchise))=LOWER(TRIM(%s)) AND status='pending' LIMIT 1",$name,$fr));if($pending_dupe){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>__('This character has already been proposed and is awaiting administrator review.','cosplay-event-attendees-manager')),60);return;}
 		$now=current_time('mysql');$ok=$wpdb->insert($t['proposals'],array('proposed_by'=>get_current_user_id(),'character_name'=>$name,'franchise'=>$fr,'description'=>$desc,'status'=>'pending','created_at'=>$now,'updated_at'=>$now),array('%d','%s','%s','%s','%s','%s','%s'));
 		set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>$ok?'success':'error','message'=>$ok?__('Your proposal has been submitted for administrator review.','cosplay-event-attendees-manager'):__('The proposal could not be saved. Please try again.','cosplay-event-attendees-manager')),60);
 	}
@@ -54,39 +58,118 @@ class CEAM_Character_Proposals {
 		if(isset($_GET['updated']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Moderation decision saved.','cosplay-event-attendees-manager').'</p></div>';
 		if(isset($_GET['ceam_hidden']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Proposal hidden from this list. It is still stored in the database and can be shown again.','cosplay-event-attendees-manager').'</p></div>';
 		if(isset($_GET['ceam_cleared']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Actioned proposals hidden from this list. They are still stored in the database and can be shown again.','cosplay-event-attendees-manager').'</p></div>';
+		if(isset($_GET['ceam_revoked']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Decision revoked. The proposal is pending again.','cosplay-event-attendees-manager').(isset($_GET['ceam_character_archived'])?' '.esc_html__('The catalogue character was in use, so it was archived instead of removed.','cosplay-event-attendees-manager'):'').'</p></div>';
+		if(isset($_GET['ceam_deleted']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Proposal permanently deleted.','cosplay-event-attendees-manager').(isset($_GET['ceam_character_archived'])?' '.esc_html__('The catalogue character was in use, so it was archived instead of removed.','cosplay-event-attendees-manager'):'').'</p></div>';
+		if(isset($_GET['ceam_bulk']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html(sprintf(__('Bulk action applied: %1$d hidden, %2$d revoked, %3$d deleted, %4$d skipped.','cosplay-event-attendees-manager'),isset($_GET['hidden'])?absint($_GET['hidden']):0,isset($_GET['revoked'])?absint($_GET['revoked']):0,isset($_GET['deleted'])?absint($_GET['deleted']):0,isset($_GET['skipped'])?absint($_GET['skipped']):0)).'</p></div>';
 		$base=admin_url('admin.php?page=ceam-proposals');
 		echo '<h2 class="nav-tab-wrapper">';
 		foreach(array('all'=>__('All','cosplay-event-attendees-manager'),'pending'=>__('Pending','cosplay-event-attendees-manager'),'approved'=>__('Approved','cosplay-event-attendees-manager'),'rejected'=>__('Rejected','cosplay-event-attendees-manager'),'hidden'=>__('Hidden','cosplay-event-attendees-manager')) as $key=>$label){$n='all'===$key?count($rows)-$counts['hidden']:$counts[$key];echo '<a href="'.esc_url(add_query_arg('ceam_filter',$key,$base)).'" class="nav-tab'.($filter===$key?' nav-tab-active':'').'">'.esc_html($label).' ('.absint($n).')</a>';}
 		echo '</h2>';
 		if($actioned_visible){echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'" style="margin:12px 0"><input type="hidden" name="action" value="ceam_clear_actioned_proposals">';wp_nonce_field('ceam_clear_actioned_proposals','ceam_clear_actioned_nonce');echo '<button class="button" onclick="return window.confirm('.esc_attr(wp_json_encode(__('Hide all actioned proposals from this list? They will stay in the database and can be shown again.','cosplay-event-attendees-manager'))).');">'.esc_html__('Clear all actioned','cosplay-event-attendees-manager').'</button></form>';}
-		$shown=0;
-		foreach($rows as $p){
-			$is_hidden=in_array((int)$p->id,$hidden,true);
-			if('hidden'===$filter){if(!$is_hidden)continue;}else{if($is_hidden)continue;if('all'!==$filter&&$p->status!==$filter)continue;}
-			$shown++;
-			$pill='pending'===$p->status?__('Pending','cosplay-event-attendees-manager'):('approved'===$p->status?__('Approved','cosplay-event-attendees-manager'):__('Rejected','cosplay-event-attendees-manager'));
-			echo '<section class="ceam-proposal-card"><h2>'.esc_html($p->character_name);
-			if($p->franchise)echo ' <small>('.esc_html($p->franchise).')</small>';
-			echo ' <span class="ceam-proposal-status ceam-proposal-status--'.esc_attr($p->status).'">'.esc_html($pill).'</span></h2>';
-			echo '<p>'.esc_html($p->description?$p->description:__('No description given.','cosplay-event-attendees-manager')).'</p>';
-			echo '<p>'.esc_html__('Submitted by','cosplay-event-attendees-manager').': '.esc_html($p->display_name).' | '.esc_html(date_i18n(get_option('date_format'),strtotime($p->created_at))).'</p>';
-			if('approved'===$p->status){echo '<p><strong>'.esc_html__('Outcome:','cosplay-event-attendees-manager').'</strong> '.esc_html__('Approved as','cosplay-event-attendees-manager').' '.esc_html($p->character_name).($p->franchise?' ('.esc_html($p->franchise).')':'');if($p->approved_character_id)echo ' — '.esc_html__('catalogue character ID','cosplay-event-attendees-manager').' '.absint($p->approved_character_id);echo '</p>';}
-			if('rejected'===$p->status)echo '<p><strong>'.esc_html__('Outcome:','cosplay-event-attendees-manager').'</strong> '.esc_html__('Rejected.','cosplay-event-attendees-manager').'</p>';
-			if($p->admin_notes)echo '<p><strong>'.esc_html__('Moderation notes:','cosplay-event-attendees-manager').'</strong> '.esc_html($p->admin_notes).'</p>';
-			if($p->status==='pending'){echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ceam_moderate_proposal"><input type="hidden" name="proposal_id" value="'.absint($p->id).'">';wp_nonce_field('ceam_moderate_proposal_'.$p->id,'ceam_proposal_admin_nonce');
-				echo '<div class="ceam-proposal-form-grid"><p><label>'.esc_html__('Approved character name','cosplay-event-attendees-manager').'<input name="character_name" value="'.esc_attr($p->character_name).'" required></label></p><p><label>'.esc_html__('Franchise / Theme','cosplay-event-attendees-manager').'<input name="franchise" value="'.esc_attr($p->franchise).'"></label></p><p><label>'.esc_html__('Moderation notes','cosplay-event-attendees-manager').'<input name="admin_notes" class="regular-text"></label></p><p><label>'.esc_html__('Action','cosplay-event-attendees-manager').'<select name="decision"><option value="approve">Approve into catalogue</option><option value="merge">Merge with existing character ID</option><option value="reject">Reject</option></select></label></p><p><label>'.esc_html__('Existing character ID for merge','cosplay-event-attendees-manager').'<input type="number" min="1" name="merge_character_id"></label></p></div><p><button class="button button-primary">'.esc_html__('Save moderation decision','cosplay-event-attendees-manager').'</button></p></form>';}
-			if('pending'!==$p->status&&!$is_hidden){echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'" style="margin-top:12px"><input type="hidden" name="action" value="ceam_hide_proposal"><input type="hidden" name="proposal_id" value="'.absint($p->id).'">';wp_nonce_field('ceam_hide_proposal_'.$p->id,'ceam_proposal_admin_nonce');echo '<button class="button" onclick="return window.confirm('.esc_attr(wp_json_encode(__('Hide this proposal from the list? It will stay in the database and can be shown again.','cosplay-event-attendees-manager'))).');">'.esc_html__('Hide from list','cosplay-event-attendees-manager').'</button></form>';}
-			if($is_hidden){echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'" style="margin-top:12px"><input type="hidden" name="action" value="ceam_hide_proposal"><input type="hidden" name="proposal_id" value="'.absint($p->id).'"><input type="hidden" name="ceam_unhide" value="1">';wp_nonce_field('ceam_hide_proposal_'.$p->id,'ceam_proposal_admin_nonce');echo '<button class="button">'.esc_html__('Show in list again','cosplay-event-attendees-manager').'</button></form>';}
-			echo '</section>';}
+		$visible=array();
+		foreach($rows as $p){$is_hidden=in_array((int)$p->id,$hidden,true);if('hidden'===$filter){if(!$is_hidden)continue;}else{if($is_hidden)continue;if('all'!==$filter&&$p->status!==$filter)continue;}$visible[]=$p;}
 		if(!$rows)echo '<p>'.esc_html__('No character proposals have been submitted.','cosplay-event-attendees-manager').'</p>';
-		elseif(!$shown)echo '<p>'.esc_html__('No proposals in this view.','cosplay-event-attendees-manager').'</p>';
+		elseif(!$visible)echo '<p>'.esc_html__('No proposals in this view.','cosplay-event-attendees-manager').'</p>';
+		else{
+			echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ceam_bulk_proposals">';wp_nonce_field('ceam_bulk_proposals','ceam_bulk_nonce');
+			echo '<div class="tablenav top"><div class="alignleft actions"><select name="ceam_bulk_action"><option value="">'.esc_html__('Bulk actions','cosplay-event-attendees-manager').'</option><option value="hide">'.esc_html__('Hide selected','cosplay-event-attendees-manager').'</option><option value="revoke">'.esc_html__('Revoke selected','cosplay-event-attendees-manager').'</option><option value="delete">'.esc_html__('Delete selected','cosplay-event-attendees-manager').'</option></select> <button class="button" onclick="return window.confirm('.esc_attr(wp_json_encode(__('Apply this bulk action to the selected proposals? Delete permanently removes the proposal records.','cosplay-event-attendees-manager'))).');">'.esc_html__('Apply','cosplay-event-attendees-manager').'</button></div></div>';
+			echo '<table class="widefat striped ceam-proposals-table"><thead><tr><th class="check-column"><input type="checkbox" id="ceam-select-all"></th><th>'.esc_html__('Character','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Franchise / Theme','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Submitted by','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Submitted','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Status','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Actions','cosplay-event-attendees-manager').'</th></tr></thead><tbody>';
+			foreach($visible as $p){
+				$is_hidden=in_array((int)$p->id,$hidden,true);
+				$pill='pending'===$p->status?__('Pending','cosplay-event-attendees-manager'):('approved'===$p->status?__('Approved','cosplay-event-attendees-manager'):__('Rejected','cosplay-event-attendees-manager'));
+				echo '<tr><td><input type="checkbox" name="proposal_ids[]" value="'.absint($p->id).'"></td>';
+				echo '<td><strong>'.esc_html($p->character_name).'</strong>';
+				if('approved'===$p->status&&$p->approved_character_id)echo '<br><span class="description">'.esc_html__('Catalogue character ID','cosplay-event-attendees-manager').' '.absint($p->approved_character_id).'</span>';
+				if($p->description)echo '<br><span class="description">'.esc_html($p->description).'</span>';else echo '<br><span class="description">'.esc_html__('No description given.','cosplay-event-attendees-manager').'</span>';
+				if($p->admin_notes)echo '<br><span class="description"><strong>'.esc_html__('Moderation notes:','cosplay-event-attendees-manager').'</strong> '.esc_html($p->admin_notes).'</span>';
+				echo '</td>';
+				echo '<td>'.($p->franchise?esc_html($p->franchise):'&mdash;').'</td>';
+				echo '<td>'.esc_html($p->display_name?$p->display_name:__('Unknown','cosplay-event-attendees-manager')).'</td>';
+				echo '<td>'.esc_html(date_i18n(get_option('date_format'),strtotime($p->created_at))).'</td>';
+				echo '<td><span class="ceam-proposal-status ceam-proposal-status--'.esc_attr($p->status).'">'.esc_html($pill).'</span></td>';
+				echo '<td>';
+				if('pending'===$p->status)echo '<a href="#ceam-moderate-'.absint($p->id).'">'.esc_html__('Moderate','cosplay-event-attendees-manager').'</a>';
+				if('pending'!==$p->status&&!$is_hidden){
+					echo '<a class="button button-small" href="'.esc_url(wp_nonce_url(admin_url('admin-post.php?action=ceam_revoke_proposal&proposal_id='.absint($p->id)),'ceam_revoke_proposal_'.absint($p->id),'ceam_proposal_admin_nonce')).'" onclick="return window.confirm('.esc_attr(wp_json_encode(__('Revoke this decision? The proposal will go back to pending. If it was approved, its catalogue character will be removed (or archived if it is in use).','cosplay-event-attendees-manager'))).');">'.esc_html__('Revoke','cosplay-event-attendees-manager').'</a> ';
+					echo '<a class="button button-small" href="'.esc_url(wp_nonce_url(admin_url('admin-post.php?action=ceam_hide_proposal&proposal_id='.absint($p->id)),'ceam_hide_proposal_'.absint($p->id),'ceam_proposal_admin_nonce')).'" onclick="return window.confirm('.esc_attr(wp_json_encode(__('Hide this proposal from the list? It will stay in the database and can be shown again.','cosplay-event-attendees-manager'))).');">'.esc_html__('Hide','cosplay-event-attendees-manager').'</a> ';
+				}
+				if($is_hidden)echo '<a class="button button-small" href="'.esc_url(wp_nonce_url(admin_url('admin-post.php?action=ceam_hide_proposal&proposal_id='.absint($p->id).'&ceam_unhide=1'),'ceam_hide_proposal_'.absint($p->id),'ceam_proposal_admin_nonce')).'">'.esc_html__('Show again','cosplay-event-attendees-manager').'</a> ';
+				echo '<a class="button button-small" href="'.esc_url(wp_nonce_url(admin_url('admin-post.php?action=ceam_delete_proposal&proposal_id='.absint($p->id)),'ceam_delete_proposal_'.absint($p->id),'ceam_proposal_admin_nonce')).'" onclick="return window.confirm('.esc_attr(wp_json_encode(__('Permanently delete this proposal? This cannot be undone.','cosplay-event-attendees-manager'))).');">'.esc_html__('Delete','cosplay-event-attendees-manager').'</a>';
+				echo '</td></tr>';
+			}
+			echo '</tbody></table>';
+			echo '<script>document.getElementById("ceam-select-all").addEventListener("change",function(){var boxes=document.querySelectorAll("input[name=\"proposal_ids[]\"]");for(var i=0;i<boxes.length;i++){boxes[i].checked=this.checked;}});</script>';
+			echo '</form>';
+			$pending=array_filter($visible,function($p){return 'pending'===$p->status;});
+			if($pending){
+				echo '<h2>'.esc_html__('Moderate pending proposals','cosplay-event-attendees-manager').'</h2>';
+				foreach($pending as $p){
+					echo '<section class="ceam-proposal-card" id="ceam-moderate-'.absint($p->id).'"><h2>'.esc_html($p->character_name);if($p->franchise)echo ' <small>('.esc_html($p->franchise).')</small>';echo '</h2>';
+					echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ceam_moderate_proposal"><input type="hidden" name="proposal_id" value="'.absint($p->id).'">';wp_nonce_field('ceam_moderate_proposal_'.$p->id,'ceam_proposal_admin_nonce');
+					echo '<div class="ceam-proposal-form-grid"><p><label>'.esc_html__('Approved character name','cosplay-event-attendees-manager').'<input name="character_name" value="'.esc_attr($p->character_name).'" required></label></p><p><label>'.esc_html__('Franchise / Theme','cosplay-event-attendees-manager').'<input name="franchise" value="'.esc_attr($p->franchise).'"></label></p><p><label>'.esc_html__('Moderation notes','cosplay-event-attendees-manager').'<input name="admin_notes" class="regular-text"></label></p><p><label>'.esc_html__('Action','cosplay-event-attendees-manager').'<select name="decision"><option value="approve">Approve into catalogue</option><option value="merge">Merge with existing character ID</option><option value="reject">Reject</option></select></label></p><p><label>'.esc_html__('Existing character ID for merge','cosplay-event-attendees-manager').'<input type="number" min="1" name="merge_character_id"></label></p></div><p><button class="button button-primary">'.esc_html__('Save moderation decision','cosplay-event-attendees-manager').'</button></p></form></section>';
+				}
+			}
+		}
 		echo '</div>';
+	}
+	/**
+	 * Remove a catalogue character created from a proposal, honouring
+	 * the allocation safeguard: if the character has any active daily
+	 * allocations or allocations, archive it instead of deleting it,
+	 * so registration history is not broken.
+	 *
+	 * @param int $char_id Catalogue character ID.
+	 * @return string 'deleted', 'archived' or 'none'.
+	 */
+	private function remove_catalogue_character($char_id){
+		global $wpdb;$t=CEAM_Database::get_table_names();$char_id=absint($char_id);if(!$char_id)return 'none';
+		$exists=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['characters']} WHERE id=%d",$char_id));if(!$exists)return 'none';
+		$active=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$t['daily_allocations']} WHERE character_id=%d AND status='active'",$char_id));
+		$active+=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$t['allocations']} WHERE character_id=%d AND status='active'",$char_id));
+		if($active>0){$wpdb->update($t['characters'],array('status'=>'archived'),array('id'=>$char_id),array('%s'),array('%d'));return 'archived';}
+		$wpdb->delete($t['member_characters'],array('character_id'=>$char_id),array('%d'));
+		$wpdb->delete($t['slot_character_rules'],array('character_id'=>$char_id),array('%d'));
+		$wpdb->delete($t['characters'],array('id'=>$char_id),array('%d'));
+		return 'deleted';
+	}
+	public function revoke(){
+		if(!current_user_can('manage_options'))wp_die(esc_html__('Permission denied.','cosplay-event-attendees-manager'));
+		$id=isset($_REQUEST['proposal_id'])?absint($_REQUEST['proposal_id']):0;check_admin_referer('ceam_revoke_proposal_'.$id,'ceam_proposal_admin_nonce');
+		global $wpdb;$t=CEAM_Database::get_table_names();$p=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['proposals']} WHERE id=%d AND status IN ('approved','rejected')",$id));if(!$p)wp_die(esc_html__('Only an approved or rejected proposal can be revoked.','cosplay-event-attendees-manager'));
+		$archived=false;
+		if($p->approved_character_id){if('archived'===$this->remove_catalogue_character($p->approved_character_id))$archived=true;}
+		$wpdb->update($t['proposals'],array('status'=>'pending','approved_character_id'=>0,'updated_at'=>current_time('mysql')),array('id'=>$id),array('%s','%d','%s'),array('%d'));
+		$hidden=array_values(array_diff($this->hidden_ids(),array($id)));update_option('ceam_proposals_hidden',$hidden);
+		wp_safe_redirect(admin_url('admin.php?page=ceam-proposals&ceam_revoked=1'.($archived?'&ceam_character_archived=1':'')));exit;
+	}
+	public function delete_proposal(){
+		if(!current_user_can('manage_options'))wp_die(esc_html__('Permission denied.','cosplay-event-attendees-manager'));
+		$id=isset($_REQUEST['proposal_id'])?absint($_REQUEST['proposal_id']):0;check_admin_referer('ceam_delete_proposal_'.$id,'ceam_proposal_admin_nonce');
+		global $wpdb;$t=CEAM_Database::get_table_names();$p=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['proposals']} WHERE id=%d",$id));if(!$p)wp_die(esc_html__('Proposal not found.','cosplay-event-attendees-manager'));
+		$archived=false;
+		if($p->approved_character_id){if('archived'===$this->remove_catalogue_character($p->approved_character_id))$archived=true;}
+		$wpdb->delete($t['proposals'],array('id'=>$id),array('%d'));
+		$hidden=array_values(array_diff($this->hidden_ids(),array($id)));update_option('ceam_proposals_hidden',$hidden);
+		wp_safe_redirect(admin_url('admin.php?page=ceam-proposals&ceam_deleted=1'.($archived?'&ceam_character_archived=1':'')));exit;
+	}
+	public function bulk(){
+		if(!current_user_can('manage_options'))wp_die(esc_html__('Permission denied.','cosplay-event-attendees-manager'));
+		check_admin_referer('ceam_bulk_proposals','ceam_bulk_nonce');
+		$action=isset($_POST['ceam_bulk_action'])?sanitize_key(wp_unslash($_POST['ceam_bulk_action'])):'';if(!in_array($action,array('hide','revoke','delete'),true))wp_safe_redirect(admin_url('admin.php?page=ceam-proposals'));exit;
+		$ids=isset($_POST['proposal_ids'])?array_map('absint',(array)wp_unslash($_POST['proposal_ids'])):array();
+		global $wpdb;$t=CEAM_Database::get_table_names();$hidden=0;$revoked=0;$deleted=0;$skipped=0;$archived=false;
+		foreach($ids as $id){if(!$id){$skipped++;continue;}$p=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['proposals']} WHERE id=%d",$id));if(!$p){$skipped++;continue;}
+			if('hide'===$action){if(!in_array($p->status,array('approved','rejected'),true)){$skipped++;continue;}$this->hide_ids(array($id));$hidden++;}
+			elseif('revoke'===$action){if(!in_array($p->status,array('approved','rejected'),true)){$skipped++;continue;}if($p->approved_character_id){if('archived'===$this->remove_catalogue_character($p->approved_character_id))$archived=true;}$wpdb->update($t['proposals'],array('status'=>'pending','approved_character_id'=>0,'updated_at'=>current_time('mysql')),array('id'=>$id),array('%s','%d','%s'),array('%d'));$h=array_values(array_diff($this->hidden_ids(),array($id)));update_option('ceam_proposals_hidden',$h);$revoked++;}
+			else{if($p->approved_character_id){if('archived'===$this->remove_catalogue_character($p->approved_character_id))$archived=true;}$wpdb->delete($t['proposals'],array('id'=>$id),array('%d'));$h=array_values(array_diff($this->hidden_ids(),array($id)));update_option('ceam_proposals_hidden',$h);$deleted++;}
+		}
+		wp_safe_redirect(admin_url('admin.php?page=ceam-proposals&ceam_bulk=1&hidden='.absint($hidden).'&revoked='.absint($revoked).'&deleted='.absint($deleted).'&skipped='.absint($skipped).($archived?'&ceam_character_archived=1':'')));exit;
 	}
 	public function hide(){
 		if(!current_user_can('manage_options'))wp_die(esc_html__('Permission denied.','cosplay-event-attendees-manager'));
-		$id=isset($_POST['proposal_id'])?absint($_POST['proposal_id']):0;check_admin_referer('ceam_hide_proposal_'.$id,'ceam_proposal_admin_nonce');
+		$id=isset($_REQUEST['proposal_id'])?absint($_REQUEST['proposal_id']):0;check_admin_referer('ceam_hide_proposal_'.$id,'ceam_proposal_admin_nonce');
 		global $wpdb;$t=CEAM_Database::get_table_names();$p=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['proposals']} WHERE id=%d AND status IN ('approved','rejected')",$id));if(!$p)wp_die(esc_html__('Only actioned proposals can be hidden.','cosplay-event-attendees-manager'));
-		if(!empty($_POST['ceam_unhide'])){$hidden=array_values(array_diff($this->hidden_ids(),array($id)));update_option('ceam_proposals_hidden',$hidden);}
+		if(!empty($_REQUEST['ceam_unhide'])){$hidden=array_values(array_diff($this->hidden_ids(),array($id)));update_option('ceam_proposals_hidden',$hidden);}
 		else{$this->hide_ids(array($id));}
 		wp_safe_redirect(admin_url('admin.php?page=ceam-proposals&ceam_filter=hidden&ceam_hidden=1'));exit;
 	}

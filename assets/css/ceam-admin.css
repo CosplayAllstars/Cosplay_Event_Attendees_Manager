@@ -66,3 +66,15 @@
 	max-width: 24rem;
 	margin-top: 4px;
 }
+
+/* Character proposals (0.18.3): table layout. The stacked cards were
+   replaced by a WordPress widefat table; the status pills and the
+   moderation-form grid above are unchanged. */
+.ceam-proposals-table td,
+.ceam-proposals-table th {
+	vertical-align: top;
+}
+
+.ceam-proposals-table .button-small {
+	margin-right: 4px;
+}

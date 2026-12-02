@@ -1,7 +1,7 @@
 # Cosplay Event Attendees Manager
 
 **Author:** K2Joom  
-**Version:** 0.18.2  
+**Version:** 0.18.3  
 **Database schema:** 0.5.0
 
 ## Version 0.17.0
@@ -17,6 +17,18 @@
 - Select an event and activity to view availability
 - Displays images, descriptions and allocation availability without exposing members
 - No database schema changes
+
+## Version 0.18.3 — 2026-12-02
+
+Includes everything in 0.18.2, plus fixes from Simon's live testing of 0.18.2 on 2026-12-02. No database changes (schema stays 0.5.0).
+
+- CSS design tokens moved to `:root`, so every plugin root inherits them. Previously they were defined only on a list of plugin roots that did not include the character proposal form or the login box, so the proposal submit button had white text on a transparent background (pink only on hover), field text inherited the theme pink, the confirmation notice rendered as plain pink text with no box, and the login boxes on My Registrations, Characters, Character Proposal and Event Characters showed pink text, borderless inputs and a white/invisible Log In button — while Event Registration, which wraps its login box in `.ceam-registration`, was correct
+- Duplicate character proposals are now blocked: submitting a character that already has a pending proposal returns an error ("This character has already been proposed and is awaiting administrator review"), as well as the existing check against the active catalogue
+- Admin Character proposals list is now a table (Character, Franchise, Submitted by, Submitted, Status, Actions) with a checkbox column and bulk actions: Hide selected, Revoke selected, Delete selected. The moderation form for pending proposals is in a separate section below the table
+- Revoke: an approved or rejected proposal goes back to Pending so it can be actioned again. If it was approved, its catalogue character is removed — unless the character has active daily allocations or allocations, in which case it is archived instead, so registration history is not broken
+- Delete: permanently removes the proposal record (and, for an approved proposal, its catalogue character, subject to the same allocation safeguard). This is the opposite of hide-not-delete, and is for test accounts and spam registrations; hiding remains the normal way to clear actioned proposals, and hidden proposals are still kept in the database
+- Event Registration is now one form per event, each with its own "Save registration for [event]" button. Previously one form covered all events with one submit button, and required questions were marked required whether or not that event was selected, so the browser blocked the whole submission if a member did not want to attend an event with required fields. Each event's form now validates only that event's required questions, slots and character allocations; the registration data model and allocation logic are unchanged
+- Live WordPress testing by Simon on this branch is still outstanding; GitHub Actions PHP syntax check (php-lint) is the first syntax check
 
 ## Version 0.18.2 — 2026-12-01
 
