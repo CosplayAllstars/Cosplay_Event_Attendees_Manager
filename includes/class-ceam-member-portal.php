@@ -127,7 +127,6 @@ class CEAM_Member_Portal {
 		<div class="ceam-member-profile">
 			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile details were saved, but the character list could not be updated. Please try again.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 			<?php if ( isset( $_GET['ceam_profile_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The profile image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
-			<h2><?php esc_html_e( 'My member profile', 'cosplay-event-attendees-manager' ); ?></h2>
 			<form method="post" enctype="multipart/form-data">
 				<?php wp_nonce_field( 'ceam_save_member_profile', 'ceam_profile_nonce' ); ?>
 				<?php $profile_image_id = absint( get_user_meta( $user_id, 'ceam_profile_image_id', true ) ); ?>
@@ -195,7 +194,7 @@ class CEAM_Member_Portal {
 		$town = get_user_meta( $user_id, 'ceam_town_city', true );
 		if ( $town ) { $out .= '<p>' . esc_html( $town ) . '</p>'; }
 		$out .= '<p><a href="' . esc_url( add_query_arg( 'ceam_edit_profile', '1', get_permalink() ) ) . '">' . esc_html__( 'Edit member profile', 'cosplay-event-attendees-manager' ) . '</a></p></div></section>';
-		$out .= '<section class="ceam-portal-events"><h2>' . esc_html__( 'Upcoming events', 'cosplay-event-attendees-manager' ) . '</h2>';
+		$out .= '<section class="ceam-portal-events">';
 		if ( $events ) {
 			$out .= '<ul>';
 			foreach ( $events as $event ) {
@@ -235,13 +234,13 @@ class CEAM_Member_Portal {
 			}
 			$out .= '</ul>';
 		} else { $out .= '<p>' . esc_html__( 'There are no upcoming events currently listed.', 'cosplay-event-attendees-manager' ) . '</p>'; }
-		$out .= '</section><section class="ceam-portal-characters"><h2>' . esc_html__( 'My characters', 'cosplay-event-attendees-manager' ) . '</h2>';
+		$out .= '</section><section class="ceam-portal-characters">';
 		if ( $character_rows ) {
 			$out .= '<ul>';
 			foreach ( $character_rows as $character ) { $out .= '<li>' . esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ) . '</li>'; }
 			$out .= '</ul>';
 		} else { $out .= '<p>' . esc_html__( 'You have not added any character capabilities yet.', 'cosplay-event-attendees-manager' ) . '</p>'; }
-		$out .= '</section><nav class="ceam-portal-links"><h2>' . esc_html__( 'Member links', 'cosplay-event-attendees-manager' ) . '</h2><ul>';
+		$out .= '</section><nav class="ceam-portal-links"><ul>';
 		$out .= '<li><a href="' . esc_url( add_query_arg( 'ceam_edit_profile', '1', get_permalink() ) ) . '">' . esc_html__( 'Edit profile and characters', 'cosplay-event-attendees-manager' ) . '</a></li>';
 		$out .= '<li><a href="' . esc_url( wp_logout_url( home_url( '/' ) ) ) . '">' . esc_html__( 'Log out', 'cosplay-event-attendees-manager' ) . '</a></li>';
 		$out .= '</ul></nav></div>';

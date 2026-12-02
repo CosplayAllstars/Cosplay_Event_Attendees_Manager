@@ -59,7 +59,6 @@ class CEAM_Public {
 		if ( empty( $events ) ) {
 			return $output . '<p>' . esc_html__( 'There are no events currently open for registration.', 'cosplay-event-attendees-manager' ) . '</div>';
 		}
-		$output .= '<h2>' . esc_html__( 'Event registration', 'cosplay-event-attendees-manager' ) . '</h2>';
 		$output .= '<p class="ceam-registration-guidance">' . esc_html__( 'Each event has its own form — save each event separately. Existing selections are pre-filled so you can amend them. Choose one character for each date; it applies to every activity selected on that date. You do not need to attend every event listed.', 'cosplay-event-attendees-manager' ) . '</p>';
 
 		foreach ( $events as $event ) {

@@ -86,6 +86,25 @@
 	margin-top: 0;
 }
 
+
+/* Top divider on each shortcode root (0.18.3): the plugin no longer
+   renders its own H2 titles — the page's Heading block is the title —
+   so the yellow rule that used to sit under the H2 now sits at the top
+   of the plugin content instead. */
+.ceam-registration,
+.ceam-character-directory,
+.ceam-event-characters,
+.ceam-my-registrations,
+.ceam-member-portal,
+.ceam-member-directory,
+.ceam-member-detail,
+.ceam-member-profile,
+.ceam-character-proposal,
+.ceam-login-box {
+	border-top: 4px solid var(--ceam-yellow);
+	padding-top: 1rem;
+}
+
 .ceam-registration h3,
 .ceam-character-directory h3,
 .ceam-event-characters h3,
@@ -679,17 +698,19 @@
 }
 
 .ceam-character-directory .ceam-character-card-image {
-	padding: 0.75em;
+	padding: 0;
 	display: flex;
 	justify-content: center;
 	background: var(--ceam-cream-light);
 	border-bottom: 2px solid var(--ceam-ink);
+	aspect-ratio: 1 / 1;
+	overflow: hidden;
 }
 
 .ceam-character-directory .ceam-character-card-image img {
 	width: 100%;
-	max-height: 22rem;
-	object-fit: contain;
+	height: 100%;
+	object-fit: cover;
 }
 
 .ceam-character-directory .ceam-character-card-content {
