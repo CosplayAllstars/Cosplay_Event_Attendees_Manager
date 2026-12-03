@@ -94,20 +94,6 @@ class CEAM_Admin {
 	}
 
 	/**
-	 * Render the plugin settings screen.
-	 *
-	 * Item 14 (live inspection): there was no Settings screen in the
-	 * Event Attendees menu at all. The plugin has no configurable
-	 * settings yet — which profile fields are mandatory is still an
-	 * open Stage 1 decision, so nothing is invented here. The screen
-	 * therefore shows the plugin's identity and record counts, the
-	 * shortcode reference (the registration shortcode lives here, so
-	 * it cannot be confused with the event-characters shortcode
-	 * again), and a link to the hidden proposals.
-	 *
-	 * @return void
-	 */
-	/**
 	 * Register the plugin settings (Settings API).
 	 *
 	 * Item 14 (live inspection): the only configurable setting so far is
@@ -133,6 +119,20 @@ class CEAM_Admin {
 		return array_values( array_intersect( $value, array( 'town', 'postcode', 'biography', 'characters' ) ) );
 	}
 
+	/**
+	 * Render the plugin settings screen.
+	 *
+	 * Item 14 (live inspection): there was no Settings screen in the
+	 * Event Attendees menu at all. The screen shows the plugin and
+	 * database versions, the one configurable setting so far (which
+	 * profile fields are mandatory — nothing ticked by default, so
+	 * current behaviour is unchanged), the shortcode reference (the
+	 * registration shortcode lives here, so it cannot be confused
+	 * with the event-characters shortcode again), and the
+	 * hidden-proposals count with a link to the Hidden tab.
+	 *
+	 * @return void
+	 */
 	public function render_settings() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
