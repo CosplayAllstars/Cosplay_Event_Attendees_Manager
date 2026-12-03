@@ -332,30 +332,32 @@
 
 .ceam-registration .ceam-event-question input[type="checkbox"] {
 	flex: 0 0 auto;
-	width: 1.25em;
-	height: 1.25em;
+	width: 24px;
+	height: 24px;
 	margin-top: 0.1em;
 	accent-color: var(--ceam-pink-deep);
 }
 
 .ceam-registration .ceam-slot-option input[type="checkbox"] {
 	flex: 0 0 auto;
-	width: 1.25em;
-	height: 1.25em;
+	width: 24px;
+	height: 24px;
 	margin-top: 0.1em;
 	accent-color: var(--ceam-pink-deep);
 }
 
-/* Larger checkboxes everywhere in the plugin forms (0.18.3 feedback):
-   the same 1.25em deep-pink treatment the My Profile checklist already
-   uses, so slot, question, proposal and login checkboxes all match. */
+/* Larger checkboxes everywhere in the plugin forms (0.18.3 feedback,
+   retest: 1.25em still looked small at ~18px font size): a fixed 24px
+   with the deep-pink accent, so the size no longer depends on the
+   inherited font size, and slot, question, proposal and login
+   checkboxes all match. */
 .ceam-registration input[type="checkbox"],
 .ceam-my-registrations input[type="checkbox"],
 .ceam-character-proposal input[type="checkbox"],
 .ceam-member-portal input[type="checkbox"],
 .ceam-member-directory input[type="checkbox"] {
-	width: 1.25em;
-	height: 1.25em;
+	width: 24px;
+	height: 24px;
 	accent-color: var(--ceam-pink-deep);
 }
 
@@ -1260,8 +1262,8 @@
 
 .ceam-member-profile fieldset input[type="checkbox"] {
 	flex: 0 0 auto;
-	width: 1.25em;
-	height: 1.25em;
+	width: 24px;
+	height: 24px;
 	margin-top: 0.1em;
 	accent-color: var(--ceam-pink-deep);
 }
@@ -1531,8 +1533,8 @@
 }
 
 .ceam-login-box form input[type="checkbox"] {
-	width: 1.25em;
-	height: 1.25em;
+	width: 24px;
+	height: 24px;
 	accent-color: var(--ceam-pink-deep);
 }
 

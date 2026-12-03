@@ -31,6 +31,11 @@ class CEAM_Event_Fields_Admin {
 		// assigned a distinct order. Default a new question to one past
 		// the highest existing order for this event.
 		$next_order=1;foreach($fields as $existing_field){$next_order=max($next_order,(int)$existing_field->sort_order+1);}
+		// Item 18 (retest fix): questions still at order 0 are renumbered
+		// on save after the highest order, so a new question must default
+		// past them too — otherwise it takes order 1 and the older
+		// questions land after it (2-9).
+		foreach($fields as $existing_field){if((int)$existing_field->sort_order<=0)$next_order++;}
 		echo '<div class="wrap"><h1>'.esc_html__('Event registration questions','cosplay-event-attendees-manager').'</h1>';
 		if(!$events){echo '<p>'.esc_html__('Create an event before adding registration questions.','cosplay-event-attendees-manager').'</p></div>';return;}
 		echo '<form method="get"><input type="hidden" name="page" value="ceam-event-fields"><label>'.esc_html__('Event','cosplay-event-attendees-manager').' <select name="event_id" onchange="this.form.submit()">';
@@ -64,13 +69,15 @@ class CEAM_Event_Fields_Admin {
 		if($id&&!$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['event_fields']} WHERE id=%d AND event_id=%d",$id,$event_id))){wp_die(esc_html__('Question not found for this event.','cosplay-event-attendees-manager'));}
 		$options=isset($_POST['field_options'])?sanitize_textarea_field(wp_unslash($_POST['field_options'])):'';
 		if('select'===$type&&!array_filter(array_map('trim',preg_split('/\\r?\\n/',$options)))){wp_die(esc_html__('Add at least one dropdown option.','cosplay-event-attendees-manager'));}
-		$data=array('field_label'=>$label,'field_key'=>'question_'.$id,'field_type'=>$type,'field_options'=>$options,'is_required'=>isset($_POST['is_required'])?1:0,'is_active'=>isset($_POST['is_active'])?1:0,'sort_order'=>isset($_POST['sort_order'])?intval($_POST['sort_order']):0,'updated_at'=>current_time('mysql'));
-		if(!$id&&(int)$data['sort_order']<=0){$data['sort_order']=(int)$wpdb->get_var($wpdb->prepare("SELECT COALESCE(MAX(sort_order),0)+1 FROM {$t['event_fields']} WHERE event_id=%d",$event_id));}
-		if($id){$wpdb->update($t['event_fields'],$data,array('id'=>$id,'event_id'=>$event_id));}
-		else{$data['event_id']=$event_id;$data['field_key']='question_'.wp_generate_uuid4();$data['created_at']=current_time('mysql');$wpdb->insert($t['event_fields'],$data);}
-		// Item 18 (live inspection): questions created before the display order was set (or saved with 0) all showed order 0. Renumber any remaining 0-order questions for this event, in creation order, after the highest existing order, so the list shows a real order and sorts by it.
+		// Item 18 (retest fix): renumber any 0-order questions for this
+		// event BEFORE saving, so a question saved now takes the highest
+		// order (max+1) instead of landing ahead of the renumbered ones.
 		$zero_ids=$wpdb->get_col($wpdb->prepare("SELECT id FROM {$t['event_fields']} WHERE event_id=%d AND sort_order<=0 ORDER BY id ASC",$event_id));
 		if($zero_ids){$next_order=(int)$wpdb->get_var($wpdb->prepare("SELECT COALESCE(MAX(sort_order),0) FROM {$t['event_fields']} WHERE event_id=%d",$event_id));foreach($zero_ids as $zero_id){$next_order++;$wpdb->update($t['event_fields'],array('sort_order'=>$next_order),array('id'=>$zero_id));}}
+		$data=array('field_label'=>$label,'field_key'=>'question_'.$id,'field_type'=>$type,'field_options'=>$options,'is_required'=>isset($_POST['is_required'])?1:0,'is_active'=>isset($_POST['is_active'])?1:0,'sort_order'=>isset($_POST['sort_order'])?intval($_POST['sort_order']):0,'updated_at'=>current_time('mysql'));
+		if((int)$data['sort_order']<=0){$data['sort_order']=(int)$wpdb->get_var($wpdb->prepare("SELECT COALESCE(MAX(sort_order),0)+1 FROM {$t['event_fields']} WHERE event_id=%d",$event_id));}
+		if($id){$wpdb->update($t['event_fields'],$data,array('id'=>$id,'event_id'=>$event_id));}
+		else{$data['event_id']=$event_id;$data['field_key']='question_'.wp_generate_uuid4();$data['created_at']=current_time('mysql');$wpdb->insert($t['event_fields'],$data);}
 		wp_safe_redirect(admin_url('admin.php?page=ceam-event-fields&event_id='.$event_id.'&saved=1'));exit;
 	}
 	public function toggle() {

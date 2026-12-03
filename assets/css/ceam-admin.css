@@ -75,6 +75,16 @@
 	vertical-align: top;
 }
 
+/* Character proposals (0.18.3 retest): the bulk-action checkboxes were
+   still WordPress default size (16px). Fixed 24px with the deep-pink
+   accent, matching the frontend forms. Plain WordPress admin styling
+   otherwise. */
+.ceam-proposals-table input[type="checkbox"] {
+	width: 24px;
+	height: 24px;
+	accent-color: #c2187a;
+}
+
 .ceam-proposals-table .button-small {
 	margin-right: 4px;
 }

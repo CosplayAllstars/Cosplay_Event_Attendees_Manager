@@ -106,6 +106,18 @@ class CEAM_Member_Portal {
 			wp_safe_redirect( $redirect );
 			exit;
 		}
+		// Item 8 (retest fix): an invalid postcode is a validation failure,
+		// checked before anything is written — nothing is saved at all.
+		// Previously the stored postcode was wiped to blank and the form
+		// still reported success alongside the error.
+		$postcode_check_input = isset( $_POST['ceam_postcode_area'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_POST['ceam_postcode_area'] ) ) ) : '';
+		$postcode_check_parts = preg_split( '/\\s+/', trim( $postcode_check_input ) );
+		$postcode_check_area  = isset( $postcode_check_parts[0] ) ? $postcode_check_parts[0] : '';
+		if ( '' !== $postcode_check_area && ! preg_match( '/^[A-Z]{1,2}[0-9][0-9A-Z]?$/', $postcode_check_area ) ) {
+			$redirect = add_query_arg( 'ceam_profile_error', 'postcode', wp_get_referer() ? wp_get_referer() : get_permalink() );
+			wp_safe_redirect( $redirect );
+			exit;
+		}
 		if ( ! empty( $_FILES['ceam_profile_image']['name'] ) ) {
 			$max_image_size = 5 * MB_IN_BYTES;
 			if ( ! empty( $_FILES['ceam_profile_image']['size'] ) && (int) $_FILES['ceam_profile_image']['size'] > $max_image_size ) {
@@ -129,17 +141,12 @@ class CEAM_Member_Portal {
 			}
 		}
 		update_user_meta( $user_id, 'ceam_town_city', isset( $_POST['ceam_town_city'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_town_city'] ) ) : '' );
+		// The postcode was already validated above, so by here it is either
+		// blank or a valid outward code; a valid code saves normally and
+		// the previously stored code is never overwritten with blank.
 		$postcode_input = isset( $_POST['ceam_postcode_area'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_POST['ceam_postcode_area'] ) ) ) : '';
 		$postcode_parts = preg_split( '/\\s+/', trim( $postcode_input ) );
 		$postcode_area  = isset( $postcode_parts[0] ) ? $postcode_parts[0] : '';
-		$postcode_error = false;
-		if ( '' !== $postcode_area && ! preg_match( '/^[A-Z]{1,2}[0-9][0-9A-Z]?$/', $postcode_area ) ) {
-			// Item 8 (live inspection): an invalid postcode used to be
-			// silently dropped while the form still reported success.
-			// Drop it, but flag it so the member is told, not misled.
-			$postcode_area  = '';
-			$postcode_error = true;
-		}
 		update_user_meta( $user_id, 'ceam_postcode_area', $postcode_area );
 		update_user_meta( $user_id, 'ceam_biography', isset( $_POST['ceam_biography'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ceam_biography'] ) ) : '' );
 		$visibility = isset( $_POST['ceam_profile_visibility'] ) ? sanitize_key( wp_unslash( $_POST['ceam_profile_visibility'] ) ) : 'private';
@@ -182,9 +189,6 @@ class CEAM_Member_Portal {
 			$wpdb->query( 'ROLLBACK' );
 		}
 		$redirect = add_query_arg( $save_ok ? 'ceam_profile_saved' : 'ceam_profile_error', '1', wp_get_referer() ? wp_get_referer() : get_permalink() );
-		if ( $postcode_error ) {
-			$redirect = add_query_arg( 'ceam_profile_postcode_error', '1', $redirect );
-		}
 		if ( $upload_error ) {
 			$redirect = add_query_arg( 'ceam_profile_upload_error', '1', $redirect );
 		}
@@ -216,11 +220,24 @@ class CEAM_Member_Portal {
 				}
 			}
 		}
+		// Item 14 follow-up: the help text below the postcode field must
+		// not call a field optional when the Settings page makes it
+		// mandatory. Only the fields that are not currently mandatory
+		// are described as optional.
+		$mandatory_fields = self::get_mandatory_profile_fields();
+		$help_optional    = '';
+		if ( ! in_array( 'town', $mandatory_fields, true ) && ! in_array( 'postcode', $mandatory_fields, true ) ) {
+			$help_optional = __( 'Town/city and postcode area are optional. ', 'cosplay-event-attendees-manager' );
+		} elseif ( ! in_array( 'town', $mandatory_fields, true ) ) {
+			$help_optional = __( 'Town/city is optional. ', 'cosplay-event-attendees-manager' );
+		} elseif ( ! in_array( 'postcode', $mandatory_fields, true ) ) {
+			$help_optional = __( 'Postcode area is optional. ', 'cosplay-event-attendees-manager' );
+		}
 		ob_start();
 		?>
 		<div class="ceam-member-profile">
-			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) ) : ?><?php if ( 'required' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile was not saved. The following fields are required:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $missing_labels ) ); ?></p><?php else : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile details were saved, but the character list could not be updated. Please try again.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?><?php endif; ?>
-			<?php if ( isset( $_GET['ceam_profile_postcode_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The postcode area you entered was not recognised, so it was not saved. Enter the outward code only, for example BN11.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
+			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'postcode' !== $_GET['ceam_profile_error'] ) : ?><?php if ( 'required' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile was not saved. The following fields are required:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $missing_labels ) ); ?></p><?php else : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile details were saved, but the character list could not be updated. Please try again.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?><?php endif; ?>
+			<?php if ( isset( $_GET['ceam_profile_error'] ) && 'postcode' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The postcode area you entered was not recognised, so your profile was not saved. Enter the outward code only, for example BN11.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 			<?php if ( isset( $_GET['ceam_profile_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The profile image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 			<form method="post" enctype="multipart/form-data">
 				<?php wp_nonce_field( 'ceam_save_member_profile', 'ceam_profile_nonce' ); ?>
@@ -228,7 +245,7 @@ class CEAM_Member_Portal {
 				<p><?php echo $profile_image_id ? wp_get_attachment_image( $profile_image_id, 'thumbnail' ) : get_avatar( $user_id, 96 ); ?></p>
 				<p><label for="ceam_profile_image"><?php esc_html_e( 'Profile image (JPG, PNG or WebP)', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_profile_image" name="ceam_profile_image" type="file" accept="image/jpeg,image/png,image/webp"></p>
 				<p><label for="ceam_town_city"><?php esc_html_e( 'Town or city', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_town_city" name="ceam_town_city" type="text" value="<?php echo esc_attr( get_user_meta( $user_id, 'ceam_town_city', true ) ); ?>" maxlength="100"></p>
-				<p><label for="ceam_postcode_area"><?php esc_html_e( 'Postcode area (outward code only)', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_postcode_area" name="ceam_postcode_area" type="text" value="<?php echo esc_attr( get_user_meta( $user_id, 'ceam_postcode_area', true ) ); ?>" maxlength="4" placeholder="e.g. BN11"><br><small><?php esc_html_e( 'Town/city and postcode area are optional and are used by administrators to identify members who may be suitable for local event enquiries. They are not displayed in the member directory. When an administrator uses the location map, the outward postcode code is sent to Postcodes.io to obtain an approximate area location.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				<p><label for="ceam_postcode_area"><?php esc_html_e( 'Postcode area (outward code only)', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_postcode_area" name="ceam_postcode_area" type="text" value="<?php echo esc_attr( get_user_meta( $user_id, 'ceam_postcode_area', true ) ); ?>" maxlength="4" placeholder="e.g. BN11"><br><small><?php echo esc_html( $help_optional ); ?><?php esc_html_e( 'Town/city and postcode area are used by administrators to identify members who may be suitable for local event enquiries. They are not displayed in the member directory. When an administrator uses the location map, the outward postcode code is sent to Postcodes.io to obtain an approximate area location.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><label for="ceam_biography"><?php esc_html_e( 'Biography', 'cosplay-event-attendees-manager' ); ?></label><br><textarea id="ceam_biography" name="ceam_biography" rows="4"><?php echo esc_textarea( get_user_meta( $user_id, 'ceam_biography', true ) ); ?></textarea></p>
 				<p><label for="ceam_profile_visibility"><?php esc_html_e( 'Profile visibility', 'cosplay-event-attendees-manager' ); ?></label><br><select id="ceam_profile_visibility" name="ceam_profile_visibility"><option value="private" <?php selected( $visibility, 'private' ); ?>><?php esc_html_e( 'Private', 'cosplay-event-attendees-manager' ); ?></option><option value="members" <?php selected( $visibility, 'members' ); ?>><?php esc_html_e( 'Members only', 'cosplay-event-attendees-manager' ); ?></option><option value="public" <?php selected( $visibility, 'public' ); ?>><?php esc_html_e( 'Public', 'cosplay-event-attendees-manager' ); ?></option></select></p>
 				<fieldset><legend><?php esc_html_e( 'Characters I can portray', 'cosplay-event-attendees-manager' ); ?></legend>

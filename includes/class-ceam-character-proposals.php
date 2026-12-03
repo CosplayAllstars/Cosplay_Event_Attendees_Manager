@@ -82,7 +82,12 @@ class CEAM_Character_Proposals {
 		elseif(!$visible)echo '<p>'.esc_html__('No proposals in this view.','cosplay-event-attendees-manager').'</p>';
 		else{
 			echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ceam_bulk_proposals">';wp_nonce_field('ceam_bulk_proposals','ceam_bulk_nonce');
-			echo '<div class="tablenav top"><div class="alignleft actions"><select name="ceam_bulk_action"><option value="">'.esc_html__('Bulk actions','cosplay-event-attendees-manager').'</option><option value="hide">'.esc_html__('Hide selected','cosplay-event-attendees-manager').'</option><option value="revoke">'.esc_html__('Revoke selected','cosplay-event-attendees-manager').'</option><option value="delete">'.esc_html__('Delete selected','cosplay-event-attendees-manager').'</option></select> <button class="button" onclick="return window.confirm('.esc_attr(wp_json_encode(__('Apply this bulk action to the selected proposals? Delete permanently removes the proposal records.','cosplay-event-attendees-manager'))).');">'.esc_html__('Apply','cosplay-event-attendees-manager').'</button></div></div>';
+			echo '<div class="tablenav top"><div class="alignleft actions"><select name="ceam_bulk_action"><option value="">'.esc_html__('Bulk actions','cosplay-event-attendees-manager').'</option><option value="hide">'.esc_html__('Hide selected','cosplay-event-attendees-manager').'</option><option value="revoke">'.esc_html__('Revoke selected','cosplay-event-attendees-manager').'</option><option value="delete">'.esc_html__('Delete selected','cosplay-event-attendees-manager').'</option></select> <button type="submit" class="button">'.esc_html__('Apply','cosplay-event-attendees-manager').'</button></div></div>';
+			// No inline window.confirm() on Apply: in automated browsers
+			// confirm() is auto-dismissed (returns false) and cancels the
+			// submit, which made Apply look inert. Bulk actions already
+			// need proposals ticked and an action chosen, as in WordPress
+			// core lists. Single Revoke/Hide/Delete links keep theirs.
 			echo '<table class="widefat striped ceam-proposals-table"><thead><tr><th class="check-column"><input type="checkbox" id="ceam-select-all"></th><th>'.esc_html__('Character','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Franchise / Theme','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Submitted by','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Submitted','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Status','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Actions','cosplay-event-attendees-manager').'</th></tr></thead><tbody>';
 			foreach($visible as $p){
 				$is_hidden=in_array((int)$p->id,$hidden,true);
@@ -170,7 +175,11 @@ class CEAM_Character_Proposals {
 		$ids=isset($_POST['proposal_ids'])?array_map('absint',(array)wp_unslash($_POST['proposal_ids'])):array();
 		global $wpdb;$t=CEAM_Database::get_table_names();$hidden=0;$revoked=0;$deleted=0;$skipped=0;$errors=0;$archived=false;
 		foreach($ids as $id){if(!$id){$skipped++;continue;}$p=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['proposals']} WHERE id=%d",$id));if(!$p){$skipped++;continue;}
-			if('hide'===$action){if(!in_array($p->status,array('approved','rejected'),true)){$skipped++;continue;}$this->hide_ids(array($id));$hidden++;}
+			// Bulk Hide works for any status: hiding only removes a proposal
+			// from the visible list (it stays in the database and can be
+			// shown again), so pending proposals were previously skipped
+			// silently and Hide appeared to do nothing on them.
+			if('hide'===$action){$this->hide_ids(array($id));$hidden++;}
 			elseif('revoke'===$action){if(!in_array($p->status,array('approved','rejected'),true)){$skipped++;continue;}if($p->approved_character_id){$res=$this->remove_catalogue_character($p->approved_character_id);if('error'===$res){$errors++;continue;}if('archived'===$res)$archived=true;}$wpdb->update($t['proposals'],array('status'=>'pending','approved_character_id'=>0,'updated_at'=>current_time('mysql')),array('id'=>$id),array('%s','%d','%s'),array('%d'));$h=array_values(array_diff($this->hidden_ids(),array($id)));update_option('ceam_proposals_hidden',$h);$revoked++;}
 			else{if($p->approved_character_id){$res=$this->remove_catalogue_character($p->approved_character_id);if('error'===$res){$errors++;continue;}if('archived'===$res)$archived=true;}$wpdb->delete($t['proposals'],array('id'=>$id),array('%d'));$h=array_values(array_diff($this->hidden_ids(),array($id)));update_option('ceam_proposals_hidden',$h);$deleted++;}
 		}
