@@ -77,13 +77,17 @@ class CEAM_Registration_Admin {
 		if($is_new&&isset($_POST['character_pairs'])){foreach(preg_split('/\\r?\\n/',sanitize_textarea_field(wp_unslash($_POST['character_pairs']))) as $pair){if(strpos($pair,'=')!==false){list($date,$cid)=array_map('trim',explode('=',$pair,2));if(preg_match('/^\\d{4}-\\d{2}-\\d{2}$/',$date))$chars[$date]=absint($cid);}}}
 		$now=current_time('mysql');
 		$error='';
-		if($is_new){$inserted=$wpdb->insert($t['registrations'],array('event_id'=>$event_id,'user_id'=>$user_id,'status'=>'confirmed','admin_notes'=>isset($_POST['admin_notes'])?sanitize_textarea_field(wp_unslash($_POST['admin_notes'])):'','created_at'=>$now,'updated_at'=>$now));if(false===$inserted)$error=__('Could not create registration.','cosplay-event-attendees-manager');else $id=(int)$wpdb->insert_id;}
+		// Item 12 (live inspection): same ID-burning flaw as the
+		// member form — the row was inserted before the character
+		// checks, so a rejected admin save rolled back but consumed
+		// the AUTO_INCREMENT value. Validate first, insert after.
 		foreach($bydate as $date=>$day){$cid=isset($chars[$date])?absint($chars[$date]):0;$character=$cid?$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['characters']} WHERE id=%d AND status='active'",$cid)):null;if(!$character){$error=__('Choose an active character for every selected date.','cosplay-event-attendees-manager');break;}
 			foreach($day as $s){$rule=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['slot_character_rules']} WHERE slot_id=%d AND character_id=%d",$s->id,$cid));if($rule&&'hidden'===$rule->status){$error=__('That character is hidden for a selected activity.','cosplay-event-attendees-manager');break 2;}
 				$type=$rule&&'inherit'!==$rule->allocation_type?$rule->allocation_type:$character->allocation_type;$limit='single'===$type?1:('capped'===$type?($rule&&'capped'===$rule->allocation_type?(int)$rule->allocation_limit:(int)$character->allocation_limit):0);
 				if('multiple'!==$type){$count=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT da.registration_id) FROM {$t['daily_allocations']} da JOIN {$t['registration_slots']} rs ON rs.registration_id=da.registration_id AND rs.status='attending' WHERE da.character_id=%d AND da.allocation_date=%s AND da.status='active' AND rs.slot_id=%d AND da.registration_id<>%d",$cid,$date,$s->id,$id));if($count>=$limit){$error=__('Character capacity has been reached for an activity.','cosplay-event-attendees-manager');break 2;}}
 			}
 		}
+		if($is_new && !$error){$inserted=$wpdb->insert($t['registrations'],array('event_id'=>$event_id,'user_id'=>$user_id,'status'=>'confirmed','admin_notes'=>isset($_POST['admin_notes'])?sanitize_textarea_field(wp_unslash($_POST['admin_notes'])):'','created_at'=>$now,'updated_at'=>$now));if(false===$inserted)$error=__('Could not create registration.','cosplay-event-attendees-manager');else $id=(int)$wpdb->insert_id;}
 		if(!$error){$wpdb->update($t['registrations'],array('status'=>$status,'admin_notes'=>isset($_POST['admin_notes'])?sanitize_textarea_field(wp_unslash($_POST['admin_notes'])):'','updated_at'=>$now),array('id'=>$id));
 			$wpdb->query($wpdb->prepare("UPDATE {$t['registration_slots']} SET status='withdrawn',updated_at=%s WHERE registration_id=%d AND status='attending'",$now,$id));
 			$wpdb->query($wpdb->prepare("UPDATE {$t['daily_allocations']} SET status='inactive',updated_at=%s WHERE registration_id=%d AND status='active'",$now,$id));

@@ -60,6 +60,7 @@ class CEAM_Admin {
 	 */
 	public function init() {
 		add_action( 'admin_menu', array( $this, 'add_menu_page' ) );
+		add_action( 'admin_init', array( $this, 'register_settings' ) );
 		$this->events->init();
 		$this->slots->init();
 		$this->characters->init();
@@ -82,6 +83,113 @@ class CEAM_Admin {
 			'dashicons-groups',
 			58
 		);
+		add_submenu_page(
+			'ceam-dashboard',
+			__( 'Settings', 'cosplay-event-attendees-manager' ),
+			__( 'Settings', 'cosplay-event-attendees-manager' ),
+			'manage_options',
+			'ceam-settings',
+			array( $this, 'render_settings' )
+		);
+	}
+
+	/**
+	 * Register the plugin settings (Settings API).
+	 *
+	 * Item 14 (live inspection): the only configurable setting so far is
+	 * which profile fields are mandatory. It is stored as the
+	 * ceam_mandatory_profile_fields option (an array of field keys).
+	 *
+	 * @return void
+	 */
+	public function register_settings() {
+		register_setting( 'ceam_settings', 'ceam_mandatory_profile_fields', array( 'sanitize_callback' => array( $this, 'sanitize_mandatory_profile_fields' ) ) );
+	}
+
+	/**
+	 * Keep only known mandatory profile field keys.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return array
+	 */
+	public function sanitize_mandatory_profile_fields( $value ) {
+		if ( ! is_array( $value ) ) {
+			return array();
+		}
+		return array_values( array_intersect( $value, array( 'town', 'postcode', 'biography', 'characters' ) ) );
+	}
+
+	/**
+	 * Render the plugin settings screen.
+	 *
+	 * Item 14 (live inspection): there was no Settings screen in the
+	 * Event Attendees menu at all. The screen shows the plugin and
+	 * database versions, the one configurable setting so far (which
+	 * profile fields are mandatory — nothing ticked by default, so
+	 * current behaviour is unchanged), the shortcode reference (the
+	 * registration shortcode lives here, so it cannot be confused
+	 * with the event-characters shortcode again), and the
+	 * hidden-proposals count with a link to the Hidden tab.
+	 *
+	 * @return void
+	 */
+	public function render_settings() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+		}
+		global $wpdb;
+		$tables   = CEAM_Database::get_table_names();
+		$db_ready = CEAM_DB_VERSION === get_option( 'ceam_db_version' );
+		$hidden   = get_option( 'ceam_proposals_hidden', array() );
+		$hidden_count = is_array( $hidden ) ? count( $hidden ) : 0;
+		$shortcodes = array(
+			'[ceam_member_portal]'       => __( 'Member dashboard (members only).', 'cosplay-event-attendees-manager' ),
+			'[ceam_member_profile]'      => __( 'Member profile editor (members only).', 'cosplay-event-attendees-manager' ),
+			'[ceam_my_registrations]'    => __( 'A member\'s own registrations (members only).', 'cosplay-event-attendees-manager' ),
+			'[ceam_event_registration]'  => __( 'Event registration form, all open events (members only).', 'cosplay-event-attendees-manager' ),
+			'[ceam_character_directory]' => __( 'Character catalogue (members only).', 'cosplay-event-attendees-manager' ),
+			'[ceam_character_proposal]'  => __( 'Character proposal form (members only).', 'cosplay-event-attendees-manager' ),
+			'[ceam_event_characters event_id="1"]' => __( 'Characters registered for one event (members only). One shortcode per event.', 'cosplay-event-attendees-manager' ),
+			'[ceam_member_directory]'    => __( 'Member directory (public; logged-out visitors see public profiles only).', 'cosplay-event-attendees-manager' ),
+		);
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Event Attendees Settings', 'cosplay-event-attendees-manager' ); ?></h1>
+			<?php settings_errors(); ?>
+			<p><?php esc_html_e( 'Plugin version', 'cosplay-event-attendees-manager' ); ?>: <strong><?php echo esc_html( CEAM_VERSION ); ?></strong> &middot; <?php esc_html_e( 'Database version', 'cosplay-event-attendees-manager' ); ?>: <strong><?php echo esc_html( $db_ready ? get_option( 'ceam_db_version' ) : __( 'Not ready', 'cosplay-event-attendees-manager' ) ); ?></strong></p>
+			<h2><?php esc_html_e( 'Mandatory profile fields', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Tick the profile fields members must fill in before their profile can be saved. Name and email are always required, because they belong to the WordPress account. Nothing is ticked by default, which keeps the current behaviour.', 'cosplay-event-attendees-manager' ); ?></p>
+			<form method="post" action="options.php">
+				<?php settings_fields( 'ceam_settings' ); ?>
+				<?php $mandatory_fields = CEAM_Member_Portal::get_mandatory_profile_fields(); ?>
+				<?php foreach ( CEAM_Member_Portal::get_mandatory_profile_field_labels() as $field_key => $field_label ) : ?>
+				<p><label><input type="checkbox" name="ceam_mandatory_profile_fields[]" value="<?php echo esc_attr( $field_key ); ?>"<?php checked( in_array( $field_key, $mandatory_fields, true ) ); ?>> <?php echo esc_html( $field_label ); ?></label></p>
+				<?php endforeach; ?>
+				<?php submit_button(); ?>
+			</form>
+			<h2><?php esc_html_e( 'Shortcodes', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'One shortcode per member page. The registration form shortcode covers every open event; there is no per-event registration shortcode.', 'cosplay-event-attendees-manager' ); ?></p>
+			<table class="widefat striped" style="max-width: 900px;">
+				<thead><tr><th><?php esc_html_e( 'Shortcode', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'What it does', 'cosplay-event-attendees-manager' ); ?></th></tr></thead>
+				<tbody>
+					<?php foreach ( $shortcodes as $code => $description ) : ?>
+						<tr><td><code><?php echo esc_html( $code ); ?></code></td><td><?php echo esc_html( $description ); ?></td></tr>
+					<?php endforeach; ?>
+				</tbody>
+			</table>
+			<h2><?php esc_html_e( 'Hidden proposals', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p>
+				<?php
+				// translators: %d: number of hidden character proposals.
+				echo esc_html( sprintf( _n( '%d proposal is hidden.', '%d proposals are hidden.', $hidden_count, 'cosplay-event-attendees-manager' ), $hidden_count ) );
+				?>
+				<?php esc_html_e( 'Hidden proposals stay in the database and can be shown again from the Hidden tab.', 'cosplay-event-attendees-manager' ); ?>
+				<a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-proposals&ceam_filter=hidden' ) ); ?>"><?php esc_html_e( 'View hidden proposals', 'cosplay-event-attendees-manager' ); ?></a>
+			</p>
+			<h2><?php esc_html_e( 'Other settings', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Name and email are always required, because they belong to the WordPress account. Which other profile fields are mandatory is chosen above.', 'cosplay-event-attendees-manager' ); ?></p>
+		</div>
+		<?php
 	}
 
 	/**
@@ -98,6 +206,12 @@ class CEAM_Admin {
 		$tables      = CEAM_Database::get_table_names();
 		$db_ready    = CEAM_DB_VERSION === get_option( 'ceam_db_version' );
 		$event_count = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['events']}" ) : 0;
+		// Item 13 (live inspection): the dashboard only counted events.
+		$activity_count     = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['slots']}" ) : 0;
+		$character_count    = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['characters']}" ) : 0;
+		$registration_count = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['registrations']}" ) : 0;
+		$proposal_count     = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['proposals']}" ) : 0;
+		$pending_proposals  = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['proposals']} WHERE status = 'pending'" ) : 0;
 		$dashboard_events = $db_ready ? $wpdb->get_results( "SELECT e.id, e.title, e.status, COUNT(DISTINCT da.character_id) AS character_count, COUNT(DISTINCT da.id) AS allocation_count FROM {$tables['events']} e LEFT JOIN {$tables['daily_allocations']} da ON da.event_id = e.id AND da.status = 'active' GROUP BY e.id ORDER BY e.start_date ASC, e.id ASC" ) : array();
 		$db_error    = get_option( 'ceam_db_error' );
 
@@ -114,7 +228,7 @@ class CEAM_Admin {
 			<div class="notice notice-info inline">
 				<p>
 					<strong><?php echo esc_html( sprintf( __( 'Plugin version %s', 'cosplay-event-attendees-manager' ), CEAM_VERSION ) ); ?></strong>
-					<?php esc_html_e( 'Event, activity, character catalogue, activity-specific rules, initial member registration, catalogue import/export and demo dataset tools are available. Administrator registration management and character proposal submission/moderation are available. The member character directory remains under development.', 'cosplay-event-attendees-manager' ); ?>
+					<?php esc_html_e( 'Event, activity, character catalogue, activity-specific rules, initial member registration, catalogue import/export and demo dataset tools are available. Administrator registration management and character proposal submission/moderation are available. The member character directory and member finder are available.', 'cosplay-event-attendees-manager' ); ?>
 				</p>
 			</div>
 
@@ -124,6 +238,24 @@ class CEAM_Admin {
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Events', 'cosplay-event-attendees-manager' ); ?></th>
 						<td><?php echo esc_html( number_format_i18n( $event_count ) ); ?></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Activities', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><?php echo esc_html( number_format_i18n( $activity_count ) ); ?></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Catalogue characters', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><?php echo esc_html( number_format_i18n( $character_count ) ); ?></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Registrations', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><?php echo esc_html( number_format_i18n( $registration_count ) ); ?></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Character proposals', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><?php echo esc_html( number_format_i18n( $proposal_count ) ); ?><?php if ( $pending_proposals ) : ?> (<?php
+						// translators: %d: number of pending character proposals.
+						echo esc_html( sprintf( _n( '%d pending', '%d pending', $pending_proposals, 'cosplay-event-attendees-manager' ), $pending_proposals ) ); ?>)<?php endif; ?></td>
 					</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Database version', 'cosplay-event-attendees-manager' ); ?></th>

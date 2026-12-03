@@ -138,12 +138,13 @@ class CEAM_Event_Admin {
 
 			<hr>
 			<h2><?php esc_html_e( 'Existing events', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Registration form shortcode (one form, all open events):', 'cosplay-event-attendees-manager' ); ?> <code>[ceam_event_registration]</code></p>
 			<table class="widefat striped">
 				<thead>
 					<tr>
 						<th><?php esc_html_e( 'Event', 'cosplay-event-attendees-manager' ); ?></th>
 						<th><?php esc_html_e( 'ID', 'cosplay-event-attendees-manager' ); ?></th>
-						<th><?php esc_html_e( 'Registration shortcode', 'cosplay-event-attendees-manager' ); ?></th>
+						<th><?php esc_html_e( 'Event characters shortcode', 'cosplay-event-attendees-manager' ); ?></th>
 						<th><?php esc_html_e( 'Dates', 'cosplay-event-attendees-manager' ); ?></th>
 						<th><?php esc_html_e( 'Status', 'cosplay-event-attendees-manager' ); ?></th>
 						<th><?php esc_html_e( 'Actions', 'cosplay-event-attendees-manager' ); ?></th>

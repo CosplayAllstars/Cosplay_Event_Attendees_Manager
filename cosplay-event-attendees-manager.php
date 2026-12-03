@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Cosplay Event Attendees Manager
  * Description: Event registration and character allocation management for Cosplay Allstars
- * Version: 0.18.1
+ * Version: 0.18.3
  * Author: K2Joom
  * Author URI: https://k2joom.com/
  * Text Domain: cosplay-event-attendees-manager
@@ -10,7 +10,8 @@
  * Requires PHP: 7.4
  */
 if(!defined('ABSPATH')){exit;}
-define('CEAM_VERSION','0.18.1');define('CEAM_DB_VERSION','0.5.0');define('CEAM_FILE',__FILE__);define('CEAM_PATH',plugin_dir_path(__FILE__));define('CEAM_URL',plugin_dir_url(__FILE__));define('CEAM_BASENAME',plugin_basename(__FILE__));
-require_once CEAM_PATH.'includes/class-ceam-database.php';require_once CEAM_PATH.'includes/class-ceam-activator.php';require_once CEAM_PATH.'includes/class-ceam-deactivator.php';require_once CEAM_PATH.'includes/class-ceam-admin.php';require_once CEAM_PATH.'includes/class-ceam-event-admin.php';require_once CEAM_PATH.'includes/class-ceam-slot-admin.php';require_once CEAM_PATH.'includes/class-ceam-character-admin.php';require_once CEAM_PATH.'includes/class-ceam-slot-character-rule-admin.php';require_once CEAM_PATH.'includes/class-ceam-public.php';require_once CEAM_PATH.'includes/class-ceam-registration-views.php';require_once CEAM_PATH.'includes/class-ceam-registration-admin.php';require_once CEAM_PATH.'includes/class-ceam-character-proposals.php';require_once CEAM_PATH.'includes/class-ceam-character-directory.php';require_once CEAM_PATH.'includes/class-ceam-event-fields-admin.php';require_once CEAM_PATH.'includes/class-ceam-catalogue-tools.php';require_once CEAM_PATH.'includes/class-ceam-member-portal.php';require_once CEAM_PATH.'includes/class-ceam-plugin.php';
+define('CEAM_VERSION','0.18.3');define('CEAM_DB_VERSION','0.5.0');define('CEAM_FILE',__FILE__);define('CEAM_PATH',plugin_dir_path(__FILE__));define('CEAM_URL',plugin_dir_url(__FILE__));define('CEAM_BASENAME',plugin_basename(__FILE__));
+require_once CEAM_PATH.'includes/class-ceam-database.php';require_once CEAM_PATH.'includes/class-ceam-activator.php';require_once CEAM_PATH.'includes/class-ceam-deactivator.php';require_once CEAM_PATH.'includes/class-ceam-admin.php';require_once CEAM_PATH.'includes/class-ceam-event-admin.php';require_once CEAM_PATH.'includes/class-ceam-slot-admin.php';require_once CEAM_PATH.'includes/class-ceam-character-admin.php';require_once CEAM_PATH.'includes/class-ceam-slot-character-rule-admin.php';require_once CEAM_PATH.'includes/class-ceam-public.php';require_once CEAM_PATH.'includes/class-ceam-registration-views.php';require_once CEAM_PATH.'includes/class-ceam-registration-admin.php';require_once CEAM_PATH.'includes/class-ceam-character-proposals.php';require_once CEAM_PATH.'includes/class-ceam-character-directory.php';require_once CEAM_PATH.'includes/class-ceam-login-box.php';require_once CEAM_PATH.'includes/class-ceam-event-fields-admin.php';require_once CEAM_PATH.'includes/class-ceam-catalogue-tools.php';require_once CEAM_PATH.'includes/class-ceam-member-portal.php';require_once CEAM_PATH.'includes/class-ceam-plugin.php';
 register_activation_hook(CEAM_FILE,array('CEAM_Activator','activate'));register_deactivation_hook(CEAM_FILE,array('CEAM_Deactivator','deactivate'));
 function ceam_run_plugin(){ $plugin=new CEAM_Plugin();$plugin->run();}add_action('plugins_loaded','ceam_run_plugin');
+function ceam_register_image_sizes(){add_image_size('ceam-character-square',396,396,true);}add_action('after_setup_theme','ceam_register_image_sizes');

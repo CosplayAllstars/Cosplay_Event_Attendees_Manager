@@ -5,3 +5,86 @@
  * WordPress native admin styling is preferred. Add only plugin-specific
  * layout rules here when the administration screens require them.
  */
+
+/* Character proposals (0.18.2): WordPress admin styling only. Status
+   pills, card spacing and a grid for the moderation fields. */
+.ceam-proposal-card {
+	background: #fff;
+	border: 1px solid #ccd0d4;
+	padding: 16px;
+	margin: 12px 0;
+}
+
+.ceam-proposal-card h2 {
+	margin-top: 0;
+}
+
+.ceam-proposal-status {
+	display: inline-block;
+	padding: 2px 10px;
+	border-radius: 12px;
+	font-size: 12px;
+	font-weight: 600;
+	text-transform: uppercase;
+	vertical-align: middle;
+}
+
+.ceam-proposal-status--pending {
+	background: #fbe006;
+	color: #1f1f1f;
+}
+
+.ceam-proposal-status--approved {
+	background: #2271b1;
+	color: #fff;
+}
+
+.ceam-proposal-status--rejected {
+	background: #1d2327;
+	color: #fff;
+}
+
+.ceam-proposal-form-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+	gap: 12px 16px;
+	margin: 12px 0;
+}
+
+.ceam-proposal-form-grid p {
+	margin: 0;
+}
+
+.ceam-proposal-form-grid label {
+	display: block;
+	font-weight: 600;
+}
+
+.ceam-proposal-form-grid input,
+.ceam-proposal-form-grid select {
+	width: 100%;
+	max-width: 24rem;
+	margin-top: 4px;
+}
+
+/* Character proposals (0.18.3): table layout. The stacked cards were
+   replaced by a WordPress widefat table; the status pills and the
+   moderation-form grid above are unchanged. */
+.ceam-proposals-table td,
+.ceam-proposals-table th {
+	vertical-align: top;
+}
+
+/* Character proposals (0.18.3 retest): the bulk-action checkboxes were
+   still WordPress default size (16px). Fixed 24px with the deep-pink
+   accent, matching the frontend forms. Plain WordPress admin styling
+   otherwise. */
+.ceam-proposals-table input[type="checkbox"] {
+	width: 24px;
+	height: 24px;
+	accent-color: #c2187a;
+}
+
+.ceam-proposals-table .button-small {
+	margin-right: 4px;
+}

@@ -43,15 +43,16 @@
  * Author: K2Joom
  */
 
-/* Shared design tokens, scoped to plugin roots only. */
-.ceam-registration,
-.ceam-character-directory,
-.ceam-event-characters,
-.ceam-my-registrations,
-.ceam-member-portal,
-.ceam-member-directory,
-.ceam-member-detail,
-.ceam-member-profile {
+/* Shared design tokens, on :root (0.18.3). They were previously defined
+   only on a list of plugin roots, which did not include
+   .ceam-character-proposal or .ceam-login-box, so var() was undefined
+   there: the proposal submit button had white text on a transparent
+   background, field text inherited the theme pink, the confirmation
+   notice had no box, and the login boxes on several pages were
+   unstyled. On :root every plugin root inherits the same tokens.
+   These are variable definitions only; no visual rule here targets
+   anything outside a .ceam-* root. */
+:root {
 	--ceam-blue: #0685e3;
 	--ceam-blue-deep: #0b6ec2;
 	--ceam-blue-tint: #eaf5fe;
@@ -83,6 +84,40 @@
 	border-bottom: 4px solid var(--ceam-yellow);
 	padding-bottom: 0.35em;
 	margin-top: 0;
+}
+
+
+/* Top divider on each shortcode root (0.18.3): the plugin no longer
+   renders its own H2 titles — the page's Heading block is the title —
+   so the yellow rule that used to sit under the H2 now sits at the top
+   of the plugin content instead. */
+.ceam-registration,
+.ceam-character-directory,
+.ceam-event-characters,
+.ceam-my-registrations,
+.ceam-member-portal,
+.ceam-member-directory,
+.ceam-member-detail,
+.ceam-member-profile,
+.ceam-character-proposal,
+.ceam-login-box {
+	border-top: 4px solid var(--ceam-yellow);
+	padding-top: 1rem;
+}
+
+/* Event Characters event title (0.18.3 feedback): the H2 is back for
+   this view only, styled like the Event Registration legend — yellow
+   background, near-black bold uppercase text. */
+.ceam-event-characters .ceam-event-characters-title {
+	display: inline-block;
+	padding: 0.15em 0.5em;
+	background: var(--ceam-yellow);
+	color: var(--ceam-ink);
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	border-bottom: 0;
+	margin: 0 0 1rem;
 }
 
 .ceam-registration h3,
@@ -296,15 +331,47 @@
 }
 
 .ceam-registration .ceam-event-question input[type="checkbox"] {
-	width: auto;
-	margin-top: 0.5em;
+	flex: 0 0 auto;
+	width: 24px;
+	height: 24px;
+	margin-top: 0.1em;
+	accent-color: var(--ceam-pink-deep);
+}
+
+.ceam-registration .ceam-slot-option input[type="checkbox"] {
+	flex: 0 0 auto;
+	width: 24px;
+	height: 24px;
+	margin-top: 0.1em;
+	accent-color: var(--ceam-pink-deep);
+}
+
+/* Larger checkboxes everywhere in the plugin forms (0.18.3 feedback,
+   retest: 1.25em still looked small at ~18px font size): a fixed 24px
+   with the deep-pink accent, so the size no longer depends on the
+   inherited font size, and slot, question, proposal and login
+   checkboxes all match. */
+.ceam-registration input[type="checkbox"],
+.ceam-my-registrations input[type="checkbox"],
+.ceam-character-proposal input[type="checkbox"],
+.ceam-member-portal input[type="checkbox"],
+.ceam-member-directory input[type="checkbox"] {
+	width: 24px;
+	height: 24px;
+	accent-color: var(--ceam-pink-deep);
 }
 
 /* Notices: colour-block left bar, black text on a tint — never
    coloured text on a coloured background. */
 .ceam-registration .ceam-notice,
 .ceam-my-registrations .ceam-notice,
-.ceam-member-profile .ceam-notice {
+.ceam-member-profile .ceam-notice,
+.ceam-character-proposal .ceam-notice,
+.ceam-character-directory .ceam-notice,
+.ceam-member-portal .ceam-notice,
+.ceam-member-directory .ceam-notice,
+.ceam-event-characters .ceam-notice,
+.ceam-login-box .ceam-notice {
 	margin: 1em 0;
 	padding: 0.85em 1em;
 	background: var(--ceam-blue-tint);
@@ -316,21 +383,48 @@
 
 .ceam-registration .ceam-notice p,
 .ceam-my-registrations .ceam-notice p,
-.ceam-member-profile .ceam-notice p {
+.ceam-member-profile .ceam-notice p,
+.ceam-character-proposal .ceam-notice p,
+.ceam-character-directory .ceam-notice p,
+.ceam-member-portal .ceam-notice p,
+.ceam-member-directory .ceam-notice p,
+.ceam-event-characters .ceam-notice p,
+.ceam-login-box .ceam-notice p {
 	margin: 0;
 }
 
 .ceam-registration .ceam-notice.alert,
 .ceam-registration .ceam-notice.ceam-notice-success,
+.ceam-registration .ceam-notice.ceam-notice-info,
 .ceam-my-registrations .ceam-notice.ceam-notice-success,
-.ceam-member-profile .ceam-notice.ceam-notice-success {
+.ceam-my-registrations .ceam-notice.ceam-notice-info,
+.ceam-member-profile .ceam-notice.ceam-notice-success,
+.ceam-member-profile .ceam-notice.ceam-notice-info,
+.ceam-character-proposal .ceam-notice.ceam-notice-success,
+.ceam-character-proposal .ceam-notice.ceam-notice-info,
+.ceam-character-directory .ceam-notice.ceam-notice-success,
+.ceam-character-directory .ceam-notice.ceam-notice-info,
+.ceam-member-portal .ceam-notice.ceam-notice-success,
+.ceam-member-portal .ceam-notice.ceam-notice-info,
+.ceam-member-directory .ceam-notice.ceam-notice-success,
+.ceam-member-directory .ceam-notice.ceam-notice-info,
+.ceam-event-characters .ceam-notice.ceam-notice-success,
+.ceam-event-characters .ceam-notice.ceam-notice-info,
+.ceam-login-box .ceam-notice.ceam-notice-success,
+.ceam-login-box .ceam-notice.ceam-notice-info {
 	background: var(--ceam-blue-tint);
 	border-left-color: var(--ceam-blue-deep);
 }
 
 .ceam-registration .ceam-notice.ceam-notice-error,
 .ceam-my-registrations .ceam-notice.ceam-notice-error,
-.ceam-member-profile .ceam-notice.ceam-notice-error {
+.ceam-member-profile .ceam-notice.ceam-notice-error,
+.ceam-character-proposal .ceam-notice.ceam-notice-error,
+.ceam-character-directory .ceam-notice.ceam-notice-error,
+.ceam-member-portal .ceam-notice.ceam-notice-error,
+.ceam-member-directory .ceam-notice.ceam-notice-error,
+.ceam-event-characters .ceam-notice.ceam-notice-error,
+.ceam-login-box .ceam-notice.ceam-notice-error {
 	background: var(--ceam-pink-tint);
 	border-left-color: var(--ceam-pink-deep);
 }
@@ -645,17 +739,19 @@
 }
 
 .ceam-character-directory .ceam-character-card-image {
-	padding: 0.75em;
+	padding: 0;
 	display: flex;
 	justify-content: center;
 	background: var(--ceam-cream-light);
 	border-bottom: 2px solid var(--ceam-ink);
+	aspect-ratio: 1 / 1;
+	overflow: hidden;
 }
 
 .ceam-character-directory .ceam-character-card-image img {
 	width: 100%;
-	max-height: 22rem;
-	object-fit: contain;
+	height: 100%;
+	object-fit: cover;
 }
 
 .ceam-character-directory .ceam-character-card-content {
@@ -1166,8 +1262,8 @@
 
 .ceam-member-profile fieldset input[type="checkbox"] {
 	flex: 0 0 auto;
-	width: 1.25em;
-	height: 1.25em;
+	width: 24px;
+	height: 24px;
 	margin-top: 0.1em;
 	accent-color: var(--ceam-pink-deep);
 }
@@ -1199,6 +1295,12 @@
 	font-size: 0.9em;
 	color: var(--ceam-ink);
 	margin-bottom: 0.35em;
+}
+
+.ceam-character-proposal .ceam-proposal-intro {
+	max-width: 32rem;
+	margin: 0 0 1em;
+	color: var(--ceam-body);
 }
 
 .ceam-character-proposal input[type="text"],
@@ -1387,4 +1489,67 @@
 	.ceam-portal-attendance li {
 		padding: 0.6em;
 	}
+}
+
+/* --- 9. Logged-out login box (0.18.2) ---
+   Shared by every member-only shortcode: a notice box with a native
+   WordPress login form that returns the user to the same page. The
+   form fields match the other frontend forms; the submit button
+   matches the other primary pink buttons. */
+.ceam-login-box {
+	max-width: 32rem;
+}
+
+.ceam-login-box form {
+	margin: 1em 0;
+}
+
+.ceam-login-box form p {
+	margin: 1.1em 0;
+}
+
+.ceam-login-box form label {
+	display: block;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	font-size: 0.9em;
+	color: var(--ceam-ink);
+	margin-bottom: 0.35em;
+}
+
+.ceam-login-box form input[type="text"],
+.ceam-login-box form input[type="password"] {
+	display: block;
+	width: 100%;
+	max-width: 32rem;
+	box-sizing: border-box;
+	margin-top: 0.35em;
+	border: 2px solid var(--ceam-ink);
+	border-radius: 0;
+	background: #ffffff;
+	padding: 0.6em 0.65em;
+	color: var(--ceam-body);
+}
+
+.ceam-login-box form input[type="checkbox"] {
+	width: 24px;
+	height: 24px;
+	accent-color: var(--ceam-pink-deep);
+}
+
+.ceam-login-box form input[type="submit"] {
+	background: var(--ceam-pink-deep);
+	color: #ffffff;
+	border: 0;
+	border-radius: 0;
+	padding: 0.8em 1.6em;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	cursor: pointer;
+}
+
+.ceam-login-box form input[type="submit"]:hover {
+	background: #9e1464;
 }
