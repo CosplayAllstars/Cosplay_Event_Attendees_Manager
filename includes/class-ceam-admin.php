@@ -151,6 +151,7 @@ class CEAM_Admin {
 			'[ceam_character_proposal]'  => __( 'Character proposal form (members only).', 'cosplay-event-attendees-manager' ),
 			'[ceam_event_characters event_id="1"]' => __( 'Characters registered for one event (members only). One shortcode per event.', 'cosplay-event-attendees-manager' ),
 			'[ceam_member_directory]'    => __( 'Member directory (public; logged-out visitors see public profiles only).', 'cosplay-event-attendees-manager' ),
+			'[ceam_login]'              => __( 'Member login page. Logged-out visitors see the login form; logged-in members see "logged in as …" with the member menu.', 'cosplay-event-attendees-manager' ),
 		);
 		?>
 		<div class="wrap">

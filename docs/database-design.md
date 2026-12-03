@@ -1,7 +1,7 @@
 # Database design
 
-**Schema version:** 0.4.0 (introduced in plugin release 0.7.0)  
-**Status:** Initial implementation, subject to extension as later features are built
+**Schema version:** 0.5.0 (introduced in plugin release 0.18.0)  
+**Status:** Current. [Corrected 2026-12-03: the schema was 0.4.0 at plugin 0.7.0; 0.5.0 added `ceam_member_characters` in plugin 0.18.0.]
 
 ## Design principles
 
@@ -34,6 +34,7 @@ The implementation creates the following tables:
 | `ceam_event_fields` | Configurable questions belonging to an event |
 | `ceam_field_responses` | Member responses to event-specific questions |
 | `ceam_slot_character_rules` | Per-character allocation and wanted-status overrides for an attendance slot |
+| `ceam_member_characters` | Many-to-many link between a WordPress user and catalogue characters they can portray (member profile character capabilities) |
 
 ### Events
 
@@ -89,6 +90,10 @@ The daily allocation service enforces each selected slot's effective allocation 
 
 The rule is optional. If no row exists for a slot/character pair, the character's global defaults apply. The table stores identifiers and indexed relationships rather than foreign keys, consistent with the rest of the schema. Application code must validate that both the slot and character exist and must enforce allocation capacity when the allocation workflow is implemented.
 
+### Member characters
+
+`ceam_member_characters` links a WordPress user to catalogue characters they can portray (profile character capabilities, used by the member directory and the administrator Member character finder). Columns: `user_id`, `character_id`, `created_at`. A unique key on `user_id, character_id` prevents duplicate links. [Added 2026-12-03: this table was missing from the document entirely.]
+
 #### Daily character allocations
 
 `ceam_daily_character_allocations` records one character per member per event date. The unique key on registration and date prevents a member from selecting different characters for separate activities on the same day. The same daily choice applies to every attendance slot selected on that date through the parent registration and its registration-slot records. Allocation limits remain scoped to each selected slot, so a daily choice is checked against every slot the member selects.
@@ -97,7 +102,7 @@ The rule is optional. If no row exists for a slot/character pair, the character'
 
 `ceam_character_proposals` stores suggestions separately from the approved catalogue. A proposal does not automatically become an approved character or a confirmed allocation.
 
-The current schema supports pending, approved and rejected moderation states at application level. Duplicate detection and whether pending proposals reserve capacity will be defined in the character proposal workflow.
+The current schema supports pending, approved and rejected moderation states at application level. Duplicate detection is defined: submitting a character already in the active catalogue, or already the subject of a pending proposal (same name and franchise, case-insensitive, trimmed), is blocked (0.18.3). Pending proposals do **not** reserve allocation capacity — capacity is counted only from confirmed daily allocations. [Corrected 2026-12-03.]
 
 ### Event questions
 
@@ -136,6 +141,12 @@ WordPress user
   |
   v
 Character proposal ---- optionally approved into ----> Character catalogue
+
+WordPress user
+  |
+  | many-to-many via ceam_member_characters
+  v
+Character catalogue (characters the member can portray)
 ```
 
 ## Integrity and deletion policy
@@ -160,15 +171,15 @@ Event deletion is already blocked when attendance slots or registrations exist. 
 - Schema changes must be additive or accompanied by a tested migration
 - Never assume that a column or table can be dropped without a data migration and explicit retention decision
 
-## Known limitations in schema 0.4.0
+## Known limitations in schema 0.5.0
 
 - Character catalogue administration is available from plugin version 0.5.0. The member registration allocation service consumes catalogue defaults unless a slot-specific override applies
 - Event-slot administration is available from plugin version 0.3.0, and active slots are exposed through the member registration form from plugin version 0.7.0
 - Version 0.7.0 introduces the member registration shortcode and daily character allocation workflow
 - Character allocation limits are enforced by the member registration workflow for the selected slots
 - Character proposals are submitted through the [ceam_character_proposal] shortcode and moderated by administrators. Proposal approval creates a catalogue record; merge records the existing catalogue character ID in approved_character_id
-- Event question administration and response capture are not yet implemented
+- Event question administration and response capture are implemented (plugin 0.17.0: short text, long text, yes/no, checkbox, dropdown; required answers validated server-side) [Corrected 2026-12-03.]
 - The original slot-level allocation table remains for compatibility. The member registration workflow uses one daily character allocation per event date, shared across all selected activities on that date
-- Slot-specific character rules have an administrator interface from plugin version 0.6.0. The v0.7.0 registration workflow consumes per-slot allocation overrides and hidden status; wanted status is stored for future directory presentation
+- Slot-specific character rules have an administrator interface from plugin version 0.6.0. The v0.7.0 registration workflow consumes per-slot allocation overrides and hidden status; wanted status is now used in the character directory (Wanted-only filter and 'Wanted: additional participants welcome', 0.16.0) [Corrected 2026-12-03.]
 - There is not yet an audit log for administrator overrides
-- The initial member registration interface creates or replaces the logged-in member's event registration. A dedicated self-service amendment/list screen and administrator registration screen remain future work
+- Event registration is one form per event since 0.18.3 (each with its own Save button; submitting an event's form selects it). A self-service list/amendment screen (`[ceam_my_registrations]`, 0.13.0) and an administrator registration screen (Event Attendees → Registrations, 0.14.0/0.15.0) are implemented [Corrected 2026-12-03.]
