@@ -160,7 +160,7 @@ class CEAM_Character_Admin {
 								<label for="ceam-allocation-limit"><?php esc_html_e( 'Maximum allocations', 'cosplay-event-attendees-manager' ); ?></label>
 								<input type="number" id="ceam-allocation-limit" name="allocation_limit" min="1" step="1" value="<?php echo esc_attr( $character ? max( 1, (int) $character->allocation_limit ) : 1 ); ?>">
 							</p>
-							<p class="description"><?php esc_html_e( 'The limit is used only for the Capped rule. Single always means one; Multiple has no numeric cap. These are catalogue defaults and do not yet enforce live allocations.', 'cosplay-event-attendees-manager' ); ?></p>
+							<p class="description"><?php esc_html_e( 'The limit is used only for the Capped rule. Single always means one; Multiple has no numeric cap. These catalogue defaults apply unless a slot-specific rule overrides them, and the registration form enforces the resulting limit for each activity.', 'cosplay-event-attendees-manager' ); ?></p>
 						</td>
 					</tr>
 					<tr>

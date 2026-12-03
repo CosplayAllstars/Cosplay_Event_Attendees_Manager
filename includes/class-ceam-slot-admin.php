@@ -59,7 +59,20 @@ class CEAM_Slot_Admin {
 		$event    = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['events']} WHERE id = %d", $event_id ) );
 
 		if ( ! $event ) {
-			echo '<div class="wrap"><h1>' . esc_html__( 'Activities', 'cosplay-event-attendees-manager' ) . '</h1><p>' . esc_html__( 'Select an event from the Events screen to manage its activities.', 'cosplay-event-attendees-manager' ) . '</p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=ceam-events' ) ) . '">' . esc_html__( 'Back to events', 'cosplay-event-attendees-manager' ) . '</a></div>';
+			// Item 15 (live inspection): this used to be a dead end.
+			// Offer the event list so an administrator can pick one.
+			$all_events = $wpdb->get_results( "SELECT id, title, start_date FROM {$tables['events']} ORDER BY start_date DESC, id DESC" );
+			echo '<div class="wrap"><h1>' . esc_html__( 'Activities', 'cosplay-event-attendees-manager' ) . '</h1><p>' . esc_html__( 'Select an event to manage its activities.', 'cosplay-event-attendees-manager' ) . '</p>';
+			if ( $all_events ) {
+				echo '<ul>';
+				foreach ( $all_events as $listed_event ) {
+					echo '<li><a href="' . esc_url( admin_url( 'admin.php?page=ceam-slots&event_id=' . absint( $listed_event->id ) ) ) . '">' . esc_html( $listed_event->title ) . '</a>' . ( $listed_event->start_date ? ' &mdash; ' . esc_html( $listed_event->start_date ) : '' ) . '</li>';
+				}
+				echo '</ul>';
+			} else {
+				echo '<p>' . esc_html__( 'No events have been created yet. Create an event first.', 'cosplay-event-attendees-manager' ) . '</p>';
+			}
+			echo '<p><a class="button" href="' . esc_url( admin_url( 'admin.php?page=ceam-events' ) ) . '">' . esc_html__( 'Back to events', 'cosplay-event-attendees-manager' ) . '</a></p></div>';
 			return;
 		}
 
@@ -170,7 +183,7 @@ class CEAM_Slot_Admin {
 				<thead>
 					<tr>
 						<th><?php esc_html_e( 'Date', 'cosplay-event-attendees-manager' ); ?></th>
-						<th><?php esc_html_e( 'Activity', 'cosplay-event-attendees-manager' ); ?></th>
+						<th><?php esc_html_e( 'Activity name', 'cosplay-event-attendees-manager' ); ?></th>
 						<th><?php esc_html_e( 'Activity', 'cosplay-event-attendees-manager' ); ?></th>
 						<th><?php esc_html_e( 'Time', 'cosplay-event-attendees-manager' ); ?></th>
 						<th><?php esc_html_e( 'Status', 'cosplay-event-attendees-manager' ); ?></th>

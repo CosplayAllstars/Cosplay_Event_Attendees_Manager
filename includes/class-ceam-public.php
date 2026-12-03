@@ -56,7 +56,8 @@ class CEAM_Public {
 
 		$output  = '<div class="ceam-registration">' . $this->get_result_markup();
 
-		if ( empty( $events ) ) {
+		$any_open = $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['events']} WHERE status = 'open'" );
+		if ( empty( $events ) && ! $any_open ) {
 			return $output . '<p>' . esc_html__( 'There are no events currently open for registration.', 'cosplay-event-attendees-manager' ) . '</div>';
 		}
 		$output .= '<p class="ceam-registration-guidance">' . esc_html__( 'Each event has its own form — save each event separately. Existing selections are pre-filled so you can amend them. Choose one character for each date; it applies to every activity selected on that date. You do not need to attend every event listed.', 'cosplay-event-attendees-manager' ) . '</p>';
@@ -72,6 +73,11 @@ class CEAM_Public {
 			);
 
 			if ( empty( $slots ) ) {
+				// Item 3 (live inspection): an event with no activities
+				// used to vanish from this page without a word, while
+				// the dashboard still called its registration open.
+				// Show the event with the reason instead.
+				$output .= '<fieldset class="ceam-event-section"><legend><strong>' . esc_html( $event->title ) . '</strong></legend><p>' . esc_html__( 'No activities have been published for this event yet, so registration is not available.', 'cosplay-event-attendees-manager' ) . '</p></fieldset>';
 				continue;
 			}
 
@@ -163,6 +169,23 @@ class CEAM_Public {
 			$output .= '</form>';
 		}
 
+		// Item 3 (live inspection): an event whose registration window has not opened yet (or has already closed) used to vanish from this page without a word. Show it with the reason, so members can see when registration opens instead of wondering why the event is missing.
+		$rendered_ids = array_map( 'intval', wp_list_pluck( $events, 'id' ) );
+		$open_events  = $wpdb->get_results( "SELECT * FROM {$tables['events']} WHERE status = 'open' ORDER BY start_date ASC, id ASC" );
+		foreach ( $open_events as $open_event ) {
+			if ( in_array( (int) $open_event->id, $rendered_ids, true ) ) {
+				continue;
+			}
+			if ( ! empty( $open_event->registration_open ) && $open_event->registration_open > $now ) {
+				$reason = sprintf( __( 'Registration opens on %s.', 'cosplay-event-attendees-manager' ), date_i18n( get_option( 'date_format' ), strtotime( $open_event->registration_open ) ) );
+			} elseif ( ! empty( $open_event->registration_close ) && $open_event->registration_close < $now ) {
+				$reason = sprintf( __( 'Registration closed on %s.', 'cosplay-event-attendees-manager' ), date_i18n( get_option( 'date_format' ), strtotime( $open_event->registration_close ) ) );
+			} else {
+				$reason = __( 'Registration is not currently open for this event.', 'cosplay-event-attendees-manager' );
+			}
+			$output .= '<fieldset class="ceam-event-section"><legend><strong>' . esc_html( $open_event->title ) . '</strong></legend><p>' . esc_html( $reason ) . '</p></fieldset>';
+		}
+
 		$output .= '</div>';
 
 		return $output;
@@ -194,7 +217,76 @@ class CEAM_Public {
 			)
 			ORDER BY c.franchise ASC, c.character_name ASC, c.id ASC";
 
-		return $wpdb->get_results( $wpdb->prepare( $sql, $slot_ids ) );
+		$characters = $wpdb->get_results( $wpdb->prepare( $sql, $slot_ids ) );
+
+		// Item 11 (live inspection): characters already at their
+		// allocation limit were still offered in the dropdown and only
+		// failed on save. Leave out a character that is full on every
+		// activity on this date (a character full on some activities
+		// but not others stays, because the member may only pick an
+		// activity where it is still available; the save-time check
+		// still guards that case). A member's own existing allocation
+		// for this event does not count against them.
+		$event_id = $slots ? (int) $slots[0]->event_id : 0;
+		$own_registration_id = $event_id ? (int) $wpdb->get_var( $wpdb->prepare(
+			"SELECT id FROM {$tables['registrations']} WHERE event_id = %d AND user_id = %d AND status = 'confirmed'",
+			$event_id,
+			get_current_user_id()
+		) ) : 0;
+		$visible = array();
+		foreach ( $characters as $character ) {
+			if ( ! $this->character_is_full_for_date( $character, $slots, $event_id, $own_registration_id ) ) {
+				$visible[] = $character;
+			}
+		}
+		return $visible;
+	}
+
+	/**
+	 * Whether a character is at its allocation limit on every
+	 * activity on a date (ignoring activities where it is hidden).
+	 *
+	 * @param object $character Catalogue character row.
+	 * @param array  $slots Slots on the date.
+	 * @param int    $event_id Event ID.
+	 * @param int    $exclude_registration_id Registration to ignore (the member's own).
+	 * @return bool
+	 */
+	private function character_is_full_for_date( $character, $slots, $event_id, $exclude_registration_id ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$considered = 0;
+		foreach ( $slots as $slot ) {
+			$rule = $wpdb->get_row( $wpdb->prepare(
+				"SELECT * FROM {$tables['slot_character_rules']} WHERE slot_id = %d AND character_id = %d",
+				$slot->id,
+				$character->id
+			) );
+			if ( $rule && 'hidden' === $rule->status ) {
+				continue;
+			}
+			$type  = $rule && 'inherit' !== $rule->allocation_type ? $rule->allocation_type : $character->allocation_type;
+			if ( 'multiple' === $type ) {
+				return false;
+			}
+			$limit = 'single' === $type ? 1 : ( 'capped' === $type ? ( $rule && 'capped' === $rule->allocation_type ? (int) $rule->allocation_limit : (int) $character->allocation_limit ) : 0 );
+			if ( 'capped' === $type && $limit < 1 ) {
+				continue;
+			}
+			$considered++;
+			$count = (int) $wpdb->get_var( $wpdb->prepare(
+				"SELECT COUNT(DISTINCT da.registration_id) FROM {$tables['daily_allocations']} da JOIN {$tables['registration_slots']} rs ON rs.registration_id = da.registration_id WHERE da.event_id = %d AND da.character_id = %d AND da.allocation_date = %s AND da.status = 'active' AND rs.slot_id = %d AND rs.status = 'attending' AND da.registration_id != %d",
+				$event_id,
+				$character->id,
+				$slot->slot_date,
+				$slot->id,
+				$exclude_registration_id
+			) );
+			if ( $count < $limit ) {
+				return false;
+			}
+		}
+		return $considered > 0;
 	}
 
 	/**
@@ -306,6 +398,17 @@ class CEAM_Public {
 				$slots_by_date[ $slot->slot_date ][] = $slot;
 			}
 
+			// Item 12 (live inspection): rejected submissions used to
+			// burn registration IDs. The registration row was inserted
+			// first and the character/allocation checks ran afterwards,
+			// so a failed save rolled the row back but MySQL had already
+			// consumed the AUTO_INCREMENT value (IDs 3 and 5 went missing
+			// this way). Validate characters and allocation limits
+			// before any row is written, so a rejected submission writes
+			// nothing at all.
+			// Read-only lookup first: the member's own registration (0
+			// for a new one) is excluded from the allocation counts
+			// below, so re-saving with the same character still works.
 			$registration_id = (int) $wpdb->get_var(
 				$wpdb->prepare(
 					"SELECT id FROM {$tables['registrations']} WHERE event_id = %d AND user_id = %d FOR UPDATE",
@@ -314,36 +417,6 @@ class CEAM_Public {
 				)
 			);
 
-			if ( $registration_id ) {
-				$wpdb->update(
-					$tables['registrations'],
-					array( 'status' => 'confirmed', 'updated_at' => $now ),
-					array( 'id' => $registration_id ),
-					array( '%s', '%s' ),
-					array( '%d' )
-				);
-				$wpdb->delete( $tables['registration_slots'], array( 'registration_id' => $registration_id ), array( '%d' ) );
-				$wpdb->delete( $tables['daily_allocations'], array( 'registration_id' => $registration_id ), array( '%d' ) );
-			} else {
-				$inserted = $wpdb->insert(
-					$tables['registrations'],
-					array(
-						'event_id'   => $event_id,
-						'user_id'    => $user_id,
-						'status'     => 'confirmed',
-						'created_at' => $now,
-						'updated_at' => $now,
-					),
-					array( '%d', '%d', '%s', '%s', '%s' )
-				);
-				if ( false === $inserted ) {
-					$error = __( 'The registration could not be created. No changes have been saved.', 'cosplay-event-attendees-manager' );
-					break;
-				}
-				$registration_id = (int) $wpdb->insert_id;
-			}
-
-			foreach($field_values as $field_id=>$field_value){$saved=$wpdb->query($wpdb->prepare("INSERT INTO {$tables['field_responses']} (registration_id,event_field_id,response_value,created_at,updated_at) VALUES (%d,%d,%s,%s,%s) ON DUPLICATE KEY UPDATE response_value=VALUES(response_value),updated_at=VALUES(updated_at)",$registration_id,$field_id,$field_value,$now,$now));if(false===$saved){$error=__('Event question responses could not be saved.','cosplay-event-attendees-manager');break 2;}}
 			foreach ( $slots_by_date as $date => $date_slots ) {
 				$character_id = isset( $chars_input[ $event_id ][ $date ] ) ? absint( $chars_input[ $event_id ][ $date ] ) : 0;
 				if ( ! $character_id ) {
@@ -411,6 +484,36 @@ class CEAM_Public {
 				}
 			}
 
+			if ( $registration_id ) {
+				$wpdb->update(
+					$tables['registrations'],
+					array( 'status' => 'confirmed', 'updated_at' => $now ),
+					array( 'id' => $registration_id ),
+					array( '%s', '%s' ),
+					array( '%d' )
+				);
+				$wpdb->delete( $tables['registration_slots'], array( 'registration_id' => $registration_id ), array( '%d' ) );
+				$wpdb->delete( $tables['daily_allocations'], array( 'registration_id' => $registration_id ), array( '%d' ) );
+			} else {
+				$inserted = $wpdb->insert(
+					$tables['registrations'],
+					array(
+						'event_id'   => $event_id,
+						'user_id'    => $user_id,
+						'status'     => 'confirmed',
+						'created_at' => $now,
+						'updated_at' => $now,
+					),
+					array( '%d', '%d', '%s', '%s', '%s' )
+				);
+				if ( false === $inserted ) {
+					$error = __( 'The registration could not be created. No changes have been saved.', 'cosplay-event-attendees-manager' );
+					break;
+				}
+				$registration_id = (int) $wpdb->insert_id;
+			}
+
+			foreach($field_values as $field_id=>$field_value){$saved=$wpdb->query($wpdb->prepare("INSERT INTO {$tables['field_responses']} (registration_id,event_field_id,response_value,created_at,updated_at) VALUES (%d,%d,%s,%s,%s) ON DUPLICATE KEY UPDATE response_value=VALUES(response_value),updated_at=VALUES(updated_at)",$registration_id,$field_id,$field_value,$now,$now));if(false===$saved){$error=__('Event question responses could not be saved.','cosplay-event-attendees-manager');break 2;}}
 			foreach ( $locked_slots as $slot ) {
 				$inserted = $wpdb->insert(
 					$tables['registration_slots'],

@@ -15,6 +15,64 @@ class CEAM_Member_Portal {
 		add_shortcode( 'ceam_member_directory', array( $this, 'render_directory' ) );
 		add_action( 'init', array( $this, 'handle_profile_save' ) );
 		add_action( 'admin_menu', array( $this, 'add_admin_pages' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_finder_assets' ) );
+	}
+
+	/**
+	 * Load Leaflet on the member character finder screen only.
+	 *
+	 * Item 7 (live inspection): the map rendered blank grey with a pin
+	 * but no base map tiles. Leaflet was enqueued inside the page
+	 * callback, after the admin head had already been printed, so the
+	 * Leaflet stylesheet in particular could not load in time — the
+	 * classic cause of a grey map with markers but no tiles. Loading
+	 * it on admin_enqueue_scripts puts the stylesheet in the head and
+	 * the script in the footer, as WordPress expects. The hook for a
+	 * submenu page is {parent slug}_page_{menu slug}, so here it is
+	 * ceam-dashboard_page_ceam-member-finder; the $_GET['page'] check
+	 * is a fallback in case the hook name ever changes.
+	 *
+	 * @param string $hook Current admin hook.
+	 * @return void
+	 */
+	public function enqueue_finder_assets( $hook ) {
+		if ( 'ceam-dashboard_page_ceam-member-finder' !== $hook && ( ! isset( $_GET['page'] ) || 'ceam-member-finder' !== $_GET['page'] ) ) {
+			return;
+		}
+		wp_enqueue_style( 'ceam-leaflet', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', array(), '1.9.4' );
+		wp_enqueue_script( 'ceam-leaflet', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', array(), '1.9.4', true );
+	}
+
+	/**
+	 * Mandatory profile fields, as chosen on the Event Attendees Settings page.
+	 *
+	 * Item 14 (live inspection): the plugin had no Settings screen, so there
+	 * was nowhere to configure this. Name and email are always required
+	 * because they belong to the WordPress account, so they are not listed.
+	 * Nothing is mandatory by default, which keeps the current behaviour.
+	 *
+	 * @return array Field keys: town, postcode, biography, characters.
+	 */
+	public static function get_mandatory_profile_fields() {
+		$fields = get_option( 'ceam_mandatory_profile_fields', array() );
+		if ( ! is_array( $fields ) ) {
+			return array();
+		}
+		return array_values( array_intersect( $fields, array( 'town', 'postcode', 'biography', 'characters' ) ) );
+	}
+
+	/**
+	 * Labels for the mandatory profile fields.
+	 *
+	 * @return array Field key => label.
+	 */
+	public static function get_mandatory_profile_field_labels() {
+		return array(
+			'town'       => __( 'Town / city', 'cosplay-event-attendees-manager' ),
+			'postcode'   => __( 'Postcode area', 'cosplay-event-attendees-manager' ),
+			'biography'  => __( 'Biography', 'cosplay-event-attendees-manager' ),
+			'characters' => __( 'Characters', 'cosplay-event-attendees-manager' ),
+		);
 	}
 
 	public function handle_profile_save() {
@@ -29,6 +87,25 @@ class CEAM_Member_Portal {
 		}
 		$user_id      = get_current_user_id();
 		$upload_error = false;
+		// Item 14: mandatory profile fields (Settings page). Nothing is saved at all if a mandatory field is missing; the member is sent back to the form with the missing fields listed.
+		$mandatory    = self::get_mandatory_profile_fields();
+		$missing      = array();
+		$field_values = array(
+			'town'       => isset( $_POST['ceam_town_city'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_town_city'] ) ) : '',
+			'postcode'   => isset( $_POST['ceam_postcode_area'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_postcode_area'] ) ) : '',
+			'biography'  => isset( $_POST['ceam_biography'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ceam_biography'] ) ) : '',
+			'characters' => isset( $_POST['ceam_character_ids'] ) ? array_filter( array_map( 'absint', (array) wp_unslash( $_POST['ceam_character_ids'] ) ) ) : array(),
+		);
+		foreach ( $mandatory as $field ) {
+			if ( empty( $field_values[ $field ] ) ) {
+				$missing[] = $field;
+			}
+		}
+		if ( $missing ) {
+			$redirect = add_query_arg( array( 'ceam_profile_error' => 'required', 'ceam_profile_missing' => implode( ',', $missing ) ), wp_get_referer() ? wp_get_referer() : get_permalink() );
+			wp_safe_redirect( $redirect );
+			exit;
+		}
 		if ( ! empty( $_FILES['ceam_profile_image']['name'] ) ) {
 			$max_image_size = 5 * MB_IN_BYTES;
 			if ( ! empty( $_FILES['ceam_profile_image']['size'] ) && (int) $_FILES['ceam_profile_image']['size'] > $max_image_size ) {
@@ -55,8 +132,13 @@ class CEAM_Member_Portal {
 		$postcode_input = isset( $_POST['ceam_postcode_area'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_POST['ceam_postcode_area'] ) ) ) : '';
 		$postcode_parts = preg_split( '/\\s+/', trim( $postcode_input ) );
 		$postcode_area  = isset( $postcode_parts[0] ) ? $postcode_parts[0] : '';
-		if ( ! preg_match( '/^[A-Z]{1,2}[0-9][0-9A-Z]?$/', $postcode_area ) ) {
-			$postcode_area = '';
+		$postcode_error = false;
+		if ( '' !== $postcode_area && ! preg_match( '/^[A-Z]{1,2}[0-9][0-9A-Z]?$/', $postcode_area ) ) {
+			// Item 8 (live inspection): an invalid postcode used to be
+			// silently dropped while the form still reported success.
+			// Drop it, but flag it so the member is told, not misled.
+			$postcode_area  = '';
+			$postcode_error = true;
 		}
 		update_user_meta( $user_id, 'ceam_postcode_area', $postcode_area );
 		update_user_meta( $user_id, 'ceam_biography', isset( $_POST['ceam_biography'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ceam_biography'] ) ) : '' );
@@ -100,6 +182,9 @@ class CEAM_Member_Portal {
 			$wpdb->query( 'ROLLBACK' );
 		}
 		$redirect = add_query_arg( $save_ok ? 'ceam_profile_saved' : 'ceam_profile_error', '1', wp_get_referer() ? wp_get_referer() : get_permalink() );
+		if ( $postcode_error ) {
+			$redirect = add_query_arg( 'ceam_profile_postcode_error', '1', $redirect );
+		}
 		if ( $upload_error ) {
 			$redirect = add_query_arg( 'ceam_profile_upload_error', '1', $redirect );
 		}
@@ -122,10 +207,20 @@ class CEAM_Member_Portal {
 		$characters = $wpdb->get_results( "SELECT id, character_name, franchise FROM {$tables['characters']} WHERE status = 'active' ORDER BY character_name ASC" );
 		$visibility = get_user_meta( $user_id, 'ceam_profile_visibility', true );
 		if ( ! $visibility ) { $visibility = 'private'; }
+		$missing_labels = array();
+		if ( isset( $_GET['ceam_profile_error'] ) && 'required' === $_GET['ceam_profile_error'] && isset( $_GET['ceam_profile_missing'] ) ) {
+			$labels = self::get_mandatory_profile_field_labels();
+			foreach ( explode( ',', sanitize_text_field( wp_unslash( $_GET['ceam_profile_missing'] ) ) ) as $key ) {
+				if ( isset( $labels[ $key ] ) ) {
+					$missing_labels[] = $labels[ $key ];
+				}
+			}
+		}
 		ob_start();
 		?>
 		<div class="ceam-member-profile">
-			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile details were saved, but the character list could not be updated. Please try again.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
+			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) ) : ?><?php if ( 'required' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile was not saved. The following fields are required:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $missing_labels ) ); ?></p><?php else : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile details were saved, but the character list could not be updated. Please try again.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?><?php endif; ?>
+			<?php if ( isset( $_GET['ceam_profile_postcode_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The postcode area you entered was not recognised, so it was not saved. Enter the outward code only, for example BN11.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 			<?php if ( isset( $_GET['ceam_profile_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The profile image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 			<form method="post" enctype="multipart/form-data">
 				<?php wp_nonce_field( 'ceam_save_member_profile', 'ceam_profile_nonce' ); ?>
@@ -168,8 +263,9 @@ class CEAM_Member_Portal {
 		$user_id = get_current_user_id();
 		$t       = CEAM_Database::get_table_names();
 		$now     = current_time( 'Y-m-d' );
+		$now_dt  = current_time( 'mysql' );
 		$events  = $wpdb->get_results( $wpdb->prepare(
-			"SELECT e.id, e.title, e.start_date, e.end_date, e.status,
+			"SELECT e.id, e.title, e.start_date, e.end_date, e.status, e.registration_open, e.registration_close,
 				r.id AS registration_id, r.status AS registration_status
 			FROM {$t['events']} e
 			LEFT JOIN {$t['registrations']} r ON r.event_id = e.id AND r.user_id = %d
@@ -228,7 +324,15 @@ class CEAM_Member_Portal {
 				} elseif ( $event->registration_id && 'withdrawn' === $event->registration_status ) {
 					$out .= ' <span class="ceam-registration-status">' . esc_html__( 'Withdrawn', 'cosplay-event-attendees-manager' ) . '</span>';
 				} elseif ( 'open' === $event->status ) {
-					$out .= ' <span class="ceam-registration-status">' . esc_html__( 'Registration open', 'cosplay-event-attendees-manager' ) . '</span>';
+					// Item 3 (live inspection): "Registration open" used to
+					// be shown for any event with status "open", even when
+					// its registration window had not opened (or had
+					// closed) or it had no activities, so the dashboard
+					// disagreed with the registration form, which only
+					// lists events that are actually registrable.
+					$window_open  = ( ! $event->registration_open || $event->registration_open <= $now_dt ) && ( ! $event->registration_close || $event->registration_close >= $now_dt );
+					$has_activities = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$t['slots']} WHERE event_id = %d AND status = 'active'", $event->id ) ) > 0;
+					$out .= ' <span class="ceam-registration-status">' . esc_html__( $window_open && $has_activities ? 'Registration open' : 'Registration not open', 'cosplay-event-attendees-manager' ) . '</span>';
 				}
 				$out .= '</li>';
 			}
@@ -327,7 +431,7 @@ class CEAM_Member_Portal {
 			INNER JOIN {$wpdb->usermeta} um ON um.user_id = u.ID AND um.meta_key = 'ceam_profile_visibility' AND {$visibility_sql}
 			LEFT JOIN {$wpdb->usermeta} bio ON bio.user_id = u.ID AND bio.meta_key = 'ceam_biography'
 			LEFT JOIN {$wpdb->usermeta} town ON town.user_id = u.ID AND town.meta_key = 'ceam_town_city'
-			WHERE EXISTS (SELECT 1 FROM {$t['member_characters']} mc INNER JOIN {$t['characters']} active_c ON active_c.id = mc.character_id AND active_c.status = 'active' WHERE mc.user_id = u.ID)";
+			WHERE 1 = 1"; // Item 6 (live inspection): members used to be listed only if they had an active character, so 5 of 6 members never appeared. Listing is by profile visibility alone (the INNER JOIN on ceam_profile_visibility above); a member with no characters still shows, just without a character list.
 		$args = array();
 		if ( '' !== $search ) {
 			$sql .= " AND (u.display_name LIKE %s OR EXISTS (
@@ -363,7 +467,9 @@ class CEAM_Member_Portal {
 				$out .= '</div></article>';
 			}
 		} else {
-			$out .= '<p>' . esc_html__( 'No members have opted to appear in this directory, or no members match your search.', 'cosplay-event-attendees-manager' ) . '</p>';
+			// Item 6 (live inspection): the old message conflated "nobody
+			// has opted in" with "your search matched nobody". Say which.
+			$out .= '<p>' . esc_html__( '' !== $search ? 'No members match your search.' : 'No members have opted to appear in this directory.', 'cosplay-event-attendees-manager' ) . '</p>';
 		}
 		return $out . '</div>';
 	}
@@ -424,7 +530,8 @@ class CEAM_Member_Portal {
 		if ( $character_id ) { $where .= ' AND mc.character_id = %d'; $args[] = $character_id; }
 		if ( '' !== $franchise ) { $where .= ' AND c.franchise = %s'; $args[] = $franchise; }
 		if ( '' !== $location ) { $where .= " AND (um1.meta_value LIKE %s OR um2.meta_value LIKE %s)"; $args[] = '%' . $wpdb->esc_like( $location ) . '%'; $args[] = '%' . $wpdb->esc_like( $location ) . '%'; }
-		$sql = "SELECT u.ID, u.display_name, c.character_name, c.franchise, um1.meta_value AS town, um2.meta_value AS postcode FROM {$tables['member_characters']} mc INNER JOIN {$tables['characters']} c ON c.id = mc.character_id INNER JOIN {$wpdb->users} u ON u.ID = mc.user_id LEFT JOIN {$wpdb->usermeta} um1 ON um1.user_id = u.ID AND um1.meta_key = 'ceam_town_city' LEFT JOIN {$wpdb->usermeta} um2 ON um2.user_id = u.ID AND um2.meta_key = 'ceam_postcode_area' WHERE c.status = 'active' AND {$where} ORDER BY c.character_name, u.display_name";
+		// Item 7 (live inspection): the finder used to INNER JOIN member_characters, so members with no active character never appeared in the table at all. Start from users and LEFT JOIN their characters, so a member without a character still shows (with an empty character cell) unless a character or franchise filter is applied. Limit the list to people who have a CEAM profile or at least one character, so ordinary WordPress accounts with no CEAM data do not clutter the finder.
+		$sql = "SELECT u.ID, u.display_name, c.character_name, c.franchise, um1.meta_value AS town, um2.meta_value AS postcode FROM {$wpdb->users} u LEFT JOIN {$tables['member_characters']} mc ON mc.user_id = u.ID LEFT JOIN {$tables['characters']} c ON c.id = mc.character_id AND c.status = 'active' LEFT JOIN {$wpdb->usermeta} um1 ON um1.user_id = u.ID AND um1.meta_key = 'ceam_town_city' LEFT JOIN {$wpdb->usermeta} um2 ON um2.user_id = u.ID AND um2.meta_key = 'ceam_postcode_area' WHERE (EXISTS (SELECT 1 FROM {$tables['member_characters']} mc2 WHERE mc2.user_id = u.ID) OR EXISTS (SELECT 1 FROM {$wpdb->usermeta} um3 WHERE um3.user_id = u.ID AND um3.meta_key = 'ceam_profile_visibility')) AND {$where} ORDER BY c.character_name, u.display_name";
 		$results = $args ? $wpdb->get_results( $wpdb->prepare( $sql, $args ) ) : $wpdb->get_results( $sql );
 		$franchises = $wpdb->get_col( "SELECT DISTINCT franchise FROM {$tables['characters']} WHERE status = 'active' AND franchise <> '' ORDER BY franchise" );
 
@@ -454,13 +561,15 @@ class CEAM_Member_Portal {
 					'characters' => array(),
 				);
 			}
-			$map_groups[ $key ]['members'][ $member_key ]['characters'][] = $result->character_name;
+			if ( ! empty( $result->character_name ) ) {
+				$map_groups[ $key ]['members'][ $member_key ]['characters'][] = $result->character_name;
+			}
 		}
 		$map_points = array_values( $map_groups );
 		if ( $map_points ) {
-			wp_enqueue_style( 'ceam-leaflet', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', array(), '1.9.4' );
-			wp_enqueue_script( 'ceam-leaflet', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', array(), '1.9.4', true );
-			$map_script = 'document.addEventListener("DOMContentLoaded",function(){var el=document.getElementById("ceam-member-finder-map");if(!el||typeof L==="undefined"){return;}var points=' . wp_json_encode( $map_points, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ';var map=L.map(el).setView([54.5,-3.2],6);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"&copy; OpenStreetMap contributors"}).addTo(map);var bounds=[];points.forEach(function(point){var popup=document.createElement("div");var heading=document.createElement("strong");heading.textContent=point.outcode;popup.appendChild(heading);Object.keys(point.members).forEach(function(memberKey){var member=point.members[memberKey];var line=document.createElement("div");line.textContent=member.name+" ("+member.characters.join(", ")+")";popup.appendChild(line);});L.marker([point.lat,point.lon]).addTo(map).bindPopup(popup);bounds.push([point.lat,point.lon]);});if(bounds.length>1){map.fitBounds(bounds,{padding:[24,24]});}else if(bounds.length===1){map.setView(bounds[0],10);}});';
+			// Leaflet itself is enqueued on admin_enqueue_scripts (see
+			// enqueue_finder_assets()); this only attaches the data.
+			$map_script = 'document.addEventListener("DOMContentLoaded",function(){var el=document.getElementById("ceam-member-finder-map");if(!el){return;}if(typeof L==="undefined"){el.textContent="The map could not be loaded. Check that this site can reach unpkg.com and tile.openstreetmap.org.";return;}var points=' . wp_json_encode( $map_points, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ';var map=L.map(el).setView([54.5,-3.2],6);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"&copy; OpenStreetMap contributors"}).addTo(map);var bounds=[];points.forEach(function(point){var popup=document.createElement("div");var heading=document.createElement("strong");heading.textContent=point.outcode;popup.appendChild(heading);Object.keys(point.members).forEach(function(memberKey){var member=point.members[memberKey];var line=document.createElement("div");line.textContent=member.name+(member.characters.length?" ("+member.characters.join(", ")+")":"");popup.appendChild(line);});L.marker([point.lat,point.lon]).addTo(map).bindPopup(popup);bounds.push([point.lat,point.lon]);});if(bounds.length>1){map.fitBounds(bounds,{padding:[24,24]});}else if(bounds.length===1){map.setView(bounds[0],10);}});';
 			wp_add_inline_script( 'ceam-leaflet', $map_script );
 		}
 		?>
@@ -474,7 +583,7 @@ class CEAM_Member_Portal {
 		<p><?php esc_html_e( 'Markers represent postcode outward-code areas, not home addresses. Members who have not supplied an outward code cannot be plotted. Only outward codes are sent to Postcodes.io to obtain approximate area coordinates.', 'cosplay-event-attendees-manager' ); ?></p>
 		<?php if ( $map_points ) : ?><div id="ceam-member-finder-map" style="height:480px;max-width:100%;margin:15px 0;border:1px solid #c3c4c7"></div><?php else : ?><p><?php esc_html_e( 'No mappable outward postcode areas were found for these results.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 		<table class="widefat striped" style="margin-top:15px"><thead><tr><th><?php esc_html_e( 'Member', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Character', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Franchise / Theme', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Town / postcode area', 'cosplay-event-attendees-manager' ); ?></th></tr></thead><tbody>
-		<?php if ( $results ) : foreach ( $results as $row ) : ?><tr><td><?php echo esc_html( $row->display_name ); ?></td><td><?php echo esc_html( $row->character_name ); ?></td><td><?php echo esc_html( $row->franchise ); ?></td><td><?php echo esc_html( trim( $row->town . ' ' . $row->postcode ) ); ?></td></tr><?php endforeach; else : ?><tr><td colspan="4"><?php esc_html_e( 'No matching member character associations found.', 'cosplay-event-attendees-manager' ); ?></td></tr><?php endif; ?>
+		<?php if ( $results ) : foreach ( $results as $row ) : ?><tr><td><?php echo esc_html( $row->display_name ); ?></td><td><?php echo $row->character_name ? esc_html( $row->character_name ) : '&mdash;'; ?></td><td><?php echo $row->franchise ? esc_html( $row->franchise ) : '&mdash;'; ?></td><td><?php echo esc_html( trim( $row->town . ' ' . $row->postcode ) ); ?></td></tr><?php endforeach; else : ?><tr><td colspan="4"><?php esc_html_e( 'No matching member character associations found.', 'cosplay-event-attendees-manager' ); ?></td></tr><?php endif; ?>
 		</tbody></table><p><?php esc_html_e( 'This finder and its map are administrator-only. Locations are approximate postcode-area centroids; town-only profiles appear in the table but are not plotted.', 'cosplay-event-attendees-manager' ); ?></p></div>
 		<?php
 	}

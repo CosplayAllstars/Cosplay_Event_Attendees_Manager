@@ -145,7 +145,7 @@ class CEAM_Slot_Character_Rule_Admin {
 						<?php echo ' | ' . esc_html( $slot->activity ); ?>
 					<?php endif; ?>
 				</p>
-				<p class="description"><?php esc_html_e( 'These controls configure this activity only. They do not change the character catalogue defaults or enforce member allocations yet.', 'cosplay-event-attendees-manager' ); ?></p>
+				<p class="description"><?php esc_html_e( 'These controls configure this activity only. They override the character catalogue defaults for this activity, and the registration form enforces the resulting limit for each activity.', 'cosplay-event-attendees-manager' ); ?></p>
 
 				<?php
 				$characters = $wpdb->get_results(
