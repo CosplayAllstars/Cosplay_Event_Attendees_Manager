@@ -96,14 +96,18 @@ class CEAM_Admin {
 	/**
 	 * Register the plugin settings (Settings API).
 	 *
-	 * Item 14 (live inspection): the only configurable setting so far is
-	 * which profile fields are mandatory. It is stored as the
-	 * ceam_mandatory_profile_fields option (an array of field keys).
+	 * Item 14 (live inspection): the configurable settings so far are
+	 * which profile fields are mandatory (ceam_mandatory_profile_fields,
+	 * an array of field keys), the default profile visibility
+	 * (ceam_default_profile_visibility) and the default member icon URL
+	 * (ceam_default_member_icon_url), both added in 0.19.0.
 	 *
 	 * @return void
 	 */
 	public function register_settings() {
 		register_setting( 'ceam_settings', 'ceam_mandatory_profile_fields', array( 'sanitize_callback' => array( $this, 'sanitize_mandatory_profile_fields' ) ) );
+		register_setting( 'ceam_settings', 'ceam_default_profile_visibility', array( 'sanitize_callback' => array( $this, 'sanitize_default_profile_visibility' ), 'default' => 'public' ) );
+		register_setting( 'ceam_settings', 'ceam_default_member_icon_url', array( 'sanitize_callback' => 'esc_url_raw', 'default' => CEAM_Member_Portal::DEFAULT_MEMBER_ICON_URL ) );
 	}
 
 	/**
@@ -120,6 +124,21 @@ class CEAM_Admin {
 	}
 
 	/**
+	 * Keep only a known default profile visibility value.
+	 *
+	 * An unknown value falls back to Public, the default.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return string
+	 */
+	public function sanitize_default_profile_visibility( $value ) {
+		if ( ! in_array( $value, array( 'private', 'members', 'public' ), true ) ) {
+			return 'public';
+		}
+		return $value;
+	}
+
+	/**
 	 * Render the plugin settings screen.
 	 *
 	 * Item 14 (live inspection): there was no Settings screen in the
@@ -129,7 +148,9 @@ class CEAM_Admin {
 	 * current behaviour is unchanged), the shortcode reference (the
 	 * registration shortcode lives here, so it cannot be confused
 	 * with the event-characters shortcode again), and the
-	 * hidden-proposals count with a link to the Hidden tab.
+	 * hidden-proposals count with a link to the Hidden tab. The
+	 * member-profile settings (default visibility, default icon)
+	 * were added in 0.19.0.
 	 *
 	 * @return void
 	 */
@@ -166,6 +187,12 @@ class CEAM_Admin {
 				<?php foreach ( CEAM_Member_Portal::get_mandatory_profile_field_labels() as $field_key => $field_label ) : ?>
 				<p><label><input type="checkbox" name="ceam_mandatory_profile_fields[]" value="<?php echo esc_attr( $field_key ); ?>"<?php checked( in_array( $field_key, $mandatory_fields, true ) ); ?>> <?php echo esc_html( $field_label ); ?></label></p>
 				<?php endforeach; ?>
+				<h2><?php esc_html_e( 'Member profiles', 'cosplay-event-attendees-manager' ); ?></h2>
+				<p><?php esc_html_e( 'These apply to new profiles and to members with no profile image. Existing profiles are unchanged.', 'cosplay-event-attendees-manager' ); ?></p>
+				<?php $default_visibility = CEAM_Member_Portal::get_default_profile_visibility(); ?>
+				<p><label for="ceam_default_profile_visibility"><?php esc_html_e( 'Default profile visibility', 'cosplay-event-attendees-manager' ); ?></label><br><select id="ceam_default_profile_visibility" name="ceam_default_profile_visibility"><option value="private" <?php selected( $default_visibility, 'private' ); ?>><?php esc_html_e( 'Private', 'cosplay-event-attendees-manager' ); ?></option><option value="members" <?php selected( $default_visibility, 'members' ); ?>><?php esc_html_e( 'Members only', 'cosplay-event-attendees-manager' ); ?></option><option value="public" <?php selected( $default_visibility, 'public' ); ?>><?php esc_html_e( 'Public', 'cosplay-event-attendees-manager' ); ?></option></select><br><small><?php esc_html_e( 'Visibility for a profile created without an explicit choice, including profiles imported by the Peepso port. Members can still change their own visibility on My Profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				<?php $default_icon_url = CEAM_Member_Portal::get_default_member_icon_url(); ?>
+				<p><label for="ceam_default_member_icon_url"><?php esc_html_e( 'Default member icon URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_default_member_icon_url" name="ceam_default_member_icon_url" type="url" value="<?php echo esc_attr( $default_icon_url ); ?>" size="80" placeholder="<?php echo esc_attr( CEAM_Member_Portal::DEFAULT_MEMBER_ICON_URL ); ?>"><br><small><?php esc_html_e( 'Shown in the member directory and on member detail pages when a member has no profile image. Leave empty to use the WordPress default avatar instead.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<?php submit_button(); ?>
 			</form>
 			<h2><?php esc_html_e( 'Shortcodes', 'cosplay-event-attendees-manager' ); ?></h2>
@@ -213,6 +240,9 @@ class CEAM_Admin {
 		$registration_count = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['registrations']}" ) : 0;
 		$proposal_count     = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['proposals']}" ) : 0;
 		$pending_proposals  = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['proposals']} WHERE status = 'pending'" ) : 0;
+		// 0.19.0: members waiting for an approval decision. The list
+		// itself lives on the Member onboarding screen.
+		$pending_approvals = count( get_users( array( 'meta_key' => 'ceam_approval_status', 'meta_value' => 'pending', 'fields' => 'ID' ) ) );
 		$dashboard_events = $db_ready ? $wpdb->get_results( "SELECT e.id, e.title, e.status, COUNT(DISTINCT da.character_id) AS character_count, COUNT(DISTINCT da.id) AS allocation_count FROM {$tables['events']} e LEFT JOIN {$tables['daily_allocations']} da ON da.event_id = e.id AND da.status = 'active' GROUP BY e.id ORDER BY e.start_date ASC, e.id ASC" ) : array();
 		$db_error    = get_option( 'ceam_db_error' );
 
@@ -229,7 +259,7 @@ class CEAM_Admin {
 			<div class="notice notice-info inline">
 				<p>
 					<strong><?php echo esc_html( sprintf( __( 'Plugin version %s', 'cosplay-event-attendees-manager' ), CEAM_VERSION ) ); ?></strong>
-					<?php esc_html_e( 'Event, activity, character catalogue, activity-specific rules, initial member registration, catalogue import/export and demo dataset tools are available. Administrator registration management and character proposal submission/moderation are available. The member character directory and member finder are available.', 'cosplay-event-attendees-manager' ); ?>
+					<?php esc_html_e( 'Event, activity, character catalogue, activity-specific rules, initial member registration, catalogue import/export and demo dataset tools are available. Administrator registration management and character proposal submission/moderation are available. The member character directory and member finder are available. Member onboarding (new-member approval and the Peepso member port) is available.', 'cosplay-event-attendees-manager' ); ?>
 				</p>
 			</div>
 
@@ -257,6 +287,10 @@ class CEAM_Admin {
 						<td><?php echo esc_html( number_format_i18n( $proposal_count ) ); ?><?php if ( $pending_proposals ) : ?> (<?php
 						// translators: %d: number of pending character proposals.
 						echo esc_html( sprintf( _n( '%d pending', '%d pending', $pending_proposals, 'cosplay-event-attendees-manager' ), $pending_proposals ) ); ?>)<?php endif; ?></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Members awaiting approval', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><?php echo esc_html( number_format_i18n( $pending_approvals ) ); ?><?php if ( $pending_approvals ) : ?> (<a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-onboarding' ) ); ?>"><?php esc_html_e( 'Review', 'cosplay-event-attendees-manager' ); ?></a>)<?php endif; ?></td>
 					</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Database version', 'cosplay-event-attendees-manager' ); ?></th>

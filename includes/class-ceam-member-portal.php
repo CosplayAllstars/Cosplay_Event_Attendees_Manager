@@ -14,6 +14,11 @@ class CEAM_Member_Portal {
 		add_shortcode( 'ceam_member_portal', array( $this, 'render_portal' ) );
 		add_shortcode( 'ceam_member_directory', array( $this, 'render_directory' ) );
 		add_action( 'init', array( $this, 'handle_profile_save' ) );
+		add_action( 'init', array( $this, 'handle_prompt_dismissal' ) );
+		// 0.19.0: pretty member URLs — /members-directory/<name>/.
+		add_action( 'init', array( $this, 'register_member_rewrite_rules' ) );
+		add_filter( 'query_vars', array( $this, 'add_member_query_var' ) );
+		add_action( 'admin_post_ceam_close_account', array( $this, 'handle_account_closure' ) );
 		add_action( 'admin_menu', array( $this, 'add_admin_pages' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_finder_assets' ) );
 	}
@@ -75,6 +80,187 @@ class CEAM_Member_Portal {
 		);
 	}
 
+	/**
+	 * Default profile visibility for new profiles (0.19.0).
+	 *
+	 * A behaviour that could change later, so it is a Settings-screen
+	 * select (Event Attendees → Settings) instead of a hard-coded
+	 * value: Public, Members only or Private, defaulting to Public.
+	 * Used wherever a profile is created without an explicit choice:
+	 * the profile-save fallback, the profile render fallback and the
+	 * Peepso port import.
+	 *
+	 * @return string One of 'private', 'members', 'public'.
+	 */
+	public static function get_default_profile_visibility() {
+		$visibility = get_option( 'ceam_default_profile_visibility', 'public' );
+		if ( ! in_array( $visibility, array( 'private', 'members', 'public' ), true ) ) {
+			return 'public';
+		}
+		return $visibility;
+	}
+
+	/**
+	 * Labels for the three profile visibility states.
+	 *
+	 * @return array Visibility value => label.
+	 */
+	public static function get_profile_visibility_labels() {
+		return array(
+			'private' => __( 'Private', 'cosplay-event-attendees-manager' ),
+			'members' => __( 'Members only', 'cosplay-event-attendees-manager' ),
+			'public'  => __( 'Public', 'cosplay-event-attendees-manager' ),
+		);
+	}
+
+	/**
+	 * Default member icon URL (0.19.0).
+	 *
+	 * Shown wherever a member has no profile image — directory cards
+	 * and member detail pages. The URL is a Settings-screen field so
+	 * the admin can change it; this is the fallback when the setting
+	 * has never been saved.
+	 */
+	const DEFAULT_MEMBER_ICON_URL = 'https://cosplay-allstars.co.uk/wp-content/uploads/2026/12/logo-100x100.png';
+
+	/**
+	 * The configured default member icon URL, or '' when cleared.
+	 *
+	 * An empty value means "no default icon": callers fall back to
+	 * the WordPress default avatar (get_avatar), which is what the
+	 * member detail page used before 0.19.0.
+	 *
+	 * @return string URL or ''.
+	 */
+	public static function get_default_member_icon_url() {
+		$url = get_option( 'ceam_default_member_icon_url', self::DEFAULT_MEMBER_ICON_URL );
+		if ( ! is_string( $url ) ) {
+			return self::DEFAULT_MEMBER_ICON_URL;
+		}
+		return trim( $url );
+	}
+
+	/**
+	 * Image for a member: their profile image, else the default icon,
+	 * else the WordPress default avatar.
+	 *
+	 * The profile image only counts when its attachment still exists:
+	 * wp_get_attachment_image() returns '' for a deleted attachment,
+	 * so a member whose image was removed from the Media Library gets
+	 * the default icon rather than a broken image.
+	 *
+	 * @param int    $user_id     WordPress user ID.
+	 * @param string $size        Image size for an uploaded profile image.
+	 * @param int    $avatar_size Size in pixels for the default icon / avatar.
+	 * @return string <img> HTML (never empty).
+	 */
+	public static function get_member_image( $user_id, $size = 'thumbnail', $avatar_size = 96 ) {
+		$user = get_userdata( $user_id );
+		$alt  = $user ? $user->display_name : '';
+		$image_id = absint( get_user_meta( $user_id, 'ceam_profile_image_id', true ) );
+		if ( $image_id ) {
+			$image = wp_get_attachment_image( $image_id, $size, false, array( 'alt' => esc_attr( $alt ) ) );
+			if ( $image ) {
+				return $image;
+			}
+		}
+		$icon_url = self::get_default_member_icon_url();
+		if ( '' !== $icon_url ) {
+			return '<img src="' . esc_url( $icon_url ) . '" alt="' . esc_attr( $alt ) . '" width="' . esc_attr( $avatar_size ) . '" height="' . esc_attr( $avatar_size ) . '">';
+		}
+		return get_avatar( $user_id, $avatar_size );
+	}
+
+	/**
+	 * Profile completeness as a percentage (0.19.0, Stage 2).
+	 *
+	 * Name 25% + email 25% = 50%; town, postcode, biography,
+	 * characters (>= 1 member_characters row), profile image and
+	 * birthdate share the remaining 50% equally (8.33% each).
+	 * A component only counts when it has a real value: the profile
+	 * image only when its attachment still exists, the birthdate
+	 * only when it is a valid date in the past.
+	 *
+	 * @param int $user_id User ID.
+	 * @return array array( percent, parts, missing ). parts maps each
+	 *               component name to 0 or its weight; missing lists
+	 *               the components still to fill in.
+	 */
+	public static function get_profile_completeness( $user_id ) {
+		$parts   = array();
+		$user    = get_userdata( $user_id );
+		$display = $user ? $user->display_name : '';
+		$email   = $user ? $user->user_email : '';
+		$parts['name']  = ( '' !== trim( (string) $display ) && 'User ' . $user_id !== $display ) ? 25.0 : 0.0;
+		$parts['email'] = is_email( $email ) ? 25.0 : 0.0;
+		$weight          = 50.0 / 6;
+		$parts['town']   = '' !== trim( (string) get_user_meta( $user_id, 'ceam_town_city', true ) ) ? $weight : 0.0;
+		$parts['postcode'] = '' !== trim( (string) get_user_meta( $user_id, 'ceam_postcode_area', true ) ) ? $weight : 0.0;
+		$parts['biography'] = '' !== trim( (string) get_user_meta( $user_id, 'ceam_biography', true ) ) ? $weight : 0.0;
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$parts['characters'] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tables['member_characters']} WHERE user_id = %d", $user_id ) ) > 0 ? $weight : 0.0;
+		$image_id = absint( get_user_meta( $user_id, 'ceam_profile_image_id', true ) );
+		$parts['profile_image'] = ( $image_id > 0 && wp_get_attachment_url( $image_id ) ) ? $weight : 0.0;
+		$birthdate = trim( (string) get_user_meta( $user_id, 'ceam_birthdate', true ) );
+		$valid_birthdate = false;
+		if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $birthdate ) ) {
+			$birthdate_parts = explode( '-', $birthdate );
+			$valid_birthdate = checkdate( (int) $birthdate_parts[1], (int) $birthdate_parts[2], (int) $birthdate_parts[0] ) && $birthdate <= current_time( 'Y-m-d' );
+		}
+		$parts['birthdate'] = $valid_birthdate ? $weight : 0.0;
+		$missing = array();
+		foreach ( $parts as $component => $weight_value ) {
+			if ( 0.0 === $weight_value ) {
+				$missing[] = $component;
+			}
+		}
+		return array(
+			'percent' => (int) round( array_sum( $parts ) ),
+			'parts'   => $parts,
+			'missing' => $missing,
+		);
+	}
+
+	/**
+	 * Labels for the completeness components, in display order.
+	 *
+	 * @return array Component name => label.
+	 */
+	public static function get_completeness_labels() {
+		return array(
+			'name'          => __( 'Name', 'cosplay-event-attendees-manager' ),
+			'email'         => __( 'Email', 'cosplay-event-attendees-manager' ),
+			'town'          => __( 'Town / city', 'cosplay-event-attendees-manager' ),
+			'postcode'      => __( 'Postcode area', 'cosplay-event-attendees-manager' ),
+			'biography'     => __( 'Biography', 'cosplay-event-attendees-manager' ),
+			'characters'    => __( 'Characters', 'cosplay-event-attendees-manager' ),
+			'profile_image' => __( 'Profile image', 'cosplay-event-attendees-manager' ),
+			'birthdate'     => __( 'Birthdate', 'cosplay-event-attendees-manager' ),
+		);
+	}
+
+	/**
+	 * Dismiss the first-login profile prompt permanently.
+	 *
+	 * The link carries a nonce, so dismissing is a deliberate click,
+	 * not a stray GET. After dismissal the prompt never shows again
+	 * for that member, even while their profile is still incomplete.
+	 *
+	 * @return void
+	 */
+	public function handle_prompt_dismissal() {
+		if ( ! is_user_logged_in() || ! isset( $_GET['ceam_dismiss_profile_prompt'] ) || '1' !== $_GET['ceam_dismiss_profile_prompt'] ) {
+			return;
+		}
+		if ( ! isset( $_GET['_wpnonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_GET['_wpnonce'] ) ), 'ceam_dismiss_profile_prompt' ) ) {
+			return;
+		}
+		update_user_meta( get_current_user_id(), 'ceam_profile_prompt_dismissed', '1' );
+		wp_safe_redirect( remove_query_arg( array( 'ceam_dismiss_profile_prompt', '_wpnonce' ) ) );
+		exit;
+	}
+
 	public function handle_profile_save() {
 		if ( ! is_user_logged_in() || empty( $_POST['ceam_profile_save'] ) ) {
 			return;
@@ -87,6 +273,12 @@ class CEAM_Member_Portal {
 		}
 		$user_id      = get_current_user_id();
 		$upload_error = false;
+		// 0.19.0 fix: strip any stale profile-notice parameters from
+		// the referer before adding a fresh one. A member re-saving
+		// from an error page would otherwise keep the old error flag
+		// alongside the new success flag, and the form would show
+		// both notices at once (seen live with a birthdate error).
+		$redirect_base = remove_query_arg( array( 'ceam_profile_saved', 'ceam_profile_error', 'ceam_profile_missing', 'ceam_profile_upload_error' ), wp_get_referer() ? wp_get_referer() : get_permalink() );
 		// Item 14: mandatory profile fields (Settings page). Nothing is saved at all if a mandatory field is missing; the member is sent back to the form with the missing fields listed.
 		$mandatory    = self::get_mandatory_profile_fields();
 		$missing      = array();
@@ -102,7 +294,7 @@ class CEAM_Member_Portal {
 			}
 		}
 		if ( $missing ) {
-			$redirect = add_query_arg( array( 'ceam_profile_error' => 'required', 'ceam_profile_missing' => implode( ',', $missing ) ), wp_get_referer() ? wp_get_referer() : get_permalink() );
+			$redirect = add_query_arg( array( 'ceam_profile_error' => 'required', 'ceam_profile_missing' => implode( ',', $missing ) ), $redirect_base );
 			wp_safe_redirect( $redirect );
 			exit;
 		}
@@ -114,9 +306,29 @@ class CEAM_Member_Portal {
 		$postcode_check_parts = preg_split( '/\\s+/', trim( $postcode_check_input ) );
 		$postcode_check_area  = isset( $postcode_check_parts[0] ) ? $postcode_check_parts[0] : '';
 		if ( '' !== $postcode_check_area && ! preg_match( '/^[A-Z]{1,2}[0-9][0-9A-Z]?$/', $postcode_check_area ) ) {
-			$redirect = add_query_arg( 'ceam_profile_error', 'postcode', wp_get_referer() ? wp_get_referer() : get_permalink() );
+			$redirect = add_query_arg( 'ceam_profile_error', 'postcode', $redirect_base );
 			wp_safe_redirect( $redirect );
 			exit;
+		}
+		// 0.19.0: a birthdate must be a real date in the past. Like the
+		// postcode above, this is checked before anything is written,
+		// so an invalid value never wipes the stored one. A date that
+		// is not a real calendar date and a real date in the future get
+		// different error codes, so the form can say which it was.
+		$birthdate_check = isset( $_POST['ceam_birthdate'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_birthdate'] ) ) : '';
+		if ( '' !== $birthdate_check ) {
+			$birthdate_parts = explode( '-', $birthdate_check );
+			$birthdate_real  = 3 === count( $birthdate_parts ) && checkdate( (int) $birthdate_parts[1], (int) $birthdate_parts[2], (int) $birthdate_parts[0] );
+			if ( ! $birthdate_real ) {
+				$redirect = add_query_arg( 'ceam_profile_error', 'birthdate', $redirect_base );
+				wp_safe_redirect( $redirect );
+				exit;
+			}
+			if ( $birthdate_check > current_time( 'Y-m-d' ) ) {
+				$redirect = add_query_arg( 'ceam_profile_error', 'birthdate_future', $redirect_base );
+				wp_safe_redirect( $redirect );
+				exit;
+			}
 		}
 		if ( ! empty( $_FILES['ceam_profile_image']['name'] ) ) {
 			$max_image_size = 5 * MB_IN_BYTES;
@@ -149,9 +361,16 @@ class CEAM_Member_Portal {
 		$postcode_area  = isset( $postcode_parts[0] ) ? $postcode_parts[0] : '';
 		update_user_meta( $user_id, 'ceam_postcode_area', $postcode_area );
 		update_user_meta( $user_id, 'ceam_biography', isset( $_POST['ceam_biography'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ceam_biography'] ) ) : '' );
-		$visibility = isset( $_POST['ceam_profile_visibility'] ) ? sanitize_key( wp_unslash( $_POST['ceam_profile_visibility'] ) ) : 'private';
+		// 0.19.0: birthdate. The value was validated above, so by here
+		// it is either blank or a real past date. It is never shown in
+		// the directory or on another member's detail page — it is
+		// visible only to the member in their own profile editor.
+		update_user_meta( $user_id, 'ceam_birthdate', $birthdate_check );
+		// 0.19.0: a profile saved without a visibility choice (or with
+		// an invalid one) takes the Settings default, not 'private'.
+		$visibility = isset( $_POST['ceam_profile_visibility'] ) ? sanitize_key( wp_unslash( $_POST['ceam_profile_visibility'] ) ) : self::get_default_profile_visibility();
 		if ( ! in_array( $visibility, array( 'private', 'members', 'public' ), true ) ) {
-			$visibility = 'private';
+			$visibility = self::get_default_profile_visibility();
 		}
 		update_user_meta( $user_id, 'ceam_profile_visibility', $visibility );
 
@@ -188,11 +407,93 @@ class CEAM_Member_Portal {
 		} else {
 			$wpdb->query( 'ROLLBACK' );
 		}
-		$redirect = add_query_arg( $save_ok ? 'ceam_profile_saved' : 'ceam_profile_error', '1', wp_get_referer() ? wp_get_referer() : get_permalink() );
+		$redirect = add_query_arg( $save_ok ? 'ceam_profile_saved' : 'ceam_profile_error', '1', $redirect_base );
 		if ( $upload_error ) {
 			$redirect = add_query_arg( 'ceam_profile_upload_error', '1', $redirect );
 		}
 		wp_safe_redirect( $redirect );
+		exit;
+	}
+
+	/**
+	 * Account closure confirmation screen (0.19.0, Stage 2).
+	 *
+	 * Closing an account deletes the member's personal data: the
+	 * WordPress user and all of their user meta (including every CEAM
+	 * field) and their member_characters rows. What survives:
+	 * - Registrations and daily allocations keep their user_id, so
+	 *   the fact they attended an event is kept, but it is no longer
+	 *   linked to a person and is shown as "User N".
+	 * - Catalogue characters they created are NOT deleted — only the
+	 *   creator association is removed, so someone else may be
+	 *   associated with the character later.
+	 * - Character proposals are left as they are (admin moderation
+	 *   records, shown as "Unknown").
+	 * Posts are reassigned to the first administrator rather than
+	 * deleted with the account.
+	 *
+	 * @return string
+	 */
+	private function render_close_confirmation() {
+		ob_start();
+		?>
+		<div class="ceam-member-profile">
+			<h2><?php esc_html_e( 'Close my account', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Closing your account cannot be undone. Your profile, your personal information and your character choices will be deleted.', 'cosplay-event-attendees-manager' ); ?></p>
+			<ul>
+				<li><?php esc_html_e( 'Your profile and personal information will be deleted.', 'cosplay-event-attendees-manager' ); ?></li>
+				<li><?php esc_html_e( 'Your registrations are kept as a record that you attended an event, but they will no longer be linked to you.', 'cosplay-event-attendees-manager' ); ?></li>
+				<li><?php esc_html_e( 'Any characters you created are kept, but you will no longer be associated with them, so someone else may be associated with them.', 'cosplay-event-attendees-manager' ); ?></li>
+				<li><?php esc_html_e( 'Any posts you wrote are reassigned to an administrator.', 'cosplay-event-attendees-manager' ); ?></li>
+			</ul>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="ceam_close_account">
+				<?php wp_nonce_field( 'ceam_close_account', 'ceam_close_nonce' ); ?>
+				<p><button type="submit" class="button button-primary" name="ceam_close_account" value="1"><?php esc_html_e( 'Yes, close my account', 'cosplay-event-attendees-manager' ); ?></button> <a href="<?php echo esc_url( remove_query_arg( 'ceam_close_confirm' ) ); ?>"><?php esc_html_e( 'Cancel', 'cosplay-event-attendees-manager' ); ?></a></p>
+			</form>
+		</div>
+		<?php
+		return ob_get_clean();
+	}
+
+	/**
+	 * Carry out the account closure and log the member out.
+	 *
+	 * Runs on admin_post_ceam_close_account, before any page output,
+	 * so the redirect below can send headers. The member's
+	 * member_characters rows are deleted first, then wp_delete_user()
+	 * removes the user and all user meta. The catalogue characters
+	 * themselves are untouched. Registrations and daily allocations
+	 * are untouched. A short notice is shown on the login page
+	 * afterwards.
+	 *
+	 * @return void
+	 */
+	public function handle_account_closure() {
+		if ( ! is_user_logged_in() ) {
+			wp_safe_redirect( wp_login_url() );
+			exit;
+		}
+		if ( ! isset( $_POST['ceam_close_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['ceam_close_nonce'] ) ), 'ceam_close_account' ) ) {
+			wp_safe_redirect( home_url( '/' ) );
+			exit;
+		}
+		$user_id = get_current_user_id();
+		if ( ! $user_id || user_can( $user_id, 'manage_options' ) ) {
+			wp_safe_redirect( home_url( '/' ) );
+			exit;
+		}
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$wpdb->delete( $tables['member_characters'], array( 'user_id' => $user_id ), array( '%d' ) );
+		$admins = get_users( array( 'role__in' => array( 'administrator' ), 'orderby' => 'registered', 'order' => 'ASC', 'number' => 1 ) );
+		$reassign = $admins ? (int) $admins[0]->ID : 0;
+		if ( ! function_exists( 'wp_delete_user' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/user.php';
+		}
+		wp_delete_user( $user_id, $reassign );
+		wp_logout();
+		wp_safe_redirect( add_query_arg( 'ceam_account_closed', '1', wp_login_url() ) );
 		exit;
 	}
 
@@ -204,13 +505,23 @@ class CEAM_Member_Portal {
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
 			return '<p>' . esc_html__( 'Member profile information is temporarily unavailable.', 'cosplay-event-attendees-manager' ) . '</p>';
 		}
+		// 0.19.0: account closure. The confirmation screen lives here,
+		// on the member's own profile page. The confirm itself posts
+		// to admin-post.php (handled by handle_account_closure()),
+		// because a redirect cannot run from inside a shortcode — the
+		// page headers are already sent by then. Administrators cannot
+		// close their own account this way — the site would lose its
+		// admin — they use Users in the admin.
+		if ( ! current_user_can( 'manage_options' ) && isset( $_GET['ceam_close_confirm'] ) && '1' === $_GET['ceam_close_confirm'] ) {
+			return $this->render_close_confirmation();
+		}
 		global $wpdb;
 		$user_id = get_current_user_id();
 		$tables = CEAM_Database::get_table_names();
 		$selected = $wpdb->get_col( $wpdb->prepare( "SELECT character_id FROM {$tables['member_characters']} WHERE user_id = %d", $user_id ) );
 		$characters = $wpdb->get_results( "SELECT id, character_name, franchise FROM {$tables['characters']} WHERE status = 'active' ORDER BY character_name ASC" );
 		$visibility = get_user_meta( $user_id, 'ceam_profile_visibility', true );
-		if ( ! $visibility ) { $visibility = 'private'; }
+		if ( ! $visibility ) { $visibility = self::get_default_profile_visibility(); }
 		$missing_labels = array();
 		if ( isset( $_GET['ceam_profile_error'] ) && 'required' === $_GET['ceam_profile_error'] && isset( $_GET['ceam_profile_missing'] ) ) {
 			$labels = self::get_mandatory_profile_field_labels();
@@ -233,11 +544,29 @@ class CEAM_Member_Portal {
 		} elseif ( ! in_array( 'postcode', $mandatory_fields, true ) ) {
 			$help_optional = __( 'Postcode area is optional. ', 'cosplay-event-attendees-manager' );
 		}
+		// 0.19.0: profile completeness. A member with no CEAM profile
+		// yet is at 50% (name + email only), which is exactly the
+		// first-time flow — the form below creates the profile on save.
+		$completeness        = self::get_profile_completeness( $user_id );
+		$completeness_labels = self::get_completeness_labels();
+		$missing_completeness = array();
+		foreach ( $completeness['missing'] as $missing_component ) {
+			if ( isset( $completeness_labels[ $missing_component ] ) ) {
+				$missing_completeness[] = $completeness_labels[ $missing_component ];
+			}
+		}
+		$birthdate_value = get_user_meta( $user_id, 'ceam_birthdate', true );
 		ob_start();
 		?>
 		<div class="ceam-member-profile">
-			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'postcode' !== $_GET['ceam_profile_error'] ) : ?><?php if ( 'required' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile was not saved. The following fields are required:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $missing_labels ) ); ?></p><?php else : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile details were saved, but the character list could not be updated. Please try again.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?><?php endif; ?>
-			<?php if ( isset( $_GET['ceam_profile_error'] ) && 'postcode' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The postcode area you entered was not recognised, so your profile was not saved. Enter the outward code only, for example BN11.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
+			<div class="ceam-completeness" role="group" aria-label="<?php esc_attr_e( 'Profile completeness', 'cosplay-event-attendees-manager' ); ?>">
+				<p><strong><?php esc_html_e( 'Profile completeness:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( $completeness['percent'] ); ?>%</strong></p>
+				<div class="ceam-completeness-bar" role="progressbar" aria-valuenow="<?php echo esc_attr( $completeness['percent'] ); ?>" aria-valuemin="0" aria-valuemax="100"><span class="ceam-completeness-fill" style="width: <?php echo esc_attr( $completeness['percent'] ); ?>%"></span></div>
+				<?php if ( $missing_completeness ) : ?><p><small><?php esc_html_e( 'Still to add:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $missing_completeness ) ); ?></small></p><?php else : ?><p><small><?php esc_html_e( 'Your profile is complete.', 'cosplay-event-attendees-manager' ); ?></small></p><?php endif; ?>
+			</div>
+			<?php $visibility_labels = self::get_profile_visibility_labels(); ?>
+			<p class="ceam-notice"><?php echo esc_html( sprintf( __( 'Your profile is set to %s.', 'cosplay-event-attendees-manager' ), isset( $visibility_labels[ $visibility ] ) ? $visibility_labels[ $visibility ] : $visibility_labels[ self::get_default_profile_visibility() ] ) ); ?></p>
+			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'required' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile was not saved. The following fields are required:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $missing_labels ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'postcode' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The postcode area you entered was not recognised, so your profile was not saved. Enter the outward code only, for example BN11.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The birthdate you entered was not recognised, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate_future' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The birthdate you entered is in the future, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile details were saved, but the character list could not be updated. Please try again.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 			<?php if ( isset( $_GET['ceam_profile_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The profile image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 			<form method="post" enctype="multipart/form-data">
 				<?php wp_nonce_field( 'ceam_save_member_profile', 'ceam_profile_nonce' ); ?>
@@ -246,6 +575,7 @@ class CEAM_Member_Portal {
 				<p><label for="ceam_profile_image"><?php esc_html_e( 'Profile image (JPG, PNG or WebP)', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_profile_image" name="ceam_profile_image" type="file" accept="image/jpeg,image/png,image/webp"></p>
 				<p><label for="ceam_town_city"><?php esc_html_e( 'Town or city', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_town_city" name="ceam_town_city" type="text" value="<?php echo esc_attr( get_user_meta( $user_id, 'ceam_town_city', true ) ); ?>" maxlength="100"></p>
 				<p><label for="ceam_postcode_area"><?php esc_html_e( 'Postcode area (outward code only)', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_postcode_area" name="ceam_postcode_area" type="text" value="<?php echo esc_attr( get_user_meta( $user_id, 'ceam_postcode_area', true ) ); ?>" maxlength="4" placeholder="e.g. BN11"><br><small><?php echo esc_html( $help_optional ); ?><?php esc_html_e( 'Town/city and postcode area are used by administrators to identify members who may be suitable for local event enquiries. They are not displayed in the member directory. When an administrator uses the location map, the outward postcode code is sent to Postcodes.io to obtain an approximate area location.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				<p><label for="ceam_birthdate"><?php esc_html_e( 'Birthdate', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_birthdate" name="ceam_birthdate" type="date" value="<?php echo esc_attr( $birthdate_value ); ?>"><br><small><?php esc_html_e( 'Your birthdate is only visible to you here. It is never shown in the member directory or to other members.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><label for="ceam_biography"><?php esc_html_e( 'Biography', 'cosplay-event-attendees-manager' ); ?></label><br><textarea id="ceam_biography" name="ceam_biography" rows="4"><?php echo esc_textarea( get_user_meta( $user_id, 'ceam_biography', true ) ); ?></textarea></p>
 				<p><label for="ceam_profile_visibility"><?php esc_html_e( 'Profile visibility', 'cosplay-event-attendees-manager' ); ?></label><br><select id="ceam_profile_visibility" name="ceam_profile_visibility"><option value="private" <?php selected( $visibility, 'private' ); ?>><?php esc_html_e( 'Private', 'cosplay-event-attendees-manager' ); ?></option><option value="members" <?php selected( $visibility, 'members' ); ?>><?php esc_html_e( 'Members only', 'cosplay-event-attendees-manager' ); ?></option><option value="public" <?php selected( $visibility, 'public' ); ?>><?php esc_html_e( 'Public', 'cosplay-event-attendees-manager' ); ?></option></select></p>
 				<fieldset><legend><?php esc_html_e( 'Characters I can portray', 'cosplay-event-attendees-manager' ); ?></legend>
@@ -254,6 +584,12 @@ class CEAM_Member_Portal {
 				<p><small><?php esc_html_e( 'Email address, telephone number and residential address are not published through this profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><button type="submit" class="button button-primary" name="ceam_profile_save" value="1"><?php esc_html_e( 'Save profile', 'cosplay-event-attendees-manager' ); ?></button></p>
 			</form>
+			<?php if ( ! current_user_can( 'manage_options' ) ) : ?>
+				<hr>
+				<h3><?php esc_html_e( 'Close my account', 'cosplay-event-attendees-manager' ); ?></h3>
+				<p><?php esc_html_e( 'Closing your account deletes your personal information. Your registrations are kept as a record that you attended an event, but no longer linked to you, and any characters you created are kept for someone else to be associated with.', 'cosplay-event-attendees-manager' ); ?></p>
+				<p><a href="<?php echo esc_url( add_query_arg( 'ceam_close_confirm', '1', get_permalink() ) ); ?>"><?php esc_html_e( 'Close my account', 'cosplay-event-attendees-manager' ); ?></a></p>
+			<?php endif; ?>
 		</div>
 		<?php
 		return ob_get_clean();
@@ -307,6 +643,17 @@ class CEAM_Member_Portal {
 		$town = get_user_meta( $user_id, 'ceam_town_city', true );
 		if ( $town ) { $out .= '<p>' . esc_html( $town ) . '</p>'; }
 		$out .= '<p><a href="' . esc_url( add_query_arg( 'ceam_edit_profile', '1', get_permalink() ) ) . '">' . esc_html__( 'Edit member profile', 'cosplay-event-attendees-manager' ) . '</a></p></div></section>';
+		// 0.19.0: first-login prompt. "Incomplete" means the profile
+		// completeness is below 100% — any of name, email, town,
+		// postcode, biography, characters, profile image or birthdate
+		// is missing. A brand-new member is at 50% (name + email),
+		// so the prompt shows on their first login. It shows until
+		// the member dismisses it, and the dismissal is permanent.
+		$completeness = self::get_profile_completeness( $user_id );
+		if ( $completeness['percent'] < 100 && ! get_user_meta( $user_id, 'ceam_profile_prompt_dismissed', true ) ) {
+			$dismiss_url = wp_nonce_url( add_query_arg( 'ceam_dismiss_profile_prompt', '1', get_permalink() ), 'ceam_dismiss_profile_prompt' );
+			$out .= '<p class="ceam-notice">' . esc_html__( 'Welcome! Your member profile is not complete yet — please take a moment to finish it so other members and event organisers can find you.', 'cosplay-event-attendees-manager' ) . ' <a href="' . esc_url( add_query_arg( 'ceam_edit_profile', '1', get_permalink() ) ) . '">' . esc_html__( 'Complete your profile', 'cosplay-event-attendees-manager' ) . '</a> <a href="' . esc_url( $dismiss_url ) . '">' . esc_html__( 'Dismiss', 'cosplay-event-attendees-manager' ) . '</a></p>';
+		}
 		$out .= '<section class="ceam-portal-events">';
 		if ( $events ) {
 			$out .= '<ul>';
@@ -370,6 +717,94 @@ class CEAM_Member_Portal {
 
 
 	/**
+	 * Published page carrying the member directory shortcode.
+	 *
+	 * Pages are found by their content, so the directory keeps working
+	 * if Simon renames the page — no page slug is hard-coded here.
+	 * (Same lookup as CEAM_Login_Box::page_url_for_shortcode(), which
+	 * is private in 0.19.0, so this class carries its own copy.)
+	 *
+	 * @return WP_Post|null
+	 */
+	private static function get_directory_page() {
+		global $wpdb;
+		$like    = '%' . $wpdb->esc_like( '[ceam_member_directory' ) . '%';
+		$page_id = (int) $wpdb->get_var( $wpdb->prepare(
+			"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'page' AND post_status = 'publish' AND post_content LIKE %s ORDER BY ID ASC LIMIT 1",
+			$like
+		) );
+		return $page_id ? get_post( $page_id ) : null;
+	}
+
+	/**
+	 * URL of the member directory page, or the fallback path.
+	 *
+	 * @return string
+	 */
+	private static function get_directory_url() {
+		$page = self::get_directory_page();
+		if ( $page ) {
+			$url = get_permalink( $page->ID );
+			if ( $url ) {
+				return $url;
+			}
+		}
+		return home_url( '/members-directory/' );
+	}
+
+	/**
+	 * URL of one member's detail page.
+	 *
+	 * Pretty form /members-directory/<user-nicename>/ when the page is
+	 * found, the site uses pretty permalinks and the member has a
+	 * nicename; otherwise the older ?ceam_member_id= form, which keeps
+	 * working.
+	 *
+	 * @param int    $user_id       WordPress user ID.
+	 * @param string $user_nicename URL slug (user_nicename), or ''.
+	 * @return string
+	 */
+	private static function get_member_detail_url( $user_id, $user_nicename = '' ) {
+		$base = self::get_directory_url();
+		if ( '' !== $user_nicename && '' !== get_option( 'permalink_structure' ) ) {
+			return trailingslashit( $base ) . $user_nicename . '/';
+		}
+		return add_query_arg( 'ceam_member_id', absint( $user_id ), $base );
+	}
+
+	/**
+	 * Register the pretty member-URL rewrite rule.
+	 *
+	 * /members-directory/<user-nicename>/ resolves to the directory
+	 * page with the ceam_member_slug query var. The rule is registered
+	 * on init; the activation hook registers it directly and flushes,
+	 * because init has already fired on the activation request.
+	 * Nothing is registered when the site uses plain permalinks, where
+	 * path rules cannot apply.
+	 *
+	 * @return void
+	 */
+	public function register_member_rewrite_rules() {
+		if ( '' === get_option( 'permalink_structure' ) ) {
+			return;
+		}
+		$page = self::get_directory_page();
+		$slug = $page ? $page->post_name : 'members-directory';
+		add_rewrite_rule( '^' . $slug . '/([^/]+)/?$', 'index.php?pagename=' . $slug . '&ceam_member_slug=$matches[1]', 'top' );
+	}
+
+	/**
+	 * Expose the member-slug query var to WordPress.
+	 *
+	 * @param array $vars Registered query vars.
+	 * @return array
+	 */
+	public function add_member_query_var( $vars ) {
+		$vars[] = 'ceam_member_slug';
+		return $vars;
+	}
+
+	/**
 	 * Render an individual member profile with visibility enforcement.
 	 *
 	 * @param int $member_id WordPress user ID.
@@ -397,12 +832,12 @@ class CEAM_Member_Portal {
 			ORDER BY c.franchise, c.character_name",
 			$member_id
 		) );
-		$image_id = absint( get_user_meta( $member_id, 'ceam_profile_image_id', true ) );
-		$image = $image_id
-			? wp_get_attachment_image( $image_id, 'medium', false, array( 'alt' => esc_attr( $member->display_name ) ) )
-			: get_avatar( $member_id, 128 );
+		// 0.19.0: no profile image shows the default member icon
+		// (Settings) instead of the WordPress default avatar, so the
+		// detail page matches the directory cards.
+		$image = self::get_member_image( $member_id, 'medium', 128 );
 		$out  = '<article class="ceam-member-detail">';
-		$out .= '<p><a href="' . esc_url( remove_query_arg( 'ceam_member_id' ) ) . '">' . esc_html__( 'Back to member directory', 'cosplay-event-attendees-manager' ) . '</a></p>';
+		$out .= '<p><a href="' . esc_url( self::get_directory_url() ) . '">' . esc_html__( 'Back to member directory', 'cosplay-event-attendees-manager' ) . '</a></p>';
 		$out .= '<div class="ceam-member-detail-header">' . $image . '<div><h2>' . esc_html( $member->display_name ) . '</h2></div></div>';
 		$biography = get_user_meta( $member_id, 'ceam_biography', true );
 		if ( $biography ) {
@@ -435,6 +870,14 @@ class CEAM_Member_Portal {
 		if ( isset( $_GET['ceam_member_id'] ) ) {
 			return $this->render_member_detail( absint( $_GET['ceam_member_id'] ) );
 		}
+		// 0.19.0: pretty member URLs — /members-directory/<name>/,
+		// where <name> is the member's user_nicename slug. The
+		// query-arg form above keeps working for old links.
+		$member_slug = get_query_var( 'ceam_member_slug' );
+		if ( '' !== $member_slug ) {
+			$member_user = get_user_by( 'slug', sanitize_title( $member_slug ) );
+			return $this->render_member_detail( $member_user ? (int) $member_user->ID : 0 );
+		}
 		if ( ! is_user_logged_in() ) {
 			$visibility_sql = "um.meta_value = 'public'";
 		} else {
@@ -443,7 +886,7 @@ class CEAM_Member_Portal {
 		global $wpdb;
 		$t = CEAM_Database::get_table_names();
 		$search = isset( $_GET['ceam_member_search'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_member_search'] ) ) : '';
-		$sql = "SELECT u.ID, u.display_name, bio.meta_value AS biography, town.meta_value AS town
+		$sql = "SELECT u.ID, u.display_name, u.user_nicename, bio.meta_value AS biography, town.meta_value AS town
 			FROM {$wpdb->users} u
 			INNER JOIN {$wpdb->usermeta} um ON um.user_id = u.ID AND um.meta_key = 'ceam_profile_visibility' AND {$visibility_sql}
 			LEFT JOIN {$wpdb->usermeta} bio ON bio.user_id = u.ID AND bio.meta_key = 'ceam_biography'
@@ -464,9 +907,13 @@ class CEAM_Member_Portal {
 		$out = '<div class="ceam-member-directory"><form method="get" class="ceam-view-filters"><label>' . esc_html__( 'Search members or characters', 'cosplay-event-attendees-manager' ) . ' <input type="search" name="ceam_member_search" value="' . esc_attr( $search ) . '"></label><button type="submit">' . esc_html__( 'Search', 'cosplay-event-attendees-manager' ) . '</button></form>';
 		if ( $members ) {
 			foreach ( $members as $member ) {
-				$image_id = absint( get_user_meta( (int) $member->ID, 'ceam_profile_image_id', true ) );
-				$member_image = $image_id ? wp_get_attachment_image( $image_id, 'thumbnail', false, array( 'alt' => esc_attr( $member->display_name ) ) ) : '<span class="ceam-member-image-placeholder" aria-hidden="true">' . esc_html__( 'Member', 'cosplay-event-attendees-manager' ) . '</span>';
-				$detail_url = add_query_arg( 'ceam_member_id', absint( $member->ID ), remove_query_arg( array( 'ceam_member_search', 'ceam_member_id' ) ) );
+				// 0.19.0: the old fallback was a <span> with the word
+				// "Member" in it, which rendered as a mangled sliver on
+				// some cards (the span has no fixed flex size). A member
+				// with no profile image now gets the default member
+				// icon, like the detail page.
+				$member_image = self::get_member_image( (int) $member->ID, 'thumbnail', 96 );
+				$detail_url = self::get_member_detail_url( (int) $member->ID, isset( $member->user_nicename ) ? (string) $member->user_nicename : '' );
 				$out .= '<article class="ceam-member-directory-card">' . $member_image . '<div><h3><a href="' . esc_url( $detail_url ) . '">' . esc_html( $member->display_name ) . '</a></h3>';
 				if ( $member->biography ) { $out .= '<p>' . esc_html( $member->biography ) . '</p>'; }
 				$member_characters = $wpdb->get_results( $wpdb->prepare(

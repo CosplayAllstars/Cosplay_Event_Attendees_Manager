@@ -22,5 +22,14 @@ class CEAM_Activator {
 		if ( ! get_option( 'ceam_installed_at' ) ) {
 			add_option( 'ceam_installed_at', current_time( 'mysql', true ) );
 		}
+
+		// 0.19.0: pretty member URLs. The directory rewrite rule is
+		// registered on init, which has already fired on the activation
+		// request, so register it here as well and flush — otherwise
+		// /members-directory/<name> would 404 until the next flush
+		// (for example, re-saving Settings → Permalinks).
+		$portal = new CEAM_Member_Portal();
+		$portal->register_member_rewrite_rules();
+		flush_rewrite_rules();
 	}
 }
