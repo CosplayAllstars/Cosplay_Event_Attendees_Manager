@@ -179,6 +179,12 @@ class CEAM_Member_Portal {
 		}
 		$user_id      = get_current_user_id();
 		$upload_error = false;
+		// 0.19.0 fix: strip any stale profile-notice parameters from
+		// the referer before adding a fresh one. A member re-saving
+		// from an error page would otherwise keep the old error flag
+		// alongside the new success flag, and the form would show
+		// both notices at once (seen live with a birthdate error).
+		$redirect_base = remove_query_arg( array( 'ceam_profile_saved', 'ceam_profile_error', 'ceam_profile_missing', 'ceam_profile_upload_error' ), wp_get_referer() ? wp_get_referer() : get_permalink() );
 		// Item 14: mandatory profile fields (Settings page). Nothing is saved at all if a mandatory field is missing; the member is sent back to the form with the missing fields listed.
 		$mandatory    = self::get_mandatory_profile_fields();
 		$missing      = array();
@@ -194,7 +200,7 @@ class CEAM_Member_Portal {
 			}
 		}
 		if ( $missing ) {
-			$redirect = add_query_arg( array( 'ceam_profile_error' => 'required', 'ceam_profile_missing' => implode( ',', $missing ) ), wp_get_referer() ? wp_get_referer() : get_permalink() );
+			$redirect = add_query_arg( array( 'ceam_profile_error' => 'required', 'ceam_profile_missing' => implode( ',', $missing ) ), $redirect_base );
 			wp_safe_redirect( $redirect );
 			exit;
 		}
@@ -206,19 +212,26 @@ class CEAM_Member_Portal {
 		$postcode_check_parts = preg_split( '/\\s+/', trim( $postcode_check_input ) );
 		$postcode_check_area  = isset( $postcode_check_parts[0] ) ? $postcode_check_parts[0] : '';
 		if ( '' !== $postcode_check_area && ! preg_match( '/^[A-Z]{1,2}[0-9][0-9A-Z]?$/', $postcode_check_area ) ) {
-			$redirect = add_query_arg( 'ceam_profile_error', 'postcode', wp_get_referer() ? wp_get_referer() : get_permalink() );
+			$redirect = add_query_arg( 'ceam_profile_error', 'postcode', $redirect_base );
 			wp_safe_redirect( $redirect );
 			exit;
 		}
 		// 0.19.0: a birthdate must be a real date in the past. Like the
 		// postcode above, this is checked before anything is written,
-		// so an invalid value never wipes the stored one.
+		// so an invalid value never wipes the stored one. A date that
+		// is not a real calendar date and a real date in the future get
+		// different error codes, so the form can say which it was.
 		$birthdate_check = isset( $_POST['ceam_birthdate'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_birthdate'] ) ) : '';
 		if ( '' !== $birthdate_check ) {
 			$birthdate_parts = explode( '-', $birthdate_check );
-			$birthdate_valid = 3 === count( $birthdate_parts ) && checkdate( (int) $birthdate_parts[1], (int) $birthdate_parts[2], (int) $birthdate_parts[0] ) && $birthdate_check <= current_time( 'Y-m-d' );
-			if ( ! $birthdate_valid ) {
-				$redirect = add_query_arg( 'ceam_profile_error', 'birthdate', wp_get_referer() ? wp_get_referer() : get_permalink() );
+			$birthdate_real  = 3 === count( $birthdate_parts ) && checkdate( (int) $birthdate_parts[1], (int) $birthdate_parts[2], (int) $birthdate_parts[0] );
+			if ( ! $birthdate_real ) {
+				$redirect = add_query_arg( 'ceam_profile_error', 'birthdate', $redirect_base );
+				wp_safe_redirect( $redirect );
+				exit;
+			}
+			if ( $birthdate_check > current_time( 'Y-m-d' ) ) {
+				$redirect = add_query_arg( 'ceam_profile_error', 'birthdate_future', $redirect_base );
 				wp_safe_redirect( $redirect );
 				exit;
 			}
@@ -298,7 +311,7 @@ class CEAM_Member_Portal {
 		} else {
 			$wpdb->query( 'ROLLBACK' );
 		}
-		$redirect = add_query_arg( $save_ok ? 'ceam_profile_saved' : 'ceam_profile_error', '1', wp_get_referer() ? wp_get_referer() : get_permalink() );
+		$redirect = add_query_arg( $save_ok ? 'ceam_profile_saved' : 'ceam_profile_error', '1', $redirect_base );
 		if ( $upload_error ) {
 			$redirect = add_query_arg( 'ceam_profile_upload_error', '1', $redirect );
 		}
@@ -455,9 +468,7 @@ class CEAM_Member_Portal {
 				<div class="ceam-completeness-bar" role="progressbar" aria-valuenow="<?php echo esc_attr( $completeness['percent'] ); ?>" aria-valuemin="0" aria-valuemax="100"><span class="ceam-completeness-fill" style="width: <?php echo esc_attr( $completeness['percent'] ); ?>%"></span></div>
 				<?php if ( $missing_completeness ) : ?><p><small><?php esc_html_e( 'Still to add:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $missing_completeness ) ); ?></small></p><?php else : ?><p><small><?php esc_html_e( 'Your profile is complete.', 'cosplay-event-attendees-manager' ); ?></small></p><?php endif; ?>
 			</div>
-			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && ! in_array( $_GET['ceam_profile_error'], array( 'postcode', 'birthdate' ), true ) ) : ?><?php if ( 'required' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile was not saved. The following fields are required:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $missing_labels ) ); ?></p><?php else : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile details were saved, but the character list could not be updated. Please try again.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?><?php endif; ?>
-			<?php if ( isset( $_GET['ceam_profile_error'] ) && 'postcode' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The postcode area you entered was not recognised, so your profile was not saved. Enter the outward code only, for example BN11.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
-			<?php if ( isset( $_GET['ceam_profile_error'] ) && 'birthdate' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The birthdate you entered was not recognised, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
+			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'required' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile was not saved. The following fields are required:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $missing_labels ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'postcode' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The postcode area you entered was not recognised, so your profile was not saved. Enter the outward code only, for example BN11.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The birthdate you entered was not recognised, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate_future' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The birthdate you entered is in the future, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile details were saved, but the character list could not be updated. Please try again.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 			<?php if ( isset( $_GET['ceam_profile_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The profile image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 			<form method="post" enctype="multipart/form-data">
 				<?php wp_nonce_field( 'ceam_save_member_profile', 'ceam_profile_nonce' ); ?>
