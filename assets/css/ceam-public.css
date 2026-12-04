@@ -974,21 +974,6 @@
 	margin: 0.35rem 0;
 }
 
-.ceam-member-image-placeholder {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 64px;
-	min-height: 64px;
-	border-radius: 50%;
-	background: var(--ceam-cream);
-	border: 3px solid var(--ceam-blue);
-	color: var(--ceam-ink);
-	font-size: 0.75rem;
-	font-weight: 800;
-	text-transform: uppercase;
-}
-
 /* ---- Member profile editor ---- */
 
 .ceam-member-profile {
