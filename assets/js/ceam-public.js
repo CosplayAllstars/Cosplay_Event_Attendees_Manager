@@ -49,10 +49,17 @@
 			if (!modal) {
 				modal = document.createElement('div');
 				modal.className = 'ceam-result-modal';
-				modal.innerHTML = '<div class="ceam-modal-backdrop"></div><div class="ceam-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="ceam-modal-title"><button type="button" class="ceam-modal-close" aria-label="Close">×</button><h2 id="ceam-modal-title">Registration update</h2><div class="ceam-modal-message"></div><button type="button" class="ceam-modal-ok">Close</button></div>';
+				modal.innerHTML = '<div class="ceam-modal-backdrop"></div><div class="ceam-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="ceam-modal-title"><button type="button" class="ceam-modal-close" aria-label="Close">×</button><h2 id="ceam-modal-title">Registration update</h2><div class="ceam-modal-message"></div><div class="ceam-modal-summary"></div><button type="button" class="ceam-modal-ok">Close</button></div>';
 				document.body.appendChild(modal);
 			}
 			modal.querySelector('.ceam-modal-message').textContent = message;
+			// 0.20.0: the confirmation summary (event, dates,
+			// activities, character per date) arrives as HTML the
+			// server built from escaped values, so it is safe to
+			// insert. Clear it on every open so a previous
+			// registration's summary never lingers.
+			var summaryEl = modal.querySelector('.ceam-modal-summary');
+			if (summaryEl) { summaryEl.innerHTML = (response && response.data && response.data.summary) ? response.data.summary : ''; }
 			modal.dataset.refreshOnConfirm = response.success ? '1' : '0';
 			modal.classList.toggle('is-error', !response.success);
 			modal.hidden = false;

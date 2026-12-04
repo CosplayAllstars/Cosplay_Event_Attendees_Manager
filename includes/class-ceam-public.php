@@ -23,6 +23,29 @@ class CEAM_Public {
 	}
 
 	/**
+	 * Whether a user may register for events (0.20.0, Stage 3).
+	 *
+	 * Event registration is for CA Members — holders of the
+	 * um_ca-member role. Administrators can always register, so
+	 * they can test the form and register on a member's behalf.
+	 * The role slug lives in CEAM_Onboarding::MEMBER_ROLE so it
+	 * is defined in one place.
+	 *
+	 * @param int $user_id WordPress user ID.
+	 * @return bool
+	 */
+	public static function user_can_register( $user_id ) {
+		if ( user_can( $user_id, 'manage_options' ) ) {
+			return true;
+		}
+		$user = get_userdata( $user_id );
+		if ( ! $user ) {
+			return false;
+		}
+		return in_array( CEAM_Onboarding::MEMBER_ROLE, (array) $user->roles, true );
+	}
+
+	/**
 	 * Render the member registration form.
 	 *
 	 * @return string
@@ -37,6 +60,15 @@ class CEAM_Public {
 
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
 			return '<div class="ceam-registration"><p>' . esc_html__( 'Event registration is temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+		}
+
+		// 0.20.0: event registration is for CA Members only. A
+		// member whose registration already exists can still see it
+		// on My Registrations, but they cannot amend it here until
+		// they hold the role. $output already carries the result
+		// markup above, so a refused save still shows its message.
+		if ( ! self::user_can_register( get_current_user_id() ) ) {
+			return $output . '<p>' . esc_html__( 'Event registration is for Cosplay Allstars members. Your account does not hold the CA Member role yet — once an administrator has approved your membership you will be able to register for events here.', 'cosplay-event-attendees-manager' ) . '</p></div>';
 		}
 
 		global $wpdb;
@@ -85,11 +117,18 @@ class CEAM_Public {
 			$output .= wp_nonce_field( 'ceam_member_registration', 'ceam_registration_nonce', true, false );
 			$output .= '<input type="hidden" name="ceam_events[]" value="' . absint( $event->id ) . '">';
 
-			$existing_registration_id = (int) $wpdb->get_var( $wpdb->prepare(
-				"SELECT id FROM {$tables['registrations']} WHERE event_id = %d AND user_id = %d AND status = 'confirmed'",
+			// 0.20.0: pre-fill covers confirmed and pending_approval
+			// registrations, so a member can see and amend what they
+			// asked for while it awaits approval. A withdrawn
+			// registration is not pre-filled — re-registering starts
+			// fresh.
+			$existing_registration = $wpdb->get_row( $wpdb->prepare(
+				"SELECT id, status, member_notes FROM {$tables['registrations']} WHERE event_id = %d AND user_id = %d AND status IN ('confirmed','pending_approval')",
 				$event->id,
 				get_current_user_id()
 			) );
+			$existing_registration_id = $existing_registration ? (int) $existing_registration->id : 0;
+			$existing_member_notes    = $existing_registration ? (string) $existing_registration->member_notes : '';
 			$existing_slot_ids = array();
 			$existing_characters = array();
 			if ( $existing_registration_id ) {
@@ -97,8 +136,12 @@ class CEAM_Public {
 					"SELECT slot_id FROM {$tables['registration_slots']} WHERE registration_id = %d AND status = 'attending'",
 					$existing_registration_id
 				) ) );
+				// 0.20.0: a pending registration records its requested
+				// character as an inactive allocation (see
+				// handle_registration()), so read allocations of any
+				// status here — one row per date, so this is exact.
 				$allocations = $wpdb->get_results( $wpdb->prepare(
-					"SELECT allocation_date, character_id FROM {$tables['daily_allocations']} WHERE registration_id = %d AND status = 'active'",
+					"SELECT allocation_date, character_id FROM {$tables['daily_allocations']} WHERE registration_id = %d",
 					$existing_registration_id
 				) );
 				foreach ( $allocations as $allocation ) {
@@ -111,7 +154,9 @@ class CEAM_Public {
 				$by_date[ $slot->slot_date ][] = $slot;
 			}
 
-			$output .= '<fieldset class="ceam-event-section">';
+			// 0.20.0: an anchor per event, so the "Amend" link on
+			// My Registrations can jump straight to this event's form.
+			$output .= '<fieldset class="ceam-event-section" id="ceam-event-' . absint( $event->id ) . '">';
 			$output .= '<legend><strong>' . esc_html( $event->title ) . '</strong></legend>';
 
 			$field_rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tables['event_fields']} WHERE event_id = %d AND is_active = 1 ORDER BY sort_order,id", $event->id ) );
@@ -164,6 +209,10 @@ class CEAM_Public {
 				$output .= '</select></label></p>';
 				$output .= '</fieldset>';
 			}
+			// 0.20.0: notes for the organiser, stored in the
+			// registrations.member_notes column and shown to admins
+			// on the registration edit screen.
+			$output .= '<p class="ceam-event-notes"><label>' . esc_html__( 'Notes for the organiser', 'cosplay-event-attendees-manager' ) . '<br><small>' . esc_html__( 'Optional — anything the event organisers should know about this registration. Only administrators see this.', 'cosplay-event-attendees-manager' ) . '</small><br><textarea name="ceam_member_notes[' . absint( $event->id ) . ']" rows="3">' . esc_textarea( $existing_member_notes ) . '</textarea></label></p>';
 			$output .= '</fieldset>';
 			$output .= '<p><button type="submit" name="ceam_submit_registration" value="1">' . esc_html( sprintf( __( 'Save registration for %s', 'cosplay-event-attendees-manager' ), $event->title ) ) . '</button></p>';
 			$output .= '</form>';
@@ -183,7 +232,7 @@ class CEAM_Public {
 			} else {
 				$reason = __( 'Registration is not currently open for this event.', 'cosplay-event-attendees-manager' );
 			}
-			$output .= '<fieldset class="ceam-event-section"><legend><strong>' . esc_html( $open_event->title ) . '</strong></legend><p>' . esc_html( $reason ) . '</p></fieldset>';
+			$output .= '<fieldset class="ceam-event-section" id="ceam-event-' . absint( $open_event->id ) . '"><legend><strong>' . esc_html( $open_event->title ) . '</strong></legend><p>' . esc_html( $reason ) . '</p></fieldset>';
 		}
 
 		$output .= '</div>';
@@ -226,10 +275,13 @@ class CEAM_Public {
 		// but not others stays, because the member may only pick an
 		// activity where it is still available; the save-time check
 		// still guards that case). A member's own existing allocation
-		// for this event does not count against them.
+		// for this event does not count against them. 0.20.0: the
+		// lookup covers pending registrations too, so a member
+		// amending a pending request is not blocked by their own
+		// inactive allocation.
 		$event_id = $slots ? (int) $slots[0]->event_id : 0;
 		$own_registration_id = $event_id ? (int) $wpdb->get_var( $wpdb->prepare(
-			"SELECT id FROM {$tables['registrations']} WHERE event_id = %d AND user_id = %d AND status = 'confirmed'",
+			"SELECT id FROM {$tables['registrations']} WHERE event_id = %d AND user_id = %d AND status IN ('confirmed','pending_approval')",
 			$event_id,
 			get_current_user_id()
 		) ) : 0;
@@ -329,6 +381,15 @@ class CEAM_Public {
 		}
 
 		$user_id = get_current_user_id();
+
+		// 0.20.0: only CA Members may register. This is checked
+		// here as well as in render_registration(), so a save posted
+		// directly (without the form) is refused too.
+		if ( ! self::user_can_register( $user_id ) ) {
+			$this->set_result( 'error', __( 'Event registration is for Cosplay Allstars members. Your account does not hold the CA Member role, so this registration was not saved.', 'cosplay-event-attendees-manager' ) );
+			return;
+		}
+
 		$event_ids = isset( $_POST['ceam_events'] ) ? array_values( array_unique( array_filter( array_map( 'absint', (array) wp_unslash( $_POST['ceam_events'] ) ) ) ) ) : array();
 		sort( $event_ids, SORT_NUMERIC );
 
@@ -339,6 +400,7 @@ class CEAM_Public {
 
 		$slots_input = isset( $_POST['ceam_slots'] ) ? (array) wp_unslash( $_POST['ceam_slots'] ) : array();
 		$chars_input = isset( $_POST['ceam_characters'] ) ? (array) wp_unslash( $_POST['ceam_characters'] ) : array();
+		$notes_input = isset( $_POST['ceam_member_notes'] ) ? (array) wp_unslash( $_POST['ceam_member_notes'] ) : array();
 
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
@@ -346,6 +408,10 @@ class CEAM_Public {
 
 		$wpdb->query( 'START TRANSACTION' );
 		$error = '';
+		// 0.20.0: one summary block per event saved, and the status
+		// each one ended up with, for the confirmation message.
+		$summary_parts  = array();
+		$saved_statuses = array();
 
 		foreach ( $event_ids as $event_id ) {
 			$event = $wpdb->get_row(
@@ -409,13 +475,25 @@ class CEAM_Public {
 			// Read-only lookup first: the member's own registration (0
 			// for a new one) is excluded from the allocation counts
 			// below, so re-saving with the same character still works.
-			$registration_id = (int) $wpdb->get_var(
+			// 0.20.0: the status is read too, because it decides what
+			// the registration ends up as — a member re-save must
+			// never confirm a registration on its own. Only a
+			// registration that is already confirmed stays confirmed;
+			// a new registration, a pending one being amended, and a
+			// withdrawn one being re-registered all end up as
+			// pending_approval, so an administrator approves them.
+			$existing_registration = $wpdb->get_row(
 				$wpdb->prepare(
-					"SELECT id FROM {$tables['registrations']} WHERE event_id = %d AND user_id = %d FOR UPDATE",
+					"SELECT id, status FROM {$tables['registrations']} WHERE event_id = %d AND user_id = %d FOR UPDATE",
 					$event_id,
 					$user_id
 				)
 			);
+			$registration_id = $existing_registration ? (int) $existing_registration->id : 0;
+			$existing_status = $existing_registration ? $existing_registration->status : '';
+			$new_status      = ( 'confirmed' === $existing_status ) ? 'confirmed' : 'pending_approval';
+			$member_notes    = isset( $notes_input[ $event_id ] ) ? sanitize_textarea_field( $notes_input[ $event_id ] ) : '';
+			$date_characters = array();
 
 			foreach ( $slots_by_date as $date => $date_slots ) {
 				$character_id = isset( $chars_input[ $event_id ][ $date ] ) ? absint( $chars_input[ $event_id ][ $date ] ) : 0;
@@ -434,6 +512,8 @@ class CEAM_Public {
 					$error = __( 'One of the selected characters is no longer available. No changes have been saved.', 'cosplay-event-attendees-manager' );
 					break 2;
 				}
+				// Kept for the confirmation summary below.
+				$date_characters[ $date ] = $character;
 
 				foreach ( $date_slots as $slot ) {
 					$rule = $wpdb->get_row(
@@ -487,9 +567,9 @@ class CEAM_Public {
 			if ( $registration_id ) {
 				$wpdb->update(
 					$tables['registrations'],
-					array( 'status' => 'confirmed', 'updated_at' => $now ),
+					array( 'status' => $new_status, 'member_notes' => $member_notes, 'updated_at' => $now ),
 					array( 'id' => $registration_id ),
-					array( '%s', '%s' ),
+					array( '%s', '%s', '%s' ),
 					array( '%d' )
 				);
 				$wpdb->delete( $tables['registration_slots'], array( 'registration_id' => $registration_id ), array( '%d' ) );
@@ -498,13 +578,14 @@ class CEAM_Public {
 				$inserted = $wpdb->insert(
 					$tables['registrations'],
 					array(
-						'event_id'   => $event_id,
-						'user_id'    => $user_id,
-						'status'     => 'confirmed',
-						'created_at' => $now,
-						'updated_at' => $now,
+						'event_id'     => $event_id,
+						'user_id'      => $user_id,
+						'status'       => $new_status,
+						'member_notes' => $member_notes,
+						'created_at'   => $now,
+						'updated_at'   => $now,
 					),
-					array( '%d', '%d', '%s', '%s', '%s' )
+					array( '%d', '%d', '%s', '%s', '%s', '%s' )
 				);
 				if ( false === $inserted ) {
 					$error = __( 'The registration could not be created. No changes have been saved.', 'cosplay-event-attendees-manager' );
@@ -534,6 +615,13 @@ class CEAM_Public {
 
 			foreach ( $slots_by_date as $date => $date_slots ) {
 				$character_id = absint( $chars_input[ $event_id ][ $date ] );
+				// 0.20.0: only a confirmed registration holds an active
+				// allocation. A pending registration records the
+				// requested character as an inactive allocation, so it
+				// does not count against the allocation limit and does
+				// not show in the event character list until an
+				// administrator approves it — but the member can still
+				// see what they asked for.
 				$inserted = $wpdb->insert(
 					$tables['daily_allocations'],
 					array(
@@ -542,7 +630,7 @@ class CEAM_Public {
 						'allocation_date' => $date,
 						'character_id'    => $character_id,
 						'user_id'         => $user_id,
-						'status'          => 'active',
+						'status'          => ( 'confirmed' === $new_status ) ? 'active' : 'inactive',
 						'created_at'      => $now,
 						'updated_at'      => $now,
 					),
@@ -553,6 +641,12 @@ class CEAM_Public {
 					break 2;
 				}
 			}
+
+			// 0.20.0: one summary block per event saved, for the
+			// confirmation (Q6). Built from the just-validated
+			// selections, so it matches what was actually written.
+			$summary_parts[]  = $this->build_registration_summary( $event, $new_status, $slots_by_date, $date_characters );
+			$saved_statuses[] = $new_status;
 		}
 
 		if ( $error ) {
@@ -562,24 +656,81 @@ class CEAM_Public {
 		}
 
 		$wpdb->query( 'COMMIT' );
-		$this->set_result( 'success', __( 'Your event registration has been saved.', 'cosplay-event-attendees-manager' ) );
+
+		// 0.20.0: the message says whether anything is still
+		// awaiting approval; the summary lists what was saved.
+		$has_pending   = in_array( 'pending_approval', $saved_statuses, true );
+		$has_confirmed = in_array( 'confirmed', $saved_statuses, true );
+		if ( $has_pending && ! $has_confirmed ) {
+			$message = __( 'Your event registration has been saved and is awaiting approval.', 'cosplay-event-attendees-manager' );
+		} elseif ( $has_confirmed && ! $has_pending ) {
+			$message = __( 'Your event registration has been saved.', 'cosplay-event-attendees-manager' );
+		} else {
+			$message = __( 'Your event registrations have been saved. Some are awaiting approval.', 'cosplay-event-attendees-manager' );
+		}
+		$this->set_result( 'success', $message, implode( '', $summary_parts ) );
+	}
+
+	/**
+	 * Summary of one saved registration (0.20.0, Stage 3).
+	 *
+	 * Event, status, and per date the character and the activities.
+	 * Every value is escaped here, so the result is safe to output
+	 * as HTML in the confirmation modal and the fallback notice.
+	 *
+	 * @param object $event Event row.
+	 * @param string $status Resulting registration status.
+	 * @param array  $slots_by_date Slots grouped by date.
+	 * @param array  $date_characters Character row per date.
+	 * @return string
+	 */
+	private function build_registration_summary( $event, $status, $slots_by_date, $date_characters ) {
+		$html  = '<div class="ceam-registration-summary"><h3>' . esc_html( $event->title ) . '</h3>';
+		$html .= '<p><strong>' . esc_html( CEAM_Registration_Views::status_label( $status ) ) . '</strong></p>';
+		foreach ( $slots_by_date as $date => $date_slots ) {
+			$character = isset( $date_characters[ $date ] ) ? $date_characters[ $date ] : null;
+			$character_label = $character ? $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) : __( 'Character not selected', 'cosplay-event-attendees-manager' );
+			$html .= '<p><strong>' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $date . ' 12:00:00' ) ) ) . ':</strong> ' . esc_html( $character_label ) . '</p><ul>';
+			foreach ( $date_slots as $slot ) {
+				$label = $slot->slot_name;
+				if ( $slot->activity ) {
+					$label .= ' (' . $slot->activity . ')';
+				}
+				if ( $slot->start_time ) {
+					$label .= ' ' . substr( $slot->start_time, 0, 5 );
+					if ( $slot->end_time ) {
+						$label .= ' to ' . substr( $slot->end_time, 0, 5 );
+					}
+				}
+				$html .= '<li>' . esc_html( $label ) . '</li>';
+			}
+			$html .= '</ul>';
+		}
+		$html .= '</div>';
+		return $html;
 	}
 
 	/**
 	 * Store a one-request result message.
 	 *
+	 * 0.20.0: a successful save also carries the registration
+	 * summary HTML (built by build_registration_summary() from
+	 * escaped values), so the confirmation shows what was saved
+	 * instead of a single generic sentence.
+	 *
 	 * @param string $type Message type.
 	 * @param string $message Message.
+	 * @param string $summary Registration summary HTML, success only.
 	 * @return void
 	 */
-	private function set_result( $type, $message ) {
+	private function set_result( $type, $message, $summary = '' ) {
 		if ( wp_doing_ajax() ) {
 			if ( 'success' === $type ) {
-				wp_send_json_success( array( 'message' => $message ) );
+				wp_send_json_success( array( 'message' => $message, 'summary' => $summary ) );
 			}
 			wp_send_json_error( array( 'message' => $message ) );
 		}
-		set_transient( 'ceam_registration_result_' . get_current_user_id(), array( 'type' => $type, 'message' => $message ), 60 );
+		set_transient( 'ceam_registration_result_' . get_current_user_id(), array( 'type' => $type, 'message' => $message, 'summary' => $summary ), 60 );
 		wp_safe_redirect( wp_get_referer() ? wp_get_referer() : home_url( '/' ) );
 		exit;
 	}
@@ -596,6 +747,11 @@ class CEAM_Public {
 		}
 		delete_transient( 'ceam_registration_result_' . get_current_user_id() );
 		$class = 'success' === $result['type'] ? 'ceam-notice-success' : 'ceam-notice-error';
-		return '<div class="ceam-notice ' . esc_attr( $class ) . '" role="alert"><p>' . esc_html( $result['message'] ) . '</p></div>';
+		$html  = '<div class="ceam-notice ' . esc_attr( $class ) . '" role="alert"><p>' . esc_html( $result['message'] ) . '</p>';
+		if ( ! empty( $result['summary'] ) ) {
+			$html .= wp_kses_post( $result['summary'] );
+		}
+		$html .= '</div>';
+		return $html;
 	}
 }
