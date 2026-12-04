@@ -1553,3 +1553,38 @@
 .ceam-login-box form input[type="submit"]:hover {
 	background: #9e1464;
 }
+
+/* 0.19.0 (Stage 2): profile completeness bar on My Profile. Uses the
+   existing :root tokens: cream track, 2px ink border, pink-deep fill. */
+.ceam-completeness {
+	box-sizing: border-box;
+	margin: 0 0 1em;
+	border: 2px solid var(--ceam-ink);
+	border-radius: 0;
+	background: var(--ceam-cream-light);
+	padding: 0.75em 1em;
+}
+
+.ceam-completeness p {
+	margin: 0 0 0.5em;
+}
+
+.ceam-completeness p:last-child {
+	margin-bottom: 0;
+}
+
+.ceam-completeness-bar {
+	box-sizing: border-box;
+	width: 100%;
+	height: 1em;
+	border: 2px solid var(--ceam-ink);
+	border-radius: 0;
+	background: var(--ceam-cream);
+	overflow: hidden;
+}
+
+.ceam-completeness-fill {
+	display: block;
+	height: 100%;
+	background: var(--ceam-pink-deep);
+}

@@ -104,6 +104,47 @@ class CEAM_Admin {
 	 */
 	public function register_settings() {
 		register_setting( 'ceam_settings', 'ceam_mandatory_profile_fields', array( 'sanitize_callback' => array( $this, 'sanitize_mandatory_profile_fields' ) ) );
+		// 0.22.0 (Stage 5): the finder and map settings. Each is its
+		// own ceam_finder_* option holding 'yes' or 'no', defaulting
+		// to Simon's chosen answer — except the nearby-search radius,
+		// which is a number of miles with its own option and
+		// sanitizer (see below). The labels and descriptions live
+		// in CEAM_Member_Portal::get_finder_setting_definitions().
+		foreach ( CEAM_Member_Portal::get_finder_setting_definitions() as $setting_key => $definition ) {
+			register_setting( 'ceam_settings', 'ceam_finder_' . $setting_key, array( 'sanitize_callback' => array( $this, 'sanitize_finder_setting' ) ) );
+		}
+		// 0.22.0 (Stage 5): the nearby-search radius in miles. A
+		// number, not a yes/no toggle, so it is registered separately
+		// with its own sanitizer. Defaults to Simon's chosen 10.
+		register_setting( 'ceam_settings', 'ceam_finder_nearby_radius_miles', array( 'sanitize_callback' => array( $this, 'sanitize_nearby_radius' ) ) );
+	}
+
+	/**
+	 * Keep a finder/map setting to 'yes' or 'no'.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return string 'yes' or 'no'.
+	 */
+	public function sanitize_finder_setting( $value ) {
+		return 'yes' === $value ? 'yes' : 'no';
+	}
+
+	/**
+	 * Keep the nearby-search radius to whole miles, 1–50.
+	 *
+	 * Distances are computed locally in PHP, so there is no
+	 * service-side cap on the radius — 50 miles is only a sane
+	 * bound. Anything invalid becomes the 10-mile default.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return int Miles, 1–50.
+	 */
+	public function sanitize_nearby_radius( $value ) {
+		$miles = absint( $value );
+		if ( $miles < 1 ) {
+			return 10;
+		}
+		return min( $miles, 50 );
 	}
 
 	/**
@@ -166,6 +207,13 @@ class CEAM_Admin {
 				<?php foreach ( CEAM_Member_Portal::get_mandatory_profile_field_labels() as $field_key => $field_label ) : ?>
 				<p><label><input type="checkbox" name="ceam_mandatory_profile_fields[]" value="<?php echo esc_attr( $field_key ); ?>"<?php checked( in_array( $field_key, $mandatory_fields, true ) ); ?>> <?php echo esc_html( $field_label ); ?></label></p>
 				<?php endforeach; ?>
+			<h2><?php esc_html_e( 'Finder & map', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'How the Member character finder and the member directory search behave. Each checkbox defaults to the agreed Stage 5 behaviour; unticking one turns that behaviour off. The hidden field before each checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
+				<?php foreach ( CEAM_Member_Portal::get_finder_setting_definitions() as $setting_key => $definition ) : ?>
+				<input type="hidden" name="ceam_finder_<?php echo esc_attr( $setting_key ); ?>" value="no">
+				<p><label><input type="checkbox" name="ceam_finder_<?php echo esc_attr( $setting_key ); ?>" value="yes"<?php checked( CEAM_Member_Portal::finder_setting_enabled( $setting_key ) ); ?>> <?php echo esc_html( $definition['label'] ); ?></label><br><span><?php echo esc_html( $definition['description'] ); ?></span></p>
+				<?php endforeach; ?>
+				<p><label><?php esc_html_e( 'Nearby search radius (miles)', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_finder_nearby_radius_miles" value="<?php echo esc_attr( CEAM_Member_Portal::get_nearby_radius_miles() ); ?>" min="1" max="50" step="1" style="width: 4em;"></label><br><span><?php esc_html_e( 'Location search finds members within this many miles of the searched place — members whose postcode area is within the radius, and town-only members whose town is within it. Defaults to 10 miles.', 'cosplay-event-attendees-manager' ); ?></span></p>
 				<?php submit_button(); ?>
 			</form>
 			<h2><?php esc_html_e( 'Shortcodes', 'cosplay-event-attendees-manager' ); ?></h2>
@@ -213,6 +261,13 @@ class CEAM_Admin {
 		$registration_count = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['registrations']}" ) : 0;
 		$proposal_count     = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['proposals']}" ) : 0;
 		$pending_proposals  = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['proposals']} WHERE status = 'pending'" ) : 0;
+		// 0.19.0: members waiting for an approval decision. The list
+		// itself lives on the Member onboarding screen.
+		$pending_approvals = count( get_users( array( 'meta_key' => 'ceam_approval_status', 'meta_value' => 'pending', 'fields' => 'ID' ) ) );
+		// 0.21.0 (regardless-fix): the dashboard counted everything
+		// except members. Total CA Members, how many have a CEAM
+		// profile, and how many are inactive.
+		$member_counts = CEAM_Members::get_member_counts();
 		$dashboard_events = $db_ready ? $wpdb->get_results( "SELECT e.id, e.title, e.status, COUNT(DISTINCT da.character_id) AS character_count, COUNT(DISTINCT da.id) AS allocation_count FROM {$tables['events']} e LEFT JOIN {$tables['daily_allocations']} da ON da.event_id = e.id AND da.status = 'active' GROUP BY e.id ORDER BY e.start_date ASC, e.id ASC" ) : array();
 		$db_error    = get_option( 'ceam_db_error' );
 
@@ -229,7 +284,7 @@ class CEAM_Admin {
 			<div class="notice notice-info inline">
 				<p>
 					<strong><?php echo esc_html( sprintf( __( 'Plugin version %s', 'cosplay-event-attendees-manager' ), CEAM_VERSION ) ); ?></strong>
-					<?php esc_html_e( 'Event, activity, character catalogue, activity-specific rules, initial member registration, catalogue import/export and demo dataset tools are available. Administrator registration management and character proposal submission/moderation are available. The member character directory and member finder are available.', 'cosplay-event-attendees-manager' ); ?>
+					<?php esc_html_e( 'Event, activity, character catalogue, activity-specific rules, initial member registration, catalogue import/export and demo dataset tools are available. Administrator registration management and character proposal submission/moderation are available. The member character directory and member finder are available. Member onboarding (new-member approval and the Peepso member port) is available. Member management (Members screen, with profile editing, status indicators, the inactive status and account closure) is available.', 'cosplay-event-attendees-manager' ); ?>
 				</p>
 			</div>
 
@@ -257,6 +312,22 @@ class CEAM_Admin {
 						<td><?php echo esc_html( number_format_i18n( $proposal_count ) ); ?><?php if ( $pending_proposals ) : ?> (<?php
 						// translators: %d: number of pending character proposals.
 						echo esc_html( sprintf( _n( '%d pending', '%d pending', $pending_proposals, 'cosplay-event-attendees-manager' ), $pending_proposals ) ); ?>)<?php endif; ?></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Members awaiting approval', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><?php echo esc_html( number_format_i18n( $pending_approvals ) ); ?><?php if ( $pending_approvals ) : ?> (<a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-onboarding' ) ); ?>"><?php esc_html_e( 'Review', 'cosplay-event-attendees-manager' ); ?></a>)<?php endif; ?></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'CA Members', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><?php echo esc_html( number_format_i18n( $member_counts['total'] ) ); ?> (<a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-members' ) ); ?>"><?php esc_html_e( 'View members', 'cosplay-event-attendees-manager' ); ?></a>)</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Members with a CEAM profile', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><?php echo esc_html( number_format_i18n( $member_counts['with_profile'] ) ); ?></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Inactive members', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><?php echo esc_html( number_format_i18n( $member_counts['inactive'] ) ); ?></td>
 					</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Database version', 'cosplay-event-attendees-manager' ); ?></th>
