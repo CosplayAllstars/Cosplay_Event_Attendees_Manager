@@ -167,6 +167,153 @@ class CEAM_Member_Portal {
 		exit;
 	}
 
+	/**
+	 * Handle a profile-image upload for a member (shared, 0.21.0).
+	 *
+	 * Extracted unchanged from handle_profile_save() so the admin
+	 * edit form on the Members screen uses the same rule: JPG, PNG
+	 * or WebP, no larger than 5 MB; anything else is deleted again.
+	 * Returns true when an upload was attempted and failed, false
+	 * when there was no file or the upload succeeded.
+	 *
+	 * @param int $user_id User ID.
+	 * @return bool True when the upload failed.
+	 */
+	public static function handle_profile_image_upload( $user_id ) {
+		if ( empty( $_FILES['ceam_profile_image']['name'] ) ) {
+			return false;
+		}
+		$max_image_size = 5 * MB_IN_BYTES;
+		if ( ! empty( $_FILES['ceam_profile_image']['size'] ) && (int) $_FILES['ceam_profile_image']['size'] > $max_image_size ) {
+			return true;
+		}
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		$upload = media_handle_upload( 'ceam_profile_image', 0 );
+		if ( is_wp_error( $upload ) ) {
+			return true;
+		}
+		$mime = get_post_mime_type( $upload );
+		if ( in_array( $mime, array( 'image/jpeg', 'image/png', 'image/webp' ), true ) ) {
+			update_user_meta( $user_id, 'ceam_profile_image_id', absint( $upload ) );
+			return false;
+		}
+		wp_delete_attachment( $upload, true );
+		return true;
+	}
+
+	/**
+	 * Save a member's character capabilities (0.21.0, Stage 4).
+	 *
+	 * Replaces the old delete-everything-and-re-insert: only rows
+	 * for characters that are currently active and no longer ticked
+	 * are deleted, and only newly ticked characters are inserted.
+	 * A row that is re-saved unchanged keeps its original
+	 * created_at, so the claim date is real instead of the last
+	 * save date. Rows for archived characters are left alone —
+	 * neither the member form nor the admin edit form lists them,
+	 * so nobody unticked them; deleting them would silently drop
+	 * a character from the profile on the next save.
+	 *
+	 * @param int   $user_id User ID.
+	 * @param array $character_ids Character IDs the member can portray.
+	 * @return bool True when the save succeeded.
+	 */
+	public static function save_member_characters( $user_id, $character_ids ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$character_ids = array_values( array_unique( array_filter( array_map( 'absint', (array) $character_ids ) ) ) );
+		$ticked_active = array();
+		if ( $character_ids ) {
+			$placeholders = implode( ',', array_fill( 0, count( $character_ids ), '%d' ) );
+			$ticked_active = array_map( 'absint', $wpdb->get_col( $wpdb->prepare(
+				"SELECT id FROM {$tables['characters']} WHERE status = 'active' AND id IN ({$placeholders})",
+				$character_ids
+			) ) );
+		}
+		$existing = $wpdb->get_results( $wpdb->prepare(
+			"SELECT mc.character_id, c.status FROM {$tables['member_characters']} mc LEFT JOIN {$tables['characters']} c ON c.id = mc.character_id WHERE mc.user_id = %d",
+			$user_id
+		) );
+		$existing_ids = array();
+		$deletable    = array();
+		foreach ( $existing as $row ) {
+			$existing_ids[ (int) $row->character_id ] = true;
+			// Only a row for a currently active character can be
+			// unticked. An archived character (or an orphaned row
+			// whose character is gone) is never deleted here.
+			if ( 'active' === $row->status && ! in_array( (int) $row->character_id, $ticked_active, true ) ) {
+				$deletable[] = (int) $row->character_id;
+			}
+		}
+		$wpdb->query( 'START TRANSACTION' );
+		$save_ok = true;
+		foreach ( $deletable as $character_id ) {
+			$deleted = $wpdb->delete( $tables['member_characters'], array( 'user_id' => $user_id, 'character_id' => $character_id ), array( '%d', '%d' ) );
+			if ( false === $deleted ) {
+				$save_ok = false;
+				break;
+			}
+		}
+		if ( $save_ok ) {
+			foreach ( $ticked_active as $character_id ) {
+				if ( isset( $existing_ids[ $character_id ] ) ) {
+					continue;
+				}
+				$inserted = $wpdb->insert(
+					$tables['member_characters'],
+					array( 'user_id' => $user_id, 'character_id' => $character_id, 'created_at' => current_time( 'mysql' ) ),
+					array( '%d', '%d', '%s' )
+				);
+				if ( false === $inserted ) {
+					$save_ok = false;
+					break;
+				}
+			}
+		}
+		if ( $save_ok ) {
+			$wpdb->query( 'COMMIT' );
+		} else {
+			$wpdb->query( 'ROLLBACK' );
+		}
+		return $save_ok;
+	}
+
+	/**
+	 * Carry out an account closure (0.19.0 rules, shared in 0.21.0).
+	 *
+	 * The data rules are exactly the 0.19.0 self-closure rules, and
+	 * both the member's own closure and the admin-initiated closure
+	 * on the Members screen run through here, so they cannot drift
+	 * apart: the member_characters rows are deleted, then
+	 * wp_delete_user() removes the user and all user meta. What
+	 * survives: registrations and daily allocations keep their
+	 * user_id (shown as "User N"), catalogue characters are
+	 * untouched, and posts are reassigned to the first
+	 * administrator. (The characters table has no creator column,
+	 * so there is no creator association to remove in code — the
+	 * characters themselves simply stay.)
+	 *
+	 * @param int $user_id User ID to close.
+	 * @return bool True when the user existed and was deleted.
+	 */
+	public static function close_account( $user_id ) {
+		$user = get_userdata( $user_id );
+		if ( ! $user ) {
+			return false;
+		}
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$wpdb->delete( $tables['member_characters'], array( 'user_id' => $user_id ), array( '%d' ) );
+		$admins = get_users( array( 'role__in' => array( 'administrator' ), 'orderby' => 'registered', 'order' => 'ASC', 'number' => 1 ) );
+		$reassign = $admins ? (int) $admins[0]->ID : 0;
+		if ( ! function_exists( 'wp_delete_user' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/user.php';
+		}
+		return (bool) wp_delete_user( $user_id, $reassign );
+	}
+
 	public function handle_profile_save() {
 		if ( ! is_user_logged_in() || empty( $_POST['ceam_profile_save'] ) ) {
 			return;
@@ -223,28 +370,7 @@ class CEAM_Member_Portal {
 				exit;
 			}
 		}
-		if ( ! empty( $_FILES['ceam_profile_image']['name'] ) ) {
-			$max_image_size = 5 * MB_IN_BYTES;
-			if ( ! empty( $_FILES['ceam_profile_image']['size'] ) && (int) $_FILES['ceam_profile_image']['size'] > $max_image_size ) {
-				$upload_error = true;
-			} else {
-				require_once ABSPATH . 'wp-admin/includes/file.php';
-				require_once ABSPATH . 'wp-admin/includes/media.php';
-				require_once ABSPATH . 'wp-admin/includes/image.php';
-				$upload = media_handle_upload( 'ceam_profile_image', 0 );
-				if ( ! is_wp_error( $upload ) ) {
-					$mime = get_post_mime_type( $upload );
-					if ( in_array( $mime, array( 'image/jpeg', 'image/png', 'image/webp' ), true ) ) {
-						update_user_meta( $user_id, 'ceam_profile_image_id', absint( $upload ) );
-					} else {
-						wp_delete_attachment( $upload, true );
-						$upload_error = true;
-					}
-				} else {
-					$upload_error = true;
-				}
-			}
-		}
+		$upload_error = self::handle_profile_image_upload( $user_id );
 		update_user_meta( $user_id, 'ceam_town_city', isset( $_POST['ceam_town_city'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_town_city'] ) ) : '' );
 		// The postcode was already validated above, so by here it is either
 		// blank or a valid outward code; a valid code saves normally and
@@ -265,38 +391,12 @@ class CEAM_Member_Portal {
 		}
 		update_user_meta( $user_id, 'ceam_profile_visibility', $visibility );
 
-		global $wpdb;
-		$tables = CEAM_Database::get_table_names();
 		$character_ids = isset( $_POST['ceam_character_ids'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['ceam_character_ids'] ) ) : array();
-		$character_ids = array_values( array_unique( array_filter( $character_ids ) ) );
-		if ( $character_ids ) {
-			$placeholders = implode( ',', array_fill( 0, count( $character_ids ), '%d' ) );
-			$active_ids   = $wpdb->get_col( $wpdb->prepare(
-				"SELECT id FROM {$tables['characters']} WHERE status = 'active' AND id IN ({$placeholders})",
-				$character_ids
-			) );
-			$character_ids = array_map( 'absint', $active_ids );
-		}
-		$wpdb->query( 'START TRANSACTION' );
-		$deleted = $wpdb->delete( $tables['member_characters'], array( 'user_id' => $user_id ), array( '%d' ) );
-		$save_ok = false !== $deleted;
-		foreach ( $character_ids as $character_id ) {
-			if ( ! $save_ok ) {
-				break;
-			}
-			$inserted = $wpdb->insert(
-				$tables['member_characters'],
-				array( 'user_id' => $user_id, 'character_id' => $character_id, 'created_at' => current_time( 'mysql' ) ),
-				array( '%d', '%d', '%s' )
-			);
-			if ( false === $inserted ) {
-				$save_ok = false;
-			}
-		}
+		$save_ok = self::save_member_characters( $user_id, $character_ids );
 		if ( $save_ok ) {
-			$wpdb->query( 'COMMIT' );
-		} else {
-			$wpdb->query( 'ROLLBACK' );
+			// 0.21.0: record when the profile was last saved, so the
+			// Members screen can show it as a status indicator.
+			update_user_meta( $user_id, CEAM_Members::UPDATED_META, current_time( 'mysql' ) );
 		}
 		$redirect = add_query_arg( $save_ok ? 'ceam_profile_saved' : 'ceam_profile_error', '1', wp_get_referer() ? wp_get_referer() : get_permalink() );
 		if ( $upload_error ) {
@@ -374,15 +474,9 @@ class CEAM_Member_Portal {
 			wp_safe_redirect( home_url( '/' ) );
 			exit;
 		}
-		global $wpdb;
-		$tables = CEAM_Database::get_table_names();
-		$wpdb->delete( $tables['member_characters'], array( 'user_id' => $user_id ), array( '%d' ) );
-		$admins = get_users( array( 'role__in' => array( 'administrator' ), 'orderby' => 'registered', 'order' => 'ASC', 'number' => 1 ) );
-		$reassign = $admins ? (int) $admins[0]->ID : 0;
-		if ( ! function_exists( 'wp_delete_user' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/user.php';
-		}
-		wp_delete_user( $user_id, $reassign );
+		// 0.21.0: the deletion steps live in close_account(), shared
+		// with the admin-initiated closure on the Members screen.
+		self::close_account( $user_id );
 		wp_logout();
 		wp_safe_redirect( add_query_arg( 'ceam_account_closed', '1', wp_login_url() ) );
 		exit;
@@ -551,31 +645,43 @@ class CEAM_Member_Portal {
 			foreach ( $events as $event ) {
 				$out .= '<li><strong>' . esc_html( $event->title ) . '</strong>';
 				if ( $event->start_date ) { $out .= ' <span>' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $event->start_date . ' 12:00:00' ) ) ); if ( $event->end_date && $event->end_date !== $event->start_date ) { $out .= ' to ' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $event->end_date . ' 12:00:00' ) ) ); } $out .= '</span>'; }
-				if ( $event->registration_id && 'confirmed' === $event->registration_status ) {
-					$out .= ' <span class="ceam-registration-status">' . esc_html__( 'Registered', 'cosplay-event-attendees-manager' ) . '</span>';
+				// 0.20.0: confirmed and pending registrations both show
+				// their attendance. A pending registration shows what
+				// the member asked for — its allocations are inactive
+				// until approved, so the allocation join below has no
+				// status filter. The character is shown once per day,
+				// with the day's activities under it (Q5).
+				if ( $event->registration_id && in_array( $event->registration_status, array( 'confirmed', 'pending_approval' ), true ) ) {
+					$out .= ' <span class="ceam-registration-status">' . esc_html__( 'confirmed' === $event->registration_status ? 'Registered' : 'Pending approval', 'cosplay-event-attendees-manager' ) . '</span>';
 					$attendance = $wpdb->get_results( $wpdb->prepare(
 						"SELECT s.slot_date, s.slot_name, s.activity, s.start_time, s.end_time, c.character_name, c.franchise
 						FROM {$t['registration_slots']} rs
 						INNER JOIN {$t['slots']} s ON s.id = rs.slot_id
-						LEFT JOIN {$t['daily_allocations']} da ON da.registration_id = rs.registration_id AND da.allocation_date = s.slot_date AND da.status = 'active'
+						LEFT JOIN {$t['daily_allocations']} da ON da.registration_id = rs.registration_id AND da.allocation_date = s.slot_date
 						LEFT JOIN {$t['characters']} c ON c.id = da.character_id
 						WHERE rs.registration_id = %d AND rs.status = 'attending'
 						ORDER BY s.slot_date, s.sort_order, s.id",
 						$event->registration_id
 					) );
 					if ( $attendance ) {
-						$out .= '<ul class="ceam-portal-attendance">';
+						$days = array();
 						foreach ( $attendance as $attendee_slot ) {
 							$slot_label = $attendee_slot->slot_name;
 							if ( $attendee_slot->activity ) { $slot_label .= ' (' . $attendee_slot->activity . ')'; }
 						if ( $attendee_slot->start_time ) { $slot_label .= ' ' . substr( $attendee_slot->start_time, 0, 5 ) . ( $attendee_slot->end_time ? ' to ' . substr( $attendee_slot->end_time, 0, 5 ) : '' ); }
-						$character_label = $attendee_slot->character_name ? $attendee_slot->character_name . ( $attendee_slot->franchise ? ' (' . $attendee_slot->franchise . ')' : '' ) : __( 'Character not selected', 'cosplay-event-attendees-manager' );
-						$out .= '<li><strong class="ceam-portal-slot-date">' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $attendee_slot->slot_date . ' 12:00:00' ) ) ) . ':</strong> ' . esc_html( $slot_label ) . ' <span class="ceam-portal-character">' . esc_html( $character_label ) . '</span></li>';
+						if ( ! isset( $days[ $attendee_slot->slot_date ] ) ) { $days[ $attendee_slot->slot_date ] = array( 'character' => '', 'activities' => array() ); }
+						$days[ $attendee_slot->slot_date ]['activities'][] = $slot_label;
+						if ( '' === $days[ $attendee_slot->slot_date ]['character'] && $attendee_slot->character_name ) { $days[ $attendee_slot->slot_date ]['character'] = $attendee_slot->character_name . ( $attendee_slot->franchise ? ' (' . $attendee_slot->franchise . ')' : '' ); }
+						}
+						$out .= '<ul class="ceam-portal-attendance">';
+						foreach ( $days as $date => $day ) {
+							$character_label = $day['character'] ? $day['character'] : __( 'Character not selected', 'cosplay-event-attendees-manager' );
+							$out .= '<li><strong class="ceam-portal-slot-date">' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $date . ' 12:00:00' ) ) ) . ':</strong> <span class="ceam-portal-character">' . esc_html( $character_label ) . '</span><ul>';
+							foreach ( $day['activities'] as $activity ) { $out .= '<li>' . esc_html( $activity ) . '</li>'; }
+							$out .= '</ul></li>';
 						}
 						$out .= '</ul>';
 					}
-				} elseif ( $event->registration_id && 'pending_approval' === $event->registration_status ) {
-					$out .= ' <span class="ceam-registration-status">' . esc_html__( 'Pending approval', 'cosplay-event-attendees-manager' ) . '</span>';
 				} elseif ( $event->registration_id && 'withdrawn' === $event->registration_status ) {
 					$out .= ' <span class="ceam-registration-status">' . esc_html__( 'Withdrawn', 'cosplay-event-attendees-manager' ) . '</span>';
 				} elseif ( 'open' === $event->status ) {
@@ -600,6 +706,14 @@ class CEAM_Member_Portal {
 			$out .= '</ul>';
 		} else { $out .= '<p>' . esc_html__( 'You have not added any character capabilities yet.', 'cosplay-event-attendees-manager' ) . '</p>'; }
 		$out .= '</section><nav class="ceam-portal-links"><ul>';
+		// 0.20.0: dashboard links to the registration pages (roadmap
+		// scope). The page is found by its shortcode, the same way
+		// the login box finds the dashboard — no URL is hard-coded,
+		// and a link is simply omitted if the page does not exist.
+		$registration_url = CEAM_Login_Box::page_url_for_shortcode( 'ceam_event_registration' );
+		if ( $registration_url ) { $out .= '<li><a href="' . esc_url( $registration_url ) . '">' . esc_html__( 'Register for events', 'cosplay-event-attendees-manager' ) . '</a></li>'; }
+		$my_registrations_url = CEAM_Login_Box::page_url_for_shortcode( 'ceam_my_registrations' );
+		if ( $my_registrations_url ) { $out .= '<li><a href="' . esc_url( $my_registrations_url ) . '">' . esc_html__( 'My registrations', 'cosplay-event-attendees-manager' ) . '</a></li>'; }
 		$out .= '<li><a href="' . esc_url( add_query_arg( 'ceam_edit_profile', '1', get_permalink() ) ) . '">' . esc_html__( 'Edit profile and characters', 'cosplay-event-attendees-manager' ) . '</a></li>';
 		$out .= '<li><a href="' . esc_url( wp_logout_url( home_url( '/' ) ) ) . '">' . esc_html__( 'Log out', 'cosplay-event-attendees-manager' ) . '</a></li>';
 		$out .= '</ul></nav></div>';
@@ -624,6 +738,12 @@ class CEAM_Member_Portal {
 			( is_user_logged_in() && get_current_user_id() === $member_id ) ||
 			current_user_can( 'manage_options' );
 		if ( ! $can_view ) {
+			return '<p>' . esc_html__( 'This member profile is not available to you.', 'cosplay-event-attendees-manager' ) . '</p>';
+		}
+		// 0.21.0: an inactive member is hidden from the directory,
+		// including this detail page, for everyone except an admin
+		// or the member themselves.
+		if ( CEAM_Members::is_member_inactive( $member_id ) && ! current_user_can( 'manage_options' ) && ( ! is_user_logged_in() || get_current_user_id() !== $member_id ) ) {
 			return '<p>' . esc_html__( 'This member profile is not available to you.', 'cosplay-event-attendees-manager' ) . '</p>';
 		}
 		global $wpdb;
@@ -686,7 +806,8 @@ class CEAM_Member_Portal {
 			INNER JOIN {$wpdb->usermeta} um ON um.user_id = u.ID AND um.meta_key = 'ceam_profile_visibility' AND {$visibility_sql}
 			LEFT JOIN {$wpdb->usermeta} bio ON bio.user_id = u.ID AND bio.meta_key = 'ceam_biography'
 			LEFT JOIN {$wpdb->usermeta} town ON town.user_id = u.ID AND town.meta_key = 'ceam_town_city'
-			WHERE 1 = 1"; // Item 6 (live inspection): members used to be listed only if they had an active character, so 5 of 6 members never appeared. Listing is by profile visibility alone (the INNER JOIN on ceam_profile_visibility above); a member with no characters still shows, just without a character list.
+			LEFT JOIN {$wpdb->usermeta} um_status ON um_status.user_id = u.ID AND um_status.meta_key = 'ceam_member_status'
+			WHERE 1 = 1 AND (um_status.meta_value IS NULL OR um_status.meta_value <> 'inactive')"; // 0.21.0: inactive members are hidden from the directory. Item 6 (live inspection): members used to be listed only if they had an active character, so 5 of 6 members never appeared. Listing is by profile visibility alone (the INNER JOIN on ceam_profile_visibility above); a member with no characters still shows, just without a character list.
 		$args = array();
 		if ( '' !== $search ) {
 			$sql .= " AND (u.display_name LIKE %s OR EXISTS (
@@ -780,13 +901,19 @@ class CEAM_Member_Portal {
 		$character_id = isset( $_GET['character_id'] ) ? absint( $_GET['character_id'] ) : 0;
 		$franchise = isset( $_GET['franchise'] ) ? sanitize_text_field( wp_unslash( $_GET['franchise'] ) ) : '';
 		$location = isset( $_GET['location'] ) ? sanitize_text_field( wp_unslash( $_GET['location'] ) ) : '';
+		// 0.21.0 (Q10): search by member name or email, so the
+		// finder can find a person without knowing their character.
+		$member_search = isset( $_GET['member_search'] ) ? sanitize_text_field( wp_unslash( $_GET['member_search'] ) ) : '';
 		$characters = $wpdb->get_results( "SELECT id, character_name, franchise FROM {$tables['characters']} WHERE status = 'active' ORDER BY character_name ASC" );
 		$where = '1=1'; $args = array();
 		if ( $character_id ) { $where .= ' AND mc.character_id = %d'; $args[] = $character_id; }
 		if ( '' !== $franchise ) { $where .= ' AND c.franchise = %s'; $args[] = $franchise; }
 		if ( '' !== $location ) { $where .= " AND (um1.meta_value LIKE %s OR um2.meta_value LIKE %s)"; $args[] = '%' . $wpdb->esc_like( $location ) . '%'; $args[] = '%' . $wpdb->esc_like( $location ) . '%'; }
+		if ( '' !== $member_search ) { $where .= ' AND (u.display_name LIKE %s OR u.user_email LIKE %s)'; $args[] = '%' . $wpdb->esc_like( $member_search ) . '%'; $args[] = '%' . $wpdb->esc_like( $member_search ) . '%'; }
 		// Item 7 (live inspection): the finder used to INNER JOIN member_characters, so members with no active character never appeared in the table at all. Start from users and LEFT JOIN their characters, so a member without a character still shows (with an empty character cell) unless a character or franchise filter is applied. Limit the list to people who have a CEAM profile or at least one character, so ordinary WordPress accounts with no CEAM data do not clutter the finder.
-		$sql = "SELECT u.ID, u.display_name, c.character_name, c.franchise, um1.meta_value AS town, um2.meta_value AS postcode FROM {$wpdb->users} u LEFT JOIN {$tables['member_characters']} mc ON mc.user_id = u.ID LEFT JOIN {$tables['characters']} c ON c.id = mc.character_id AND c.status = 'active' LEFT JOIN {$wpdb->usermeta} um1 ON um1.user_id = u.ID AND um1.meta_key = 'ceam_town_city' LEFT JOIN {$wpdb->usermeta} um2 ON um2.user_id = u.ID AND um2.meta_key = 'ceam_postcode_area' WHERE (EXISTS (SELECT 1 FROM {$tables['member_characters']} mc2 WHERE mc2.user_id = u.ID) OR EXISTS (SELECT 1 FROM {$wpdb->usermeta} um3 WHERE um3.user_id = u.ID AND um3.meta_key = 'ceam_profile_visibility')) AND {$where} ORDER BY c.character_name, u.display_name";
+		// 0.21.0 (Q8): inactive members are hidden from the finder,
+		// table and map alike.
+		$sql = "SELECT u.ID, u.display_name, c.character_name, c.franchise, um1.meta_value AS town, um2.meta_value AS postcode FROM {$wpdb->users} u LEFT JOIN {$tables['member_characters']} mc ON mc.user_id = u.ID LEFT JOIN {$tables['characters']} c ON c.id = mc.character_id AND c.status = 'active' LEFT JOIN {$wpdb->usermeta} um1 ON um1.user_id = u.ID AND um1.meta_key = 'ceam_town_city' LEFT JOIN {$wpdb->usermeta} um2 ON um2.user_id = u.ID AND um2.meta_key = 'ceam_postcode_area' LEFT JOIN {$wpdb->usermeta} um_status ON um_status.user_id = u.ID AND um_status.meta_key = 'ceam_member_status' WHERE (EXISTS (SELECT 1 FROM {$tables['member_characters']} mc2 WHERE mc2.user_id = u.ID) OR EXISTS (SELECT 1 FROM {$wpdb->usermeta} um3 WHERE um3.user_id = u.ID AND um3.meta_key = 'ceam_profile_visibility')) AND (um_status.meta_value IS NULL OR um_status.meta_value <> 'inactive') AND {$where} ORDER BY c.character_name, u.display_name";
 		$results = $args ? $wpdb->get_results( $wpdb->prepare( $sql, $args ) ) : $wpdb->get_results( $sql );
 		$franchises = $wpdb->get_col( "SELECT DISTINCT franchise FROM {$tables['characters']} WHERE status = 'active' AND franchise <> '' ORDER BY franchise" );
 
@@ -833,12 +960,13 @@ class CEAM_Member_Portal {
 		<label><?php esc_html_e( 'Character', 'cosplay-event-attendees-manager' ); ?> <select name="character_id"><option value="0"><?php esc_html_e( 'All characters', 'cosplay-event-attendees-manager' ); ?></option><?php foreach ( $characters as $c ) : ?><option value="<?php echo esc_attr( $c->id ); ?>" <?php selected( $character_id, $c->id ); ?>><?php echo esc_html( $c->character_name ); ?></option><?php endforeach; ?></select></label>
 		<label><?php esc_html_e( 'Franchise / Theme', 'cosplay-event-attendees-manager' ); ?> <select name="franchise"><option value=""><?php esc_html_e( 'All franchises / themes', 'cosplay-event-attendees-manager' ); ?></option><?php foreach ( $franchises as $f ) : ?><option value="<?php echo esc_attr( $f ); ?>" <?php selected( $franchise, $f ); ?>><?php echo esc_html( $f ); ?></option><?php endforeach; ?></select></label>
 		<label><?php esc_html_e( 'Town or postcode area', 'cosplay-event-attendees-manager' ); ?> <input type="search" name="location" value="<?php echo esc_attr( $location ); ?>"></label>
+		<label><?php esc_html_e( 'Member name or email', 'cosplay-event-attendees-manager' ); ?> <input type="search" name="member_search" value="<?php echo esc_attr( $member_search ); ?>"></label>
 		<button class="button"><?php esc_html_e( 'Filter', 'cosplay-event-attendees-manager' ); ?></button></form>
 		<h2><?php esc_html_e( 'Approximate member locations', 'cosplay-event-attendees-manager' ); ?></h2>
 		<p><?php esc_html_e( 'Markers represent postcode outward-code areas, not home addresses. Members who have not supplied an outward code cannot be plotted. Only outward codes are sent to Postcodes.io to obtain approximate area coordinates.', 'cosplay-event-attendees-manager' ); ?></p>
 		<?php if ( $map_points ) : ?><div id="ceam-member-finder-map" style="height:480px;max-width:100%;margin:15px 0;border:1px solid #c3c4c7"></div><?php else : ?><p><?php esc_html_e( 'No mappable outward postcode areas were found for these results.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 		<table class="widefat striped" style="margin-top:15px"><thead><tr><th><?php esc_html_e( 'Member', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Character', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Franchise / Theme', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Town / postcode area', 'cosplay-event-attendees-manager' ); ?></th></tr></thead><tbody>
-		<?php if ( $results ) : foreach ( $results as $row ) : ?><tr><td><?php echo esc_html( $row->display_name ); ?></td><td><?php echo $row->character_name ? esc_html( $row->character_name ) : '&mdash;'; ?></td><td><?php echo $row->franchise ? esc_html( $row->franchise ) : '&mdash;'; ?></td><td><?php echo esc_html( trim( $row->town . ' ' . $row->postcode ) ); ?></td></tr><?php endforeach; else : ?><tr><td colspan="4"><?php esc_html_e( 'No matching member character associations found.', 'cosplay-event-attendees-manager' ); ?></td></tr><?php endif; ?>
+		<?php if ( $results ) : foreach ( $results as $row ) : ?><tr><td><a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-members&member_id=' . absint( $row->ID ) ) ); ?>"><?php echo esc_html( $row->display_name ); ?></a></td><td><?php echo $row->character_name ? esc_html( $row->character_name ) : '&mdash;'; ?></td><td><?php echo $row->franchise ? esc_html( $row->franchise ) : '&mdash;'; ?></td><td><?php echo esc_html( trim( $row->town . ' ' . $row->postcode ) ); ?></td></tr><?php endforeach; else : ?><tr><td colspan="4"><?php esc_html_e( 'No matching member character associations found.', 'cosplay-event-attendees-manager' ); ?></td></tr><?php endif; ?>
 		</tbody></table><p><?php esc_html_e( 'This finder and its map are administrator-only. Locations are approximate postcode-area centroids; town-only profiles appear in the table but are not plotted.', 'cosplay-event-attendees-manager' ); ?></p></div>
 		<?php
 	}

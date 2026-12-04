@@ -216,6 +216,10 @@ class CEAM_Admin {
 		// 0.19.0: members waiting for an approval decision. The list
 		// itself lives on the Member onboarding screen.
 		$pending_approvals = count( get_users( array( 'meta_key' => 'ceam_approval_status', 'meta_value' => 'pending', 'fields' => 'ID' ) ) );
+		// 0.21.0 (regardless-fix): the dashboard counted everything
+		// except members. Total CA Members, how many have a CEAM
+		// profile, and how many are inactive.
+		$member_counts = CEAM_Members::get_member_counts();
 		$dashboard_events = $db_ready ? $wpdb->get_results( "SELECT e.id, e.title, e.status, COUNT(DISTINCT da.character_id) AS character_count, COUNT(DISTINCT da.id) AS allocation_count FROM {$tables['events']} e LEFT JOIN {$tables['daily_allocations']} da ON da.event_id = e.id AND da.status = 'active' GROUP BY e.id ORDER BY e.start_date ASC, e.id ASC" ) : array();
 		$db_error    = get_option( 'ceam_db_error' );
 
@@ -232,7 +236,7 @@ class CEAM_Admin {
 			<div class="notice notice-info inline">
 				<p>
 					<strong><?php echo esc_html( sprintf( __( 'Plugin version %s', 'cosplay-event-attendees-manager' ), CEAM_VERSION ) ); ?></strong>
-					<?php esc_html_e( 'Event, activity, character catalogue, activity-specific rules, initial member registration, catalogue import/export and demo dataset tools are available. Administrator registration management and character proposal submission/moderation are available. The member character directory and member finder are available. Member onboarding (new-member approval and the Peepso member port) is available.', 'cosplay-event-attendees-manager' ); ?>
+					<?php esc_html_e( 'Event, activity, character catalogue, activity-specific rules, initial member registration, catalogue import/export and demo dataset tools are available. Administrator registration management and character proposal submission/moderation are available. The member character directory and member finder are available. Member onboarding (new-member approval and the Peepso member port) is available. Member management (Members screen, with profile editing, status indicators, the inactive status and account closure) is available.', 'cosplay-event-attendees-manager' ); ?>
 				</p>
 			</div>
 
@@ -264,6 +268,18 @@ class CEAM_Admin {
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Members awaiting approval', 'cosplay-event-attendees-manager' ); ?></th>
 						<td><?php echo esc_html( number_format_i18n( $pending_approvals ) ); ?><?php if ( $pending_approvals ) : ?> (<a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-onboarding' ) ); ?>"><?php esc_html_e( 'Review', 'cosplay-event-attendees-manager' ); ?></a>)<?php endif; ?></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'CA Members', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><?php echo esc_html( number_format_i18n( $member_counts['total'] ) ); ?> (<a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-members' ) ); ?>"><?php esc_html_e( 'View members', 'cosplay-event-attendees-manager' ); ?></a>)</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Members with a CEAM profile', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><?php echo esc_html( number_format_i18n( $member_counts['with_profile'] ) ); ?></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Inactive members', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><?php echo esc_html( number_format_i18n( $member_counts['inactive'] ) ); ?></td>
 					</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Database version', 'cosplay-event-attendees-manager' ); ?></th>
