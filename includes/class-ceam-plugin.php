@@ -1,11 +1,15 @@
 <?php
 if(!defined('ABSPATH')){exit;}
 class CEAM_Plugin{
-private $admin,$public,$registration_views,$registration_admin,$character_proposals,$character_directory,$event_fields_admin,$member_portal;
-public function __construct(){$this->admin=new CEAM_Admin();$this->public=new CEAM_Public();$this->registration_views=new CEAM_Registration_Views();$this->registration_admin=new CEAM_Registration_Admin();$this->character_proposals=new CEAM_Character_Proposals();$this->character_directory=new CEAM_Character_Directory();$this->event_fields_admin=new CEAM_Event_Fields_Admin();$this->member_portal=new CEAM_Member_Portal();}
-public function run(){if(get_option('ceam_db_version')!==CEAM_DB_VERSION)CEAM_Database::install();$this->admin->init();$this->public->init();$this->registration_views->init();$this->registration_admin->init();$this->character_proposals->init();$this->character_directory->init();$this->event_fields_admin->init();$this->member_portal->init();CEAM_Login_Box::init();add_action('admin_enqueue_scripts',array($this,'register_admin_assets'));add_action('wp_enqueue_scripts',array($this,'register_public_assets'));}
+private $admin,$public,$registration_views,$registration_admin,$character_proposals,$character_directory,$event_fields_admin,$member_portal,$onboarding,$members;
+public function __construct(){$this->admin=new CEAM_Admin();$this->public=new CEAM_Public();$this->registration_views=new CEAM_Registration_Views();$this->registration_admin=new CEAM_Registration_Admin();$this->character_proposals=new CEAM_Character_Proposals();$this->character_directory=new CEAM_Character_Directory();$this->event_fields_admin=new CEAM_Event_Fields_Admin();$this->member_portal=new CEAM_Member_Portal();$this->onboarding=new CEAM_Onboarding();$this->members=new CEAM_Members();}
+public function run(){if(get_option('ceam_db_version')!==CEAM_DB_VERSION)CEAM_Database::install();$this->admin->init();$this->members->init();$this->public->init();$this->registration_views->init();$this->registration_admin->init();$this->character_proposals->init();$this->character_directory->init();$this->event_fields_admin->init();$this->member_portal->init();$this->onboarding->init();CEAM_Login_Box::init();add_filter('login_message',array($this,'closed_account_notice'));add_action('admin_enqueue_scripts',array($this,'register_admin_assets'));add_action('wp_enqueue_scripts',array($this,'register_public_assets'));}
 public function register_admin_assets(){wp_register_style('ceam-admin',CEAM_URL.'assets/css/ceam-admin.css',array(),$this->asset_version('assets/css/ceam-admin.css'));}
 public function register_public_assets(){wp_register_style('ceam-public',CEAM_URL.'assets/css/ceam-public.css',array(),$this->asset_version('assets/css/ceam-public.css'));wp_register_script('ceam-public',CEAM_URL.'assets/js/ceam-public.js',array(),$this->asset_version('assets/js/ceam-public.js'),true);}
+// 0.19.0: after an account closure the member lands on wp-login.php
+// with ?ceam_account_closed=1, so tell them what happened instead of
+// leaving them staring at the login form.
+public function closed_account_notice($message){if(isset($_GET['ceam_account_closed'])&&'1'===$_GET['ceam_account_closed']){$message.='<p class="message">'.esc_html__('Your account has been closed and your personal information deleted.','cosplay-event-attendees-manager').'</p>';}return $message;}
 // Asset versions change with each build: the stylesheet/script URL
 // carries the file's modification time, so a browser cannot keep
 // serving a cached copy from an earlier build that shared the same
