@@ -660,31 +660,43 @@ class CEAM_Member_Portal {
 			foreach ( $events as $event ) {
 				$out .= '<li><strong>' . esc_html( $event->title ) . '</strong>';
 				if ( $event->start_date ) { $out .= ' <span>' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $event->start_date . ' 12:00:00' ) ) ); if ( $event->end_date && $event->end_date !== $event->start_date ) { $out .= ' to ' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $event->end_date . ' 12:00:00' ) ) ); } $out .= '</span>'; }
-				if ( $event->registration_id && 'confirmed' === $event->registration_status ) {
-					$out .= ' <span class="ceam-registration-status">' . esc_html__( 'Registered', 'cosplay-event-attendees-manager' ) . '</span>';
+				// 0.20.0: confirmed and pending registrations both show
+				// their attendance. A pending registration shows what
+				// the member asked for — its allocations are inactive
+				// until approved, so the allocation join below has no
+				// status filter. The character is shown once per day,
+				// with the day's activities under it (Q5).
+				if ( $event->registration_id && in_array( $event->registration_status, array( 'confirmed', 'pending_approval' ), true ) ) {
+					$out .= ' <span class="ceam-registration-status">' . esc_html__( 'confirmed' === $event->registration_status ? 'Registered' : 'Pending approval', 'cosplay-event-attendees-manager' ) . '</span>';
 					$attendance = $wpdb->get_results( $wpdb->prepare(
 						"SELECT s.slot_date, s.slot_name, s.activity, s.start_time, s.end_time, c.character_name, c.franchise
 						FROM {$t['registration_slots']} rs
 						INNER JOIN {$t['slots']} s ON s.id = rs.slot_id
-						LEFT JOIN {$t['daily_allocations']} da ON da.registration_id = rs.registration_id AND da.allocation_date = s.slot_date AND da.status = 'active'
+						LEFT JOIN {$t['daily_allocations']} da ON da.registration_id = rs.registration_id AND da.allocation_date = s.slot_date
 						LEFT JOIN {$t['characters']} c ON c.id = da.character_id
 						WHERE rs.registration_id = %d AND rs.status = 'attending'
 						ORDER BY s.slot_date, s.sort_order, s.id",
 						$event->registration_id
 					) );
 					if ( $attendance ) {
-						$out .= '<ul class="ceam-portal-attendance">';
+						$days = array();
 						foreach ( $attendance as $attendee_slot ) {
 							$slot_label = $attendee_slot->slot_name;
 							if ( $attendee_slot->activity ) { $slot_label .= ' (' . $attendee_slot->activity . ')'; }
 						if ( $attendee_slot->start_time ) { $slot_label .= ' ' . substr( $attendee_slot->start_time, 0, 5 ) . ( $attendee_slot->end_time ? ' to ' . substr( $attendee_slot->end_time, 0, 5 ) : '' ); }
-						$character_label = $attendee_slot->character_name ? $attendee_slot->character_name . ( $attendee_slot->franchise ? ' (' . $attendee_slot->franchise . ')' : '' ) : __( 'Character not selected', 'cosplay-event-attendees-manager' );
-						$out .= '<li><strong class="ceam-portal-slot-date">' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $attendee_slot->slot_date . ' 12:00:00' ) ) ) . ':</strong> ' . esc_html( $slot_label ) . ' <span class="ceam-portal-character">' . esc_html( $character_label ) . '</span></li>';
+						if ( ! isset( $days[ $attendee_slot->slot_date ] ) ) { $days[ $attendee_slot->slot_date ] = array( 'character' => '', 'activities' => array() ); }
+						$days[ $attendee_slot->slot_date ]['activities'][] = $slot_label;
+						if ( '' === $days[ $attendee_slot->slot_date ]['character'] && $attendee_slot->character_name ) { $days[ $attendee_slot->slot_date ]['character'] = $attendee_slot->character_name . ( $attendee_slot->franchise ? ' (' . $attendee_slot->franchise . ')' : '' ); }
+						}
+						$out .= '<ul class="ceam-portal-attendance">';
+						foreach ( $days as $date => $day ) {
+							$character_label = $day['character'] ? $day['character'] : __( 'Character not selected', 'cosplay-event-attendees-manager' );
+							$out .= '<li><strong class="ceam-portal-slot-date">' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $date . ' 12:00:00' ) ) ) . ':</strong> <span class="ceam-portal-character">' . esc_html( $character_label ) . '</span><ul>';
+							foreach ( $day['activities'] as $activity ) { $out .= '<li>' . esc_html( $activity ) . '</li>'; }
+							$out .= '</ul></li>';
 						}
 						$out .= '</ul>';
 					}
-				} elseif ( $event->registration_id && 'pending_approval' === $event->registration_status ) {
-					$out .= ' <span class="ceam-registration-status">' . esc_html__( 'Pending approval', 'cosplay-event-attendees-manager' ) . '</span>';
 				} elseif ( $event->registration_id && 'withdrawn' === $event->registration_status ) {
 					$out .= ' <span class="ceam-registration-status">' . esc_html__( 'Withdrawn', 'cosplay-event-attendees-manager' ) . '</span>';
 				} elseif ( 'open' === $event->status ) {
@@ -709,6 +721,14 @@ class CEAM_Member_Portal {
 			$out .= '</ul>';
 		} else { $out .= '<p>' . esc_html__( 'You have not added any character capabilities yet.', 'cosplay-event-attendees-manager' ) . '</p>'; }
 		$out .= '</section><nav class="ceam-portal-links"><ul>';
+		// 0.20.0: dashboard links to the registration pages (roadmap
+		// scope). The page is found by its shortcode, the same way
+		// the login box finds the dashboard — no URL is hard-coded,
+		// and a link is simply omitted if the page does not exist.
+		$registration_url = CEAM_Login_Box::page_url_for_shortcode( 'ceam_event_registration' );
+		if ( $registration_url ) { $out .= '<li><a href="' . esc_url( $registration_url ) . '">' . esc_html__( 'Register for events', 'cosplay-event-attendees-manager' ) . '</a></li>'; }
+		$my_registrations_url = CEAM_Login_Box::page_url_for_shortcode( 'ceam_my_registrations' );
+		if ( $my_registrations_url ) { $out .= '<li><a href="' . esc_url( $my_registrations_url ) . '">' . esc_html__( 'My registrations', 'cosplay-event-attendees-manager' ) . '</a></li>'; }
 		$out .= '<li><a href="' . esc_url( add_query_arg( 'ceam_edit_profile', '1', get_permalink() ) ) . '">' . esc_html__( 'Edit profile and characters', 'cosplay-event-attendees-manager' ) . '</a></li>';
 		$out .= '<li><a href="' . esc_url( wp_logout_url( home_url( '/' ) ) ) . '">' . esc_html__( 'Log out', 'cosplay-event-attendees-manager' ) . '</a></li>';
 		$out .= '</ul></nav></div>';

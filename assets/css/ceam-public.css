@@ -692,6 +692,48 @@
 	border-left-color: var(--ceam-pink-deep);
 }
 
+/* 0.20.0: the confirmation summary shown under the message in the
+   result modal, and in the non-AJAX fallback notice. One block per
+   event, with the day's activities as plain list items. */
+.ceam-result-modal .ceam-modal-summary {
+	margin: 0 0 1rem;
+}
+
+.ceam-registration-summary {
+	margin: 0.75em 0;
+	padding: 0.75em 0.9em;
+	background: var(--ceam-cream-light);
+	border: 2px solid var(--ceam-ink);
+	border-left: 6px solid var(--ceam-blue-deep);
+	color: var(--ceam-body);
+	line-height: 1.55;
+}
+
+.ceam-registration-summary h3 {
+	margin: 0 0 0.35em;
+	color: var(--ceam-ink);
+}
+
+.ceam-registration-summary p {
+	margin: 0.25em 0;
+}
+
+.ceam-registration-summary ul {
+	list-style: none;
+	padding-left: 0;
+	margin: 0.35em 0 0;
+}
+
+.ceam-registration-summary ul li {
+	padding: 0.1em 0;
+}
+
+.ceam-registration-summary ul ul {
+	padding-left: 1.25em;
+	list-style: disc;
+	margin-top: 0.2em;
+}
+
 @media (max-width: 600px) {
 	.ceam-result-modal {
 		align-items: flex-end;
@@ -1173,6 +1215,53 @@
 
 .ceam-my-registrations .ceam-view-card li strong {
 	color: var(--ceam-ink);
+}
+
+/* 0.20.0: the grouped day view nests the day's activities under the
+   character line. The nested activity lines are plain list items,
+   not tinted blocks like the day card itself. */
+.ceam-my-registrations .ceam-view-card .ceam-registration-days ul {
+	padding-left: 1.25em;
+	margin-top: 0.4em;
+}
+
+.ceam-my-registrations .ceam-view-card .ceam-registration-days ul li {
+	padding: 0.1em 0;
+	margin: 0;
+	background: none;
+	border-left: none;
+	list-style: disc;
+}
+
+/* 0.20.0: the same nested-activity treatment on the dashboard, where
+   the day's activities sit under the character line. */
+.ceam-portal-attendance li ul {
+	padding-left: 1.25em;
+	margin-top: 0.4em;
+	list-style: disc;
+}
+
+.ceam-portal-attendance li ul li {
+	padding: 0.1em 0;
+	margin: 0;
+	background: none;
+	border-left: none;
+}
+
+/* 0.20.0: the "notes for the organiser" field on the registration
+   form, and the Amend link on a registration card. */
+.ceam-event-notes textarea {
+	width: 100%;
+	max-width: 640px;
+}
+
+.ceam-registration-amend {
+	margin-top: 0.75em;
+}
+
+.ceam-withdraw-closed {
+	margin-top: 0.75em;
+	color: var(--ceam-body);
 }
 
 .ceam-my-registrations .ceam-withdraw-form {
