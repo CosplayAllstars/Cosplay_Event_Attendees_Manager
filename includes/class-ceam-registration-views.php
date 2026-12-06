@@ -44,7 +44,7 @@ class CEAM_Registration_Views {
 		}
 		return current_time( 'Y-m-d' ) < $start_date;
 	}
-	private function assets() { wp_enqueue_style( 'ceam-public' ); }
+	private function assets() { wp_enqueue_style( 'ceam-public' ); wp_enqueue_script( 'ceam-public' ); }
 	public function mine() {
 		$this->assets();
 		if ( ! is_user_logged_in() ) return CEAM_Login_Box::render( __( 'Please log in to view your registrations.', 'cosplay-event-attendees-manager' ) );
@@ -63,7 +63,14 @@ class CEAM_Registration_Views {
 		$out .= '<form method="get" class="ceam-view-filters"><label>'.esc_html__('Event','cosplay-event-attendees-manager').' <select name="ceam_reg_event"><option value="0">'.esc_html__('All events','cosplay-event-attendees-manager').'</option>';
 		foreach($rows as $r)$out.='<option value="'.absint($r->eid).'" '.selected($filter,$r->eid,false).'>'.esc_html($r->title).'</option>';
 		$out.='</select></label><label>'.esc_html__('Sort','cosplay-event-attendees-manager').' <select name="ceam_reg_sort"><option value="date" '.selected($sort,'date',false).'>'.esc_html__('Date','cosplay-event-attendees-manager').'</option><option value="title" '.selected($sort,'title',false).'>'.esc_html__('Event name','cosplay-event-attendees-manager').'</option><option value="status" '.selected($sort,'status',false).'>'.esc_html__('Status','cosplay-event-attendees-manager').'</option></select></label><button type="submit">'.esc_html__('Apply','cosplay-event-attendees-manager').'</button></form>';
-		$n=0;foreach($rows as $r){if($filter&&$filter!==(int)$r->eid)continue;$n++;$slots=$wpdb->get_results($wpdb->prepare("SELECT s.slot_date,s.slot_name,s.activity,s.start_time,s.end_time,c.character_name,c.franchise FROM {$t['registration_slots']} rs JOIN {$t['slots']} s ON s.id=rs.slot_id LEFT JOIN {$t['daily_allocations']} da ON da.registration_id=rs.registration_id AND da.allocation_date=s.slot_date LEFT JOIN {$t['characters']} c ON c.id=da.character_id WHERE rs.registration_id=%d AND rs.status='attending' ORDER BY s.slot_date,s.sort_order,s.id",$r->rid));
+		$n=0;foreach($rows as $r){if($filter&&$filter!==(int)$r->eid)continue;$n++;
+		// 0.20.0 fix: a withdrawn registration keeps its slot
+		// rows as history, marked 'withdrawn' rather than
+		// 'attending'. Reading only 'attending' rows made a
+		// withdrawn card list no days at all — the attendance
+		// looked wiped even though the rows were still there.
+		$slot_status = 'withdrawn' === $r->status ? 'withdrawn' : 'attending';
+		$slots=$wpdb->get_results($wpdb->prepare("SELECT s.slot_date,s.slot_name,s.activity,s.start_time,s.end_time,c.character_name,c.franchise FROM {$t['registration_slots']} rs JOIN {$t['slots']} s ON s.id=rs.slot_id LEFT JOIN {$t['daily_allocations']} da ON da.registration_id=rs.registration_id AND da.allocation_date=s.slot_date LEFT JOIN {$t['characters']} c ON c.id=da.character_id WHERE rs.registration_id=%d AND rs.status=%s ORDER BY s.slot_date,s.sort_order,s.id",$r->rid,$slot_status));
 		$out.='<article class="ceam-view-card"><h3>'.esc_html($r->title).'</h3><p class="ceam-registration-status-line"><strong>'.esc_html__('Status:','cosplay-event-attendees-manager').'</strong> <span class="ceam-status ceam-status--'.esc_attr($r->status).'">'.esc_html(self::status_label($r->status)).'</span></p>';
 		// 0.20.0: the character is shown once per day, with the
 		// day's activities under it, instead of repeated on every
@@ -91,7 +98,16 @@ class CEAM_Registration_Views {
 				$out .= '<form method="post" class="ceam-withdraw-form">';
 				$out .= wp_nonce_field( 'ceam_withdraw_' . absint( $r->rid ), 'ceam_withdraw_nonce', true, false );
 				$out .= '<input type="hidden" name="ceam_withdraw_registration" value="' . absint( $r->rid ) . '">';
-				$out .= '<button type="submit" onclick="return window.confirm(' . esc_attr( wp_json_encode( __( 'Withdraw from this event? Your attendance selections will be marked as withdrawn.', 'cosplay-event-attendees-manager' ) ) ) . ');">' . esc_html__( 'Withdraw from event', 'cosplay-event-attendees-manager' ) . '</button>';
+				// 0.20.0 fix: no inline window.confirm() — in
+				// automated browsers confirm() is auto-dismissed
+				// (returns false), which cancelled the submit and
+				// made the button look dead. ceam-public.js turns
+				// the first click into an in-page confirmation
+				// (the button re-labels to "Confirm withdrawal?")
+				// and lets the second click submit the form. If
+				// the script does not load, the button simply
+				// submits as before.
+				$out .= '<button type="submit" class="ceam-withdraw-button" data-ceam-confirm-label="' . esc_attr__( 'Confirm withdrawal?', 'cosplay-event-attendees-manager' ) . '">' . esc_html__( 'Withdraw from event', 'cosplay-event-attendees-manager' ) . '</button>';
 				$out .= '</form>';
 			} else {
 				$out .= '<p class="ceam-withdraw-closed">' . esc_html__( 'This event has started, so you can no longer withdraw online. Please contact an administrator if you need to withdraw.', 'cosplay-event-attendees-manager' ) . '</p>';

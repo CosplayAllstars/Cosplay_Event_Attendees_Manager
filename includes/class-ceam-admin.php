@@ -107,7 +107,17 @@ class CEAM_Admin {
 	public function register_settings() {
 		register_setting( 'ceam_settings', 'ceam_mandatory_profile_fields', array( 'sanitize_callback' => array( $this, 'sanitize_mandatory_profile_fields' ) ) );
 		register_setting( 'ceam_settings', 'ceam_default_profile_visibility', array( 'sanitize_callback' => array( $this, 'sanitize_default_profile_visibility' ), 'default' => 'public' ) );
-		register_setting( 'ceam_settings', 'ceam_default_member_icon_url', array( 'sanitize_callback' => 'esc_url_raw', 'default' => CEAM_Member_Portal::DEFAULT_MEMBER_ICON_URL ) );
+		// 0.20.0 fix: no registered 'default' for the icon URL,
+		// and a dedicated sanitize callback. With a registered
+		// default, core's get_option() reports the logo URL as
+		// the option's value whenever no row is stored, and a
+		// cleared field did not survive the Settings save —
+		// emptying it left the logo URL in place (live test,
+		// Part D §4). The never-saved fallback to the logo URL
+		// lives in CEAM_Member_Portal::get_default_member_icon_url()
+		// instead, so a cleared field now stores a real empty
+		// value and stays cleared.
+		register_setting( 'ceam_settings', 'ceam_default_member_icon_url', array( 'sanitize_callback' => array( $this, 'sanitize_default_member_icon_url' ) ) );
 	}
 
 	/**
@@ -136,6 +146,32 @@ class CEAM_Admin {
 			return 'public';
 		}
 		return $value;
+	}
+
+	/**
+	 * Sanitize the default member icon URL (0.20.0 fix).
+	 *
+	 * An empty value is a deliberate choice, not an error: it
+	 * means "no default icon", and members with no profile image
+	 * fall back to the WordPress default avatar (see
+	 * CEAM_Member_Portal::get_member_image()). It is returned
+	 * as-is so clearing the field stores an empty value; the
+	 * bare esc_url_raw callback used before gave the Settings
+	 * save no explicit empty state to keep. A non-empty value
+	 * is validated as a URL exactly as before.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return string URL, or '' when the field was cleared.
+	 */
+	public function sanitize_default_member_icon_url( $value ) {
+		if ( ! is_string( $value ) ) {
+			return '';
+		}
+		$value = trim( $value );
+		if ( '' === $value ) {
+			return '';
+		}
+		return esc_url_raw( $value );
 	}
 
 	/**
@@ -192,7 +228,7 @@ class CEAM_Admin {
 				<?php $default_visibility = CEAM_Member_Portal::get_default_profile_visibility(); ?>
 				<p><label for="ceam_default_profile_visibility"><?php esc_html_e( 'Default profile visibility', 'cosplay-event-attendees-manager' ); ?></label><br><select id="ceam_default_profile_visibility" name="ceam_default_profile_visibility"><option value="private" <?php selected( $default_visibility, 'private' ); ?>><?php esc_html_e( 'Private', 'cosplay-event-attendees-manager' ); ?></option><option value="members" <?php selected( $default_visibility, 'members' ); ?>><?php esc_html_e( 'Members only', 'cosplay-event-attendees-manager' ); ?></option><option value="public" <?php selected( $default_visibility, 'public' ); ?>><?php esc_html_e( 'Public', 'cosplay-event-attendees-manager' ); ?></option></select><br><small><?php esc_html_e( 'Visibility for a profile created without an explicit choice, including profiles imported by the Peepso port. Members can still change their own visibility on My Profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<?php $default_icon_url = CEAM_Member_Portal::get_default_member_icon_url(); ?>
-				<p><label for="ceam_default_member_icon_url"><?php esc_html_e( 'Default member icon URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_default_member_icon_url" name="ceam_default_member_icon_url" type="url" value="<?php echo esc_attr( $default_icon_url ); ?>" size="80" placeholder="<?php echo esc_attr( CEAM_Member_Portal::DEFAULT_MEMBER_ICON_URL ); ?>"><br><small><?php esc_html_e( 'Shown in the member directory and on member detail pages when a member has no profile image. Leave empty to use the WordPress default avatar instead.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				<p><label for="ceam_default_member_icon_url"><?php esc_html_e( 'Default member icon URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_default_member_icon_url" name="ceam_default_member_icon_url" type="url" value="<?php echo esc_attr( $default_icon_url ); ?>" size="80" placeholder="<?php echo esc_attr( CEAM_Member_Portal::DEFAULT_MEMBER_ICON_URL ); ?>"><br><small><?php esc_html_e( 'Shown in the member directory and on member detail pages when a member has no profile image. Leave empty to use the WordPress default avatar instead.', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( sprintf( __( 'The default icon is %s', 'cosplay-event-attendees-manager' ), CEAM_Member_Portal::DEFAULT_MEMBER_ICON_URL ) ); ?></small></p>
 				<?php submit_button(); ?>
 			</form>
 			<h2><?php esc_html_e( 'Shortcodes', 'cosplay-event-attendees-manager' ); ?></h2>

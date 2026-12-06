@@ -133,3 +133,29 @@
 		rows.forEach(function (row) { body.appendChild(row); });
 	});
 })();
+
+(function () {
+	'use strict';
+
+	// 0.20.0 fix: two-step in-page confirmation for the member
+	// "Withdraw from event" button. The button used to be gated
+	// by an inline window.confirm(); in automated browsers
+	// confirm() is auto-dismissed (returns false), which
+	// cancelled the submit and made the button look completely
+	// dead. The first click now arms the button and re-labels it
+	// with its data-ceam-confirm-label ("Confirm withdrawal?");
+	// the second click lets the form submit as normal. Without
+	// this script the button submits on the first click.
+	document.addEventListener('click', function (event) {
+		var button = event.target.closest('.ceam-withdraw-form .ceam-withdraw-button');
+		if (!button) {
+			return;
+		}
+		if (button.dataset.ceamArmed === '1') {
+			return;
+		}
+		event.preventDefault();
+		button.dataset.ceamArmed = '1';
+		button.textContent = button.dataset.ceamConfirmLabel || 'Confirm?';
+	});
+})();
