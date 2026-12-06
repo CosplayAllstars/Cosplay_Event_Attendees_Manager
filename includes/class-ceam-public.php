@@ -29,7 +29,9 @@ class CEAM_Public {
 	 * um_ca-member role. Administrators can always register, so
 	 * they can test the form and register on a member's behalf.
 	 * The role slug lives in CEAM_Onboarding::MEMBER_ROLE so it
-	 * is defined in one place.
+	 * is defined in one place. 0.21.0 (Stage 4): an inactive
+	 * member still holds the role, so the check cannot be
+	 * role-only — inactive members are refused too.
 	 *
 	 * @param int $user_id WordPress user ID.
 	 * @return bool
@@ -40,6 +42,9 @@ class CEAM_Public {
 		}
 		$user = get_userdata( $user_id );
 		if ( ! $user ) {
+			return false;
+		}
+		if ( CEAM_Members::is_member_inactive( $user_id ) ) {
 			return false;
 		}
 		return in_array( CEAM_Onboarding::MEMBER_ROLE, (array) $user->roles, true );
@@ -67,7 +72,12 @@ class CEAM_Public {
 		// on My Registrations, but they cannot amend it here until
 		// they hold the role. $output already carries the result
 		// markup above, so a refused save still shows its message.
+		// 0.21.0: an inactive member holds the role but still
+		// cannot register, so they get their own message.
 		if ( ! self::user_can_register( get_current_user_id() ) ) {
+			if ( CEAM_Members::is_member_inactive( get_current_user_id() ) ) {
+				return $output . '<p>' . esc_html__( 'Your membership is currently inactive, so you cannot register for events. Please contact an administrator if this is wrong.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+			}
 			return $output . '<p>' . esc_html__( 'Event registration is for Cosplay Allstars members. Your account does not hold the CA Member role yet — once an administrator has approved your membership you will be able to register for events here.', 'cosplay-event-attendees-manager' ) . '</p></div>';
 		}
 
@@ -384,8 +394,13 @@ class CEAM_Public {
 
 		// 0.20.0: only CA Members may register. This is checked
 		// here as well as in render_registration(), so a save posted
-		// directly (without the form) is refused too.
+		// directly (without the form) is refused too. 0.21.0: an
+		// inactive member gets their own message, not the role one.
 		if ( ! self::user_can_register( $user_id ) ) {
+			if ( CEAM_Members::is_member_inactive( $user_id ) ) {
+				$this->set_result( 'error', __( 'Your membership is currently inactive, so this registration was not saved.', 'cosplay-event-attendees-manager' ) );
+				return;
+			}
 			$this->set_result( 'error', __( 'Event registration is for Cosplay Allstars members. Your account does not hold the CA Member role, so this registration was not saved.', 'cosplay-event-attendees-manager' ) );
 			return;
 		}

@@ -216,6 +216,15 @@ class CEAM_Character_Proposals {
 		if($decision==='approve'){if(!$name)wp_die(esc_html__('Character name is required.','cosplay-event-attendees-manager'));$duplicate=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['characters']} WHERE LOWER(TRIM(character_name))=LOWER(TRIM(%s)) AND status='active' AND (%s='' OR LOWER(TRIM(franchise))=LOWER(TRIM(%s))) LIMIT 1",$name,$fr,$fr));if($duplicate)wp_die(esc_html__('A matching active catalogue entry already exists. Use Merge and supply its ID instead.','cosplay-event-attendees-manager'));
 			$ok=$wpdb->insert($t['characters'],array('character_name'=>$name,'franchise'=>$fr,'description'=>$p->description,'image_attachment_id'=>0,'allocation_type'=>'single','allocation_limit'=>1,'is_wanted'=>0,'status'=>'active','admin_notes'=>$notes,'created_at'=>$now,'updated_at'=>$now),array('%s','%s','%s','%d','%s','%d','%d','%s','%s','%s','%s'));if(false===$ok)wp_die(esc_html__('Could not create the catalogue character.','cosplay-event-attendees-manager'));$approved=(int)$wpdb->insert_id;$status='approved';
 		}elseif($decision==='merge'){$approved=isset($_POST['merge_character_id'])?absint($_POST['merge_character_id']):0;$exists=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['characters']} WHERE id=%d",$approved));if(!$exists)wp_die(esc_html__('Select a valid existing character ID to merge.','cosplay-event-attendees-manager'));$status='approved';}
-		$updated=$wpdb->update($t['proposals'],array('character_name'=>$name,'franchise'=>$fr,'status'=>$status,'approved_character_id'=>$approved,'admin_notes'=>$notes,'updated_at'=>$now),array('id'=>$id));if(false===$updated)wp_die(esc_html__('Moderation update failed.','cosplay-event-attendees-manager'));wp_safe_redirect(admin_url('admin.php?page=ceam-proposals&updated=1'));exit;
+		$updated=$wpdb->update($t['proposals'],array('character_name'=>$name,'franchise'=>$fr,'status'=>$status,'approved_character_id'=>$approved,'admin_notes'=>$notes,'updated_at'=>$now),array('id'=>$id));if(false===$updated)wp_die(esc_html__('Moderation update failed.','cosplay-event-attendees-manager'));
+		// 0.21.0 (regardless-fix): an approved proposal also links
+		// the proposer to the new (or merged) catalogue character
+		// in member_characters — they proposed it because they can
+		// portray it. This is the proposer's own claim, not admin
+		// verification, so it does not depend on Q5. A rejected
+		// proposal links nobody. The link is skipped if the proposer
+		// already claims the character.
+		if('approved'===$status&&$approved>0&&(int)$p->proposed_by>0&&get_userdata((int)$p->proposed_by)){$already=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$t['member_characters']} WHERE user_id=%d AND character_id=%d",$p->proposed_by,$approved));if(!$already){$wpdb->insert($t['member_characters'],array('user_id'=>(int)$p->proposed_by,'character_id'=>$approved,'created_at'=>$now),array('%d','%d','%s'));}}
+		wp_safe_redirect(admin_url('admin.php?page=ceam-proposals&updated=1'));exit;
 	}
 }

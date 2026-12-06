@@ -67,7 +67,12 @@ class CEAM_Registration_Admin {
 			$attending_dates=array();foreach($slots as $s){if(in_array((int)$s->id,$selected,true))$attending_dates[$s->slot_date]=true;}
 			$alloc=$wpdb->get_results($wpdb->prepare("SELECT allocation_date,character_id FROM {$t['daily_allocations']} WHERE registration_id=%d",$id));$chars=array();foreach($alloc as $a){if(isset($attending_dates[$a->allocation_date]))$chars[$a->allocation_date]=(int)$a->character_id;}
 			$answers=$wpdb->get_results($wpdb->prepare("SELECT f.field_label,f.field_type,fr.response_value FROM {$t['field_responses']} fr INNER JOIN {$t['event_fields']} f ON f.id=fr.event_field_id WHERE fr.registration_id=%d ORDER BY f.sort_order,f.id",$id));
-			echo '<h2>'.esc_html($r->title).' : '.esc_html($user?$user->display_name:'User '.$r->user_id).'</h2>';
+			echo '<h2>'.esc_html($r->title).' : ';
+			// 0.21.0 (Q6): link the member to their record on the
+			// Members screen. A registration whose user is gone
+			// ("User N") has no record to link to.
+			if ( $user ) { echo '<a href="'.esc_url(admin_url('admin.php?page=ceam-members&member_id='.absint($r->user_id))).'">'.esc_html($user->display_name).'</a>'; } else { echo esc_html('User '.$r->user_id); }
+			echo '</h2>';
 			if($answers){echo '<h3>'.esc_html__('Event question responses','cosplay-event-attendees-manager').'</h3><table class="widefat striped" style="max-width:900px"><tbody>';foreach($answers as $answer){$display=('checkbox'===$answer->field_type&&'1'===$answer->response_value)?__('Yes','cosplay-event-attendees-manager'):(('checkbox'===$answer->field_type&&'0'===$answer->response_value)?__('No','cosplay-event-attendees-manager'):$answer->response_value);echo '<tr><th>'.esc_html($answer->field_label).'</th><td>'.nl2br(esc_html($display)).'</td></tr>';}echo '</tbody></table>';}
 			// 0.20.0: the member's notes for the organiser, shown
 			// read-only. Only the member form writes member_notes;
@@ -112,18 +117,31 @@ class CEAM_Registration_Admin {
 		$filter_event = isset( $_GET['ceam_reg_event'] ) ? absint( $_GET['ceam_reg_event'] ) : 0;
 		$filter_status = isset( $_GET['ceam_reg_status'] ) ? sanitize_key( wp_unslash( $_GET['ceam_reg_status'] ) ) : '';
 		if ( ! in_array( $filter_status, array( 'confirmed', 'pending_approval', 'withdrawn' ), true ) ) { $filter_status = ''; }
+		// 0.21.0 (Q6): member filter, on top of the 0.20.0 filters
+		// (not a rebuild of them). The dropdown lists the members
+		// who actually hold a registration.
+		$filter_member = isset( $_GET['ceam_reg_member'] ) ? absint( $_GET['ceam_reg_member'] ) : 0;
+		$filter_members = $wpdb->get_results( "SELECT DISTINCT u.ID, u.display_name FROM {$t['registrations']} r JOIN {$wpdb->users} u ON u.ID = r.user_id ORDER BY u.display_name ASC" );
 		$filter_events = $wpdb->get_results( "SELECT id, title FROM {$t['events']} ORDER BY start_date DESC, title ASC" );
 		$where = array( '1=1' );
 		$params = array();
 		if ( $filter_event ) { $where[] = 'r.event_id = %d'; $params[] = $filter_event; }
 		if ( $filter_status ) { $where[] = 'r.status = %s'; $params[] = $filter_status; }
+		if ( $filter_member ) { $where[] = 'r.user_id = %d'; $params[] = $filter_member; }
 		$rows=$wpdb->get_results($wpdb->prepare("SELECT r.id,r.status,r.user_id,e.title,e.start_date,u.display_name,u.user_email,(SELECT COUNT(*) FROM {$t['registration_slots']} rs WHERE rs.registration_id=r.id AND rs.status=IF(r.status='withdrawn','withdrawn','attending')) attendance_count FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id=r.event_id LEFT JOIN {$wpdb->users} u ON u.ID=r.user_id WHERE " . implode( ' AND ', $where ) . " ORDER BY e.start_date DESC,r.id DESC",$params));
 		echo '<p><a class="button button-primary" href="'.esc_url(admin_url('admin.php?page=ceam-registrations&add=1')).'">'.esc_html__('Add registration','cosplay-event-attendees-manager').'</a></p>';
 		echo '<form method="get" class="ceam-admin-filters"><input type="hidden" name="page" value="ceam-registrations"><label>'.esc_html__('Event','cosplay-event-attendees-manager').' <select name="ceam_reg_event"><option value="0">'.esc_html__('All events','cosplay-event-attendees-manager').'</option>';
 		$out_event='';foreach($filter_events as $fe)$out_event.='<option value="'.absint($fe->id).'" '.selected($filter_event,$fe->id,false).'>'.esc_html($fe->title).'</option>';
-		echo $out_event . '</select></label> <label>'.esc_html__('Status','cosplay-event-attendees-manager').' <select name="ceam_reg_status"><option value="">'.esc_html__('All statuses','cosplay-event-attendees-manager').'</option><option value="confirmed" '.selected($filter_status,'confirmed',false).'>'.esc_html__('Confirmed','cosplay-event-attendees-manager').'</option><option value="pending_approval" '.selected($filter_status,'pending_approval',false).'>'.esc_html__('Pending approval','cosplay-event-attendees-manager').'</option><option value="withdrawn" '.selected($filter_status,'withdrawn',false).'>'.esc_html__('Withdrawn','cosplay-event-attendees-manager').'</option></select></label> <button class="button">'.esc_html__('Filter','cosplay-event-attendees-manager').'</button></form>';
+		echo $out_event . '</select></label> <label>'.esc_html__('Status','cosplay-event-attendees-manager').' <select name="ceam_reg_status"><option value="">'.esc_html__('All statuses','cosplay-event-attendees-manager').'</option><option value="confirmed" '.selected($filter_status,'confirmed',false).'>'.esc_html__('Confirmed','cosplay-event-attendees-manager').'</option><option value="pending_approval" '.selected($filter_status,'pending_approval',false).'>'.esc_html__('Pending approval','cosplay-event-attendees-manager').'</option><option value="withdrawn" '.selected($filter_status,'withdrawn',false).'>'.esc_html__('Withdrawn','cosplay-event-attendees-manager').'</option></select></label> <label>'.esc_html__('Member','cosplay-event-attendees-manager').' <select name="ceam_reg_member"><option value="0">'.esc_html__('All members','cosplay-event-attendees-manager').'</option>';
+		$out_member='';foreach($filter_members as $fm)$out_member.='<option value="'.absint($fm->ID).'" '.selected($filter_member,$fm->ID,false).'>'.esc_html($fm->display_name).'</option>';
+		echo $out_member . '</select></label> <button class="button">'.esc_html__('Filter','cosplay-event-attendees-manager').'</button></form>';
 		echo '<table class="widefat striped"><thead><tr><th>ID</th><th>'.esc_html__('Member','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Event','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Status','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Activities','cosplay-event-attendees-manager').'</th><th></th></tr></thead><tbody>';
-		foreach($rows as $r){echo '<tr><td>'.absint($r->id).'</td><td>'.esc_html($r->display_name?$r->display_name:'User '.$r->user_id).'<br><small>'.esc_html($r->user_email).'</small></td><td>'.esc_html($r->title).'</td><td>'.esc_html(CEAM_Registration_Views::status_label($r->status)).'</td><td>'.absint($r->attendance_count).'</td><td><a class="button" href="'.esc_url(add_query_arg(array('page'=>'ceam-registrations','registration_id'=>$r->id),admin_url('admin.php'))).'">'.esc_html__('View / edit','cosplay-event-attendees-manager').'</a>';
+		foreach($rows as $r){echo '<tr><td>'.absint($r->id).'</td><td>';
+		// 0.21.0 (Q6): the member name links to their record on
+		// the Members screen. A deleted user ("User N") has no
+		// record to link to.
+		if ( $r->display_name ) { echo '<a href="'.esc_url(admin_url('admin.php?page=ceam-members&member_id='.absint($r->user_id))).'">'.esc_html($r->display_name).'</a>'; } else { echo esc_html('User '.$r->user_id); }
+		echo '<br><small>'.esc_html($r->user_email).'</small></td><td>'.esc_html($r->title).'</td><td>'.esc_html(CEAM_Registration_Views::status_label($r->status)).'</td><td>'.absint($r->attendance_count).'</td><td><a class="button" href="'.esc_url(add_query_arg(array('page'=>'ceam-registrations','registration_id'=>$r->id),admin_url('admin.php'))).'">'.esc_html__('View / edit','cosplay-event-attendees-manager').'</a>';
 		// 0.20.0: quick approve for registrations awaiting approval
 		// (Q1). Approving from the edit screen still works the same
 		// way, through the status dropdown.
