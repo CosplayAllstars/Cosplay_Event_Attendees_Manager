@@ -536,8 +536,8 @@ class CEAM_Onboarding {
 	 * Import one eligible candidate.
 	 *
 	 * Writes only fields that have a value. The profile visibility is
-	 * set to private: a ported member has never opted into the CEAM
-	 * directory, so they choose that themselves afterwards.
+	 * set to the default profile visibility from the Settings screen
+	 * (Public unless the admin changed it).
 	 *
 	 * @param array $candidate Candidate from collect_port_candidates().
 	 * @return array array( status, notes ). Status: imported, skipped, failed.
@@ -573,7 +573,7 @@ class CEAM_Onboarding {
 		} elseif ( 'not_found' === $candidate['avatar']['status'] || 'invalid' === $candidate['avatar']['status'] ) {
 			$notes[] = $candidate['avatar']['note'];
 		}
-		update_user_meta( $user_id, 'ceam_profile_visibility', 'private' );
+		update_user_meta( $user_id, 'ceam_profile_visibility', CEAM_Member_Portal::get_default_profile_visibility() );
 		update_user_meta( $user_id, 'ceam_ported_from_peepso', current_time( 'mysql' ) );
 		return array( 'status' => 'imported', 'notes' => $notes );
 	}
@@ -684,7 +684,7 @@ class CEAM_Onboarding {
 			<?php endif; ?>
 
 			<h2><?php esc_html_e( 'Peepso member port', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'Imports the existing Peepso members into CEAM profiles. Only members holding the CA Member role whose Peepso status is Community Member or Community Administrator are imported. City becomes town, About Me becomes biography with their Character Info text appended, birthdate is imported, and a PeepSo avatar is copied into the Media Library as their profile image. Imported profiles start private. Members already ported, and members who already have a CEAM profile, are skipped, so the port is safe to run more than once.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'Imports the existing Peepso members into CEAM profiles. Only members holding the CA Member role whose Peepso status is Community Member or Community Administrator are imported. City becomes town, About Me becomes biography with their Character Info text appended, birthdate is imported, and a PeepSo avatar is copied into the Media Library as their profile image. Imported profiles start with the default profile visibility chosen on the Settings screen. Members already ported, and members who already have a CEAM profile, are skipped, so the port is safe to run more than once.', 'cosplay-event-attendees-manager' ); ?></p>
 			<?php if ( null === $collected ) : ?>
 				<p><a class="button button-secondary" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-onboarding&ceam_peepso_preview=1' ) ); ?>"><?php esc_html_e( 'Preview import', 'cosplay-event-attendees-manager' ); ?></a></p>
 			<?php elseif ( ! $collected['available'] ) : ?>

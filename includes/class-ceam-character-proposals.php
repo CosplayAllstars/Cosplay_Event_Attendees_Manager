@@ -109,11 +109,21 @@ class CEAM_Character_Proposals {
 					echo '<a class="button button-small" href="'.esc_url(wp_nonce_url(admin_url('admin-post.php?action=ceam_hide_proposal&proposal_id='.absint($p->id)),'ceam_hide_proposal_'.absint($p->id),'ceam_proposal_admin_nonce')).'" onclick="return window.confirm('.esc_attr(wp_json_encode(__('Hide this proposal from the list? It will stay in the database and can be shown again.','cosplay-event-attendees-manager'))).');">'.esc_html__('Hide','cosplay-event-attendees-manager').'</a> ';
 				}
 				if($is_hidden)echo '<a class="button button-small" href="'.esc_url(wp_nonce_url(admin_url('admin-post.php?action=ceam_hide_proposal&proposal_id='.absint($p->id).'&ceam_unhide=1'),'ceam_hide_proposal_'.absint($p->id),'ceam_proposal_admin_nonce')).'">'.esc_html__('Show again','cosplay-event-attendees-manager').'</a> ';
-				echo '<a class="button button-small" href="'.esc_url(wp_nonce_url(admin_url('admin-post.php?action=ceam_delete_proposal&proposal_id='.absint($p->id)),'ceam_delete_proposal_'.absint($p->id),'ceam_proposal_admin_nonce')).'" onclick="return window.confirm('.esc_attr(wp_json_encode(__('Permanently delete this proposal? This cannot be undone.','cosplay-event-attendees-manager'))).');">'.esc_html__('Delete','cosplay-event-attendees-manager').'</a>';
+				// 0.20.0 fix: the Delete link no longer uses an
+				// inline window.confirm() — in automated browsers
+				// confirm() is auto-dismissed (returns false),
+				// which cancelled the navigation and made the
+				// link look dead (the same failure the bulk Apply
+				// fix above already documented). The script below
+				// turns it into a two-step in-page confirm: the
+				// first click arms the link ("Confirm delete?")
+				// and the second click follows it to the same
+				// nonce-protected handler.
+				echo '<a class="button button-small ceam-confirm-link" data-ceam-confirm-label="' . esc_attr__( 'Confirm delete?', 'cosplay-event-attendees-manager' ) . '" href="'.esc_url(wp_nonce_url(admin_url('admin-post.php?action=ceam_delete_proposal&proposal_id='.absint($p->id)),'ceam_delete_proposal_'.absint($p->id),'ceam_proposal_admin_nonce')).'">'.esc_html__('Delete','cosplay-event-attendees-manager').'</a>';
 				echo '</td></tr>';
 			}
 			echo '</tbody></table>';
-			echo '<script>document.getElementById("ceam-select-all").addEventListener("change",function(){var boxes=document.querySelectorAll("input[name=\"proposal_ids[]\"]");for(var i=0;i<boxes.length;i++){boxes[i].checked=this.checked;}});</script>';
+			echo '<script>document.getElementById("ceam-select-all").addEventListener("change",function(){var boxes=document.querySelectorAll("input[name=\"proposal_ids[]\"]");for(var i=0;i<boxes.length;i++){boxes[i].checked=this.checked;}});document.addEventListener("click",function(e){var link=e.target.closest(".ceam-confirm-link");if(!link){return;}if(link.getAttribute("data-ceam-armed")==="1"){return;}e.preventDefault();link.setAttribute("data-ceam-armed","1");link.textContent=link.getAttribute("data-ceam-confirm-label")||"Confirm?";});</script>';
 			echo '</form>';
 			$pending=array_filter($visible,function($p){return 'pending'===$p->status;});
 			if($pending){

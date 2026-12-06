@@ -423,9 +423,11 @@ class CEAM_Public {
 
 		$wpdb->query( 'START TRANSACTION' );
 		$error = '';
-		// 0.20.0: one summary block per event saved, and the status
-		// each one ended up with, for the confirmation message.
-		$summary_parts  = array();
+		// 0.20.0: the status each saved registration ended up
+		// with, for the confirmation message. The summary itself
+		// is built after the commit by build_combined_summary(),
+		// so it covers every current registration, not just the
+		// ones in this submission.
 		$saved_statuses = array();
 
 		foreach ( $event_ids as $event_id ) {
@@ -527,7 +529,10 @@ class CEAM_Public {
 					$error = __( 'One of the selected characters is no longer available. No changes have been saved.', 'cosplay-event-attendees-manager' );
 					break 2;
 				}
-				// Kept for the confirmation summary below.
+				// Kept from the validation loop; the confirmation
+				// summary now reads the saved rows back (see
+				// build_combined_summary()), so it always covers
+				// every current registration.
 				$date_characters[ $date ] = $character;
 
 				foreach ( $date_slots as $slot ) {
@@ -657,10 +662,6 @@ class CEAM_Public {
 				}
 			}
 
-			// 0.20.0: one summary block per event saved, for the
-			// confirmation (Q6). Built from the just-validated
-			// selections, so it matches what was actually written.
-			$summary_parts[]  = $this->build_registration_summary( $event, $new_status, $slots_by_date, $date_characters );
 			$saved_statuses[] = $new_status;
 		}
 
@@ -683,7 +684,15 @@ class CEAM_Public {
 		} else {
 			$message = __( 'Your event registrations have been saved. Some are awaiting approval.', 'cosplay-event-attendees-manager' );
 		}
-		$this->set_result( 'success', $message, implode( '', $summary_parts ) );
+		// 0.20.0 fix: the summary covers ALL of the member's
+		// current registrations (Simon's decision, 2026-12-06),
+		// not only the event(s) in this submission — saving a
+		// second event no longer replaces the first event's
+		// summary with one that mentions only the second. The
+		// just-saved event(s) come first. The same HTML goes to
+		// the AJAX modal and the non-AJAX fallback notice, which
+		// both read it from set_result().
+		$this->set_result( 'success', $message, $this->build_combined_summary( $user_id, $event_ids ) );
 	}
 
 	/**
@@ -722,6 +731,96 @@ class CEAM_Public {
 			$html .= '</ul>';
 		}
 		$html .= '</div>';
+		return $html;
+	}
+
+	/**
+	 * Combined confirmation summary (0.20.0 fix, Simon's decision
+	 * 2026-12-06).
+	 *
+	 * One build_registration_summary() block for every current
+	 * registration the member holds — every event, excluding
+	 * withdrawn registrations — with the just-saved event(s)
+	 * first and the rest in event-date order. Called after the
+	 * save transaction commits, so the blocks are read back from
+	 * what was actually written and always match My
+	 * Registrations.
+	 *
+	 * @param int   $user_id            Member's WordPress user ID.
+	 * @param array $priority_event_ids Event IDs saved in this
+	 *                                  submission, shown first.
+	 * @return string Summary HTML ('' when the member somehow
+	 *                has no current registrations).
+	 */
+	private function build_combined_summary( $user_id, $priority_event_ids = array() ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$registrations = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT r.id AS registration_id, r.status AS registration_status, e.*
+				FROM {$tables['registrations']} r
+				JOIN {$tables['events']} e ON e.id = r.event_id
+				WHERE r.user_id = %d AND r.status <> 'withdrawn'
+				ORDER BY e.start_date, e.title",
+				$user_id
+			)
+		);
+		if ( ! $registrations ) {
+			return '';
+		}
+		// Just-saved events first, in submission order; the rest
+		// keep the query's event-date order.
+		$priority = array_map( 'absint', (array) $priority_event_ids );
+		$ordered  = array();
+		foreach ( $priority as $priority_event_id ) {
+			foreach ( $registrations as $key => $registration ) {
+				if ( (int) $registration->id === $priority_event_id ) {
+					$ordered[] = $registration;
+					unset( $registrations[ $key ] );
+				}
+			}
+		}
+		$ordered = array_merge( $ordered, array_values( $registrations ) );
+
+		$html = '';
+		foreach ( $ordered as $registration ) {
+			$registration_id = (int) $registration->registration_id;
+			$slots = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT s.* FROM {$tables['registration_slots']} rs
+					JOIN {$tables['slots']} s ON s.id = rs.slot_id
+					WHERE rs.registration_id = %d AND rs.status = 'attending'
+					ORDER BY s.slot_date, s.sort_order, s.id",
+					$registration_id
+				)
+			);
+			$slots_by_date = array();
+			foreach ( $slots as $slot ) {
+				$slots_by_date[ $slot->slot_date ][] = $slot;
+			}
+			// The allocation join has no status filter, matching
+			// My Registrations: a pending registration shows the
+			// character it asked for (its allocation is inactive
+			// until approved). A date whose character was deleted
+			// is left unset, so the block reads "Character not
+			// selected" for it.
+			$allocations = $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT da.allocation_date, c.character_name, c.franchise
+					FROM {$tables['daily_allocations']} da
+					LEFT JOIN {$tables['characters']} c ON c.id = da.character_id
+					WHERE da.registration_id = %d",
+					$registration_id
+				)
+			);
+			$date_characters = array();
+			foreach ( $allocations as $allocation ) {
+				if ( '' !== (string) $allocation->character_name ) {
+					$date_characters[ $allocation->allocation_date ] = $allocation;
+				}
+			}
+			$html .= $this->build_registration_summary( $registration, $registration->registration_status, $slots_by_date, $date_characters );
+		}
 		return $html;
 	}
 

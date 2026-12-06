@@ -51,7 +51,14 @@ class CEAM_Registration_Admin {
 		if($id){ $r=$wpdb->get_row($wpdb->prepare("SELECT r.*,e.title,e.id event_id FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id=r.event_id WHERE r.id=%d",$id));
 			if(!$r){echo '<p>'.esc_html__('Registration not found.','cosplay-event-attendees-manager').'</p></div>';return;}
 			$user=get_userdata($r->user_id);$slots=$wpdb->get_results($wpdb->prepare("SELECT s.* FROM {$t['slots']} s WHERE s.event_id=%d ORDER BY s.slot_date,s.sort_order,s.id",$r->event_id));
-			$selected=array_map('intval',(array)$wpdb->get_col($wpdb->prepare("SELECT slot_id FROM {$t['registration_slots']} WHERE registration_id=%d AND status='attending'",$id)));
+			// 0.20.0 fix: a withdrawn registration keeps its slot
+			// rows as history, marked 'withdrawn' rather than
+			// 'attending'. Reading only 'attending' rows here made
+			// a withdrawn registration look wiped on this screen
+			// (nothing ticked, "Choose character"), so read the
+			// rows that match the registration's own state.
+			$history_status = 'withdrawn' === $r->status ? 'withdrawn' : 'attending';
+			$selected=array_map('intval',(array)$wpdb->get_col($wpdb->prepare("SELECT slot_id FROM {$t['registration_slots']} WHERE registration_id=%d AND status=%s",$id,$history_status)));
 			// 0.20.0: read allocations of any status — a pending
 			// registration records its requested character as an
 			// inactive allocation. Only keep dates the member is
@@ -87,11 +94,23 @@ class CEAM_Registration_Admin {
 			// registration to withdrawn, slots withdrawn, allocations
 			// inactive — and administrators are not bound by the
 			// member withdrawal cut-off at the event start.
+			// 0.20.0 fix: the link no longer uses an inline
+			// window.confirm() — in automated browsers confirm()
+			// is auto-dismissed (returns false), which cancelled
+			// the navigation and made the link look dead (the
+			// same failure the proposals bulk Apply fix already
+			// documented). It is now a two-step in-page confirm:
+			// the script below arms the link on the first click
+			// ("Confirm withdrawal?") and lets the second click
+			// through to the same nonce-protected handler.
 			if ( in_array( $r->status, array( 'confirmed', 'pending_approval' ), true ) ) {
 				$withdraw_url = wp_nonce_url( admin_url( 'admin-post.php?action=ceam_admin_withdraw_registration&registration_id=' . absint( $id ) ), 'ceam_admin_withdraw_' . $id );
-				echo ' <a class="button" href="' . esc_url( $withdraw_url ) . '" onclick="return window.confirm(' . esc_attr( wp_json_encode( __( 'Withdraw this registration? Attendance and character allocations will be released.', 'cosplay-event-attendees-manager' ) ) ) . ');">' . esc_html__( 'Withdraw registration', 'cosplay-event-attendees-manager' ) . '</a>';
+				echo ' <a class="button ceam-confirm-link" data-ceam-confirm-label="' . esc_attr__( 'Confirm withdrawal?', 'cosplay-event-attendees-manager' ) . '" href="' . esc_url( $withdraw_url ) . '">' . esc_html__( 'Withdraw registration', 'cosplay-event-attendees-manager' ) . '</a>';
 			}
 			echo '</p></form>';
+			if ( in_array( $r->status, array( 'confirmed', 'pending_approval' ), true ) ) {
+				echo '<script>document.addEventListener("click",function(e){var link=e.target.closest(".ceam-confirm-link");if(!link){return;}if(link.getAttribute("data-ceam-armed")==="1"){return;}e.preventDefault();link.setAttribute("data-ceam-armed","1");link.textContent=link.getAttribute("data-ceam-confirm-label")||"Confirm?";});</script>';
+			}
 			echo '</div>';return;
 		}
 		// 0.20.0: event and status filters (Q7).
@@ -109,7 +128,7 @@ class CEAM_Registration_Admin {
 		if ( $filter_event ) { $where[] = 'r.event_id = %d'; $params[] = $filter_event; }
 		if ( $filter_status ) { $where[] = 'r.status = %s'; $params[] = $filter_status; }
 		if ( $filter_member ) { $where[] = 'r.user_id = %d'; $params[] = $filter_member; }
-		$rows=$wpdb->get_results($wpdb->prepare("SELECT r.id,r.status,r.user_id,e.title,e.start_date,u.display_name,u.user_email,(SELECT COUNT(*) FROM {$t['registration_slots']} rs WHERE rs.registration_id=r.id AND rs.status='attending') attendance_count FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id=r.event_id LEFT JOIN {$wpdb->users} u ON u.ID=r.user_id WHERE " . implode( ' AND ', $where ) . " ORDER BY e.start_date DESC,r.id DESC",$params));
+		$rows=$wpdb->get_results($wpdb->prepare("SELECT r.id,r.status,r.user_id,e.title,e.start_date,u.display_name,u.user_email,(SELECT COUNT(*) FROM {$t['registration_slots']} rs WHERE rs.registration_id=r.id AND rs.status=IF(r.status='withdrawn','withdrawn','attending')) attendance_count FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id=r.event_id LEFT JOIN {$wpdb->users} u ON u.ID=r.user_id WHERE " . implode( ' AND ', $where ) . " ORDER BY e.start_date DESC,r.id DESC",$params));
 		echo '<p><a class="button button-primary" href="'.esc_url(admin_url('admin.php?page=ceam-registrations&add=1')).'">'.esc_html__('Add registration','cosplay-event-attendees-manager').'</a></p>';
 		echo '<form method="get" class="ceam-admin-filters"><input type="hidden" name="page" value="ceam-registrations"><label>'.esc_html__('Event','cosplay-event-attendees-manager').' <select name="ceam_reg_event"><option value="0">'.esc_html__('All events','cosplay-event-attendees-manager').'</option>';
 		$out_event='';foreach($filter_events as $fe)$out_event.='<option value="'.absint($fe->id).'" '.selected($filter_event,$fe->id,false).'>'.esc_html($fe->title).'</option>';
