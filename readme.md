@@ -1,8 +1,20 @@
 # Cosplay Event Attendees Manager
 
 **Author:** K2Joom  
-**Version:** 0.24.0  
+**Version:** 0.25.0  
 **Database schema:** 0.7.0
+
+## Version 0.25.0 — 2026-12-07
+
+Stage 9: reporting and exports. A new Reports screen brings together everything an administrator needs to plan an event, and two lists can be downloaded as CSV. No database change — every report is worked out from the registrations, allocations, members and proposals already recorded. Nothing here counts attendance: the plugin does not record who actually came, so every figure is a registration figure, and the screen says so.
+
+- Event report: pick an event and see its registration counts (confirmed, pending approval and withdrawn, always shown separately), how many members are confirmed, which characters are registered on each day, and which characters are registered for each activity — including activities nobody has signed up for yet. It is a planning summary, not a fill report: capacities and places remaining stay on the member-facing Event Characters page
+- Event comparison: pick any two events recorded in the plugin and see them side by side — registration counts, confirmed members, characters per day lined up day by day, and each event's most-registered characters with the difference between the two
+- Member report: every CA Member in one list — town, postcode area, characters claimed, how complete their profile is, and the events they are registered for — with the headline counts (members in total, how many have a profile, how many do not, how many are inactive). Administrators see every member, including private profiles, because planning needs complete counts; looking after the members themselves still happens on the Members screen
+- Character report: the most-registered characters across all events, and — the useful gap — characters marked as wanted that nobody can portray yet: no member claims them and nobody has registered as them
+- Proposals report: how many character proposals have been received, approved, rejected and are still pending, overall and month by month
+- CSV exports: an event's registrations (member, status, dates attending, activities, and the character chosen for each date) and the member list can be downloaded. Email addresses are left out by default, as agreed — a Settings switch ("Reports & exports") can add them to those two exports if that ever changes. Every export guards against spreadsheet formula tricks: a cell starting with characters a spreadsheet would read as a formula is made safe, in the catalogue export too
+- Dashboard: the single "Registrations" total, which quietly added confirmed, pending and withdrawn registrations together, is now three separate figures, and the dashboard links to the Reports screen
 
 ## Version 0.24.0 — 2026-12-07
 
