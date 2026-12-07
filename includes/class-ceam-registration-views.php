@@ -7,13 +7,50 @@ class CEAM_Registration_Views {
 		add_shortcode( 'ceam_event_characters', array( $this, 'characters' ) );
 		add_action( 'init', array( $this, 'handle_withdrawal' ) );
 	}
-	private function assets() { wp_enqueue_style( 'ceam-public' ); }
+
+	/**
+	 * Friendly label for a registration status (0.20.0, Stage 3).
+	 *
+	 * Members and admins see "Pending approval", never the raw
+	 * `pending_approval` string. Shared by the member views, the
+	 * confirmation summary and the admin list.
+	 *
+	 * @param string $status Raw status value.
+	 * @return string
+	 */
+	public static function status_label( $status ) {
+		$labels = array(
+			'confirmed'        => __( 'Confirmed', 'cosplay-event-attendees-manager' ),
+			'pending_approval' => __( 'Pending approval', 'cosplay-event-attendees-manager' ),
+			'withdrawn'        => __( 'Withdrawn', 'cosplay-event-attendees-manager' ),
+		);
+		return isset( $labels[ $status ] ) ? $labels[ $status ] : ucwords( str_replace( '_', ' ', (string) $status ) );
+	}
+
+	/**
+	 * Whether a member may still withdraw from an event (0.20.0).
+	 *
+	 * Withdrawal locks at the start of the event's first day — the
+	 * event starts at 00:00 on its start date. An event with no
+	 * start date has nothing to lock against. Administrators are
+	 * not bound by this; they can withdraw at any time.
+	 *
+	 * @param string $start_date Event start date (Y-m-d) or ''.
+	 * @return bool
+	 */
+	public static function withdrawal_open( $start_date ) {
+		if ( empty( $start_date ) ) {
+			return true;
+		}
+		return current_time( 'Y-m-d' ) < $start_date;
+	}
+	private function assets() { wp_enqueue_style( 'ceam-public' ); wp_enqueue_script( 'ceam-public' ); }
 	public function mine() {
 		$this->assets();
 		if ( ! is_user_logged_in() ) return CEAM_Login_Box::render( __( 'Please log in to view your registrations.', 'cosplay-event-attendees-manager' ) );
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) return '<p>' . esc_html__( 'Registration data is unavailable.', 'cosplay-event-attendees-manager' ) . '</p>';
 		global $wpdb; $t=CEAM_Database::get_table_names(); $uid=get_current_user_id();
-		$rows=$wpdb->get_results($wpdb->prepare("SELECT r.id rid,r.status,e.id eid,e.title,e.start_date FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id=r.event_id WHERE r.user_id=%d ORDER BY e.start_date,e.title",$uid));
+		$rows=$wpdb->get_results($wpdb->prepare("SELECT r.id rid,r.status,e.id eid,e.title,e.start_date,e.registration_open,e.registration_close FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id=r.event_id WHERE r.user_id=%d ORDER BY e.start_date,e.title",$uid));
 		$this->assets();
 		$withdraw_result = get_transient( 'ceam_withdraw_result_' . get_current_user_id() );
 		if ( $withdraw_result ) delete_transient( 'ceam_withdraw_result_' . get_current_user_id() );
@@ -22,19 +59,59 @@ class CEAM_Registration_Views {
 		$out='<div class="ceam-my-registrations">';
 		if ( 'success' === $withdraw_result ) $out .= '<div class="ceam-notice ceam-notice-success" role="status"><p>' . esc_html__( 'You have withdrawn from this event.', 'cosplay-event-attendees-manager' ) . '</p></div>';
 		if ( 'error' === $withdraw_result ) $out .= '<div class="ceam-notice ceam-notice-error" role="alert"><p>' . esc_html__( 'Your withdrawal could not be completed. Please try again or contact an administrator.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+		if ( 'too_late' === $withdraw_result ) $out .= '<div class="ceam-notice ceam-notice-error" role="alert"><p>' . esc_html__( 'This event has started, so you can no longer withdraw online. Please contact an administrator if you need to withdraw.', 'cosplay-event-attendees-manager' ) . '</p></div>';
 		$out .= '<form method="get" class="ceam-view-filters"><label>'.esc_html__('Event','cosplay-event-attendees-manager').' <select name="ceam_reg_event"><option value="0">'.esc_html__('All events','cosplay-event-attendees-manager').'</option>';
 		foreach($rows as $r)$out.='<option value="'.absint($r->eid).'" '.selected($filter,$r->eid,false).'>'.esc_html($r->title).'</option>';
 		$out.='</select></label><label>'.esc_html__('Sort','cosplay-event-attendees-manager').' <select name="ceam_reg_sort"><option value="date" '.selected($sort,'date',false).'>'.esc_html__('Date','cosplay-event-attendees-manager').'</option><option value="title" '.selected($sort,'title',false).'>'.esc_html__('Event name','cosplay-event-attendees-manager').'</option><option value="status" '.selected($sort,'status',false).'>'.esc_html__('Status','cosplay-event-attendees-manager').'</option></select></label><button type="submit">'.esc_html__('Apply','cosplay-event-attendees-manager').'</button></form>';
-		$n=0;foreach($rows as $r){if($filter&&$filter!==(int)$r->eid)continue;$n++;$slots=$wpdb->get_results($wpdb->prepare("SELECT s.slot_date,s.slot_name,s.activity,s.start_time,s.end_time,c.character_name,c.franchise FROM {$t['registration_slots']} rs JOIN {$t['slots']} s ON s.id=rs.slot_id LEFT JOIN {$t['daily_allocations']} da ON da.registration_id=rs.registration_id AND da.allocation_date=s.slot_date LEFT JOIN {$t['characters']} c ON c.id=da.character_id WHERE rs.registration_id=%d AND rs.status='attending' ORDER BY s.slot_date,s.sort_order,s.id",$r->rid));
-		$out.='<article class="ceam-view-card"><h3>'.esc_html($r->title).'</h3><p class="ceam-registration-status-line"><strong>'.esc_html__('Status:','cosplay-event-attendees-manager').'</strong> <span class="ceam-status ceam-status--'.esc_attr($r->status).'">'.esc_html($r->status).'</span></p><ul>';
-		foreach($slots as $s){$lab=$s->slot_name;if($s->activity)$lab.=' ('.$s->activity.')';if($s->start_time)$lab.=' '.substr($s->start_time,0,5).($s->end_time?' to '.substr($s->end_time,0,5):'');$ch=$s->character_name?$s->character_name.($s->franchise?' ('.$s->franchise.')':''):__('Not recorded','cosplay-event-attendees-manager');$out.='<li><strong>'.esc_html(date_i18n(get_option('date_format'),strtotime($s->slot_date.' 12:00:00'))).'</strong> '.esc_html($lab).' <span class="ceam-slot-character">'.esc_html__('Character:','cosplay-event-attendees-manager').' '.esc_html($ch).'</span></li>';}
+		$n=0;foreach($rows as $r){if($filter&&$filter!==(int)$r->eid)continue;$n++;
+		// 0.20.0 fix: a withdrawn registration keeps its slot
+		// rows as history, marked 'withdrawn' rather than
+		// 'attending'. Reading only 'attending' rows made a
+		// withdrawn card list no days at all — the attendance
+		// looked wiped even though the rows were still there.
+		$slot_status = 'withdrawn' === $r->status ? 'withdrawn' : 'attending';
+		$slots=$wpdb->get_results($wpdb->prepare("SELECT s.slot_date,s.slot_name,s.activity,s.start_time,s.end_time,c.character_name,c.franchise FROM {$t['registration_slots']} rs JOIN {$t['slots']} s ON s.id=rs.slot_id LEFT JOIN {$t['daily_allocations']} da ON da.registration_id=rs.registration_id AND da.allocation_date=s.slot_date LEFT JOIN {$t['characters']} c ON c.id=da.character_id WHERE rs.registration_id=%d AND rs.status=%s ORDER BY s.slot_date,s.sort_order,s.id",$r->rid,$slot_status));
+		$out.='<article class="ceam-view-card"><h3>'.esc_html($r->title).'</h3><p class="ceam-registration-status-line"><strong>'.esc_html__('Status:','cosplay-event-attendees-manager').'</strong> <span class="ceam-status ceam-status--'.esc_attr($r->status).'">'.esc_html(self::status_label($r->status)).'</span></p>';
+		// 0.20.0: the character is shown once per day, with the
+		// day's activities under it, instead of repeated on every
+		// activity line. The allocation join above has no status
+		// filter, so a pending registration shows the character it
+		// asked for (its allocation is inactive until approved).
+		$days=array();foreach($slots as $s){if(!isset($days[$s->slot_date]))$days[$s->slot_date]=array('character'=>'','activities'=>array());$lab=$s->slot_name;if($s->activity)$lab.=' ('.$s->activity.')';if($s->start_time)$lab.=' '.substr($s->start_time,0,5).($s->end_time?' to '.substr($s->end_time,0,5):'');$days[$s->slot_date]['activities'][]=$lab;if(''===$days[$s->slot_date]['character']&&$s->character_name)$days[$s->slot_date]['character']=$s->character_name.($s->franchise?' ('.$s->franchise.')':'');}
+		$out.='<ul class="ceam-registration-days">';
+		foreach($days as $date=>$day){$ch=$day['character']?$day['character']:__('Character not selected','cosplay-event-attendees-manager');$out.='<li><strong>'.esc_html(date_i18n(get_option('date_format'),strtotime($date.' 12:00:00'))).':</strong> <span class="ceam-slot-character">'.esc_html__('Character:','cosplay-event-attendees-manager').' '.esc_html($ch).'</span><ul>';foreach($day['activities'] as $activity)$out.='<li>'.esc_html($activity).'</li>';$out.='</ul></li>';}
 		$out.='</ul>';
-		if ( 'confirmed' === $r->status ) {
-			$out .= '<form method="post" class="ceam-withdraw-form">';
-			$out .= wp_nonce_field( 'ceam_withdraw_' . absint( $r->rid ), 'ceam_withdraw_nonce', true, false );
-			$out .= '<input type="hidden" name="ceam_withdraw_registration" value="' . absint( $r->rid ) . '">';
-			$out .= '<button type="submit" onclick="return window.confirm(' . esc_attr( wp_json_encode( __( 'Withdraw from this event? Your attendance selections will be marked as withdrawn.', 'cosplay-event-attendees-manager' ) ) ) . ');">' . esc_html__( 'Withdraw from event', 'cosplay-event-attendees-manager' ) . '</button>';
-			$out .= '</form>';
+		// 0.20.0: an Amend link on cards the member can still
+		// change (confirmed or pending, while the registration
+		// window is open), jumping to that event's form. Withdrawn
+		// cards get no link — re-registering is by re-submitting
+		// the form, and nothing points at it (Q4).
+		$amendable = in_array( $r->status, array( 'confirmed', 'pending_approval' ), true );
+		if ( $amendable ) {
+			$now_dt = current_time( 'mysql' );
+			$window_open = ( empty( $r->registration_open ) || $r->registration_open <= $now_dt ) && ( empty( $r->registration_close ) || $r->registration_close >= $now_dt );
+			$registration_url = CEAM_Login_Box::page_url_for_shortcode( 'ceam_event_registration' );
+			if ( $window_open && $registration_url ) {
+				$out .= '<p class="ceam-registration-amend"><a href="' . esc_url( $registration_url . '#ceam-event-' . absint( $r->eid ) ) . '">' . esc_html__( 'Amend registration', 'cosplay-event-attendees-manager' ) . '</a></p>';
+			}
+			if ( self::withdrawal_open( $r->start_date ) ) {
+				$out .= '<form method="post" class="ceam-withdraw-form">';
+				$out .= wp_nonce_field( 'ceam_withdraw_' . absint( $r->rid ), 'ceam_withdraw_nonce', true, false );
+				$out .= '<input type="hidden" name="ceam_withdraw_registration" value="' . absint( $r->rid ) . '">';
+				// 0.20.0 fix: no inline window.confirm() — in
+				// automated browsers confirm() is auto-dismissed
+				// (returns false), which cancelled the submit and
+				// made the button look dead. ceam-public.js turns
+				// the first click into an in-page confirmation
+				// (the button re-labels to "Confirm withdrawal?")
+				// and lets the second click submit the form. If
+				// the script does not load, the button simply
+				// submits as before.
+				$out .= '<button type="submit" class="ceam-withdraw-button" data-ceam-confirm-label="' . esc_attr__( 'Confirm withdrawal?', 'cosplay-event-attendees-manager' ) . '">' . esc_html__( 'Withdraw from event', 'cosplay-event-attendees-manager' ) . '</button>';
+				$out .= '</form>';
+			} else {
+				$out .= '<p class="ceam-withdraw-closed">' . esc_html__( 'This event has started, so you can no longer withdraw online. Please contact an administrator if you need to withdraw.', 'cosplay-event-attendees-manager' ) . '</p>';
+			}
 		}
 		$out .= '</article>';}
 		if(!$n)$out.='<p>'.esc_html__('No registrations found.','cosplay-event-attendees-manager').'</p>';return $out.'</div>';
@@ -55,13 +132,22 @@ class CEAM_Registration_Views {
 		}
 		global $wpdb;
 		$t = CEAM_Database::get_table_names();
-		$registration = $wpdb->get_var( $wpdb->prepare(
-			"SELECT id FROM {$t['registrations']} WHERE id = %d AND user_id = %d AND status = 'confirmed'",
+		// 0.20.0: a member may withdraw a confirmed or a pending
+		// registration (Q8), but only while the event has not
+		// started (Q3). The event start date is read here so the
+		// cut-off cannot be bypassed by posting directly.
+		$registration = $wpdb->get_row( $wpdb->prepare(
+			"SELECT r.id, e.start_date FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id = r.event_id WHERE r.id = %d AND r.user_id = %d AND r.status IN ('confirmed','pending_approval')",
 			$registration_id,
 			get_current_user_id()
 		) );
 		if ( ! $registration ) {
 			return;
+		}
+		if ( ! self::withdrawal_open( $registration->start_date ) ) {
+			set_transient( 'ceam_withdraw_result_' . get_current_user_id(), 'too_late', 60 );
+			wp_safe_redirect( wp_get_referer() ? wp_get_referer() : home_url( '/' ) );
+			exit;
 		}
 		$wpdb->query( 'START TRANSACTION' );
 		$now = current_time( 'mysql' );
