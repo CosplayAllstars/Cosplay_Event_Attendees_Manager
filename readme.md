@@ -1,8 +1,30 @@
 # Cosplay Event Attendees Manager
 
 **Author:** K2Joom  
-**Version:** 0.21.0  
+**Version:** 0.22.1  
 **Database schema:** 0.5.0
+
+## Version 0.22.1 — 2026-12-07
+
+Fix release on the 0.22.0 finder work, from its live test. No database changes (schema stays 0.5.0).
+
+- Town lookups now pick the right place: the finder geocodes a member's town — and a town you search for — through Postcodes.io, but it used the first place the service returned, and some names are shared by more than one place. "Worthing" resolved to the hamlet in Norfolk instead of the town in West Sussex, so Worthing members were plotted in Norfolk and a "Worthing" search centred there too. The lookup now prefers places whose name matches exactly and ranks them by place type (city, then town, village, hamlet), so the town wins over the hamlet. Locations cached by the old rule are ignored, so corrected positions appear straight away
+- Nearby-search radius field: entering a radius over 50 miles was refused by the browser before the settings form could be saved. The field no longer blocks it — the value is corrected on save instead (over 50 becomes 50; under 1 becomes the 10-mile default), as the setting always intended
+
+## Version 0.22.0 — 2026-12-04
+
+Stage 5: location and character finder. No database changes (schema stays 0.5.0); the new finder behaviours are options (`ceam_finder_*`), and geocoding results are cached in transients as before.
+
+- Town-only members plotted (Simon's Q2): members with a town but no postcode are now plotted on the finder map by geocoding their town name through the Postcodes.io place lookup — the same provider as the postcode-area lookups, so no new external service. Town markers are less precise than postcode-area centroids and are labelled "(town)" on the map; the finder page says so. A member whose postcode area cannot be located falls back to their town when one is set. Town lookups are cached like the outward-code lookups (30 days on success, 1 hour when the service cannot be reached, 1 day when the town cannot be found)
+- Location search finds members within a radius (Simon's Q3): searching a town or postcode area also finds members within the nearby-search radius (default 10 miles, set on the Settings screen) of the searched place — members whose postcode area is within the radius, and town-only members whose town is within it (for example, "Worthing" finds BN11–BN14 members). The search term is resolved to an anchor — directly when the term is a postcode, or via the town lookup when it is a place name. When the term cannot be resolved, the search falls back to the text match alone
+- One row per member (Simon's Q5): the finder table shows one row per member, with their characters grouped in one cell, instead of one row per member–character association. The character and franchise filters still narrow the underlying rows, so only the matching characters are listed; rows are sorted by member name
+- Geocoding failures shown (Simon's Q6): when a member cannot be plotted, the finder says why — Postcodes.io could not be reached, a postcode area could not be located, or a town could not be located — instead of silently leaving them off the map. Members who fail a lookup are also marked "(not plotted)" in the table, and members with no town or postcode are counted when the map is empty. A "Clear cached locations" button on the finder clears the cached lookups, so a failed or stale lookup is fetched again instead of waiting out its expiry
+- Better marker handling for busy outcodes (Simon's Q8): popups are capped at the first 5 members, with a "Show all N members" link that expands the list in place (and "Show fewer" to collapse it), instead of one long list. Markers are already grouped by outward code, so clustering would add nothing — the long popup was the problem, and the cap solves it without another dependency
+- Leaflet bundled locally (Simon's Q9): Leaflet 1.9.4 now ships in the plugin (assets/leaflet/) and loads from there, so the map library no longer depends on unpkg.com. Map tiles still come from OpenStreetMap. The load-failure message names the library source in use. This also answers Stage 10's Q7, which asked the same thing — it is built once here, and 0.27.0 must re-verify it, not rebuild it
+- Directory search matches town (Simon's Q10): searching the member directory also matches a member's town, as well as their name, character and franchise. The town itself is never shown on directory cards — it only decides whether a member matches the search
+- Private members in the finder (Simon's Q1): nothing built — private members stay visible to admins in the finder, as now. No member-facing map (Simon's Q7): nothing built — the map stays admin-only. Consent wording (Simon's Q4): nothing built — the profile help text is unchanged
+- Finder & map settings (Simon's settings rule): every Stage 5 behaviour above that could plausibly change later is behind an admin setting on the Settings screen, grouped under "Finder & map", defaulting to the chosen answer — plot town-only members, nearby-area search, one row per member, show geocoding failures, cap long popups, load Leaflet bundled, directory search matches town. Turning one off restores the previous behaviour
+- Live WordPress testing by Simon of this build is still outstanding; GitHub Actions PHP syntax check (php-lint) runs on the branch. No PHP binary exists on this machine, so no local syntax check was possible — check the PR's Checks tab before installing
 
 ## Version 0.21.0 — 2026-12-04
 

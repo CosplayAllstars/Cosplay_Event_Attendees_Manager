@@ -118,6 +118,47 @@ class CEAM_Admin {
 		// instead, so a cleared field now stores a real empty
 		// value and stays cleared.
 		register_setting( 'ceam_settings', 'ceam_default_member_icon_url', array( 'sanitize_callback' => array( $this, 'sanitize_default_member_icon_url' ) ) );
+		// 0.22.0 (Stage 5): the finder and map settings. Each is its
+		// own ceam_finder_* option holding 'yes' or 'no', defaulting
+		// to Simon's chosen answer — except the nearby-search radius,
+		// which is a number of miles with its own option and
+		// sanitizer (see below). The labels and descriptions live
+		// in CEAM_Member_Portal::get_finder_setting_definitions().
+		foreach ( CEAM_Member_Portal::get_finder_setting_definitions() as $setting_key => $definition ) {
+			register_setting( 'ceam_settings', 'ceam_finder_' . $setting_key, array( 'sanitize_callback' => array( $this, 'sanitize_finder_setting' ) ) );
+		}
+		// 0.22.0 (Stage 5): the nearby-search radius in miles. A
+		// number, not a yes/no toggle, so it is registered separately
+		// with its own sanitizer. Defaults to Simon's chosen 10.
+		register_setting( 'ceam_settings', 'ceam_finder_nearby_radius_miles', array( 'sanitize_callback' => array( $this, 'sanitize_nearby_radius' ) ) );
+	}
+
+	/**
+	 * Keep a finder/map setting to 'yes' or 'no'.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return string 'yes' or 'no'.
+	 */
+	public function sanitize_finder_setting( $value ) {
+		return 'yes' === $value ? 'yes' : 'no';
+	}
+
+	/**
+	 * Keep the nearby-search radius to whole miles, 1–50.
+	 *
+	 * Distances are computed locally in PHP, so there is no
+	 * service-side cap on the radius — 50 miles is only a sane
+	 * bound. Anything invalid becomes the 10-mile default.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return int Miles, 1–50.
+	 */
+	public function sanitize_nearby_radius( $value ) {
+		$miles = absint( $value );
+		if ( $miles < 1 ) {
+			return 10;
+		}
+		return min( $miles, 50 );
 	}
 
 	/**
@@ -229,6 +270,13 @@ class CEAM_Admin {
 				<p><label for="ceam_default_profile_visibility"><?php esc_html_e( 'Default profile visibility', 'cosplay-event-attendees-manager' ); ?></label><br><select id="ceam_default_profile_visibility" name="ceam_default_profile_visibility"><option value="private" <?php selected( $default_visibility, 'private' ); ?>><?php esc_html_e( 'Private', 'cosplay-event-attendees-manager' ); ?></option><option value="members" <?php selected( $default_visibility, 'members' ); ?>><?php esc_html_e( 'Members only', 'cosplay-event-attendees-manager' ); ?></option><option value="public" <?php selected( $default_visibility, 'public' ); ?>><?php esc_html_e( 'Public', 'cosplay-event-attendees-manager' ); ?></option></select><br><small><?php esc_html_e( 'Visibility for a profile created without an explicit choice, including profiles imported by the Peepso port. Members can still change their own visibility on My Profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<?php $default_icon_url = CEAM_Member_Portal::get_default_member_icon_url(); ?>
 				<p><label for="ceam_default_member_icon_url"><?php esc_html_e( 'Default member icon URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_default_member_icon_url" name="ceam_default_member_icon_url" type="url" value="<?php echo esc_attr( $default_icon_url ); ?>" size="80" placeholder="<?php echo esc_attr( CEAM_Member_Portal::DEFAULT_MEMBER_ICON_URL ); ?>"><br><small><?php esc_html_e( 'Shown in the member directory and on member detail pages when a member has no profile image. Leave empty to use the WordPress default avatar instead.', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( sprintf( __( 'The default icon is %s', 'cosplay-event-attendees-manager' ), CEAM_Member_Portal::DEFAULT_MEMBER_ICON_URL ) ); ?></small></p>
+			<h2><?php esc_html_e( 'Finder & map', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'How the Member character finder and the member directory search behave. Each checkbox defaults to the agreed Stage 5 behaviour; unticking one turns that behaviour off. The hidden field before each checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
+				<?php foreach ( CEAM_Member_Portal::get_finder_setting_definitions() as $setting_key => $definition ) : ?>
+				<input type="hidden" name="ceam_finder_<?php echo esc_attr( $setting_key ); ?>" value="no">
+				<p><label><input type="checkbox" name="ceam_finder_<?php echo esc_attr( $setting_key ); ?>" value="yes"<?php checked( CEAM_Member_Portal::finder_setting_enabled( $setting_key ) ); ?>> <?php echo esc_html( $definition['label'] ); ?></label><br><span><?php echo esc_html( $definition['description'] ); ?></span></p>
+				<?php endforeach; ?>
+				<p><label><?php esc_html_e( 'Nearby search radius (miles)', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_finder_nearby_radius_miles" value="<?php echo esc_attr( CEAM_Member_Portal::get_nearby_radius_miles() ); ?>" step="1" style="width: 4em;"></label><br><span><?php esc_html_e( 'Location search finds members within this many miles of the searched place — members whose postcode area is within the radius, and town-only members whose town is within it. Defaults to 10 miles.', 'cosplay-event-attendees-manager' ); ?></span></p>
 				<?php submit_button(); ?>
 			</form>
 			<h2><?php esc_html_e( 'Shortcodes', 'cosplay-event-attendees-manager' ); ?></h2>
