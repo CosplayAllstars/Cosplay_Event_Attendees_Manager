@@ -317,8 +317,16 @@ class CEAM_Event_Admin {
 	/**
 	 * Validate a date input.
 	 *
+	 * Accepts the storage format (Y-m-d, which is what the date
+	 * picker submits) and a typed DD-MM-YYYY or DD/MM/YYYY date,
+	 * which is converted to Y-m-d — the same tolerance as the
+	 * activity form (0.25.0 fix round). The parsed date must
+	 * round-trip in the format it was submitted in, so impossible
+	 * dates such as 31-02-2027 are rejected rather than rolled
+	 * over.
+	 *
 	 * @param string $value Submitted value.
-	 * @return string|null
+	 * @return string|null|false Y-m-d date, null when empty, false when invalid.
 	 */
 	private function sanitize_date( $value ) {
 		$value = sanitize_text_field( wp_unslash( $value ) );
@@ -327,8 +335,36 @@ class CEAM_Event_Admin {
 			return null;
 		}
 
+		$formats = array(
+			'!Y-m-d' => 'Y-m-d',
+			'!d-m-Y' => 'd-m-Y',
+			'!d/m/Y' => 'd/m/Y',
+		);
+		foreach ( $formats as $parse_format => $check_format ) {
+			$date = DateTime::createFromFormat( $parse_format, $value );
+			if ( $date && $date->format( $check_format ) === $value ) {
+				return $date->format( 'Y-m-d' );
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Format a stored date for display as DD-MM-YYYY.
+	 *
+	 * Storage stays Y-m-d; only the admin display changes
+	 * (0.25.0 fix round). An unparseable value is returned as-is.
+	 *
+	 * @param string|null $value Stored date (Y-m-d).
+	 * @return string
+	 */
+	private function format_display_date( $value ) {
+		if ( ! $value ) {
+			return '';
+		}
+
 		$date = DateTime::createFromFormat( '!Y-m-d', $value );
-		return $date && $date->format( 'Y-m-d' ) === $value ? $value : false;
+		return $date ? $date->format( 'd-m-Y' ) : $value;
 	}
 
 	/**
@@ -403,10 +439,10 @@ class CEAM_Event_Admin {
 		}
 
 		if ( $start && $end && $start !== $end ) {
-			return $start . ' to ' . $end;
+			return $this->format_display_date( $start ) . ' to ' . $this->format_display_date( $end );
 		}
 
-		return $start ? $start : $end;
+		return $this->format_display_date( $start ? $start : $end );
 	}
 
 	/**

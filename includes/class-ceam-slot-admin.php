@@ -66,7 +66,7 @@ class CEAM_Slot_Admin {
 			if ( $all_events ) {
 				echo '<ul>';
 				foreach ( $all_events as $listed_event ) {
-					echo '<li><a href="' . esc_url( admin_url( 'admin.php?page=ceam-slots&event_id=' . absint( $listed_event->id ) ) ) . '">' . esc_html( $listed_event->title ) . '</a>' . ( $listed_event->start_date ? ' &mdash; ' . esc_html( $listed_event->start_date ) : '' ) . '</li>';
+					echo '<li><a href="' . esc_url( admin_url( 'admin.php?page=ceam-slots&event_id=' . absint( $listed_event->id ) ) ) . '">' . esc_html( $listed_event->title ) . '</a>' . ( $listed_event->start_date ? ' &mdash; ' . esc_html( $this->format_display_date( $listed_event->start_date ) ) : '' ) . '</li>';
 				}
 				echo '</ul>';
 			} else {
@@ -122,8 +122,14 @@ class CEAM_Slot_Admin {
 				<div class="notice notice-error"><p><?php esc_html_e( 'The activity date must fall within the event start and end dates.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'invalid_time' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The activity end time must be later than its start time.', 'cosplay-event-attendees-manager' ); ?></p></div>
-			<?php elseif ( isset( $_GET['ceam_message'] ) && 'invalid_details' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'Check the activity name, date, time and status fields.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'invalid_name' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'Enter an activity name.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'invalid_date' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'Enter a valid activity date. Use the date picker, or type the date as day-month-year, for example 29-08-2027.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'invalid_time_format' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'Check the activity start and end times. Use the 24-hour clock, for example 09:00, or leave both blank.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'invalid_status' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'Choose a valid activity status.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The activity could not be saved or deleted because of a database or record error.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php endif; ?>
@@ -199,7 +205,7 @@ class CEAM_Slot_Admin {
 					<?php else : ?>
 						<?php foreach ( $slots as $listed_slot ) : ?>
 							<tr>
-								<td><?php echo esc_html( $listed_slot->slot_date ); ?></td>
+								<td><?php echo esc_html( $this->format_display_date( $listed_slot->slot_date ) ); ?></td>
 								<td><strong><?php echo esc_html( $listed_slot->slot_name ); ?></strong></td>
 								<td><?php echo esc_html( $listed_slot->activity ); ?></td>
 								<td><?php echo esc_html( $this->format_time_range( $listed_slot->start_time, $listed_slot->end_time ) ); ?></td>
@@ -247,7 +253,12 @@ class CEAM_Slot_Admin {
 		$order = isset( $_POST['sort_order'] ) ? absint( $_POST['sort_order'] ) : 0;
 		$slot_id = isset( $_POST['slot_id'] ) ? absint( $_POST['slot_id'] ) : 0;
 
-		if ( '' === $name || ! $date || false === $start_time || false === $end_time || ! in_array( $status, array( 'active', 'cancelled' ), true ) ) $this->redirect( $event_id, 'invalid_details' );
+		// 0.25.0 fix round: one redirect per field, so the notice can
+		// say exactly what is wrong instead of the old catch-all.
+		if ( '' === $name ) $this->redirect( $event_id, 'invalid_name' );
+		if ( ! $date ) $this->redirect( $event_id, 'invalid_date' );
+		if ( false === $start_time || false === $end_time ) $this->redirect( $event_id, 'invalid_time_format' );
+		if ( ! in_array( $status, array( 'active', 'cancelled' ), true ) ) $this->redirect( $event_id, 'invalid_status' );
 		if ( ( $event->start_date && $date < $event->start_date ) || ( $event->end_date && $date > $event->end_date ) ) $this->redirect( $event_id, 'outside_event_dates' );
 		if ( $start_time && $end_time && $end_time < $start_time ) $this->redirect( $event_id, 'invalid_time' );
 
@@ -405,31 +416,85 @@ class CEAM_Slot_Admin {
 	/**
 	 * Validate a date.
 	 *
+	 * Accepts the storage format (Y-m-d, which is what the date
+	 * picker submits) and a typed DD-MM-YYYY or DD/MM/YYYY date,
+	 * which is converted to Y-m-d. The parsed date must round-trip
+	 * in the format it was submitted in, so impossible dates such
+	 * as 31-02-2027 are rejected rather than rolled over.
+	 * (0.25.0 fix round.)
+	 *
 	 * @param string $value Submitted date.
-	 * @return string|null
+	 * @return string|null Y-m-d date, or null when empty/invalid.
 	 */
 	private function sanitize_date( $value ) {
 		$value = sanitize_text_field( wp_unslash( $value ) );
 		if ( '' === $value ) {
 			return null;
 		}
-		$date = DateTime::createFromFormat( '!Y-m-d', $value );
-		return $date && $date->format( 'Y-m-d' ) === $value ? $value : null;
+		$formats = array(
+			'!Y-m-d' => 'Y-m-d',
+			'!d-m-Y' => 'd-m-Y',
+			'!d/m/Y' => 'd/m/Y',
+		);
+		foreach ( $formats as $parse_format => $check_format ) {
+			$date = DateTime::createFromFormat( $parse_format, $value );
+			if ( $date && $date->format( $check_format ) === $value ) {
+				return $date->format( 'Y-m-d' );
+			}
+		}
+		return null;
 	}
 
 	/**
 	 * Validate an optional time.
 	 *
+	 * Accepts H:i, H:i:s and the single-digit-hour forms (G:i,
+	 * G:i:s), normalised to H:i:s for storage. The H:i:s form must
+	 * be accepted: it is the plugin's own storage format, and a
+	 * browser can submit the stored value back with its seconds —
+	 * the old strict '!H:i' check rejected exactly that, which
+	 * made any activity with times impossible to edit (0.25.0 fix
+	 * round). The parsed time must round-trip in the format it was
+	 * submitted in, so impossible times are still rejected.
+	 *
 	 * @param string $value Submitted time.
-	 * @return string|null|false
+	 * @return string|null|false H:i:s time, null when empty, false when invalid.
 	 */
 	private function sanitize_time( $value ) {
 		$value = sanitize_text_field( wp_unslash( $value ) );
 		if ( '' === $value ) {
 			return null;
 		}
-		$date = DateTime::createFromFormat( '!H:i', $value );
-		return $date && $date->format( 'H:i' ) === $value ? $date->format( 'H:i:s' ) : false;
+		$formats = array(
+			'!H:i:s' => 'H:i:s',
+			'!H:i'   => 'H:i',
+			'!G:i:s' => 'G:i:s',
+			'!G:i'   => 'G:i',
+		);
+		foreach ( $formats as $parse_format => $check_format ) {
+			$date = DateTime::createFromFormat( $parse_format, $value );
+			if ( $date && $date->format( $check_format ) === $value ) {
+				return $date->format( 'H:i:s' );
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Format a stored date for display as DD-MM-YYYY.
+	 *
+	 * Storage stays Y-m-d; only the admin display changes
+	 * (0.25.0 fix round). An unparseable value is returned as-is.
+	 *
+	 * @param string|null $value Stored date (Y-m-d).
+	 * @return string
+	 */
+	private function format_display_date( $value ) {
+		if ( ! $value ) {
+			return '';
+		}
+		$date = DateTime::createFromFormat( '!Y-m-d', $value );
+		return $date ? $date->format( 'd-m-Y' ) : $value;
 	}
 
 	/**
