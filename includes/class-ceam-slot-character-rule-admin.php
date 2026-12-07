@@ -275,6 +275,13 @@ class CEAM_Slot_Character_Rule_Admin {
 				}
 				?>
 				<p><?php echo esc_html( sprintf( __( 'Showing %1$d of %2$d characters.', 'cosplay-event-attendees-manager' ), count( $characters ), $characters_total ) ); ?></p>
+				<?php
+				// 0.24.0 fix round (§11): this block previously sat
+				// OUTSIDE the PHP tags, so the code printed as raw
+				// text above the table and $rule_map was never
+				// built — every row then fell back to the defaults
+				// (Inherit / Visible) further down, even when a
+				// rule hid the character for the slot.
 				$rules = $wpdb->get_results(
 					$wpdb->prepare(
 						"SELECT * FROM {$tables['slot_character_rules']} WHERE slot_id = %d",
@@ -308,6 +315,16 @@ class CEAM_Slot_Character_Rule_Admin {
 								$rule_type = $rule ? $rule->allocation_type : 'inherit';
 								$rule_limit = $rule && null !== $rule->allocation_limit ? (int) $rule->allocation_limit : max( 1, (int) $character->allocation_limit );
 								$wanted_value = ! $rule || null === $rule->is_wanted ? 'inherit' : ( (int) $rule->is_wanted ? 'yes' : 'no' );
+								// 0.24.0 fix round (§11): this status is
+								// the EFFECTIVE visibility for this
+								// slot — the registration form offers
+								// the character for a slot unless this
+								// slot's rule row says 'hidden', and
+								// an event-wide rule is stored as a
+								// rule row on every slot of the event,
+								// so a character hidden for the whole
+								// event shows Hidden here too, and the
+								// screen and the form agree.
 								$rule_status = $rule ? $rule->status : 'active';
 								$form_id = 'ceam-slot-rule-' . absint( $character->id );
 								$is_archived = 'archived' === $character->status;

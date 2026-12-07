@@ -191,6 +191,20 @@
 			empty.hidden = visible !== 0;
 		}
 	});
+
+	// 0.24.0 fix round (§2): the search box sits inside the
+	// profile form, so pressing Enter in it submitted the whole
+	// form (an implicit submission) instead of just filtering.
+	// Enter in the search box now does nothing but filter.
+	document.addEventListener('keydown', function (event) {
+		if ('Enter' !== event.key) {
+			return;
+		}
+		if (!event.target.matches('.ceam-character-picker .ceam-character-search')) {
+			return;
+		}
+		event.preventDefault();
+	});
 })();
 
 (function () {

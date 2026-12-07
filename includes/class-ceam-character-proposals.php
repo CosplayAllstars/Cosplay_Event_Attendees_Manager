@@ -216,15 +216,38 @@ class CEAM_Character_Proposals {
 		return $matches;
 	}
 	/**
+	 * Whether one reference-link line is a genuine web address
+	 * (0.24.0 fix round, §5): an http or https scheme and a
+	 * host that is shaped like a hostname. esc_url_raw() alone
+	 * is not a test — it "rescues" text like "not a url" by
+	 * prepending http:// and encoding the spaces, producing
+	 * http://not%20a%20url, which the 0.24.0 live test then
+	 * showed rendered as a link in the admin list and
+	 * moderation cards. The hostname shape test is what rejects
+	 * that stored value at render time: "%20a%20url" is not a
+	 * hostname label.
+	 *
+	 * @param string $line One submitted or stored line.
+	 * @return bool
+	 */
+	private static function is_valid_reference_link($line) {
+		$parts=wp_parse_url(trim((string)$line));
+		if(!is_array($parts)||!isset($parts['scheme'])||!in_array(strtolower($parts['scheme']),array('http','https'),true)||empty($parts['host']))return false;
+		return 1===preg_match('/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i',$parts['host']);
+	}
+	/**
 	 * Clean a submitted reference-links value (0.24.0, Q4): one
 	 * URL per line, invalid lines dropped, stored as plain text.
+	 * 0.24.0 fix round (§5): "invalid" is tested with
+	 * is_valid_reference_link() — esc_url_raw() on its own kept
+	 * non-URLs, as described there.
 	 *
 	 * @param string $raw Submitted textarea value.
 	 * @return string Cleaned links, one per line.
 	 */
 	private static function clean_reference_links($raw) {
 		$links=array();
-		foreach(preg_split('/\r\n|\r|\n/',(string)$raw) as $line){$line=trim($line);if(''===$line)continue;$url=esc_url_raw($line);if(''!==$url)$links[]=$url;}
+		foreach(preg_split('/\r\n|\r|\n/',(string)$raw) as $line){$line=trim($line);if(''===$line)continue;if(!self::is_valid_reference_link($line))continue;$links[]=esc_url_raw($line);}
 		return implode("\n",$links);
 	}
 	public function menu(){add_submenu_page('ceam-dashboard',__('Character proposals','cosplay-event-attendees-manager'),__('Character proposals','cosplay-event-attendees-manager'),'manage_options','ceam-proposals',array($this,'page'));}
@@ -253,8 +276,16 @@ class CEAM_Character_Proposals {
 			if($thumb)$out.='<br>'.($full?'<a href="'.esc_url($full).'" target="_blank" rel="noopener">'.$thumb.'</a>':$thumb);
 		}
 		if(!empty($p->reference_links)){
-			$out.='<br><span class="description"><strong>'.esc_html__('Reference links:','cosplay-event-attendees-manager').'</strong></span>';
-			foreach(preg_split('/\r\n|\r|\n/',(string)$p->reference_links) as $link){$link=trim($link);if(''===$link)continue;$out.='<br><a href="'.esc_url($link).'" target="_blank" rel="noopener noreferrer">'.esc_html($link).'</a>';}
+			// 0.24.0 fix round (§5): render only lines that are
+			// genuine web addresses, and omit the block entirely
+			// when none are — values stored before the save-side
+			// validation existed must not surface as links.
+			$valid_links=array();
+			foreach(preg_split('/\r\n|\r|\n/',(string)$p->reference_links) as $link){$link=trim($link);if(''===$link)continue;if(self::is_valid_reference_link($link))$valid_links[]=esc_url_raw($link);}
+			if($valid_links){
+				$out.='<br><span class="description"><strong>'.esc_html__('Reference links:','cosplay-event-attendees-manager').'</strong></span>';
+				foreach($valid_links as $valid_link){$out.='<br><a href="'.esc_url($valid_link).'" target="_blank" rel="noopener noreferrer">'.esc_html($valid_link).'</a>';}
+			}
 		}
 		return $out;
 	}
@@ -271,8 +302,8 @@ class CEAM_Character_Proposals {
 		if(isset($_GET['ceam_hidden']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Proposal hidden from this list. It is still stored in the database and can be shown again.','cosplay-event-attendees-manager').'</p></div>';
 		if(isset($_GET['ceam_cleared']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Actioned proposals hidden from this list. They are still stored in the database and can be shown again.','cosplay-event-attendees-manager').'</p></div>';
 		if(isset($_GET['ceam_revoked']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Decision revoked. The proposal is pending again.','cosplay-event-attendees-manager').(isset($_GET['ceam_character_archived'])?' '.esc_html__('The catalogue character was in use, so it was archived instead of removed.','cosplay-event-attendees-manager'):'').'</p></div>';
-		if(isset($_GET['ceam_deleted']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Proposal permanently deleted.','cosplay-event-attendees-manager').(isset($_GET['ceam_character_archived'])?' '.esc_html__('The catalogue character was in use, so it was archived instead of removed.','cosplay-event-attendees-manager'):'').'</p></div>';
-		if(isset($_GET['ceam_bulk']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html(sprintf(__('Bulk action applied: %1$d hidden, %2$d revoked, %3$d deleted, %4$d skipped.','cosplay-event-attendees-manager'),isset($_GET['hidden'])?absint($_GET['hidden']):0,isset($_GET['revoked'])?absint($_GET['revoked']):0,isset($_GET['deleted'])?absint($_GET['deleted']):0,isset($_GET['skipped'])?absint($_GET['skipped']):0)).'</p></div>';
+		if(isset($_GET['ceam_deleted']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Proposal permanently deleted.','cosplay-event-attendees-manager').(isset($_GET['ceam_character_archived'])?' '.esc_html__('The catalogue character was in use, so it was archived instead of removed.','cosplay-event-attendees-manager'):'').(isset($_GET['ceam_character_kept'])?' '.esc_html__('Its catalogue character was kept because it is in use.','cosplay-event-attendees-manager'):'').'</p></div>';
+		if(isset($_GET['ceam_bulk']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html(sprintf(__('Bulk action applied: %1$d hidden, %2$d revoked, %3$d deleted, %4$d skipped.','cosplay-event-attendees-manager'),isset($_GET['hidden'])?absint($_GET['hidden']):0,isset($_GET['revoked'])?absint($_GET['revoked']):0,isset($_GET['deleted'])?absint($_GET['deleted']):0,isset($_GET['skipped'])?absint($_GET['skipped']):0)).(isset($_GET['ceam_character_kept'])?' '.esc_html__('A catalogue character was kept because it is in use.','cosplay-event-attendees-manager'):'').'</p></div>';
 		if(isset($_GET['ceam_error']))echo '<div class="notice notice-error is-dismissible"><p>'.esc_html('revoke'===sanitize_key(wp_unslash($_GET['ceam_error']))?__('The decision could not be revoked because the catalogue character could not be removed. The proposal is unchanged — please check the error log and try again.','cosplay-event-attendees-manager'):__('The proposal could not be deleted because the catalogue character could not be removed. The proposal is unchanged — please check the error log and try again.','cosplay-event-attendees-manager')).'</p></div>';
 		if(isset($_GET['ceam_bulk_errors'])&&absint($_GET['ceam_bulk_errors'])>0)echo '<div class="notice notice-error is-dismissible"><p>'.esc_html(sprintf(__('The bulk action could not be completed for %d proposal(s) because their catalogue characters could not be removed. Those proposals are unchanged — please check the error log and try again.','cosplay-event-attendees-manager'),absint($_GET['ceam_bulk_errors']))).'</p></div>';
 		$base=admin_url('admin.php?page=ceam-proposals');
@@ -404,6 +435,44 @@ class CEAM_Character_Proposals {
 		if(false===$ok1||false===$ok2||false===$ok3)return 'error';
 		return 'deleted';
 	}
+	/**
+	 * Delete-path companion to remove_catalogue_character()
+	 * (0.24.0 fix round, Fix E). The permanent Delete path must
+	 * not take the linked catalogue character with it when
+	 * anything else refers to that character: the helper above
+	 * only safeguards active allocations and deletes the
+	 * character's member claims and slot rules along with it,
+	 * so deleting an approved proposal that had been merged
+	 * into a pre-existing, in-use character (or whose proposer
+	 * now claims it) would remove that character. Here the
+	 * character is deleted with the proposal ONLY when it
+	 * passes exactly the reference checks
+	 * CEAM_Character_Admin::delete_character() applies —
+	 * any allocations row, any active daily_allocations row,
+	 * any slot_character_rules row, any member_characters row,
+	 * and any proposals row — with the proposals check
+	 * excluding the proposal being deleted. Otherwise the
+	 * character is left completely untouched (not archived)
+	 * and only the proposal is deleted. Revoke keeps using
+	 * remove_catalogue_character() and is unchanged.
+	 *
+	 * @param int $char_id     Catalogue character ID.
+	 * @param int $proposal_id Proposal being deleted.
+	 * @return string 'deleted', 'kept', 'error' or 'none'.
+	 */
+	private function delete_catalogue_character_with_proposal($char_id,$proposal_id){
+		global $wpdb;$t=CEAM_Database::get_table_names();$char_id=absint($char_id);if(!$char_id)return 'none';
+		$exists=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['characters']} WHERE id=%d",$char_id));if(!$exists)return 'none';
+		$refs=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['allocations']} WHERE character_id=%d LIMIT 1",$char_id));
+		if(!$refs)$refs=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['daily_allocations']} WHERE character_id=%d AND status='active' LIMIT 1",$char_id));
+		if(!$refs)$refs=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['slot_character_rules']} WHERE character_id=%d LIMIT 1",$char_id));
+		if(!$refs)$refs=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['member_characters']} WHERE character_id=%d LIMIT 1",$char_id));
+		if(!$refs)$refs=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['proposals']} WHERE approved_character_id=%d AND id<>%d LIMIT 1",$char_id,absint($proposal_id)));
+		if($refs)return 'kept';
+		$r=$wpdb->delete($t['characters'],array('id'=>$char_id),array('%d'));
+		if(false===$r)return 'error';
+		return 'deleted';
+	}
 	public function revoke(){
 		if(!current_user_can('manage_options'))wp_die(esc_html__('Permission denied.','cosplay-event-attendees-manager'));
 		$id=isset($_REQUEST['proposal_id'])?absint($_REQUEST['proposal_id']):0;check_admin_referer('ceam_revoke_proposal_'.$id,'ceam_proposal_admin_nonce');
@@ -418,18 +487,24 @@ class CEAM_Character_Proposals {
 		if(!current_user_can('manage_options'))wp_die(esc_html__('Permission denied.','cosplay-event-attendees-manager'));
 		$id=isset($_REQUEST['proposal_id'])?absint($_REQUEST['proposal_id']):0;check_admin_referer('ceam_delete_proposal_'.$id,'ceam_proposal_admin_nonce');
 		global $wpdb;$t=CEAM_Database::get_table_names();$p=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['proposals']} WHERE id=%d",$id));if(!$p)wp_die(esc_html__('Proposal not found.','cosplay-event-attendees-manager'));
-		$archived=false;
-		if($p->approved_character_id){$res=$this->remove_catalogue_character($p->approved_character_id);if('error'===$res){wp_safe_redirect(admin_url('admin.php?page=ceam-proposals&ceam_error=delete'));exit;}if('archived'===$res)$archived=true;}
+		// 0.24.0 fix round (Fix E): the Delete path uses the
+		// stricter helper — the linked character is deleted
+		// with the proposal only when nothing else refers to
+		// it; otherwise it is kept, untouched, and the notice
+		// says so. (Revoke above still archives via
+		// remove_catalogue_character().)
+		$kept=false;
+		if($p->approved_character_id){$res=$this->delete_catalogue_character_with_proposal($p->approved_character_id,$id);if('error'===$res){wp_safe_redirect(admin_url('admin.php?page=ceam-proposals&ceam_error=delete'));exit;}if('kept'===$res)$kept=true;}
 		$wpdb->delete($t['proposals'],array('id'=>$id),array('%d'));
 		$hidden=array_values(array_diff($this->hidden_ids(),array($id)));update_option('ceam_proposals_hidden',$hidden);
-		wp_safe_redirect(admin_url('admin.php?page=ceam-proposals&ceam_deleted=1'.($archived?'&ceam_character_archived=1':'')));exit;
+		wp_safe_redirect(admin_url('admin.php?page=ceam-proposals&ceam_deleted=1'.($kept?'&ceam_character_kept=1':'')));exit;
 	}
 	public function bulk(){
 		if(!current_user_can('manage_options'))wp_die(esc_html__('Permission denied.','cosplay-event-attendees-manager'));
 		check_admin_referer('ceam_bulk_proposals','ceam_bulk_nonce');
 		$action=isset($_POST['ceam_bulk_action'])?sanitize_key(wp_unslash($_POST['ceam_bulk_action'])):'';if(!in_array($action,array('hide','revoke','delete'),true)){wp_safe_redirect(admin_url('admin.php?page=ceam-proposals'));exit;}
 		$ids=isset($_POST['proposal_ids'])?array_map('absint',(array)wp_unslash($_POST['proposal_ids'])):array();
-		global $wpdb;$t=CEAM_Database::get_table_names();$hidden=0;$revoked=0;$deleted=0;$skipped=0;$errors=0;$archived=false;
+		global $wpdb;$t=CEAM_Database::get_table_names();$hidden=0;$revoked=0;$deleted=0;$skipped=0;$errors=0;$archived=false;$kept=false;
 		foreach($ids as $id){if(!$id){$skipped++;continue;}$p=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['proposals']} WHERE id=%d",$id));if(!$p){$skipped++;continue;}
 			// Bulk Hide works for any status: hiding only removes a proposal
 			// from the visible list (it stays in the database and can be
@@ -437,9 +512,9 @@ class CEAM_Character_Proposals {
 			// silently and Hide appeared to do nothing on them.
 			if('hide'===$action){$this->hide_ids(array($id));$hidden++;}
 			elseif('revoke'===$action){if(!in_array($p->status,array('approved','rejected'),true)){$skipped++;continue;}if($p->approved_character_id){$res=$this->remove_catalogue_character($p->approved_character_id);if('error'===$res){$errors++;continue;}if('archived'===$res)$archived=true;}$wpdb->update($t['proposals'],array('status'=>'pending','approved_character_id'=>0,'updated_at'=>current_time('mysql')),array('id'=>$id),array('%s','%d','%s'),array('%d'));$h=array_values(array_diff($this->hidden_ids(),array($id)));update_option('ceam_proposals_hidden',$h);$revoked++;}
-			else{if($p->approved_character_id){$res=$this->remove_catalogue_character($p->approved_character_id);if('error'===$res){$errors++;continue;}if('archived'===$res)$archived=true;}$wpdb->delete($t['proposals'],array('id'=>$id),array('%d'));$h=array_values(array_diff($this->hidden_ids(),array($id)));update_option('ceam_proposals_hidden',$h);$deleted++;}
+			else{if($p->approved_character_id){$res=$this->delete_catalogue_character_with_proposal($p->approved_character_id,$id);if('error'===$res){$errors++;continue;}if('kept'===$res)$kept=true;}$wpdb->delete($t['proposals'],array('id'=>$id),array('%d'));$h=array_values(array_diff($this->hidden_ids(),array($id)));update_option('ceam_proposals_hidden',$h);$deleted++;}
 		}
-		wp_safe_redirect(admin_url('admin.php?page=ceam-proposals&ceam_bulk=1&hidden='.absint($hidden).'&revoked='.absint($revoked).'&deleted='.absint($deleted).'&skipped='.absint($skipped).($archived?'&ceam_character_archived=1':'').($errors?'&ceam_bulk_errors='.absint($errors):'')));exit;
+		wp_safe_redirect(admin_url('admin.php?page=ceam-proposals&ceam_bulk=1&hidden='.absint($hidden).'&revoked='.absint($revoked).'&deleted='.absint($deleted).'&skipped='.absint($skipped).($archived?'&ceam_character_archived=1':'').($kept?'&ceam_character_kept=1':'').($errors?'&ceam_bulk_errors='.absint($errors):'')));exit;
 	}
 	public function hide(){
 		if(!current_user_can('manage_options'))wp_die(esc_html__('Permission denied.','cosplay-event-attendees-manager'));

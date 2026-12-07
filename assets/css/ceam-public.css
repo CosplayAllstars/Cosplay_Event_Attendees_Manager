@@ -380,8 +380,15 @@
 	cursor: pointer;
 }
 
-.ceam-member-profile .ceam-character-option[hidden] {
-	display: none;
+/* The !important is required: the older layout rule
+   ".ceam-member-profile fieldset label { display: flex
+   !important; }" (section 3) also matches these labels, and
+   without !important here it won over this rule, so rows the
+   picker search marked hidden stayed visible (0.24.0 live
+   test, §2). This selector is more specific, so with
+   !important on both sides this rule wins. */
+.ceam-member-profile .ceam-character-picker .ceam-character-option[hidden] {
+	display: none !important;
 }
 
 .ceam-member-profile .ceam-character-thumb {
