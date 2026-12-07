@@ -51,6 +51,22 @@ class CEAM_Public {
 	}
 
 	/**
+	 * Whether members can add costume photos when registering
+	 * (0.24.0, Stage 7, Q5).
+	 *
+	 * A Settings toggle (ceam_catalogue_costume_photos), default
+	 * 'yes' — Simon's Stage 7 answer. Turning it off hides the
+	 * upload fields on the registration form and ignores any
+	 * costume upload posted anyway; photos already stored keep
+	 * showing in My Registrations and the admin screens.
+	 *
+	 * @return bool
+	 */
+	public static function costume_photos_enabled() {
+		return 'yes' === get_option( 'ceam_catalogue_costume_photos', 'yes' );
+	}
+
+	/**
 	 * Render the member registration form.
 	 *
 	 * @return string
@@ -123,7 +139,7 @@ class CEAM_Public {
 				continue;
 			}
 
-			$output .= '<form method="post" class="ceam-registration-form">';
+			$output .= '<form method="post" class="ceam-registration-form" enctype="multipart/form-data">';
 			$output .= wp_nonce_field( 'ceam_member_registration', 'ceam_registration_nonce', true, false );
 			$output .= '<input type="hidden" name="ceam_events[]" value="' . absint( $event->id ) . '">';
 
@@ -141,6 +157,7 @@ class CEAM_Public {
 			$existing_member_notes    = $existing_registration ? (string) $existing_registration->member_notes : '';
 			$existing_slot_ids = array();
 			$existing_characters = array();
+			$existing_costume_images = array();
 			if ( $existing_registration_id ) {
 				$existing_slot_ids = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare(
 					"SELECT slot_id FROM {$tables['registration_slots']} WHERE registration_id = %d AND status = 'attending'",
@@ -156,6 +173,18 @@ class CEAM_Public {
 				) );
 				foreach ( $allocations as $allocation ) {
 					$existing_characters[ $allocation->allocation_date ] = (int) $allocation->character_id;
+				}
+				// 0.24.0 (Stage 7, Q5): the costume photo already
+				// saved for each attended activity, so the form can
+				// show it and offer replace/remove.
+				$costume_rows = $wpdb->get_results( $wpdb->prepare(
+					"SELECT slot_id, costume_image_id FROM {$tables['registration_slots']} WHERE registration_id = %d AND status = 'attending'",
+					$existing_registration_id
+				) );
+				foreach ( $costume_rows as $costume_row ) {
+					if ( (int) $costume_row->costume_image_id > 0 ) {
+						$existing_costume_images[ (int) $costume_row->slot_id ] = (int) $costume_row->costume_image_id;
+					}
 				}
 			}
 
@@ -201,20 +230,55 @@ class CEAM_Public {
 							$label .= ' to ' . substr( $slot->end_time, 0, 5 );
 						}
 					}
+					$output .= '<div class="ceam-slot-entry">';
 					$output .= '<label class="ceam-slot-option"><input type="checkbox" name="ceam_slots[' . absint( $event->id ) . '][]" value="' . absint( $slot->id ) . '" ' . checked( in_array( (int) $slot->id, $existing_slot_ids, true ), true, false ) . '> ' . esc_html( $label ) . '</label>';
+					// 0.24.0 (Stage 7, Q5): an optional photo of the
+					// member's own costume for this activity, stored
+					// on the registration slot (costume_image_id) —
+					// deliberately separate from the catalogue
+					// character image. An existing photo is shown
+					// with replace/remove controls; the upload is
+					// only saved when the activity stays ticked.
+					if ( self::costume_photos_enabled() ) {
+						$costume_image_id = isset( $existing_costume_images[ (int) $slot->id ] ) ? $existing_costume_images[ (int) $slot->id ] : 0;
+						$output .= '<div class="ceam-costume-photo">';
+						if ( $costume_image_id ) {
+							$output .= wp_get_attachment_image( $costume_image_id, 'thumbnail', false, array( 'class' => 'ceam-costume-thumb', 'alt' => '' ) );
+							$output .= '<label class="ceam-costume-remove"><input type="checkbox" name="ceam_costume_remove[' . absint( $event->id ) . '][' . absint( $slot->id ) . ']" value="1"> ' . esc_html__( 'Remove costume photo', 'cosplay-event-attendees-manager' ) . '</label>';
+						}
+						$output .= '<label class="ceam-costume-upload">' . esc_html( $costume_image_id ? __( 'Replace costume photo (JPG, PNG or WebP)', 'cosplay-event-attendees-manager' ) : __( 'Costume photo (optional, JPG, PNG or WebP)', 'cosplay-event-attendees-manager' ) ) . '<br><input type="file" name="ceam_costume_image[' . absint( $event->id ) . '][' . absint( $slot->id ) . ']" accept="image/jpeg,image/png,image/webp"></label>';
+						$output .= '</div>';
+					}
+					$output .= '</div>';
 				}
 				$output .= '</div>';
 
 				$characters = $this->get_visible_characters_for_date( $date_slots );
 				$output .= '<p class="ceam-character-choice"><label>' . esc_html__( 'Character for this date', 'cosplay-event-attendees-manager' );
+				// 0.24.0 (Stage 7, Q2): the dropdown is grouped by
+				// franchise (the list already arrives ordered by
+				// franchise, then name) and a search box filters its
+				// options client-side. The server-side list is
+				// unchanged — capacity filtering in
+				// get_visible_characters_for_date() still decides
+				// which characters are offered at all.
+				$output .= '<input type="search" class="ceam-character-search-select" placeholder="' . esc_attr__( 'Search characters…', 'cosplay-event-attendees-manager' ) . '" aria-label="' . esc_attr__( 'Search characters', 'cosplay-event-attendees-manager' ) . '">';
 				$output .= '<select name="ceam_characters[' . absint( $event->id ) . '][' . esc_attr( $date ) . ']">';
 				$output .= '<option value="">' . esc_html__( 'Choose a character', 'cosplay-event-attendees-manager' ) . '</option>';
+				$current_franchise = null;
 				foreach ( $characters as $character ) {
-					$label = $character->character_name;
-					if ( $character->franchise ) {
-						$label .= ' (' . $character->franchise . ')';
+					$franchise_label = '' !== trim( (string) $character->franchise ) ? $character->franchise : __( 'Other', 'cosplay-event-attendees-manager' );
+					if ( $franchise_label !== $current_franchise ) {
+						if ( null !== $current_franchise ) {
+							$output .= '</optgroup>';
+						}
+						$current_franchise = $franchise_label;
+						$output .= '<optgroup label="' . esc_attr( $franchise_label ) . '">';
 					}
-					$output .= '<option value="' . absint( $character->id ) . '" ' . selected( isset( $existing_characters[ $date ] ) ? $existing_characters[ $date ] : 0, (int) $character->id, false ) . '>' . esc_html( $label ) . '</option>';
+					$output .= '<option value="' . absint( $character->id ) . '" ' . selected( isset( $existing_characters[ $date ] ) ? $existing_characters[ $date ] : 0, (int) $character->id, false ) . '>' . esc_html( $character->character_name ) . '</option>';
+				}
+				if ( null !== $current_franchise ) {
+					$output .= '</optgroup>';
 				}
 				$output .= '</select></label></p>';
 				$output .= '</fieldset>';
@@ -352,6 +416,61 @@ class CEAM_Public {
 	}
 
 	/**
+	 * Handle one costume photo upload (0.24.0, Stage 7, Q5).
+	 *
+	 * Modelled on the profile image upload
+	 * (CEAM_Member_Portal::handle_profile_image_upload()): the
+	 * same 5 MB limit and the same JPG/PNG/WebP types. The file
+	 * input is nested (ceam_costume_image[event][slot]), so the
+	 * per-slot entry is rebuilt into the flat shape
+	 * media_handle_upload() expects.
+	 *
+	 * @param int $event_id Event ID.
+	 * @param int $slot_id Slot (activity) ID.
+	 * @return int|WP_Error Attachment ID, 0 when no file was
+	 *                      chosen for this slot, WP_Error when a
+	 *                      chosen file could not be accepted.
+	 */
+	private function handle_costume_upload( $event_id, $slot_id ) {
+		if ( empty( $_FILES['ceam_costume_image']['name'][ $event_id ][ $slot_id ] ) ) {
+			return 0;
+		}
+		$files      = $_FILES['ceam_costume_image']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- file array is passed to media_handle_upload(), which validates it.
+		$error_code = isset( $files['error'][ $event_id ][ $slot_id ] ) ? (int) $files['error'][ $event_id ][ $slot_id ] : UPLOAD_ERR_NO_FILE;
+		if ( UPLOAD_ERR_NO_FILE === $error_code ) {
+			return 0;
+		}
+		if ( UPLOAD_ERR_OK !== $error_code ) {
+			return new WP_Error( 'ceam_costume_upload', __( 'The costume photo upload failed.', 'cosplay-event-attendees-manager' ) );
+		}
+		$max_image_size = 5 * MB_IN_BYTES;
+		if ( ! empty( $files['size'][ $event_id ][ $slot_id ] ) && (int) $files['size'][ $event_id ][ $slot_id ] > $max_image_size ) {
+			return new WP_Error( 'ceam_costume_upload', __( 'The costume photo is too large.', 'cosplay-event-attendees-manager' ) );
+		}
+		$_FILES['ceam_costume_file'] = array(
+			'name'     => $files['name'][ $event_id ][ $slot_id ],
+			'type'     => isset( $files['type'][ $event_id ][ $slot_id ] ) ? $files['type'][ $event_id ][ $slot_id ] : '',
+			'tmp_name' => isset( $files['tmp_name'][ $event_id ][ $slot_id ] ) ? $files['tmp_name'][ $event_id ][ $slot_id ] : '',
+			'error'    => $error_code,
+			'size'     => isset( $files['size'][ $event_id ][ $slot_id ] ) ? (int) $files['size'][ $event_id ][ $slot_id ] : 0,
+		);
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		$upload = media_handle_upload( 'ceam_costume_file', 0 );
+		unset( $_FILES['ceam_costume_file'] );
+		if ( is_wp_error( $upload ) ) {
+			return $upload;
+		}
+		$mime = get_post_mime_type( $upload );
+		if ( in_array( $mime, array( 'image/jpeg', 'image/png', 'image/webp' ), true ) ) {
+			return (int) $upload;
+		}
+		wp_delete_attachment( $upload, true );
+		return new WP_Error( 'ceam_costume_upload', __( 'The costume photo must be a JPG, PNG or WebP image.', 'cosplay-event-attendees-manager' ) );
+	}
+
+	/**
 	 * Handle an AJAX registration submission.
 	 *
 	 * @return void
@@ -416,10 +535,35 @@ class CEAM_Public {
 		$slots_input = isset( $_POST['ceam_slots'] ) ? (array) wp_unslash( $_POST['ceam_slots'] ) : array();
 		$chars_input = isset( $_POST['ceam_characters'] ) ? (array) wp_unslash( $_POST['ceam_characters'] ) : array();
 		$notes_input = isset( $_POST['ceam_member_notes'] ) ? (array) wp_unslash( $_POST['ceam_member_notes'] ) : array();
+		$costume_remove_input = isset( $_POST['ceam_costume_remove'] ) ? (array) wp_unslash( $_POST['ceam_costume_remove'] ) : array();
 
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		$now    = current_time( 'mysql' );
+
+		// 0.24.0 (Stage 7, Q5): costume photo uploads are handled
+		// before the transaction starts. media_handle_upload()
+		// writes its own attachment rows, which a rollback of the
+		// registration save could not undo anyway; uploading first
+		// also means a bad file fails the whole save with a clear
+		// message before anything is written. Only files for
+		// activities actually ticked in this submission are read.
+		$costume_uploads = array();
+		if ( self::costume_photos_enabled() && ! empty( $_FILES['ceam_costume_image'] ) ) {
+			foreach ( $event_ids as $upload_event_id ) {
+				$upload_slots = isset( $slots_input[ $upload_event_id ] ) ? array_values( array_unique( array_filter( array_map( 'absint', (array) $slots_input[ $upload_event_id ] ) ) ) ) : array();
+				foreach ( $upload_slots as $upload_slot_id ) {
+					$uploaded_id = $this->handle_costume_upload( $upload_event_id, $upload_slot_id );
+					if ( is_wp_error( $uploaded_id ) ) {
+						$this->set_result( 'error', __( 'A costume photo could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB. No changes have been saved.', 'cosplay-event-attendees-manager' ) );
+						return;
+					}
+					if ( $uploaded_id > 0 ) {
+						$costume_uploads[ $upload_event_id ][ $upload_slot_id ] = $uploaded_id;
+					}
+				}
+			}
+		}
 
 		$wpdb->query( 'START TRANSACTION' );
 		$error = '';
@@ -590,6 +734,24 @@ class CEAM_Public {
 				}
 			}
 
+			// 0.24.0 (Stage 7, Q5): costume photos live on the
+			// registration slot rows this save deletes and rebuilds
+			// just below, so read them first; the rebuild carries
+			// each photo over unless it was replaced by a new
+			// upload or the member ticked Remove.
+			$previous_costume_images = array();
+			if ( $registration_id ) {
+				$previous_costume_rows = $wpdb->get_results(
+					$wpdb->prepare(
+						"SELECT slot_id, costume_image_id FROM {$tables['registration_slots']} WHERE registration_id = %d",
+						$registration_id
+					)
+				);
+				foreach ( $previous_costume_rows as $previous_costume_row ) {
+					$previous_costume_images[ (int) $previous_costume_row->slot_id ] = (int) $previous_costume_row->costume_image_id;
+				}
+			}
+
 			if ( $registration_id ) {
 				$wpdb->update(
 					$tables['registrations'],
@@ -622,16 +784,30 @@ class CEAM_Public {
 
 			foreach($field_values as $field_id=>$field_value){$saved=$wpdb->query($wpdb->prepare("INSERT INTO {$tables['field_responses']} (registration_id,event_field_id,response_value,created_at,updated_at) VALUES (%d,%d,%s,%s,%s) ON DUPLICATE KEY UPDATE response_value=VALUES(response_value),updated_at=VALUES(updated_at)",$registration_id,$field_id,$field_value,$now,$now));if(false===$saved){$error=__('Event question responses could not be saved.','cosplay-event-attendees-manager');break 2;}}
 			foreach ( $locked_slots as $slot ) {
+				// 0.24.0 (Stage 7, Q5): the costume photo for this
+				// activity — a new upload wins, then an explicit
+				// Remove, then the photo carried over from the
+				// previous save. Removing only clears the reference;
+				// the file stays in the Media Library, exactly as
+				// removing a profile image behaves.
+				$costume_image_id = isset( $previous_costume_images[ (int) $slot->id ] ) ? $previous_costume_images[ (int) $slot->id ] : 0;
+				if ( ! empty( $costume_remove_input[ $event_id ][ (int) $slot->id ] ) ) {
+					$costume_image_id = 0;
+				}
+				if ( isset( $costume_uploads[ $event_id ][ (int) $slot->id ] ) ) {
+					$costume_image_id = $costume_uploads[ $event_id ][ (int) $slot->id ];
+				}
 				$inserted = $wpdb->insert(
 					$tables['registration_slots'],
 					array(
 						'registration_id' => $registration_id,
 						'slot_id'         => (int) $slot->id,
 						'status'          => 'attending',
+						'costume_image_id' => $costume_image_id,
 						'created_at'      => $now,
 						'updated_at'      => $now,
 					),
-					array( '%d', '%d', '%s', '%s', '%s' )
+					array( '%d', '%d', '%s', '%d', '%s', '%s' )
 				);
 				if ( false === $inserted ) {
 					$error = __( 'Attendance activities could not be saved. No changes have been saved.', 'cosplay-event-attendees-manager' );

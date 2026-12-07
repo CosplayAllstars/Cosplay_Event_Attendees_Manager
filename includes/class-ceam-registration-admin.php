@@ -59,6 +59,12 @@ class CEAM_Registration_Admin {
 			// rows that match the registration's own state.
 			$history_status = 'withdrawn' === $r->status ? 'withdrawn' : 'attending';
 			$selected=array_map('intval',(array)$wpdb->get_col($wpdb->prepare("SELECT slot_id FROM {$t['registration_slots']} WHERE registration_id=%d AND status=%s",$id,$history_status)));
+			// 0.24.0 (Stage 7, Q5): the member's costume photo for
+			// each activity, shown read-only beside the activity.
+			// Only the member registration form changes it; the
+			// admin save below never writes costume_image_id, so
+			// saving here leaves the photos untouched.
+			$costume_images=array();foreach((array)$wpdb->get_results($wpdb->prepare("SELECT slot_id,costume_image_id FROM {$t['registration_slots']} WHERE registration_id=%d AND status=%s AND costume_image_id>0",$id,$history_status)) as $costume_row)$costume_images[(int)$costume_row->slot_id]=(int)$costume_row->costume_image_id;
 			// 0.20.0: read allocations of any status — a pending
 			// registration records its requested character as an
 			// inactive allocation. Only keep dates the member is
@@ -83,7 +89,7 @@ class CEAM_Registration_Admin {
 			echo '<h2>'.esc_html__('Activities and daily characters','cosplay-event-attendees-manager').'</h2>';
 			$bydate=array();foreach($slots as $s){$bydate[$s->slot_date][]=$s;}
 			foreach($bydate as $date=>$day){echo '<fieldset style="border:1px solid #ccd0d4;padding:12px;margin:12px 0"><legend><strong>'.esc_html(date_i18n(get_option('date_format'),strtotime($date.' 12:00:00'))).'</strong></legend>';
-				foreach($day as $s){$label='#'.absint($s->id).' '.$s->slot_name.($s->activity?' ('.$s->activity.')':'');echo '<label style="display:block;margin:6px 0"><input type="checkbox" name="slot_ids[]" value="'.absint($s->id).'" '.checked(in_array((int)$s->id,$selected,true),true,false).'> '.esc_html($label).' '.($s->status!=='active'?'['.esc_html($s->status).']':'').'</label>';}
+				foreach($day as $s){$label='#'.absint($s->id).' '.$s->slot_name.($s->activity?' ('.$s->activity.')':'');echo '<label style="display:block;margin:6px 0"><input type="checkbox" name="slot_ids[]" value="'.absint($s->id).'" '.checked(in_array((int)$s->id,$selected,true),true,false).'> '.esc_html($label).' '.($s->status!=='active'?'['.esc_html($s->status).']':'').'</label>';if(isset($costume_images[(int)$s->id]))echo '<div style="margin:4px 0 8px 24px">'.wp_get_attachment_image($costume_images[(int)$s->id],'thumbnail',false,array('style'=>'max-width:150px;height:auto;')).'<br><small>'.esc_html__('Member’s costume photo','cosplay-event-attendees-manager').'</small></div>';}
 				echo '<label>'.esc_html__('Character for this date','cosplay-event-attendees-manager').' <select name="characters['.esc_attr($date).']"><option value="0">'.esc_html__('Choose character','cosplay-event-attendees-manager').'</option>';
 				$cs=$wpdb->get_results("SELECT id,character_name,franchise FROM {$t['characters']} WHERE status='active' ORDER BY franchise,character_name");foreach($cs as $c){echo '<option value="'.absint($c->id).'" '.selected(isset($chars[$date])?$chars[$date]:0,$c->id,false).'>'.esc_html('#'.absint($c->id).' '.$c->character_name.($c->franchise?' ('.$c->franchise.')':'')).'</option>';}
 				echo '</select></label></fieldset>';

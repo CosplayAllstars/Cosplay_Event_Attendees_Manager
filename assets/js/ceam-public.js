@@ -159,3 +159,70 @@
 		button.textContent = button.dataset.ceamConfirmLabel || 'Confirm?';
 	});
 })();
+
+(function () {
+	'use strict';
+
+	// 0.24.0 (Stage 7, Q1): the My Profile character picker
+	// search. Typing filters the checkbox rows in the same
+	// picker by their data-search text (character name and
+	// franchise); ticked rows stay ticked whether they are
+	// visible or not, and the "no matches" note appears when
+	// the search hides every row.
+	document.addEventListener('input', function (event) {
+		if (!event.target.matches('.ceam-character-picker .ceam-character-search')) {
+			return;
+		}
+		var picker = event.target.closest('.ceam-character-picker');
+		if (!picker) {
+			return;
+		}
+		var term = (event.target.value || '').toLocaleLowerCase();
+		var visible = 0;
+		picker.querySelectorAll('.ceam-character-option').forEach(function (option) {
+			var show = !term || (option.dataset.search || '').indexOf(term) !== -1;
+			option.hidden = !show;
+			if (show) {
+				visible++;
+			}
+		});
+		var empty = picker.querySelector('.ceam-character-picker-empty');
+		if (empty) {
+			empty.hidden = visible !== 0;
+		}
+	});
+})();
+
+(function () {
+	'use strict';
+
+	// 0.24.0 (Stage 7, Q2): the registration form's character
+	// search. Typing filters the options of the select in the
+	// same .ceam-character-choice; a franchise optgroup hides
+	// when none of its options match. The "Choose a character"
+	// placeholder option always stays visible, and filtering
+	// never changes the selected value.
+	document.addEventListener('input', function (event) {
+		if (!event.target.matches('.ceam-registration .ceam-character-search-select')) {
+			return;
+		}
+		var choice = event.target.closest('.ceam-character-choice');
+		var select = choice ? choice.querySelector('select') : null;
+		if (!select) {
+			return;
+		}
+		var term = (event.target.value || '').toLocaleLowerCase();
+		select.querySelectorAll('option').forEach(function (option) {
+			option.hidden = !!term && option.value !== '' && option.textContent.toLocaleLowerCase().indexOf(term) === -1;
+		});
+		select.querySelectorAll('optgroup').forEach(function (group) {
+			var anyVisible = false;
+			group.querySelectorAll('option').forEach(function (option) {
+				if (!option.hidden) {
+					anyVisible = true;
+				}
+			});
+			group.hidden = !anyVisible;
+		});
+	});
+})();
