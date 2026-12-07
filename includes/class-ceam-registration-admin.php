@@ -10,6 +10,7 @@ class CEAM_Registration_Admin {
 	public function init() {
 		add_action( 'admin_menu', array( $this, 'menu' ) );
 		add_action( 'admin_post_ceam_admin_save_registration', array( $this, 'save' ) );
+		add_action( 'admin_post_ceam_admin_approve_registration', array( $this, 'approve' ) );
 		add_action( 'admin_post_ceam_admin_withdraw_registration', array( $this, 'withdraw' ) );
 	}
 	public function menu() {
@@ -24,6 +25,19 @@ class CEAM_Registration_Admin {
 		$id=isset($_GET['registration_id'])?absint($_GET['registration_id']):0;
 		$adding=isset($_GET['add'])&&'1'===$_GET['add'];
 		echo '<div class="wrap"><h1>'.esc_html__('Member registrations','cosplay-event-attendees-manager').'</h1>';
+		if ( isset( $_GET['ceam_approve'] ) && 'done' === $_GET['ceam_approve'] ) {
+			echo '<div class="notice notice-success"><p>' . esc_html__( 'Registration approved. Its character allocations are now active.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+		}
+		if ( isset( $_GET['ceam_approve'] ) && 'failed' === $_GET['ceam_approve'] ) {
+			$approve_reasons = array(
+				'not_pending'  => __( 'That registration is not awaiting approval.', 'cosplay-event-attendees-manager' ),
+				'no_slots'     => __( 'That registration has no attendance activities to approve. Open it and add some first.', 'cosplay-event-attendees-manager' ),
+				'no_character' => __( 'That registration has no character selected for every date. Open it and choose characters before approving.', 'cosplay-event-attendees-manager' ),
+				'capacity'     => __( 'That registration could not be approved because a character has reached its allocation limit for an activity. Open it and change the character or activities first.', 'cosplay-event-attendees-manager' ),
+			);
+			$reason = isset( $_GET['ceam_approve_reason'] ) ? sanitize_key( wp_unslash( $_GET['ceam_approve_reason'] ) ) : '';
+			echo '<div class="notice notice-error"><p>' . esc_html( isset( $approve_reasons[ $reason ] ) ? $approve_reasons[ $reason ] : __( 'That registration could not be approved.', 'cosplay-event-attendees-manager' ) ) . '</p></div>';
+		}
 		if($adding){
 			$events=$wpdb->get_results("SELECT id,title FROM {$t['events']} ORDER BY start_date DESC");
 			$users=get_users(array('fields'=>array('ID','display_name','user_email'),'orderby'=>'display_name'));
@@ -37,13 +51,35 @@ class CEAM_Registration_Admin {
 		if($id){ $r=$wpdb->get_row($wpdb->prepare("SELECT r.*,e.title,e.id event_id FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id=r.event_id WHERE r.id=%d",$id));
 			if(!$r){echo '<p>'.esc_html__('Registration not found.','cosplay-event-attendees-manager').'</p></div>';return;}
 			$user=get_userdata($r->user_id);$slots=$wpdb->get_results($wpdb->prepare("SELECT s.* FROM {$t['slots']} s WHERE s.event_id=%d ORDER BY s.slot_date,s.sort_order,s.id",$r->event_id));
-			$selected=array_map('intval',(array)$wpdb->get_col($wpdb->prepare("SELECT slot_id FROM {$t['registration_slots']} WHERE registration_id=%d AND status='attending'",$id)));
-			$alloc=$wpdb->get_results($wpdb->prepare("SELECT allocation_date,character_id FROM {$t['daily_allocations']} WHERE registration_id=%d AND status='active'",$id));$chars=array();foreach($alloc as $a){$chars[$a->allocation_date]=(int)$a->character_id;}
+			// 0.20.0 fix: a withdrawn registration keeps its slot
+			// rows as history, marked 'withdrawn' rather than
+			// 'attending'. Reading only 'attending' rows here made
+			// a withdrawn registration look wiped on this screen
+			// (nothing ticked, "Choose character"), so read the
+			// rows that match the registration's own state.
+			$history_status = 'withdrawn' === $r->status ? 'withdrawn' : 'attending';
+			$selected=array_map('intval',(array)$wpdb->get_col($wpdb->prepare("SELECT slot_id FROM {$t['registration_slots']} WHERE registration_id=%d AND status=%s",$id,$history_status)));
+			// 0.20.0: read allocations of any status — a pending
+			// registration records its requested character as an
+			// inactive allocation. Only keep dates the member is
+			// still attending, so a stale choice for a dropped date
+			// does not show as selected.
+			$attending_dates=array();foreach($slots as $s){if(in_array((int)$s->id,$selected,true))$attending_dates[$s->slot_date]=true;}
+			$alloc=$wpdb->get_results($wpdb->prepare("SELECT allocation_date,character_id FROM {$t['daily_allocations']} WHERE registration_id=%d",$id));$chars=array();foreach($alloc as $a){if(isset($attending_dates[$a->allocation_date]))$chars[$a->allocation_date]=(int)$a->character_id;}
 			$answers=$wpdb->get_results($wpdb->prepare("SELECT f.field_label,f.field_type,fr.response_value FROM {$t['field_responses']} fr INNER JOIN {$t['event_fields']} f ON f.id=fr.event_field_id WHERE fr.registration_id=%d ORDER BY f.sort_order,f.id",$id));
-			echo '<h2>'.esc_html($r->title).' : '.esc_html($user?$user->display_name:'User '.$r->user_id).'</h2>';
+			echo '<h2>'.esc_html($r->title).' : ';
+			// 0.21.0 (Q6): link the member to their record on the
+			// Members screen. A registration whose user is gone
+			// ("User N") has no record to link to.
+			if ( $user ) { echo '<a href="'.esc_url(admin_url('admin.php?page=ceam-members&member_id='.absint($r->user_id))).'">'.esc_html($user->display_name).'</a>'; } else { echo esc_html('User '.$r->user_id); }
+			echo '</h2>';
 			if($answers){echo '<h3>'.esc_html__('Event question responses','cosplay-event-attendees-manager').'</h3><table class="widefat striped" style="max-width:900px"><tbody>';foreach($answers as $answer){$display=('checkbox'===$answer->field_type&&'1'===$answer->response_value)?__('Yes','cosplay-event-attendees-manager'):(('checkbox'===$answer->field_type&&'0'===$answer->response_value)?__('No','cosplay-event-attendees-manager'):$answer->response_value);echo '<tr><th>'.esc_html($answer->field_label).'</th><td>'.nl2br(esc_html($display)).'</td></tr>';}echo '</tbody></table>';}
+			// 0.20.0: the member's notes for the organiser, shown
+			// read-only. Only the member form writes member_notes;
+			// the admin save below leaves the column untouched.
+			$member_notes_row = ( '' !== trim( (string) $r->member_notes ) ) ? '<tr><th>' . esc_html__( 'Member’s notes for the organiser', 'cosplay-event-attendees-manager' ) . '</th><td>' . nl2br( esc_html( $r->member_notes ) ) . '</td></tr>' : '';
 			echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ceam_admin_save_registration"><input type="hidden" name="registration_id" value="'.absint($id).'">';wp_nonce_field('ceam_admin_save_registration_'.$id,'ceam_admin_nonce');
-			echo '<table class="form-table"><tr><th>'.esc_html__('Registration status','cosplay-event-attendees-manager').'</th><td><select name="status"><option value="confirmed" '.selected($r->status,'confirmed',false).'>Confirmed</option><option value="pending_approval" '.selected($r->status,'pending_approval',false).'>Pending approval</option><option value="withdrawn" '.selected($r->status,'withdrawn',false).'>Withdrawn</option></select></td></tr><tr><th><label for="ceam-admin-notes">'.esc_html__('Admin notes','cosplay-event-attendees-manager').'</label></th><td><textarea id="ceam-admin-notes" name="admin_notes" rows="4" class="large-text">'.esc_textarea($r->admin_notes).'</textarea></td></tr></table>';
+			echo '<table class="form-table"><tr><th>'.esc_html__('Registration status','cosplay-event-attendees-manager').'</th><td><select name="status"><option value="confirmed" '.selected($r->status,'confirmed',false).'>Confirmed</option><option value="pending_approval" '.selected($r->status,'pending_approval',false).'>Pending approval</option><option value="withdrawn" '.selected($r->status,'withdrawn',false).'>Withdrawn</option></select></td></tr>' . $member_notes_row . '<tr><th><label for="ceam-admin-notes">'.esc_html__('Admin notes','cosplay-event-attendees-manager').'</label></th><td><textarea id="ceam-admin-notes" name="admin_notes" rows="4" class="large-text">'.esc_textarea($r->admin_notes).'</textarea></td></tr></table>';
 			echo '<h2>'.esc_html__('Activities and daily characters','cosplay-event-attendees-manager').'</h2>';
 			$bydate=array();foreach($slots as $s){$bydate[$s->slot_date][]=$s;}
 			foreach($bydate as $date=>$day){echo '<fieldset style="border:1px solid #ccd0d4;padding:12px;margin:12px 0"><legend><strong>'.esc_html(date_i18n(get_option('date_format'),strtotime($date.' 12:00:00'))).'</strong></legend>';
@@ -52,19 +88,118 @@ class CEAM_Registration_Admin {
 				$cs=$wpdb->get_results("SELECT id,character_name,franchise FROM {$t['characters']} WHERE status='active' ORDER BY franchise,character_name");foreach($cs as $c){echo '<option value="'.absint($c->id).'" '.selected(isset($chars[$date])?$chars[$date]:0,$c->id,false).'>'.esc_html('#'.absint($c->id).' '.$c->character_name.($c->franchise?' ('.$c->franchise.')':'')).'</option>';}
 				echo '</select></label></fieldset>';
 			}
-			echo '<p><button type="submit" class="button button-primary">'.esc_html__('Save registration','cosplay-event-attendees-manager').'</button> <a class="button" href="'.esc_url(admin_url('admin.php?page=ceam-registrations')).'">'.esc_html__('Back to registrations','cosplay-event-attendees-manager').'</a></p></form>';
+			echo '<p><button type="submit" class="button button-primary">'.esc_html__('Save registration','cosplay-event-attendees-manager').'</button> <a class="button" href="'.esc_url(admin_url('admin.php?page=ceam-registrations')).'">'.esc_html__('Back to registrations','cosplay-event-attendees-manager').'</a>';
+			// 0.20.0: the orphan admin withdraw handler finally has a
+			// button. It is the same withdrawal the member can do —
+			// registration to withdrawn, slots withdrawn, allocations
+			// inactive — and administrators are not bound by the
+			// member withdrawal cut-off at the event start.
+			// 0.20.0 fix: the link no longer uses an inline
+			// window.confirm() — in automated browsers confirm()
+			// is auto-dismissed (returns false), which cancelled
+			// the navigation and made the link look dead (the
+			// same failure the proposals bulk Apply fix already
+			// documented). It is now a two-step in-page confirm:
+			// the script below arms the link on the first click
+			// ("Confirm withdrawal?") and lets the second click
+			// through to the same nonce-protected handler.
+			if ( in_array( $r->status, array( 'confirmed', 'pending_approval' ), true ) ) {
+				$withdraw_url = wp_nonce_url( admin_url( 'admin-post.php?action=ceam_admin_withdraw_registration&registration_id=' . absint( $id ) ), 'ceam_admin_withdraw_' . $id );
+				echo ' <a class="button ceam-confirm-link" data-ceam-confirm-label="' . esc_attr__( 'Confirm withdrawal?', 'cosplay-event-attendees-manager' ) . '" href="' . esc_url( $withdraw_url ) . '">' . esc_html__( 'Withdraw registration', 'cosplay-event-attendees-manager' ) . '</a>';
+			}
+			echo '</p></form>';
+			if ( in_array( $r->status, array( 'confirmed', 'pending_approval' ), true ) ) {
+				echo '<script>document.addEventListener("click",function(e){var link=e.target.closest(".ceam-confirm-link");if(!link){return;}if(link.getAttribute("data-ceam-armed")==="1"){return;}e.preventDefault();link.setAttribute("data-ceam-armed","1");link.textContent=link.getAttribute("data-ceam-confirm-label")||"Confirm?";});</script>';
+			}
 			echo '</div>';return;
 		}
-		$rows=$wpdb->get_results("SELECT r.id,r.status,r.user_id,e.title,e.start_date,u.display_name,u.user_email,(SELECT COUNT(*) FROM {$t['registration_slots']} rs WHERE rs.registration_id=r.id AND rs.status='attending') attendance_count FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id=r.event_id LEFT JOIN {$wpdb->users} u ON u.ID=r.user_id ORDER BY e.start_date DESC,r.id DESC");
+		// 0.20.0: event and status filters (Q7).
+		$filter_event = isset( $_GET['ceam_reg_event'] ) ? absint( $_GET['ceam_reg_event'] ) : 0;
+		$filter_status = isset( $_GET['ceam_reg_status'] ) ? sanitize_key( wp_unslash( $_GET['ceam_reg_status'] ) ) : '';
+		if ( ! in_array( $filter_status, array( 'confirmed', 'pending_approval', 'withdrawn' ), true ) ) { $filter_status = ''; }
+		// 0.21.0 (Q6): member filter, on top of the 0.20.0 filters
+		// (not a rebuild of them). The dropdown lists the members
+		// who actually hold a registration.
+		$filter_member = isset( $_GET['ceam_reg_member'] ) ? absint( $_GET['ceam_reg_member'] ) : 0;
+		$filter_members = $wpdb->get_results( "SELECT DISTINCT u.ID, u.display_name FROM {$t['registrations']} r JOIN {$wpdb->users} u ON u.ID = r.user_id ORDER BY u.display_name ASC" );
+		$filter_events = $wpdb->get_results( "SELECT id, title FROM {$t['events']} ORDER BY start_date DESC, title ASC" );
+		$where = array( '1=1' );
+		$params = array();
+		if ( $filter_event ) { $where[] = 'r.event_id = %d'; $params[] = $filter_event; }
+		if ( $filter_status ) { $where[] = 'r.status = %s'; $params[] = $filter_status; }
+		if ( $filter_member ) { $where[] = 'r.user_id = %d'; $params[] = $filter_member; }
+		$rows=$wpdb->get_results($wpdb->prepare("SELECT r.id,r.status,r.user_id,e.title,e.start_date,u.display_name,u.user_email,(SELECT COUNT(*) FROM {$t['registration_slots']} rs WHERE rs.registration_id=r.id AND rs.status=IF(r.status='withdrawn','withdrawn','attending')) attendance_count FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id=r.event_id LEFT JOIN {$wpdb->users} u ON u.ID=r.user_id WHERE " . implode( ' AND ', $where ) . " ORDER BY e.start_date DESC,r.id DESC",$params));
 		echo '<p><a class="button button-primary" href="'.esc_url(admin_url('admin.php?page=ceam-registrations&add=1')).'">'.esc_html__('Add registration','cosplay-event-attendees-manager').'</a></p>';
+		echo '<form method="get" class="ceam-admin-filters"><input type="hidden" name="page" value="ceam-registrations"><label>'.esc_html__('Event','cosplay-event-attendees-manager').' <select name="ceam_reg_event"><option value="0">'.esc_html__('All events','cosplay-event-attendees-manager').'</option>';
+		$out_event='';foreach($filter_events as $fe)$out_event.='<option value="'.absint($fe->id).'" '.selected($filter_event,$fe->id,false).'>'.esc_html($fe->title).'</option>';
+		echo $out_event . '</select></label> <label>'.esc_html__('Status','cosplay-event-attendees-manager').' <select name="ceam_reg_status"><option value="">'.esc_html__('All statuses','cosplay-event-attendees-manager').'</option><option value="confirmed" '.selected($filter_status,'confirmed',false).'>'.esc_html__('Confirmed','cosplay-event-attendees-manager').'</option><option value="pending_approval" '.selected($filter_status,'pending_approval',false).'>'.esc_html__('Pending approval','cosplay-event-attendees-manager').'</option><option value="withdrawn" '.selected($filter_status,'withdrawn',false).'>'.esc_html__('Withdrawn','cosplay-event-attendees-manager').'</option></select></label> <label>'.esc_html__('Member','cosplay-event-attendees-manager').' <select name="ceam_reg_member"><option value="0">'.esc_html__('All members','cosplay-event-attendees-manager').'</option>';
+		$out_member='';foreach($filter_members as $fm)$out_member.='<option value="'.absint($fm->ID).'" '.selected($filter_member,$fm->ID,false).'>'.esc_html($fm->display_name).'</option>';
+		echo $out_member . '</select></label> <button class="button">'.esc_html__('Filter','cosplay-event-attendees-manager').'</button></form>';
 		echo '<table class="widefat striped"><thead><tr><th>ID</th><th>'.esc_html__('Member','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Event','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Status','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Activities','cosplay-event-attendees-manager').'</th><th></th></tr></thead><tbody>';
-		foreach($rows as $r){echo '<tr><td>'.absint($r->id).'</td><td>'.esc_html($r->display_name?$r->display_name:'User '.$r->user_id).'<br><small>'.esc_html($r->user_email).'</small></td><td>'.esc_html($r->title).'</td><td>'.esc_html($r->status).'</td><td>'.absint($r->attendance_count).'</td><td><a class="button" href="'.esc_url(add_query_arg(array('page'=>'ceam-registrations','registration_id'=>$r->id),admin_url('admin.php'))).'">'.esc_html__('View / edit','cosplay-event-attendees-manager').'</a></td></tr>';}
+		foreach($rows as $r){echo '<tr><td>'.absint($r->id).'</td><td>';
+		// 0.21.0 (Q6): the member name links to their record on
+		// the Members screen. A deleted user ("User N") has no
+		// record to link to.
+		if ( $r->display_name ) { echo '<a href="'.esc_url(admin_url('admin.php?page=ceam-members&member_id='.absint($r->user_id))).'">'.esc_html($r->display_name).'</a>'; } else { echo esc_html('User '.$r->user_id); }
+		echo '<br><small>'.esc_html($r->user_email).'</small></td><td>'.esc_html($r->title).'</td><td>'.esc_html(CEAM_Registration_Views::status_label($r->status)).'</td><td>'.absint($r->attendance_count).'</td><td><a class="button" href="'.esc_url(add_query_arg(array('page'=>'ceam-registrations','registration_id'=>$r->id),admin_url('admin.php'))).'">'.esc_html__('View / edit','cosplay-event-attendees-manager').'</a>';
+		// 0.20.0: quick approve for registrations awaiting approval
+		// (Q1). Approving from the edit screen still works the same
+		// way, through the status dropdown.
+		if ( 'pending_approval' === $r->status ) {
+			echo ' <form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline"><input type="hidden" name="action" value="ceam_admin_approve_registration"><input type="hidden" name="registration_id" value="' . absint( $r->id ) . '">';
+			wp_nonce_field( 'ceam_admin_approve_' . $r->id, 'ceam_admin_nonce' );
+			echo '<button class="button button-primary">' . esc_html__( 'Approve', 'cosplay-event-attendees-manager' ) . '</button></form>';
+		}
+		echo '</td></tr>';}
 		if(!$rows)echo '<tr><td colspan="6">'.esc_html__('No registrations found.','cosplay-event-attendees-manager').'</td></tr>';echo '</tbody></table></div>';
+	}
+	/**
+	 * Check a character choice for every attended date (0.20.0).
+	 *
+	 * The same checks the member form runs: an active character for
+	 * every date, no hidden rule for a selected activity, and the
+	 * allocation limit not reached on any selected activity. The
+	 * registration being edited is excluded from the counts, so
+	 * re-saving with the same character still works. Only active
+	 * allocations count, so a pending registration's inactive
+	 * allocations never block anyone.
+	 *
+	 * @param int   $event_id Event ID.
+	 * @param array $bydate Slots grouped by date.
+	 * @param array $chars Character ID per date.
+	 * @param int   $exclude_registration_id Registration to ignore.
+	 * @return string Error message, or '' when everything is valid.
+	 */
+	private function check_character_allocations( $event_id, $bydate, $chars, $exclude_registration_id ) {
+		global $wpdb;
+		$t = CEAM_Database::get_table_names();
+		foreach ( $bydate as $date => $day ) {
+			$cid = isset( $chars[ $date ] ) ? absint( $chars[ $date ] ) : 0;
+			$character = $cid ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t['characters']} WHERE id = %d AND status = 'active'", $cid ) ) : null;
+			if ( ! $character ) {
+				return __( 'Choose an active character for every selected date.', 'cosplay-event-attendees-manager' );
+			}
+			foreach ( $day as $s ) {
+				$rule = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t['slot_character_rules']} WHERE slot_id = %d AND character_id = %d", $s->id, $cid ) );
+				if ( $rule && 'hidden' === $rule->status ) {
+					return __( 'That character is hidden for a selected activity.', 'cosplay-event-attendees-manager' );
+				}
+				$type = $rule && 'inherit' !== $rule->allocation_type ? $rule->allocation_type : $character->allocation_type;
+				$limit = 'single' === $type ? 1 : ( 'capped' === $type ? ( $rule && 'capped' === $rule->allocation_type ? (int) $rule->allocation_limit : (int) $character->allocation_limit ) : 0 );
+				if ( 'multiple' !== $type ) {
+					$count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT da.registration_id) FROM {$t['daily_allocations']} da JOIN {$t['registration_slots']} rs ON rs.registration_id = da.registration_id AND rs.status = 'attending' WHERE da.character_id = %d AND da.allocation_date = %s AND da.status = 'active' AND rs.slot_id = %d AND da.registration_id <> %d", $cid, $date, $s->id, $exclude_registration_id ) );
+					if ( $count >= $limit ) {
+						return __( 'Character capacity has been reached for an activity.', 'cosplay-event-attendees-manager' );
+					}
+				}
+			}
+		}
+		return '';
 	}
 	public function save() {
 		$this->access();$id=isset($_POST['registration_id'])?absint($_POST['registration_id']):0;check_admin_referer('ceam_admin_save_registration_'.$id,'ceam_admin_nonce');
 		global $wpdb;$t=CEAM_Database::get_table_names();$r=$id?$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['registrations']} WHERE id=%d",$id)):null;
-		$is_new=!$id;$event_id=$is_new?(isset($_POST['event_id'])?absint($_POST['event_id']):0):($r?(int)$r->event_id:0);$user_id=$is_new?(isset($_POST['user_id'])?absint($_POST['user_id']):0):($r?(int)$r->user_id:0);
+		$is_new=!$id;$old_status=$r?$r->status:'';$event_id=$is_new?(isset($_POST['event_id'])?absint($_POST['event_id']):0):($r?(int)$r->event_id:0);$user_id=$is_new?(isset($_POST['user_id'])?absint($_POST['user_id']):0):($r?(int)$r->user_id:0);
 		if(!$event_id||!$user_id||($id&&!$r)||!get_userdata($user_id)||!$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['events']} WHERE id=%d",$event_id)))wp_die(esc_html__('Select a valid member and event.','cosplay-event-attendees-manager'));
 		if($is_new&&$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['registrations']} WHERE event_id=%d AND user_id=%d",$event_id,$user_id)))wp_die(esc_html__('This member already has a registration for that event.','cosplay-event-attendees-manager'));
 		$status=isset($_POST['status'])?sanitize_key(wp_unslash($_POST['status'])):'confirmed';if(!in_array($status,array('confirmed','pending_approval','withdrawn'),true))$status='confirmed';
@@ -81,21 +216,122 @@ class CEAM_Registration_Admin {
 		// member form — the row was inserted before the character
 		// checks, so a rejected admin save rolled back but consumed
 		// the AUTO_INCREMENT value. Validate first, insert after.
-		foreach($bydate as $date=>$day){$cid=isset($chars[$date])?absint($chars[$date]):0;$character=$cid?$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['characters']} WHERE id=%d AND status='active'",$cid)):null;if(!$character){$error=__('Choose an active character for every selected date.','cosplay-event-attendees-manager');break;}
-			foreach($day as $s){$rule=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['slot_character_rules']} WHERE slot_id=%d AND character_id=%d",$s->id,$cid));if($rule&&'hidden'===$rule->status){$error=__('That character is hidden for a selected activity.','cosplay-event-attendees-manager');break 2;}
-				$type=$rule&&'inherit'!==$rule->allocation_type?$rule->allocation_type:$character->allocation_type;$limit='single'===$type?1:('capped'===$type?($rule&&'capped'===$rule->allocation_type?(int)$rule->allocation_limit:(int)$character->allocation_limit):0);
-				if('multiple'!==$type){$count=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(DISTINCT da.registration_id) FROM {$t['daily_allocations']} da JOIN {$t['registration_slots']} rs ON rs.registration_id=da.registration_id AND rs.status='attending' WHERE da.character_id=%d AND da.allocation_date=%s AND da.status='active' AND rs.slot_id=%d AND da.registration_id<>%d",$cid,$date,$s->id,$id));if($count>=$limit){$error=__('Character capacity has been reached for an activity.','cosplay-event-attendees-manager');break 2;}}
-			}
+		// 0.20.0: a pending registration also needs at least one
+		// activity — its slots are attending, and an empty pending
+		// registration would be an empty card. The character checks
+		// now live in check_character_allocations(), shared with
+		// the quick approve action.
+		if ( 'withdrawn' !== $status && empty( $bydate ) ) {
+			$error = __( 'Select at least one activity.', 'cosplay-event-attendees-manager' );
+		}
+		if ( ! $error ) {
+			$error = $this->check_character_allocations( $event_id, $bydate, $chars, $id );
 		}
 		if($is_new && !$error){$inserted=$wpdb->insert($t['registrations'],array('event_id'=>$event_id,'user_id'=>$user_id,'status'=>'confirmed','admin_notes'=>isset($_POST['admin_notes'])?sanitize_textarea_field(wp_unslash($_POST['admin_notes'])):'','created_at'=>$now,'updated_at'=>$now));if(false===$inserted)$error=__('Could not create registration.','cosplay-event-attendees-manager');else $id=(int)$wpdb->insert_id;}
 		if(!$error){$wpdb->update($t['registrations'],array('status'=>$status,'admin_notes'=>isset($_POST['admin_notes'])?sanitize_textarea_field(wp_unslash($_POST['admin_notes'])):'','updated_at'=>$now),array('id'=>$id));
 			$wpdb->query($wpdb->prepare("UPDATE {$t['registration_slots']} SET status='withdrawn',updated_at=%s WHERE registration_id=%d AND status='attending'",$now,$id));
 			$wpdb->query($wpdb->prepare("UPDATE {$t['daily_allocations']} SET status='inactive',updated_at=%s WHERE registration_id=%d AND status='active'",$now,$id));
-			if('confirmed'===$status){foreach($slots as $s){$wpdb->query($wpdb->prepare("INSERT INTO {$t['registration_slots']} (registration_id,slot_id,status,created_at,updated_at) VALUES (%d,%d,'attending',%s,%s) ON DUPLICATE KEY UPDATE status='attending',updated_at=VALUES(updated_at)",$id,$s->id,$now,$now));}
-				foreach($bydate as $date=>$day){$cid=absint($chars[$date]);$wpdb->query($wpdb->prepare("INSERT INTO {$t['daily_allocations']} (registration_id,event_id,allocation_date,character_id,user_id,status,created_at,updated_at) VALUES (%d,%d,%s,%d,%d,'active',%s,%s) ON DUPLICATE KEY UPDATE character_id=VALUES(character_id),status='active',updated_at=VALUES(updated_at)",$id,$event_id,$date,$cid,$user_id,$now,$now));}
+			// 0.20.0: slots and allocations are rebuilt for both
+			// confirmed and pending. Pending slots are attending
+			// (the member can see what they asked for) but the
+			// allocations are inactive — they consume no capacity
+			// and stay out of the event character list until an
+			// admin approves. The old code only rebuilt for
+			// confirmed, so saving a registration as pending
+			// silently wiped its attendance.
+			if('withdrawn'!==$status){foreach($slots as $s){$wpdb->query($wpdb->prepare("INSERT INTO {$t['registration_slots']} (registration_id,slot_id,status,created_at,updated_at) VALUES (%d,%d,'attending',%s,%s) ON DUPLICATE KEY UPDATE status='attending',updated_at=VALUES(updated_at)",$id,$s->id,$now,$now));}
+				// Drop allocations for dates no longer attended.
+				$existing_dates=$wpdb->get_col($wpdb->prepare("SELECT allocation_date FROM {$t['daily_allocations']} WHERE registration_id=%d",$id));foreach($existing_dates as $old_date){if(!isset($bydate[$old_date]))$wpdb->delete($t['daily_allocations'],array('registration_id'=>$id,'allocation_date'=>$old_date));}
+				$allocation_status='confirmed'===$status?'active':'inactive';
+				foreach($bydate as $date=>$day){$cid=absint($chars[$date]);$wpdb->query($wpdb->prepare("INSERT INTO {$t['daily_allocations']} (registration_id,event_id,allocation_date,character_id,user_id,status,created_at,updated_at) VALUES (%d,%d,%s,%d,%d,%s,%s,%s) ON DUPLICATE KEY UPDATE character_id=VALUES(character_id),status=VALUES(status),updated_at=VALUES(updated_at)",$id,$event_id,$date,$cid,$user_id,$allocation_status,$now,$now));}
 			}
 		}
-		if($error){$wpdb->query('ROLLBACK');wp_die(esc_html($error));}$wpdb->query('COMMIT');wp_safe_redirect(admin_url('admin.php?page=ceam-registrations&registration_id='.$id.'&updated=1'));exit;
+		if($error){$wpdb->query('ROLLBACK');wp_die(esc_html($error));}$wpdb->query('COMMIT');
+		// 0.23.0 (Stage 6, Q2): tell the member when this save
+		// changed their registration's status. A registration
+		// created on this screen is not a change to an existing
+		// one, so it sends nothing. After the commit, as with
+		// every notification send.
+		if ( ! $is_new && $old_status !== $status ) { CEAM_Mail::notify_registration_status( $user_id, $event_id, $status ); }
+		wp_safe_redirect(admin_url('admin.php?page=ceam-registrations&registration_id='.$id.'&updated=1'));exit;
 	}
-	public function withdraw() { $this->access();$id=isset($_GET['registration_id'])?absint($_GET['registration_id']):0;check_admin_referer('ceam_admin_withdraw_'.$id);global $wpdb;$t=CEAM_Database::get_table_names();$wpdb->query('START TRANSACTION');$now=current_time('mysql');$a=$wpdb->update($t['registrations'],array('status'=>'withdrawn','updated_at'=>$now),array('id'=>$id));$b=$wpdb->update($t['registration_slots'],array('status'=>'withdrawn','updated_at'=>$now),array('registration_id'=>$id,'status'=>'attending'));$c=$wpdb->update($t['daily_allocations'],array('status'=>'inactive','updated_at'=>$now),array('registration_id'=>$id,'status'=>'active'));if(false===$a||false===$b||false===$c){$wpdb->query('ROLLBACK');wp_die(esc_html__('Withdrawal failed.','cosplay-event-attendees-manager'));}$wpdb->query('COMMIT');wp_safe_redirect(admin_url('admin.php?page=ceam-registrations'));exit; }
+	/**
+	 * Quick approve from the Registrations list (0.20.0, Stage 3).
+	 *
+	 * A pending registration is only approved when it has at least
+	 * one attending activity, a character for every date, and the
+	 * capacity to take those allocations — the same checks the edit
+	 * screen runs. Approving flips the registration to confirmed
+	 * and activates its inactive allocations for the attended
+	 * dates; allocations for dates no longer attended are deleted.
+	 * A failure redirects back to the list with a reason, never a
+	 * half-approved registration.
+	 *
+	 * @return void
+	 */
+	public function approve() {
+		$this->access();
+		$id = isset( $_POST['registration_id'] ) ? absint( $_POST['registration_id'] ) : 0;
+		check_admin_referer( 'ceam_admin_approve_' . $id, 'ceam_admin_nonce' );
+		global $wpdb;
+		$t = CEAM_Database::get_table_names();
+		$redirect = admin_url( 'admin.php?page=ceam-registrations' );
+		$fail = function( $reason ) use ( $redirect ) {
+			wp_safe_redirect( add_query_arg( array( 'ceam_approve' => 'failed', 'ceam_approve_reason' => $reason ), $redirect ) );
+			exit;
+		};
+		$r = $id ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t['registrations']} WHERE id = %d", $id ) ) : null;
+		if ( ! $r || 'pending_approval' !== $r->status ) {
+			$fail( 'not_pending' );
+		}
+		$slots = $wpdb->get_results( $wpdb->prepare( "SELECT s.* FROM {$t['slots']} s JOIN {$t['registration_slots']} rs ON rs.slot_id = s.id WHERE rs.registration_id = %d AND rs.status = 'attending' ORDER BY s.slot_date, s.sort_order, s.id", $id ) );
+		if ( ! $slots ) {
+			$fail( 'no_slots' );
+		}
+		$bydate = array();
+		foreach ( $slots as $s ) {
+			$bydate[ $s->slot_date ][] = $s;
+		}
+		$alloc = $wpdb->get_results( $wpdb->prepare( "SELECT allocation_date, character_id FROM {$t['daily_allocations']} WHERE registration_id = %d", $id ) );
+		$chars = array();
+		foreach ( $alloc as $a ) {
+			if ( isset( $bydate[ $a->allocation_date ] ) ) {
+				$chars[ $a->allocation_date ] = (int) $a->character_id;
+			}
+		}
+		$error = $this->check_character_allocations( (int) $r->event_id, $bydate, $chars, $id );
+		if ( '' !== $error ) {
+			$fail( false !== strpos( $error, 'capacity' ) ? 'capacity' : 'no_character' );
+		}
+		$wpdb->query( 'START TRANSACTION' );
+		$now = current_time( 'mysql' );
+		$ok = $wpdb->update( $t['registrations'], array( 'status' => 'confirmed', 'updated_at' => $now ), array( 'id' => $id ) );
+		if ( false === $ok ) {
+			$wpdb->query( 'ROLLBACK' );
+			$fail( 'error' );
+		}
+		foreach ( $bydate as $date => $day ) {
+			$wpdb->query( $wpdb->prepare( "UPDATE {$t['daily_allocations']} SET status = 'active', updated_at = %s WHERE registration_id = %d AND allocation_date = %s AND status = 'inactive'", $now, $id, $date ) );
+		}
+		$existing_dates = $wpdb->get_col( $wpdb->prepare( "SELECT allocation_date FROM {$t['daily_allocations']} WHERE registration_id = %d", $id ) );
+		foreach ( $existing_dates as $old_date ) {
+			if ( ! isset( $bydate[ $old_date ] ) ) {
+				$wpdb->delete( $t['daily_allocations'], array( 'registration_id' => $id, 'allocation_date' => $old_date ) );
+			}
+		}
+		$wpdb->query( 'COMMIT' );
+		// 0.23.0 (Stage 6, Q2): the approval is a status change,
+		// so the member is told — after the commit.
+		CEAM_Mail::notify_registration_status( (int) $r->user_id, (int) $r->event_id, 'confirmed' );
+		wp_safe_redirect( add_query_arg( 'ceam_approve', 'done', $redirect ) );
+		exit;
+	}
+	public function withdraw() { $this->access();$id=isset($_GET['registration_id'])?absint($_GET['registration_id']):0;check_admin_referer('ceam_admin_withdraw_'.$id);global $wpdb;$t=CEAM_Database::get_table_names();
+		// 0.20.0: refuse a withdraw for a registration that does not
+		// exist, instead of reporting success for nothing.
+		// 0.23.0: the row is loaded in full, because the member is
+		// emailed about the withdrawal (Q2) and that needs the
+		// member and event.
+		$reg=$wpdb->get_row($wpdb->prepare("SELECT user_id, event_id FROM {$t['registrations']} WHERE id=%d",$id));if(!$reg)wp_die(esc_html__('Registration not found.','cosplay-event-attendees-manager'));
+		$wpdb->query('START TRANSACTION');$now=current_time('mysql');$a=$wpdb->update($t['registrations'],array('status'=>'withdrawn','updated_at'=>$now),array('id'=>$id));$b=$wpdb->update($t['registration_slots'],array('status'=>'withdrawn','updated_at'=>$now),array('registration_id'=>$id,'status'=>'attending'));$c=$wpdb->update($t['daily_allocations'],array('status'=>'inactive','updated_at'=>$now),array('registration_id'=>$id,'status'=>'active'));if(false===$a||false===$b||false===$c){$wpdb->query('ROLLBACK');wp_die(esc_html__('Withdrawal failed.','cosplay-event-attendees-manager'));}$wpdb->query('COMMIT');CEAM_Mail::notify_registration_status((int)$reg->user_id,(int)$reg->event_id,'withdrawn');wp_safe_redirect(admin_url('admin.php?page=ceam-registrations'));exit; }
 }

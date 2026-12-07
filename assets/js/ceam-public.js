@@ -49,10 +49,17 @@
 			if (!modal) {
 				modal = document.createElement('div');
 				modal.className = 'ceam-result-modal';
-				modal.innerHTML = '<div class="ceam-modal-backdrop"></div><div class="ceam-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="ceam-modal-title"><button type="button" class="ceam-modal-close" aria-label="Close">×</button><h2 id="ceam-modal-title">Registration update</h2><div class="ceam-modal-message"></div><button type="button" class="ceam-modal-ok">Close</button></div>';
+				modal.innerHTML = '<div class="ceam-modal-backdrop"></div><div class="ceam-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="ceam-modal-title"><button type="button" class="ceam-modal-close" aria-label="Close">×</button><h2 id="ceam-modal-title">Registration update</h2><div class="ceam-modal-message"></div><div class="ceam-modal-summary"></div><button type="button" class="ceam-modal-ok">Close</button></div>';
 				document.body.appendChild(modal);
 			}
 			modal.querySelector('.ceam-modal-message').textContent = message;
+			// 0.20.0: the confirmation summary (event, dates,
+			// activities, character per date) arrives as HTML the
+			// server built from escaped values, so it is safe to
+			// insert. Clear it on every open so a previous
+			// registration's summary never lingers.
+			var summaryEl = modal.querySelector('.ceam-modal-summary');
+			if (summaryEl) { summaryEl.innerHTML = (response && response.data && response.data.summary) ? response.data.summary : ''; }
 			modal.dataset.refreshOnConfirm = response.success ? '1' : '0';
 			modal.classList.toggle('is-error', !response.success);
 			modal.hidden = false;
@@ -124,5 +131,31 @@
 			return av.localeCompare(bv, undefined, {numeric:true, sensitivity:'base'}) * (direction === 'asc' ? 1 : -1);
 		});
 		rows.forEach(function (row) { body.appendChild(row); });
+	});
+})();
+
+(function () {
+	'use strict';
+
+	// 0.20.0 fix: two-step in-page confirmation for the member
+	// "Withdraw from event" button. The button used to be gated
+	// by an inline window.confirm(); in automated browsers
+	// confirm() is auto-dismissed (returns false), which
+	// cancelled the submit and made the button look completely
+	// dead. The first click now arms the button and re-labels it
+	// with its data-ceam-confirm-label ("Confirm withdrawal?");
+	// the second click lets the form submit as normal. Without
+	// this script the button submits on the first click.
+	document.addEventListener('click', function (event) {
+		var button = event.target.closest('.ceam-withdraw-form .ceam-withdraw-button');
+		if (!button) {
+			return;
+		}
+		if (button.dataset.ceamArmed === '1') {
+			return;
+		}
+		event.preventDefault();
+		button.dataset.ceamArmed = '1';
+		button.textContent = button.dataset.ceamConfirmLabel || 'Confirm?';
 	});
 })();
