@@ -95,7 +95,12 @@ class CEAM_Catalogue_Tools {
 		fputs( $out, "\xEF\xBB\xBF" );
 		fputcsv( $out, array( 'character_name','franchise','description','allocation_type','allocation_limit','is_wanted','status','image_attachment_id' ) );
 		foreach ( $rows as $row ) {
-			fputcsv( $out, $row );
+			// 0.25.0: every cell passes the shared formula-
+			// injection guard, as in the Stage 9 exports — a
+			// character name starting with =, +, -, @, a tab or
+			// a carriage return must not be read as a formula
+			// when the file is opened in a spreadsheet.
+			fputcsv( $out, array_map( array( 'CEAM_Reports', 'csv_cell' ), $row ) );
 		}
 		fclose( $out );
 		exit;

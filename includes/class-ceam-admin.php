@@ -162,6 +162,14 @@ class CEAM_Admin {
 		register_setting( 'ceam_settings', 'ceam_catalogue_proposals_members_only', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		register_setting( 'ceam_settings', 'ceam_catalogue_proposal_attachments', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		register_setting( 'ceam_settings', 'ceam_catalogue_costume_photos', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		// 0.25.0 (Stage 9): the Reports & exports setting —
+		// whether CSV exports include member email addresses.
+		// Simon's Q9 answer was No, and the fallback when the
+		// option has never been saved is 'no', applied in
+		// CEAM_Reports::include_emails_in_exports() where the
+		// value is read; no 'default' is registered here, as
+		// with the Stage 6 and Stage 7 settings.
+		register_setting( 'ceam_settings', CEAM_Reports::EMAILS_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 	}
 
 	/**
@@ -344,6 +352,10 @@ class CEAM_Admin {
 				<p><label><input type="checkbox" name="ceam_catalogue_proposal_attachments" value="yes"<?php checked( CEAM_Character_Proposals::proposal_attachments_enabled() ); ?>> <?php esc_html_e( 'Members can attach an image and reference links to a proposal', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'The proposal form offers one image upload and a reference-links box, shown to administrators during moderation. Untick to return to name/franchise/description-only proposals; images and links already submitted stay stored and visible.', 'cosplay-event-attendees-manager' ); ?></span></p>
 				<input type="hidden" name="ceam_catalogue_costume_photos" value="no">
 				<p><label><input type="checkbox" name="ceam_catalogue_costume_photos" value="yes"<?php checked( CEAM_Public::costume_photos_enabled() ); ?>> <?php esc_html_e( 'Members can add a costume photo to each activity when registering', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Each attendance activity on the registration form gains an optional photo of the member\'s own costume, shown to the member in My Registrations and to administrators on the registration. Untick to hide the upload fields; photos already uploaded stay stored and visible.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<h2><?php esc_html_e( 'Reports & exports', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Stage 9 behaviour. The hidden field before the checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
+				<input type="hidden" name="ceam_reports_include_emails" value="no">
+				<p><label><input type="checkbox" name="ceam_reports_include_emails" value="yes"<?php checked( CEAM_Reports::include_emails_in_exports() ); ?>> <?php esc_html_e( 'Include email addresses in CSV exports', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Off by default, as agreed: the registrations and members CSV exports from the Reports screen list names but no email addresses. Tick to add an email column to those two exports. No other export carries email addresses either way — the catalogue export has none to include.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<h2><?php esc_html_e( 'Finder & map', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'How the Member character finder and the member directory search behave. Each checkbox defaults to the agreed Stage 5 behaviour; unticking one turns that behaviour off. The hidden field before each checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
 				<?php foreach ( CEAM_Member_Portal::get_finder_setting_definitions() as $setting_key => $definition ) : ?>
@@ -419,7 +431,19 @@ class CEAM_Admin {
 		// Item 13 (live inspection): the dashboard only counted events.
 		$activity_count     = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['slots']}" ) : 0;
 		$character_count    = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['characters']}" ) : 0;
-		$registration_count = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['registrations']}" ) : 0;
+		// 0.25.0 (Stage 9, regardless-fix): the dashboard used to
+		// show one lumped Registrations total — confirmed,
+		// pending-approval and withdrawn registrations added
+		// together and presented as a single thing. It now counts
+		// each status separately, as the reports do (Q5).
+		$registration_counts = array( 'confirmed' => 0, 'pending_approval' => 0, 'withdrawn' => 0 );
+		if ( $db_ready ) {
+			foreach ( $wpdb->get_results( "SELECT status, COUNT(*) AS total FROM {$tables['registrations']} GROUP BY status" ) as $registration_status_row ) {
+				if ( isset( $registration_counts[ $registration_status_row->status ] ) ) {
+					$registration_counts[ $registration_status_row->status ] = (int) $registration_status_row->total;
+				}
+			}
+		}
 		$proposal_count     = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['proposals']}" ) : 0;
 		$pending_proposals  = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['proposals']} WHERE status = 'pending'" ) : 0;
 		// 0.19.0: members waiting for an approval decision. The list
@@ -445,7 +469,7 @@ class CEAM_Admin {
 			<div class="notice notice-info inline">
 				<p>
 					<strong><?php echo esc_html( sprintf( __( 'Plugin version %s', 'cosplay-event-attendees-manager' ), CEAM_VERSION ) ); ?></strong>
-					<?php esc_html_e( 'Event, activity, character catalogue, activity-specific rules, initial member registration, catalogue import/export and demo dataset tools are available. Administrator registration management and character proposal submission/moderation are available. The member character directory and member finder are available. Member onboarding (new-member approval and the Peepso member port) is available. Member management (Members screen, with profile editing, status indicators, the inactive status and account closure) is available. Email notifications, announcements and a sent-mail log are available.', 'cosplay-event-attendees-manager' ); ?>
+					<?php esc_html_e( 'Event, activity, character catalogue, activity-specific rules, initial member registration, catalogue import/export and demo dataset tools are available. Administrator registration management and character proposal submission/moderation are available. The member character directory and member finder are available. Member onboarding (new-member approval and the Peepso member port) is available. Member management (Members screen, with profile editing, status indicators, the inactive status and account closure) is available. Email notifications, announcements and a sent-mail log are available. Reporting — per-event planning summaries, event comparisons, member, character and proposal reports — and CSV exports are available on the Reports screen.', 'cosplay-event-attendees-manager' ); ?>
 				</p>
 			</div>
 
@@ -465,8 +489,16 @@ class CEAM_Admin {
 						<td><?php echo esc_html( number_format_i18n( $character_count ) ); ?></td>
 					</tr>
 					<tr>
-						<th scope="row"><?php esc_html_e( 'Registrations', 'cosplay-event-attendees-manager' ); ?></th>
-						<td><?php echo esc_html( number_format_i18n( $registration_count ) ); ?></td>
+						<th scope="row"><?php esc_html_e( 'Registrations (confirmed)', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><?php echo esc_html( number_format_i18n( $registration_counts['confirmed'] ) ); ?></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Registrations (pending approval)', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><?php echo esc_html( number_format_i18n( $registration_counts['pending_approval'] ) ); ?></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Registrations (withdrawn)', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><?php echo esc_html( number_format_i18n( $registration_counts['withdrawn'] ) ); ?></td>
 					</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Character proposals', 'cosplay-event-attendees-manager' ); ?></th>
@@ -510,7 +542,7 @@ class CEAM_Admin {
 				</table>
 			<?php endif; ?>
 
-			<p><a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-events' ) ); ?>"><?php esc_html_e( 'Manage events', 'cosplay-event-attendees-manager' ); ?></a></p>
+			<p><a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-events' ) ); ?>"><?php esc_html_e( 'Manage events', 'cosplay-event-attendees-manager' ); ?></a> <a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-reports' ) ); ?>"><?php esc_html_e( 'View reports', 'cosplay-event-attendees-manager' ); ?></a></p>
 		</div>
 		<?php
 	}
