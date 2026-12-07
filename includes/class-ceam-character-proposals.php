@@ -43,6 +43,9 @@ class CEAM_Character_Proposals {
 		$dupe=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['characters']} WHERE LOWER(TRIM(character_name))=LOWER(TRIM(%s)) AND status='active' AND (%s='' OR LOWER(TRIM(franchise))=LOWER(TRIM(%s))) LIMIT 1",$name,$fr,$fr));if($dupe){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>__('This character already appears in the active catalogue. Contact an administrator if you believe a separate entry is required.','cosplay-event-attendees-manager')),60);return;}
 		$pending_dupe=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['proposals']} WHERE LOWER(TRIM(character_name))=LOWER(TRIM(%s)) AND status='pending' AND (%s='' OR LOWER(TRIM(franchise))=LOWER(TRIM(%s))) LIMIT 1",$name,$fr,$fr));if($pending_dupe){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>__('This character has already been proposed and is awaiting administrator review.','cosplay-event-attendees-manager')),60);return;}
 		$now=current_time('mysql');$ok=$wpdb->insert($t['proposals'],array('proposed_by'=>get_current_user_id(),'character_name'=>$name,'franchise'=>$fr,'description'=>$desc,'status'=>'pending','created_at'=>$now,'updated_at'=>$now),array('%d','%s','%s','%s','%s','%s','%s'));
+		// 0.23.0 (Stage 6, Q6): tell the admin recipient a new
+		// proposal has arrived — after the proposal has saved.
+		if($ok){CEAM_Mail::notify_admin_proposal(get_current_user_id(),$name,$fr);}
 		set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>$ok?'success':'error','message'=>$ok?__('Your proposal has been submitted for administrator review.','cosplay-event-attendees-manager'):__('The proposal could not be saved. Please try again.','cosplay-event-attendees-manager')),60);
 	}
 	public function menu(){add_submenu_page('ceam-dashboard',__('Character proposals','cosplay-event-attendees-manager'),__('Character proposals','cosplay-event-attendees-manager'),'manage_options','ceam-proposals',array($this,'page'));}
@@ -225,6 +228,16 @@ class CEAM_Character_Proposals {
 		// proposal links nobody. The link is skipped if the proposer
 		// already claims the character.
 		if('approved'===$status&&$approved>0&&(int)$p->proposed_by>0&&get_userdata((int)$p->proposed_by)){$already=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$t['member_characters']} WHERE user_id=%d AND character_id=%d",$p->proposed_by,$approved));if(!$already){$wpdb->insert($t['member_characters'],array('user_id'=>(int)$p->proposed_by,'character_id'=>$approved,'created_at'=>$now),array('%d','%d','%s'));}}
+		// 0.23.0 (Stage 6, Q5): tell the proposer the outcome,
+		// with the moderation notes — after the decision has
+		// saved. Kept inside moderate() itself, so it survives
+		// any later rework of the moderation flow around it.
+		// For a merge, the email names the character the proposal
+		// was merged into, not the proposed name.
+		$outcome_text='reject'===$decision?'rejected':('merge'===$decision?'approved and merged into an existing catalogue character':'approved');
+		$email_character_name=$name;
+		if('merge'===$decision&&$approved){$merged_character=$wpdb->get_row($wpdb->prepare("SELECT character_name FROM {$t['characters']} WHERE id=%d",$approved));if($merged_character)$email_character_name=$merged_character->character_name;}
+		CEAM_Mail::notify_proposal_outcome((int)$p->proposed_by,$email_character_name,$outcome_text,$notes);
 		wp_safe_redirect(admin_url('admin.php?page=ceam-proposals&updated=1'));exit;
 	}
 }

@@ -137,7 +137,7 @@ class CEAM_Registration_Views {
 		// started (Q3). The event start date is read here so the
 		// cut-off cannot be bypassed by posting directly.
 		$registration = $wpdb->get_row( $wpdb->prepare(
-			"SELECT r.id, e.start_date FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id = r.event_id WHERE r.id = %d AND r.user_id = %d AND r.status IN ('confirmed','pending_approval')",
+			"SELECT r.id, r.event_id, e.start_date FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id = r.event_id WHERE r.id = %d AND r.user_id = %d AND r.status IN ('confirmed','pending_approval')",
 			$registration_id,
 			get_current_user_id()
 		) );
@@ -160,6 +160,10 @@ class CEAM_Registration_Views {
 		} else {
 			$wpdb->query( 'COMMIT' );
 			set_transient( 'ceam_withdraw_result_' . get_current_user_id(), 'success', 60 );
+			// 0.23.0 (Stage 6, Q3): tell the admin recipient the
+			// member withdrew — after the commit, as with every
+			// notification send.
+			CEAM_Mail::notify_admin_registration( get_current_user_id(), (int) $registration->event_id, 'withdrawn' );
 		}
 		wp_safe_redirect( wp_get_referer() ? wp_get_referer() : home_url( '/' ) );
 		exit;
