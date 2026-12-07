@@ -34,6 +34,7 @@ class CEAM_Registration_Admin {
 				'no_slots'     => __( 'That registration has no attendance activities to approve. Open it and add some first.', 'cosplay-event-attendees-manager' ),
 				'no_character' => __( 'That registration has no character selected for every date. Open it and choose characters before approving.', 'cosplay-event-attendees-manager' ),
 				'capacity'     => __( 'That registration could not be approved because a character has reached its allocation limit for an activity. Open it and change the character or activities first.', 'cosplay-event-attendees-manager' ),
+				'frozen'       => __( 'That registration belongs to an archived event, which is frozen. Un-archive the event before changing its registrations.', 'cosplay-event-attendees-manager' ),
 			);
 			$reason = isset( $_GET['ceam_approve_reason'] ) ? sanitize_key( wp_unslash( $_GET['ceam_approve_reason'] ) ) : '';
 			echo '<div class="notice notice-error"><p>' . esc_html( isset( $approve_reasons[ $reason ] ) ? $approve_reasons[ $reason ] : __( 'That registration could not be approved.', 'cosplay-event-attendees-manager' ) ) . '</p></div>';
@@ -207,6 +208,9 @@ class CEAM_Registration_Admin {
 		global $wpdb;$t=CEAM_Database::get_table_names();$r=$id?$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['registrations']} WHERE id=%d",$id)):null;
 		$is_new=!$id;$old_status=$r?$r->status:'';$event_id=$is_new?(isset($_POST['event_id'])?absint($_POST['event_id']):0):($r?(int)$r->event_id:0);$user_id=$is_new?(isset($_POST['user_id'])?absint($_POST['user_id']):0):($r?(int)$r->user_id:0);
 		if(!$event_id||!$user_id||($id&&!$r)||!get_userdata($user_id)||!$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['events']} WHERE id=%d",$event_id)))wp_die(esc_html__('Select a valid member and event.','cosplay-event-attendees-manager'));
+		// 0.26.0 (Stage 8, Q10): a frozen archived event's
+		// registrations cannot be created or changed.
+		if(CEAM_Archive::event_is_frozen($event_id))wp_die(esc_html(CEAM_Archive::frozen_message()));
 		if($is_new&&$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['registrations']} WHERE event_id=%d AND user_id=%d",$event_id,$user_id)))wp_die(esc_html__('This member already has a registration for that event.','cosplay-event-attendees-manager'));
 		$status=isset($_POST['status'])?sanitize_key(wp_unslash($_POST['status'])):'confirmed';if(!in_array($status,array('confirmed','pending_approval','withdrawn'),true))$status='confirmed';
 		$wpdb->query('START TRANSACTION');
@@ -290,6 +294,11 @@ class CEAM_Registration_Admin {
 		if ( ! $r || 'pending_approval' !== $r->status ) {
 			$fail( 'not_pending' );
 		}
+		// 0.26.0 (Stage 8, Q10): a frozen archived event's
+		// registrations cannot be approved.
+		if ( CEAM_Archive::event_is_frozen( (int) $r->event_id ) ) {
+			$fail( 'frozen' );
+		}
 		$slots = $wpdb->get_results( $wpdb->prepare( "SELECT s.* FROM {$t['slots']} s JOIN {$t['registration_slots']} rs ON rs.slot_id = s.id WHERE rs.registration_id = %d AND rs.status = 'attending' ORDER BY s.slot_date, s.sort_order, s.id", $id ) );
 		if ( ! $slots ) {
 			$fail( 'no_slots' );
@@ -339,5 +348,8 @@ class CEAM_Registration_Admin {
 		// emailed about the withdrawal (Q2) and that needs the
 		// member and event.
 		$reg=$wpdb->get_row($wpdb->prepare("SELECT user_id, event_id FROM {$t['registrations']} WHERE id=%d",$id));if(!$reg)wp_die(esc_html__('Registration not found.','cosplay-event-attendees-manager'));
+		// 0.26.0 (Stage 8, Q10): a frozen archived event's
+		// registrations cannot be withdrawn either.
+		if(CEAM_Archive::event_is_frozen((int)$reg->event_id))wp_die(esc_html(CEAM_Archive::frozen_message()));
 		$wpdb->query('START TRANSACTION');$now=current_time('mysql');$a=$wpdb->update($t['registrations'],array('status'=>'withdrawn','updated_at'=>$now),array('id'=>$id));$b=$wpdb->update($t['registration_slots'],array('status'=>'withdrawn','updated_at'=>$now),array('registration_id'=>$id,'status'=>'attending'));$c=$wpdb->update($t['daily_allocations'],array('status'=>'inactive','updated_at'=>$now),array('registration_id'=>$id,'status'=>'active'));if(false===$a||false===$b||false===$c){$wpdb->query('ROLLBACK');wp_die(esc_html__('Withdrawal failed.','cosplay-event-attendees-manager'));}$wpdb->query('COMMIT');CEAM_Mail::notify_registration_status((int)$reg->user_id,(int)$reg->event_id,'withdrawn');wp_safe_redirect(admin_url('admin.php?page=ceam-registrations'));exit; }
 }

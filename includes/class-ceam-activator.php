@@ -23,6 +23,14 @@ class CEAM_Activator {
 			add_option( 'ceam_installed_at', current_time( 'mysql', true ) );
 		}
 
+		// 0.26.0 (Stage 8): the daily auto-archive job. It is
+		// also (re)scheduled from CEAM_Archive::init(), because
+		// updating the plugin by replacing its files does not
+		// re-run this hook.
+		if ( ! wp_next_scheduled( CEAM_Archive::CRON_HOOK ) ) {
+			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', CEAM_Archive::CRON_HOOK );
+		}
+
 		// 0.19.0: pretty member URLs. The directory rewrite rule is
 		// registered on init, which has already fired on the activation
 		// request, so register it here as well and flush — otherwise

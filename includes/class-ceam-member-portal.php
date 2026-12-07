@@ -991,7 +991,7 @@ class CEAM_Member_Portal {
 			}
 			$out .= '</ul>';
 		} else { $out .= '<p>' . esc_html__( 'There are no upcoming events currently listed.', 'cosplay-event-attendees-manager' ) . '</p>'; }
-		$out .= '</section><section class="ceam-portal-characters">';
+		$out .= '</section><section class="ceam-portal-characters"><h2>' . esc_html__( 'My Registered Characters', 'cosplay-event-attendees-manager' ) . '</h2>';
 		if ( $character_rows ) {
 			$out .= '<ul>';
 			foreach ( $character_rows as $character ) { $out .= '<li>' . esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ) . '</li>'; }
@@ -1342,6 +1342,20 @@ class CEAM_Member_Portal {
 	 * records cached by the old first-match rule are ignored.
 	 * Caching and failure reasons match get_outcode_coordinates().
 	 *
+	 * Refinement (0.26.0, Simon's live find): OS Open Names calls
+	 * the Sussex Brighton an "Other Settlement", a type the
+	 * ranking did not know, so it scored worst of all and the
+	 * Cornish hamlet of Brighton (TR2) won on its Hamlet rank —
+	 * the finder plotted a Brighton member in Cornwall. "Other
+	 * Settlement" now ranks with Town: in the OS data it labels
+	 * substantial settlements that are not classified as a city
+	 * or town. Checked against every member town on the live
+	 * site when the rank was added: the change moves Brighton
+	 * only, and leaves all other resolutions — Worthing
+	 * included — exactly as they were. The cache key changed
+	 * again (ceam_place3_) so the wrongly cached Cornish
+	 * coordinates are ignored at once.
+	 *
 	 * @param string      $town Town name as the member entered it.
 	 * @param string|null $failure Set to 'api' or 'no_result' on failure, null on success.
 	 * @return array|false array( 'lat' => ..., 'lon' => ..., 'outcode' => ... ) or false.
@@ -1352,7 +1366,7 @@ class CEAM_Member_Portal {
 		if ( '' === $town ) {
 			return false;
 		}
-		$cache_key = 'ceam_place2_v' . self::get_geocode_cache_version() . '_' . md5( strtolower( $town ) );
+		$cache_key = 'ceam_place3_v' . self::get_geocode_cache_version() . '_' . md5( strtolower( $town ) );
 		$cached    = get_transient( $cache_key );
 		if ( false !== $cached ) {
 			if ( isset( $cached['failure'] ) ) {
@@ -1386,12 +1400,16 @@ class CEAM_Member_Portal {
 		// without usable coordinates are skipped, and the
 		// service's order is kept within a type.
 		$type_ranks = array(
-			'city'          => 0,
-			'town'          => 1,
-			'village'       => 2,
-			'hamlet'        => 3,
-			'suburban area' => 4,
-			'other'         => 5,
+			'city'             => 0,
+			'town'             => 1,
+			// 0.26.0: the Sussex Brighton is an "Other Settlement"
+			// in OS Open Names; unranked, it lost to the Cornish
+			// hamlet of the same name. See the docblock above.
+			'other settlement' => 1,
+			'village'          => 2,
+			'hamlet'           => 3,
+			'suburban area'    => 4,
+			'other'            => 5,
 		);
 		$best      = null;
 		$best_rank = null;

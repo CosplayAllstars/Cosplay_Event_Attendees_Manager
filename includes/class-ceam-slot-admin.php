@@ -130,6 +130,8 @@ class CEAM_Slot_Admin {
 				<div class="notice notice-error"><p><?php esc_html_e( 'Check the activity start and end times. Use the 24-hour clock, for example 09:00, or leave both blank.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'invalid_status' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'Choose a valid activity status.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'frozen' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Archive::frozen_message() ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The activity could not be saved or deleted because of a database or record error.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php endif; ?>
@@ -243,6 +245,10 @@ class CEAM_Slot_Admin {
 		$tables = CEAM_Database::get_table_names();
 		$event = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['events']} WHERE id = %d", $event_id ) );
 		if ( ! $event ) $this->redirect( $event_id, 'error' );
+
+		// 0.26.0 (Stage 8, Q10): a frozen archived event's
+		// activities cannot be changed.
+		if ( CEAM_Archive::event_is_frozen( $event_id ) ) $this->redirect( $event_id, 'frozen' );
 
 		$name = isset( $_POST['slot_name'] ) ? sanitize_text_field( wp_unslash( $_POST['slot_name'] ) ) : '';
 		$date = $this->sanitize_date( $_POST['slot_date'] ?? '' );
@@ -389,6 +395,9 @@ class CEAM_Slot_Admin {
 		$event_id = isset( $_GET['event_id'] ) ? absint( $_GET['event_id'] ) : 0;
 		$slot_id = isset( $_GET['slot_id'] ) ? absint( $_GET['slot_id'] ) : 0;
 		check_admin_referer( 'ceam_delete_slot_' . $slot_id );
+		// 0.26.0 (Stage 8, Q10): a frozen archived event's
+		// activities cannot be deleted either.
+		if ( CEAM_Archive::event_is_frozen( $event_id ) ) $this->redirect( $event_id, 'frozen' );
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		$wpdb->query( 'START TRANSACTION' );

@@ -1806,3 +1806,19 @@
 	height: 100%;
 	background: var(--ceam-pink-deep);
 }
+
+/* 0.26.0 (Stage 8, Q6): the member's own past participation,
+   appended under the My Registrations cards. */
+.ceam-my-history {
+	margin-top: 2em;
+	border-top: 2px solid var(--ceam-ink);
+	padding-top: 1em;
+}
+
+.ceam-my-history h4 {
+	margin-bottom: 0.25em;
+}
+
+.ceam-my-history ul {
+	margin-top: 0.25em;
+}

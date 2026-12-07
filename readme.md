@@ -1,8 +1,19 @@
 # Cosplay Event Attendees Manager
 
 **Author:** K2Joom  
-**Version:** 0.25.0  
-**Database schema:** 0.7.0
+**Version:** 0.26.0  
+**Database schema:** 0.8.0
+
+## Version 0.26.0 — 2026-12-07
+
+Stage 8: the historical archive — the group's pre-plugin years, imported once and kept alongside the live records. Database schema rises to 0.8.0 for a new history table and two new event columns (type and location); existing installs gain both automatically on upgrade, and nothing else about the data changes.
+
+- Historical import: a new Historical import screen (Event Attendees → Historical import) reads a CSV exported from the MERGED tab of the master registrations workbook — the columns are the person's name, character, franchise, the years they took part, picture link, bio, contact details and registration notes — with a sample file to download so the format is clear. Each person gets one history entry per year they took part (2024, 2025 and 2026 are in scope). A row with no usable year is skipped and the import report says why; a mistyped year (the sheet has "20245" and "20206") is flagged in the report while the row's good years still import. Importing never sends any email
+- People and characters: a row whose email matches a member's account is linked to that member; everyone else is kept as a name-only archive entry. Contact details from the sheet are stored for the archive record only — they never appear on any member-facing or public page. Characters are matched to the catalogue the same careful way proposals are (ignoring case and punctuation); a character the catalogue does not have is created already archived, so the historical record is complete without polluting the live catalogue. Picture links stay as links — no images are downloaded
+- Historical events and Previous events: the import creates one archived event per year — Worthing Rotary Carnival 2024, 2025 and 2026, at Steyne Gardens — and a new Previous events screen lists every archived event with its type, location, dates, notes and how many people took part (live registrations plus imported entries). Events can now carry an optional type and location, set on the Events screen. Re-running the import is safe: entries are recognised and updated rather than duplicated, and the report shows what was added, updated, skipped and flagged
+- Automatic archiving and the freeze: an event is archived automatically the day after it ends (a daily job, backed up by a check when admin screens load), and appears on Previous events. While an event is archived it is frozen — the event, its activities and its registrations cannot be changed — until an administrator un-archives it by changing its status. The freeze can be switched off in Settings (new "Archive" group) if it ever gets in the way; it is on by default, as agreed
+- Your history: members see their own past participation in My Event Registrations — a "Your history" section grouped by year, showing the event and the character they played, drawn from the imported entries matched to them and their confirmed registrations on past events. It shows nobody else's history and no contact details. An entry recorded under a member's email before they had an account still finds them
+- Reports: an archived event's imported entries count as confirmed participation in the Reports screen — in the event report and in comparisons — and the screens say so where it happens. Imported entries have no day-by-day or activity split (the old records never had one), so those tables still cover live registrations only
 
 ## Version 0.25.0 — 2026-12-07
 

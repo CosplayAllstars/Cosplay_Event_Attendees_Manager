@@ -414,6 +414,12 @@ class CEAM_Slot_Character_Rule_Admin {
 		$character_id = isset( $_POST['character_id'] ) ? absint( $_POST['character_id'] ) : 0;
 		check_admin_referer( 'ceam_save_slot_character_rule_' . $slot_id . '_' . $character_id, 'ceam_slot_rule_nonce' );
 
+		// 0.26.0 (Stage 8, Q10): a frozen archived event's
+		// activity rules cannot be changed.
+		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
+			$this->redirect( $event_id, $slot_id, 'frozen' );
+		}
+
 		$allocation_type = isset( $_POST['allocation_type'] ) ? sanitize_key( wp_unslash( $_POST['allocation_type'] ) ) : 'inherit';
 		$allocation_limit = isset( $_POST['allocation_limit'] ) ? absint( $_POST['allocation_limit'] ) : 0;
 		$wanted = isset( $_POST['is_wanted'] ) ? sanitize_key( wp_unslash( $_POST['is_wanted'] ) ) : 'inherit';
@@ -503,6 +509,12 @@ class CEAM_Slot_Character_Rule_Admin {
 		$character_id = isset( $_POST['character_id'] ) ? absint( $_POST['character_id'] ) : 0;
 		check_admin_referer( 'ceam_delete_slot_character_rule_' . $slot_id . '_' . $character_id, 'ceam_slot_rule_nonce' );
 
+		// 0.26.0 (Stage 8, Q10): a frozen archived event's
+		// activity rules cannot be removed either.
+		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
+			$this->redirect( $event_id, $slot_id, 'frozen' );
+		}
+
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		$result = $wpdb->delete(
@@ -541,6 +553,12 @@ class CEAM_Slot_Character_Rule_Admin {
 		$bulk_action = isset( $_POST['bulk_action'] ) ? sanitize_key( wp_unslash( $_POST['bulk_action'] ) ) : 'apply';
 		if ( ! in_array( $bulk_action, array( 'apply', 'reset' ), true ) ) {
 			$this->redirect( $event_id, $return_slot_id, 'error' );
+		}
+
+		// 0.26.0 (Stage 8, Q10): a frozen archived event's
+		// activity rules cannot be changed in bulk either.
+		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
+			$this->redirect( $event_id, $return_slot_id, 'frozen' );
 		}
 
 		global $wpdb;
@@ -691,6 +709,7 @@ class CEAM_Slot_Character_Rule_Admin {
 			'saved' => array( 'success', __( 'Activity character rule saved.', 'cosplay-event-attendees-manager' ) ),
 			'reset' => array( 'success', __( 'Activity character rule removed. Catalogue defaults now apply.', 'cosplay-event-attendees-manager' ) ),
 			'error' => array( 'error', __( 'The activity character rule could not be saved or reset. Check the selected event, slot and character.', 'cosplay-event-attendees-manager' ) ),
+			'frozen' => array( 'error', __( 'This event is archived and frozen, so its activity rules cannot be changed. Un-archive it first (Events screen), or turn off "Freeze archived events" in Settings.', 'cosplay-event-attendees-manager' ) ),
 		);
 
 		if ( isset( $messages[ $message ] ) ) {
