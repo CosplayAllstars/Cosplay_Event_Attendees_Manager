@@ -199,8 +199,11 @@ class CEAM_Archive {
 
 	/**
 	 * The lazy half of auto-archive: run the same check when the
-	 * admin loads, at most once an hour, so events still roll
-	 * into the archive on sites whose cron is unreliable.
+	 * admin loads, at most once every five minutes, so events
+	 * still roll into the archive promptly on sites whose cron
+	 * is unreliable. (Was hourly until the 0.26.0 live test —
+	 * the hour's throttle swallowed a newly-ended event for the
+	 * whole test window and made the feature look broken.)
 	 *
 	 * @return void
 	 */
@@ -208,7 +211,7 @@ class CEAM_Archive {
 		if ( get_transient( 'ceam_auto_archive_lazy' ) ) {
 			return;
 		}
-		set_transient( 'ceam_auto_archive_lazy', 1, HOUR_IN_SECONDS );
+		set_transient( 'ceam_auto_archive_lazy', 1, 5 * MINUTE_IN_SECONDS );
 		self::run_auto_archive();
 	}
 
