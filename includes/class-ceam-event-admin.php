@@ -253,6 +253,17 @@ class CEAM_Event_Admin {
 			$this->redirect( 'error' );
 		}
 
+		// 0.23.0 (Stage 6): a brand-new event — and only a new
+		// one — can email the members that a new event is live.
+		// This is the insert branch only ($event_id is 0), so
+		// editing an existing event never sends it. The email
+		// itself is behind its own Settings toggle, which
+		// defaults OFF (Simon's decision, 2026-12-07), and
+		// CEAM_Mail checks it before sending anything.
+		if ( ! $event_id ) {
+			CEAM_Mail::notify_new_event( (int) $wpdb->insert_id );
+		}
+
 		$this->redirect( 'saved' );
 	}
 

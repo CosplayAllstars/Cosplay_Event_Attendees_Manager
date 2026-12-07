@@ -96,14 +96,130 @@ class CEAM_Admin {
 	/**
 	 * Register the plugin settings (Settings API).
 	 *
-	 * Item 14 (live inspection): the only configurable setting so far is
-	 * which profile fields are mandatory. It is stored as the
-	 * ceam_mandatory_profile_fields option (an array of field keys).
+	 * Item 14 (live inspection): the configurable settings so far are
+	 * which profile fields are mandatory (ceam_mandatory_profile_fields,
+	 * an array of field keys), the default profile visibility
+	 * (ceam_default_profile_visibility) and the default member icon URL
+	 * (ceam_default_member_icon_url), both added in 0.19.0.
 	 *
 	 * @return void
 	 */
 	public function register_settings() {
 		register_setting( 'ceam_settings', 'ceam_mandatory_profile_fields', array( 'sanitize_callback' => array( $this, 'sanitize_mandatory_profile_fields' ) ) );
+		register_setting( 'ceam_settings', 'ceam_default_profile_visibility', array( 'sanitize_callback' => array( $this, 'sanitize_default_profile_visibility' ), 'default' => 'public' ) );
+		// 0.20.0 fix: no registered 'default' for the icon URL,
+		// and a dedicated sanitize callback. With a registered
+		// default, core's get_option() reports the logo URL as
+		// the option's value whenever no row is stored, and a
+		// cleared field did not survive the Settings save —
+		// emptying it left the logo URL in place (live test,
+		// Part D §4). The never-saved fallback to the logo URL
+		// lives in CEAM_Member_Portal::get_default_member_icon_url()
+		// instead, so a cleared field now stores a real empty
+		// value and stays cleared.
+		register_setting( 'ceam_settings', 'ceam_default_member_icon_url', array( 'sanitize_callback' => array( $this, 'sanitize_default_member_icon_url' ) ) );
+		// 0.22.0 (Stage 5): the finder and map settings. Each is its
+		// own ceam_finder_* option holding 'yes' or 'no', defaulting
+		// to Simon's chosen answer — except the nearby-search radius,
+		// which is a number of miles with its own option and
+		// sanitizer (see below). The labels and descriptions live
+		// in CEAM_Member_Portal::get_finder_setting_definitions().
+		foreach ( CEAM_Member_Portal::get_finder_setting_definitions() as $setting_key => $definition ) {
+			register_setting( 'ceam_settings', 'ceam_finder_' . $setting_key, array( 'sanitize_callback' => array( $this, 'sanitize_finder_setting' ) ) );
+		}
+		// 0.22.0 (Stage 5): the nearby-search radius in miles. A
+		// number, not a yes/no toggle, so it is registered separately
+		// with its own sanitizer. Defaults to Simon's chosen 10.
+		register_setting( 'ceam_settings', 'ceam_finder_nearby_radius_miles', array( 'sanitize_callback' => array( $this, 'sanitize_nearby_radius' ) ) );
+		// 0.23.0 (Stage 6): the Notifications settings — the From
+		// address and name, the admin alert recipient, one yes/no
+		// toggle per email type, and the editable subject/body
+		// template for each member-facing email. Labels, defaults
+		// and template wording live in CEAM_Mail. No 'default' is
+		// registered for any of these: the fallbacks (admin email,
+		// site name, the per-type defaults, the default template
+		// wording) are applied where the values are read, so a
+		// cleared field stores a real empty value and falls back
+		// cleanly (the 0.20.0 icon-URL lesson).
+		register_setting( 'ceam_settings', 'ceam_mail_from_email', array( 'sanitize_callback' => array( $this, 'sanitize_mail_address' ) ) );
+		register_setting( 'ceam_settings', 'ceam_mail_from_name', array( 'sanitize_callback' => 'sanitize_text_field' ) );
+		register_setting( 'ceam_settings', 'ceam_mail_admin_recipient', array( 'sanitize_callback' => array( $this, 'sanitize_mail_address' ) ) );
+		foreach ( CEAM_Mail::get_email_types() as $mail_type => $mail_type_definition ) {
+			register_setting( 'ceam_settings', 'ceam_mail_notify_' . $mail_type, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		}
+		foreach ( CEAM_Mail::get_template_definitions() as $template_key => $template_definition ) {
+			register_setting( 'ceam_settings', 'ceam_mail_tpl_' . $template_key . '_subject', array( 'sanitize_callback' => 'sanitize_text_field' ) );
+			register_setting( 'ceam_settings', 'ceam_mail_tpl_' . $template_key . '_body', array( 'sanitize_callback' => 'sanitize_textarea_field' ) );
+		}
+		// 0.24.0 (Stage 7): the Character catalogue settings —
+		// three yes/no toggles, each defaulting to Simon's chosen
+		// Stage 7 behaviour and applied where the value is read
+		// (CEAM_Character_Proposals and CEAM_Public), so no
+		// 'default' is registered here either: proposals limited
+		// to CA Members (Q10), proposal image/reference-link
+		// attachments (Q4) and member costume photos on the
+		// registration form (Q5).
+		register_setting( 'ceam_settings', 'ceam_catalogue_proposals_members_only', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings', 'ceam_catalogue_proposal_attachments', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings', 'ceam_catalogue_costume_photos', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+	}
+
+	/**
+	 * Keep a yes/no setting to 'yes' or 'no' (0.23.0).
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return string 'yes' or 'no'.
+	 */
+	public function sanitize_yes_no( $value ) {
+		return 'yes' === $value ? 'yes' : 'no';
+	}
+
+	/**
+	 * Keep an email setting to a valid address, or empty (0.23.0).
+	 *
+	 * Empty is a deliberate state, not an error: it means "use the
+	 * fallback" (the site admin email), which CEAM_Mail applies
+	 * where the value is read. An invalid non-empty value also
+	 * stores empty, so a typo can never put a broken address in
+	 * front of members.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return string Email address, or ''.
+	 */
+	public function sanitize_mail_address( $value ) {
+		if ( ! is_string( $value ) ) {
+			return '';
+		}
+		$value = sanitize_email( trim( $value ) );
+		return is_email( $value ) ? $value : '';
+	}
+
+	/**
+	 * Keep a finder/map setting to 'yes' or 'no'.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return string 'yes' or 'no'.
+	 */
+	public function sanitize_finder_setting( $value ) {
+		return 'yes' === $value ? 'yes' : 'no';
+	}
+
+	/**
+	 * Keep the nearby-search radius to whole miles, 1–50.
+	 *
+	 * Distances are computed locally in PHP, so there is no
+	 * service-side cap on the radius — 50 miles is only a sane
+	 * bound. Anything invalid becomes the 10-mile default.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return int Miles, 1–50.
+	 */
+	public function sanitize_nearby_radius( $value ) {
+		$miles = absint( $value );
+		if ( $miles < 1 ) {
+			return 10;
+		}
+		return min( $miles, 50 );
 	}
 
 	/**
@@ -120,6 +236,47 @@ class CEAM_Admin {
 	}
 
 	/**
+	 * Keep only a known default profile visibility value.
+	 *
+	 * An unknown value falls back to Public, the default.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return string
+	 */
+	public function sanitize_default_profile_visibility( $value ) {
+		if ( ! in_array( $value, array( 'private', 'members', 'public' ), true ) ) {
+			return 'public';
+		}
+		return $value;
+	}
+
+	/**
+	 * Sanitize the default member icon URL (0.20.0 fix).
+	 *
+	 * An empty value is a deliberate choice, not an error: it
+	 * means "no default icon", and members with no profile image
+	 * fall back to the WordPress default avatar (see
+	 * CEAM_Member_Portal::get_member_image()). It is returned
+	 * as-is so clearing the field stores an empty value; the
+	 * bare esc_url_raw callback used before gave the Settings
+	 * save no explicit empty state to keep. A non-empty value
+	 * is validated as a URL exactly as before.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return string URL, or '' when the field was cleared.
+	 */
+	public function sanitize_default_member_icon_url( $value ) {
+		if ( ! is_string( $value ) ) {
+			return '';
+		}
+		$value = trim( $value );
+		if ( '' === $value ) {
+			return '';
+		}
+		return esc_url_raw( $value );
+	}
+
+	/**
 	 * Render the plugin settings screen.
 	 *
 	 * Item 14 (live inspection): there was no Settings screen in the
@@ -129,7 +286,9 @@ class CEAM_Admin {
 	 * current behaviour is unchanged), the shortcode reference (the
 	 * registration shortcode lives here, so it cannot be confused
 	 * with the event-characters shortcode again), and the
-	 * hidden-proposals count with a link to the Hidden tab.
+	 * hidden-proposals count with a link to the Hidden tab. The
+	 * member-profile settings (default visibility, default icon)
+	 * were added in 0.19.0.
 	 *
 	 * @return void
 	 */
@@ -157,6 +316,11 @@ class CEAM_Admin {
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Event Attendees Settings', 'cosplay-event-attendees-manager' ); ?></h1>
 			<?php settings_errors(); ?>
+			<?php if ( isset( $_GET['ceam_test_mail'] ) && 'sent' === sanitize_key( wp_unslash( $_GET['ceam_test_mail'] ) ) ) : ?>
+				<div class="notice notice-success inline"><p><?php esc_html_e( 'Test email sent — check the admin recipient mailbox. wp_mail() reporting success means WordPress handed the message to the mail system; if it does not arrive, the problem is the site\'s mail transport, not the plugin. The send is recorded in the Mail log.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_test_mail'] ) ) : ?>
+				<div class="notice notice-error inline"><p><?php esc_html_e( 'The test email could not be sent — wp_mail() reported failure. Check the Mail log for the entry, and the site\'s mail setup.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php endif; ?>
 			<p><?php esc_html_e( 'Plugin version', 'cosplay-event-attendees-manager' ); ?>: <strong><?php echo esc_html( CEAM_VERSION ); ?></strong> &middot; <?php esc_html_e( 'Database version', 'cosplay-event-attendees-manager' ); ?>: <strong><?php echo esc_html( $db_ready ? get_option( 'ceam_db_version' ) : __( 'Not ready', 'cosplay-event-attendees-manager' ) ); ?></strong></p>
 			<h2><?php esc_html_e( 'Mandatory profile fields', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'Tick the profile fields members must fill in before their profile can be saved. Name and email are always required, because they belong to the WordPress account. Nothing is ticked by default, which keeps the current behaviour.', 'cosplay-event-attendees-manager' ); ?></p>
@@ -166,7 +330,52 @@ class CEAM_Admin {
 				<?php foreach ( CEAM_Member_Portal::get_mandatory_profile_field_labels() as $field_key => $field_label ) : ?>
 				<p><label><input type="checkbox" name="ceam_mandatory_profile_fields[]" value="<?php echo esc_attr( $field_key ); ?>"<?php checked( in_array( $field_key, $mandatory_fields, true ) ); ?>> <?php echo esc_html( $field_label ); ?></label></p>
 				<?php endforeach; ?>
+				<h2><?php esc_html_e( 'Member profiles', 'cosplay-event-attendees-manager' ); ?></h2>
+				<p><?php esc_html_e( 'These apply to new profiles and to members with no profile image. Existing profiles are unchanged.', 'cosplay-event-attendees-manager' ); ?></p>
+				<?php $default_visibility = CEAM_Member_Portal::get_default_profile_visibility(); ?>
+				<p><label for="ceam_default_profile_visibility"><?php esc_html_e( 'Default profile visibility', 'cosplay-event-attendees-manager' ); ?></label><br><select id="ceam_default_profile_visibility" name="ceam_default_profile_visibility"><option value="private" <?php selected( $default_visibility, 'private' ); ?>><?php esc_html_e( 'Private', 'cosplay-event-attendees-manager' ); ?></option><option value="members" <?php selected( $default_visibility, 'members' ); ?>><?php esc_html_e( 'Members only', 'cosplay-event-attendees-manager' ); ?></option><option value="public" <?php selected( $default_visibility, 'public' ); ?>><?php esc_html_e( 'Public', 'cosplay-event-attendees-manager' ); ?></option></select><br><small><?php esc_html_e( 'Visibility for a profile created without an explicit choice, including profiles imported by the Peepso port. Members can still change their own visibility on My Profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				<?php $default_icon_url = CEAM_Member_Portal::get_default_member_icon_url(); ?>
+				<p><label for="ceam_default_member_icon_url"><?php esc_html_e( 'Default member icon URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_default_member_icon_url" name="ceam_default_member_icon_url" type="url" value="<?php echo esc_attr( $default_icon_url ); ?>" size="80" placeholder="<?php echo esc_attr( CEAM_Member_Portal::DEFAULT_MEMBER_ICON_URL ); ?>"><br><small><?php esc_html_e( 'Shown in the member directory and on member detail pages when a member has no profile image. Leave empty to use the WordPress default avatar instead.', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( sprintf( __( 'The default icon is %s', 'cosplay-event-attendees-manager' ), CEAM_Member_Portal::DEFAULT_MEMBER_ICON_URL ) ); ?></small></p>
+			<h2><?php esc_html_e( 'Character catalogue', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Stage 7 behaviours. Each defaults to the agreed behaviour; unticking one turns that behaviour off. The hidden field before each checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
+				<input type="hidden" name="ceam_catalogue_proposals_members_only" value="no">
+				<p><label><input type="checkbox" name="ceam_catalogue_proposals_members_only" value="yes"<?php checked( CEAM_Character_Proposals::proposals_members_only() ); ?>> <?php esc_html_e( 'Character proposals are limited to CA Members', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Only members holding the CA Member role (and administrators) can propose a character — the same gate as event registration. Untick to let any logged-in user propose, as before Stage 7.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<input type="hidden" name="ceam_catalogue_proposal_attachments" value="no">
+				<p><label><input type="checkbox" name="ceam_catalogue_proposal_attachments" value="yes"<?php checked( CEAM_Character_Proposals::proposal_attachments_enabled() ); ?>> <?php esc_html_e( 'Members can attach an image and reference links to a proposal', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'The proposal form offers one image upload and a reference-links box, shown to administrators during moderation. Untick to return to name/franchise/description-only proposals; images and links already submitted stay stored and visible.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<input type="hidden" name="ceam_catalogue_costume_photos" value="no">
+				<p><label><input type="checkbox" name="ceam_catalogue_costume_photos" value="yes"<?php checked( CEAM_Public::costume_photos_enabled() ); ?>> <?php esc_html_e( 'Members can add a costume photo to each activity when registering', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Each attendance activity on the registration form gains an optional photo of the member\'s own costume, shown to the member in My Registrations and to administrators on the registration. Untick to hide the upload fields; photos already uploaded stay stored and visible.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<h2><?php esc_html_e( 'Finder & map', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'How the Member character finder and the member directory search behave. Each checkbox defaults to the agreed Stage 5 behaviour; unticking one turns that behaviour off. The hidden field before each checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
+				<?php foreach ( CEAM_Member_Portal::get_finder_setting_definitions() as $setting_key => $definition ) : ?>
+				<input type="hidden" name="ceam_finder_<?php echo esc_attr( $setting_key ); ?>" value="no">
+				<p><label><input type="checkbox" name="ceam_finder_<?php echo esc_attr( $setting_key ); ?>" value="yes"<?php checked( CEAM_Member_Portal::finder_setting_enabled( $setting_key ) ); ?>> <?php echo esc_html( $definition['label'] ); ?></label><br><span><?php echo esc_html( $definition['description'] ); ?></span></p>
+				<?php endforeach; ?>
+				<p><label><?php esc_html_e( 'Nearby search radius (miles)', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_finder_nearby_radius_miles" value="<?php echo esc_attr( CEAM_Member_Portal::get_nearby_radius_miles() ); ?>" step="1" style="width: 4em;"></label><br><span><?php esc_html_e( 'Location search finds members within this many miles of the searched place — members whose postcode area is within the radius, and town-only members whose town is within it. Defaults to 10 miles.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<h2><?php esc_html_e( 'Notifications', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Email notifications (Stage 6). Every email the plugin sends uses the From settings below and is recorded in the Mail log (Event Attendees → Mail log). Each email type can be switched off individually; the defaults are the agreed Stage 6 behaviour. Transactional emails — registration status, membership decisions and proposal outcomes — always go to the member concerned; the My Profile opt-out only covers announcements and the automatic new-event email.', 'cosplay-event-attendees-manager' ); ?></p>
+				<p><label for="ceam_mail_from_email"><?php esc_html_e( 'From email address', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_mail_from_email" name="ceam_mail_from_email" type="email" class="regular-text" value="<?php echo esc_attr( get_option( 'ceam_mail_from_email', '' ) ); ?>" placeholder="<?php echo esc_attr( get_option( 'admin_email' ) ); ?>"><br><small><?php esc_html_e( 'The address plugin emails come from. Leave empty to use the site admin email.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				<p><label for="ceam_mail_from_name"><?php esc_html_e( 'From name', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_mail_from_name" name="ceam_mail_from_name" type="text" class="regular-text" value="<?php echo esc_attr( get_option( 'ceam_mail_from_name', '' ) ); ?>" placeholder="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>"><br><small><?php esc_html_e( 'The name plugin emails come from. Leave empty to use the site name.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				<p><label for="ceam_mail_admin_recipient"><?php esc_html_e( 'Admin notification recipient', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_mail_admin_recipient" name="ceam_mail_admin_recipient" type="email" class="regular-text" value="<?php echo esc_attr( get_option( 'ceam_mail_admin_recipient', '' ) ); ?>" placeholder="<?php echo esc_attr( get_option( 'admin_email' ) ); ?>"><br><small><?php esc_html_e( 'Where the admin alert emails (new registrations, new proposals) are sent. Leave empty to use the site admin email.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				<h3><?php esc_html_e( 'Email types', 'cosplay-event-attendees-manager' ); ?></h3>
+				<?php foreach ( CEAM_Mail::get_email_types() as $mail_type => $mail_type_definition ) : ?>
+				<input type="hidden" name="ceam_mail_notify_<?php echo esc_attr( $mail_type ); ?>" value="no">
+				<p><label><input type="checkbox" name="ceam_mail_notify_<?php echo esc_attr( $mail_type ); ?>" value="yes"<?php checked( CEAM_Mail::type_enabled( $mail_type ) ); ?>> <?php echo esc_html( $mail_type_definition['label'] ); ?></label></p>
+				<?php endforeach; ?>
+				<h3><?php esc_html_e( 'Email wording', 'cosplay-event-attendees-manager' ); ?></h3>
+				<p><?php esc_html_e( 'The subject and message for each member-facing email. The fields start with the default wording — edit and save to change them. Clearing a field restores the default wording. Only the placeholders listed under each template can be used in it; anything else is sent as typed.', 'cosplay-event-attendees-manager' ); ?></p>
+				<?php foreach ( CEAM_Mail::get_template_definitions() as $template_key => $template_definition ) : $template_values = CEAM_Mail::get_template( $template_key ); ?>
+				<h4><?php echo esc_html( $template_definition['label'] ); ?></h4>
+				<p><label><?php esc_html_e( 'Subject', 'cosplay-event-attendees-manager' ); ?> <input type="text" class="large-text" name="ceam_mail_tpl_<?php echo esc_attr( $template_key ); ?>_subject" value="<?php echo esc_attr( $template_values['subject'] ); ?>"></label></p>
+				<p><label><?php esc_html_e( 'Message', 'cosplay-event-attendees-manager' ); ?><br><textarea class="large-text" rows="8" name="ceam_mail_tpl_<?php echo esc_attr( $template_key ); ?>_body"><?php echo esc_textarea( $template_values['body'] ); ?></textarea></label><br><small><?php esc_html_e( 'Placeholders:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( $template_definition['placeholders'] ); ?></small></p>
+				<?php endforeach; ?>
 				<?php submit_button(); ?>
+			</form>
+			<h2><?php esc_html_e( 'Send a test email', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Send a test email to the admin notification recipient, using the From settings above, to check the site\'s mail is working. The test is recorded in the Mail log.', 'cosplay-event-attendees-manager' ); ?></p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="ceam_send_test_email">
+				<?php wp_nonce_field( 'ceam_send_test_email' ); ?>
+				<?php submit_button( __( 'Send test email', 'cosplay-event-attendees-manager' ), 'secondary', 'submit', false ); ?>
 			</form>
 			<h2><?php esc_html_e( 'Shortcodes', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'One shortcode per member page. The registration form shortcode covers every open event; there is no per-event registration shortcode.', 'cosplay-event-attendees-manager' ); ?></p>
@@ -216,6 +425,10 @@ class CEAM_Admin {
 		// 0.19.0: members waiting for an approval decision. The list
 		// itself lives on the Member onboarding screen.
 		$pending_approvals = count( get_users( array( 'meta_key' => 'ceam_approval_status', 'meta_value' => 'pending', 'fields' => 'ID' ) ) );
+		// 0.21.0 (regardless-fix): the dashboard counted everything
+		// except members. Total CA Members, how many have a CEAM
+		// profile, and how many are inactive.
+		$member_counts = CEAM_Members::get_member_counts();
 		$dashboard_events = $db_ready ? $wpdb->get_results( "SELECT e.id, e.title, e.status, COUNT(DISTINCT da.character_id) AS character_count, COUNT(DISTINCT da.id) AS allocation_count FROM {$tables['events']} e LEFT JOIN {$tables['daily_allocations']} da ON da.event_id = e.id AND da.status = 'active' GROUP BY e.id ORDER BY e.start_date ASC, e.id ASC" ) : array();
 		$db_error    = get_option( 'ceam_db_error' );
 
@@ -232,7 +445,7 @@ class CEAM_Admin {
 			<div class="notice notice-info inline">
 				<p>
 					<strong><?php echo esc_html( sprintf( __( 'Plugin version %s', 'cosplay-event-attendees-manager' ), CEAM_VERSION ) ); ?></strong>
-					<?php esc_html_e( 'Event, activity, character catalogue, activity-specific rules, initial member registration, catalogue import/export and demo dataset tools are available. Administrator registration management and character proposal submission/moderation are available. The member character directory and member finder are available. Member onboarding (new-member approval and the Peepso member port) is available.', 'cosplay-event-attendees-manager' ); ?>
+					<?php esc_html_e( 'Event, activity, character catalogue, activity-specific rules, initial member registration, catalogue import/export and demo dataset tools are available. Administrator registration management and character proposal submission/moderation are available. The member character directory and member finder are available. Member onboarding (new-member approval and the Peepso member port) is available. Member management (Members screen, with profile editing, status indicators, the inactive status and account closure) is available. Email notifications, announcements and a sent-mail log are available.', 'cosplay-event-attendees-manager' ); ?>
 				</p>
 			</div>
 
@@ -264,6 +477,18 @@ class CEAM_Admin {
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Members awaiting approval', 'cosplay-event-attendees-manager' ); ?></th>
 						<td><?php echo esc_html( number_format_i18n( $pending_approvals ) ); ?><?php if ( $pending_approvals ) : ?> (<a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-onboarding' ) ); ?>"><?php esc_html_e( 'Review', 'cosplay-event-attendees-manager' ); ?></a>)<?php endif; ?></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'CA Members', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><?php echo esc_html( number_format_i18n( $member_counts['total'] ) ); ?> (<a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-members' ) ); ?>"><?php esc_html_e( 'View members', 'cosplay-event-attendees-manager' ); ?></a>)</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Members with a CEAM profile', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><?php echo esc_html( number_format_i18n( $member_counts['with_profile'] ) ); ?></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Inactive members', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><?php echo esc_html( number_format_i18n( $member_counts['inactive'] ) ); ?></td>
 					</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Database version', 'cosplay-event-attendees-manager' ); ?></th>

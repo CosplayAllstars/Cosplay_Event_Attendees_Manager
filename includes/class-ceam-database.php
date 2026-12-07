@@ -147,6 +147,12 @@ class CEAM_Database {
 			KEY status (status)
 		) $charset_collate;";
 
+		// 0.24.0 (Stage 7, Q4): proposals gain a reference_links
+		// column — the reference URLs a member can attach to a
+		// character proposal, one per line. The image column
+		// (image_attachment_id) already existed and is finally
+		// written by the proposal form in this release. dbDelta
+		// adds the new column to existing installs on upgrade.
 		$sql[] = "CREATE TABLE {$tables['proposals']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			proposed_by bigint(20) unsigned NOT NULL,
@@ -154,6 +160,7 @@ class CEAM_Database {
 			franchise varchar(200) NOT NULL DEFAULT '',
 			description longtext NULL,
 			image_attachment_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			reference_links text NULL,
 			status varchar(20) NOT NULL DEFAULT 'pending',
 			approved_character_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			admin_notes text NULL,
@@ -220,6 +227,27 @@ class CEAM_Database {
 			KEY event_field_id (event_field_id)
 		) $charset_collate;";
 
+		// 0.23.0 (Stage 6): the sent-mail log. Every email the
+		// plugin sends through CEAM_Mail is recorded here — what
+		// was sent, to whom, when, and whether wp_mail() reported
+		// success — so delivery problems can be checked and old
+		// rows purged by hand from the Mail log screen. Nothing
+		// expires automatically.
+		$sql[] = "CREATE TABLE {$tables['mail_log']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			sent_at datetime NOT NULL,
+			email_type varchar(50) NOT NULL DEFAULT '',
+			recipient_email varchar(100) NOT NULL DEFAULT '',
+			recipient_user_id bigint(20) unsigned NULL DEFAULT NULL,
+			subject varchar(255) NOT NULL DEFAULT '',
+			status varchar(20) NOT NULL DEFAULT 'sent',
+			details text NULL,
+			PRIMARY KEY  (id),
+			KEY email_type (email_type),
+			KEY status (status),
+			KEY sent_at (sent_at)
+		) $charset_collate;";
+
 		foreach ( $sql as $statement ) {
 			dbDelta( $statement );
 		}
@@ -277,6 +305,7 @@ class CEAM_Database {
 			'field_responses'  => $wpdb->prefix . 'ceam_field_responses',
 			'slot_character_rules' => $wpdb->prefix . 'ceam_slot_character_rules',
 			'member_characters' => $wpdb->prefix . 'ceam_member_characters',
+			'mail_log'         => $wpdb->prefix . 'ceam_mail_log',
 		);
 	}
 }
