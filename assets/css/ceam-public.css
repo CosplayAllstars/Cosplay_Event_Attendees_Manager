@@ -1505,9 +1505,12 @@
    width they wanted and the other columns were starved —
    header text truncated ("Places remaining" was the worst).
    The table now uses fixed layout with deliberate widths:
-   Activities gets the most room, the two count columns stay
-   narrow, and headers wrap cleanly onto two lines instead of
-   being cut off. */
+   Activities gets the most room, and headers wrap cleanly
+   onto two lines instead of being cut off. 0.23.0 retest:
+   Registered at 9% still split its one word mid-word, so
+   the count columns were widened (Registered 13%, Places
+   remaining 16%) at Activities' expense, and headers now
+   wrap only at spaces — a word never splits. */
 .ceam-event-characters .ceam-character-table {
 	min-width: 44rem;
 	table-layout: fixed;
@@ -1520,41 +1523,44 @@
 
 .ceam-event-characters .ceam-character-table th:nth-child(1),
 .ceam-event-characters .ceam-character-table td:nth-child(1) {
-	width: 20%;
+	width: 19%;
 }
 
 .ceam-event-characters .ceam-character-table th:nth-child(2),
 .ceam-event-characters .ceam-character-table td:nth-child(2) {
-	width: 15%;
+	width: 14%;
 }
 
 .ceam-event-characters .ceam-character-table th:nth-child(3),
 .ceam-event-characters .ceam-character-table td:nth-child(3) {
-	width: 13%;
+	width: 12%;
 }
 
 .ceam-event-characters .ceam-character-table th:nth-child(4),
 .ceam-event-characters .ceam-character-table td:nth-child(4) {
-	width: 30%;
+	width: 26%;
 }
 
 .ceam-event-characters .ceam-character-table th:nth-child(5),
 .ceam-event-characters .ceam-character-table td:nth-child(5) {
-	width: 9%;
+	width: 13%;
 }
 
 .ceam-event-characters .ceam-character-table th:nth-child(6),
 .ceam-event-characters .ceam-character-table td:nth-child(6) {
-	width: 13%;
+	width: 16%;
 }
 
-/* Headers wrap rather than truncate; slightly smaller, so
-   most fit on one line at desktop widths. The sort buttons
-   inside three of the headers wrap with them. */
+/* Headers wrap at spaces rather than truncate, and a word
+   never splits mid-word (break-word split "Registered" at
+   9% in the 0.23.0 test). Slightly smaller, so most fit on
+   one line at desktop widths. The sort buttons inside three
+   of the headers wrap with them. */
 .ceam-event-characters .ceam-character-table th {
 	font-size: 0.82em;
 	white-space: normal;
-	overflow-wrap: break-word;
+	overflow-wrap: normal;
+	word-break: normal;
 }
 
 .ceam-event-characters .ceam-sort {
