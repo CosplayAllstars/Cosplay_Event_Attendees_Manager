@@ -97,3 +97,28 @@
 	color: #646970;
 	font-style: italic;
 }
+
+/* Character proposals (0.24.0): the possible-duplicate choice on
+   a moderation card (the R7 fix) — a warning-tinted box so the
+   admin cannot miss that approving needs a decision — and the
+   moderation image picker field. Plain WordPress admin styling
+   otherwise. */
+.ceam-proposal-matches {
+	background: #fcf9e8;
+	border: 1px solid #dba617;
+	padding: 12px 16px;
+	margin: 12px 0;
+}
+
+.ceam-proposal-matches p {
+	margin: 6px 0;
+}
+
+.ceam-proposal-image-field .ceam-proposal-image-preview {
+	display: block;
+	margin: 4px 0 8px;
+}
+
+.ceam-proposal-card-attachments {
+	margin-bottom: 8px;
+}

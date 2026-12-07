@@ -1,8 +1,21 @@
 # Cosplay Event Attendees Manager
 
 **Author:** K2Joom  
-**Version:** 0.23.0  
-**Database schema:** 0.6.0
+**Version:** 0.24.0  
+**Database schema:** 0.7.0
+
+## Version 0.24.0 — 2026-12-07
+
+Stage 7: character catalogue — finding, choosing and moderating characters at catalogue scale. Database schema rises to 0.7.0 for one new column (reference links on character proposals); existing installs gain it automatically on upgrade, and nothing else about the data changes. Two Stage 7 answers needed no work: archived characters staying in members' profiles, and approved proposals adding the character to the proposer's list, both arrived in 0.21.0.
+
+- Finding a character to portray: the My Profile character list gains a search box and shows each character's catalogue picture, so members are no longer faced with one long alphabetical wall of checkboxes. The registration form's character dropdown is grouped by franchise and searchable too — the list of characters offered is unchanged (a character at its limit for the day still does not appear)
+- Proposing a character: members can attach one image and reference links (one web address per line) to a proposal, so administrators can see exactly which character is meant. Proposing is now limited to CA Members — the same rule as event registration — instead of any logged-in account
+- Costume photos: when registering, a member can add a photo of their own costume to each activity. It is theirs, not the catalogue's character picture, and it shows in their My Registrations and to administrators on the registration. Amending a registration keeps the photos unless they replace or remove them; removing a photo leaves the file in the Media Library
+- Duplicate proposals fixed: approving a proposal used to create a second catalogue character when the proposed name was written differently from the catalogue entry ("Batman (DC)" when "Batman" was already there under DC). Moderation now spots likely matches — ignoring case, punctuation and a repeated franchise in brackets — and asks the administrator to choose: use the existing character, or create a new one anyway. Nothing is duplicated silently
+- Moderation in one step: approving a proposal can now set the new character's image (starting from the one the member attached) and its allocation rule at the same time, the merge target is chosen from a list instead of typed as an ID number, and the proposals list links each approved proposal straight to its character's edit screen
+- Admin catalogue tools: the Characters list can be searched and filtered by franchise and status, and shows picture thumbnails and member-claim counts. The Activity character rules screen can set (or reset) one character's rule across every activity of an event in one go — the quick way to hide a character from a whole event — and its character table can be filtered
+- Safer deleting and archiving: a character can no longer be deleted while registrations or members still refer to it (two reference checks were missing, so a crafted link could have orphaned live records), and Archiving a character now asks for an in-page confirmation, as Delete already did — Delete itself no longer relies on a browser pop-up
+- Settings: a new "Character catalogue" group holds three switches, all on by the agreed behaviour — proposals limited to CA Members, proposal images/links, and costume photos. Turning one off hides its fields; anything already stored stays stored and visible
 
 ## Version 0.23.0 — 2026-12-07
 

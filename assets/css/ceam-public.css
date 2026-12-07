@@ -322,6 +322,82 @@
 	margin-top: 0.35em;
 }
 
+/* 0.24.0 (Stage 7): the registration character search box gets
+   the same treatment as the select it filters. */
+.ceam-registration .ceam-character-choice .ceam-character-search-select {
+	display: block;
+	max-width: 100%;
+	width: 100%;
+	border: 2px solid var(--ceam-ink);
+	border-radius: 0;
+	background: #ffffff;
+	padding: 0.6em 0.65em;
+	margin-top: 0.35em;
+	font-weight: 400;
+	text-transform: none;
+	letter-spacing: normal;
+}
+
+/* 0.24.0 (Stage 7, Q5): each attendance activity is now an
+   entry — the option pill, with its costume photo controls
+   underneath when it has any. */
+.ceam-registration .ceam-slot-entry {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35em;
+}
+
+.ceam-registration .ceam-costume-photo {
+	font-size: 0.9em;
+}
+
+.ceam-registration .ceam-costume-photo .ceam-costume-thumb {
+	display: block;
+	max-width: 150px;
+	height: auto;
+	margin-bottom: 0.35em;
+}
+
+.ceam-registration .ceam-costume-remove {
+	display: block;
+	margin-bottom: 0.35em;
+}
+
+.ceam-my-registrations .ceam-costume-thumb {
+	display: block;
+	max-width: 150px;
+	height: auto;
+	margin-top: 0.35em;
+}
+
+/* 0.24.0 (Stage 7, Q1): the My Profile character picker rows —
+   checkbox, catalogue thumbnail and name on one line. */
+.ceam-member-profile .ceam-character-option {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	padding: 0.25em 0;
+	cursor: pointer;
+}
+
+/* The !important is required: the older layout rule
+   ".ceam-member-profile fieldset label { display: flex
+   !important; }" (section 3) also matches these labels, and
+   without !important here it won over this rule, so rows the
+   picker search marked hidden stayed visible (0.24.0 live
+   test, §2). This selector is more specific, so with
+   !important on both sides this rule wins. */
+.ceam-member-profile .ceam-character-picker .ceam-character-option[hidden] {
+	display: none !important;
+}
+
+.ceam-member-profile .ceam-character-thumb {
+	flex: 0 0 auto;
+	width: 40px;
+	height: 40px;
+	object-fit: cover;
+}
+
 .ceam-registration .ceam-event-question {
 	margin: 1em 0;
 }

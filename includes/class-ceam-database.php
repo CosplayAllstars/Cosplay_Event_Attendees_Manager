@@ -147,6 +147,12 @@ class CEAM_Database {
 			KEY status (status)
 		) $charset_collate;";
 
+		// 0.24.0 (Stage 7, Q4): proposals gain a reference_links
+		// column — the reference URLs a member can attach to a
+		// character proposal, one per line. The image column
+		// (image_attachment_id) already existed and is finally
+		// written by the proposal form in this release. dbDelta
+		// adds the new column to existing installs on upgrade.
 		$sql[] = "CREATE TABLE {$tables['proposals']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			proposed_by bigint(20) unsigned NOT NULL,
@@ -154,6 +160,7 @@ class CEAM_Database {
 			franchise varchar(200) NOT NULL DEFAULT '',
 			description longtext NULL,
 			image_attachment_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			reference_links text NULL,
 			status varchar(20) NOT NULL DEFAULT 'pending',
 			approved_character_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			admin_notes text NULL,

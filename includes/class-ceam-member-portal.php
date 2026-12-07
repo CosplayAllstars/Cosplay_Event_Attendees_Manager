@@ -767,6 +767,9 @@ class CEAM_Member_Portal {
 
 	public function render_profile() {
 		wp_enqueue_style( 'ceam-public' );
+		// 0.24.0 (Stage 7, Q1): the character picker filter is
+		// client-side, so the public script is needed here too.
+		wp_enqueue_script( 'ceam-public' );
 		if ( ! is_user_logged_in() ) {
 			return CEAM_Login_Box::render( __( 'Please log in to view your member profile.', 'cosplay-event-attendees-manager' ) );
 		}
@@ -787,7 +790,7 @@ class CEAM_Member_Portal {
 		$user_id = get_current_user_id();
 		$tables = CEAM_Database::get_table_names();
 		$selected = $wpdb->get_col( $wpdb->prepare( "SELECT character_id FROM {$tables['member_characters']} WHERE user_id = %d", $user_id ) );
-		$characters = $wpdb->get_results( "SELECT id, character_name, franchise FROM {$tables['characters']} WHERE status = 'active' ORDER BY character_name ASC" );
+		$characters = $wpdb->get_results( "SELECT id, character_name, franchise, image_attachment_id FROM {$tables['characters']} WHERE status = 'active' ORDER BY character_name ASC" );
 		$visibility = get_user_meta( $user_id, 'ceam_profile_visibility', true );
 		if ( ! $visibility ) { $visibility = self::get_default_profile_visibility(); }
 		$missing_labels = array();
@@ -847,8 +850,13 @@ class CEAM_Member_Portal {
 				<p><label for="ceam_biography"><?php esc_html_e( 'Biography', 'cosplay-event-attendees-manager' ); ?></label><br><textarea id="ceam_biography" name="ceam_biography" rows="4"><?php echo esc_textarea( get_user_meta( $user_id, 'ceam_biography', true ) ); ?></textarea></p>
 				<p><label for="ceam_profile_visibility"><?php esc_html_e( 'Profile visibility', 'cosplay-event-attendees-manager' ); ?></label><br><select id="ceam_profile_visibility" name="ceam_profile_visibility"><option value="private" <?php selected( $visibility, 'private' ); ?>><?php esc_html_e( 'Private', 'cosplay-event-attendees-manager' ); ?></option><option value="members" <?php selected( $visibility, 'members' ); ?>><?php esc_html_e( 'Members only', 'cosplay-event-attendees-manager' ); ?></option><option value="public" <?php selected( $visibility, 'public' ); ?>><?php esc_html_e( 'Public', 'cosplay-event-attendees-manager' ); ?></option></select></p>
 				<p><label><input type="checkbox" name="ceam_announcement_emails" value="1" <?php checked( ! CEAM_Mail::announcements_opted_out( $user_id ) ); ?>> <?php esc_html_e( 'Email me about new events and announcements', 'cosplay-event-attendees-manager' ); ?></label><br><small><?php esc_html_e( 'Untick this if you do not want announcement emails or the automatic email when a new event is added. Emails about your own registrations, membership and character proposals are always sent.', 'cosplay-event-attendees-manager' ); ?></small></p>
-				<fieldset><legend><?php esc_html_e( 'Characters I can portray', 'cosplay-event-attendees-manager' ); ?></legend>
-					<?php foreach ( $characters as $character ) : ?><label style="display:block"><input type="checkbox" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>" <?php checked( in_array( $character->id, $selected, false ) ); ?>> <?php echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ); ?></label><?php endforeach; ?>
+				<fieldset class="ceam-character-picker"><legend><?php esc_html_e( 'Characters I can portray', 'cosplay-event-attendees-manager' ); ?></legend>
+					<?php // 0.24.0 (Stage 7, Q1): a search box filters the checkbox list client-side (ceam-public.js matches on the name and franchise in each row's data-search), and each row shows the catalogue thumbnail, so a member can find one character in a large catalogue without scrolling the whole list. The checkboxes themselves are unchanged, so saving works exactly as before. ?>
+					<p><label for="ceam_character_search"><?php esc_html_e( 'Search characters', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_character_search" class="ceam-character-search" type="search" placeholder="<?php esc_attr_e( 'Type a character or franchise name…', 'cosplay-event-attendees-manager' ); ?>"></p>
+					<div class="ceam-character-picker-list">
+					<?php foreach ( $characters as $character ) : ?><label class="ceam-character-option" data-search="<?php echo esc_attr( strtolower( $character->character_name . ' ' . $character->franchise ) ); ?>"><input type="checkbox" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>" <?php checked( in_array( $character->id, $selected, false ) ); ?>> <?php if ( $character->image_attachment_id ) : ?><?php echo wp_get_attachment_image( (int) $character->image_attachment_id, array( 40, 40 ), false, array( 'class' => 'ceam-character-thumb', 'alt' => '' ) ); ?> <?php endif; ?><?php echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ); ?></label><?php endforeach; ?>
+					</div>
+					<p class="ceam-character-picker-empty" hidden><?php esc_html_e( 'No characters match your search.', 'cosplay-event-attendees-manager' ); ?></p>
 				</fieldset>
 				<p><small><?php esc_html_e( 'Email address, telephone number and residential address are not published through this profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><button type="submit" class="button button-primary" name="ceam_profile_save" value="1"><?php esc_html_e( 'Save profile', 'cosplay-event-attendees-manager' ); ?></button></p>

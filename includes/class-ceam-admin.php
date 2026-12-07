@@ -151,6 +151,17 @@ class CEAM_Admin {
 			register_setting( 'ceam_settings', 'ceam_mail_tpl_' . $template_key . '_subject', array( 'sanitize_callback' => 'sanitize_text_field' ) );
 			register_setting( 'ceam_settings', 'ceam_mail_tpl_' . $template_key . '_body', array( 'sanitize_callback' => 'sanitize_textarea_field' ) );
 		}
+		// 0.24.0 (Stage 7): the Character catalogue settings —
+		// three yes/no toggles, each defaulting to Simon's chosen
+		// Stage 7 behaviour and applied where the value is read
+		// (CEAM_Character_Proposals and CEAM_Public), so no
+		// 'default' is registered here either: proposals limited
+		// to CA Members (Q10), proposal image/reference-link
+		// attachments (Q4) and member costume photos on the
+		// registration form (Q5).
+		register_setting( 'ceam_settings', 'ceam_catalogue_proposals_members_only', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings', 'ceam_catalogue_proposal_attachments', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings', 'ceam_catalogue_costume_photos', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 	}
 
 	/**
@@ -325,6 +336,14 @@ class CEAM_Admin {
 				<p><label for="ceam_default_profile_visibility"><?php esc_html_e( 'Default profile visibility', 'cosplay-event-attendees-manager' ); ?></label><br><select id="ceam_default_profile_visibility" name="ceam_default_profile_visibility"><option value="private" <?php selected( $default_visibility, 'private' ); ?>><?php esc_html_e( 'Private', 'cosplay-event-attendees-manager' ); ?></option><option value="members" <?php selected( $default_visibility, 'members' ); ?>><?php esc_html_e( 'Members only', 'cosplay-event-attendees-manager' ); ?></option><option value="public" <?php selected( $default_visibility, 'public' ); ?>><?php esc_html_e( 'Public', 'cosplay-event-attendees-manager' ); ?></option></select><br><small><?php esc_html_e( 'Visibility for a profile created without an explicit choice, including profiles imported by the Peepso port. Members can still change their own visibility on My Profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<?php $default_icon_url = CEAM_Member_Portal::get_default_member_icon_url(); ?>
 				<p><label for="ceam_default_member_icon_url"><?php esc_html_e( 'Default member icon URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_default_member_icon_url" name="ceam_default_member_icon_url" type="url" value="<?php echo esc_attr( $default_icon_url ); ?>" size="80" placeholder="<?php echo esc_attr( CEAM_Member_Portal::DEFAULT_MEMBER_ICON_URL ); ?>"><br><small><?php esc_html_e( 'Shown in the member directory and on member detail pages when a member has no profile image. Leave empty to use the WordPress default avatar instead.', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( sprintf( __( 'The default icon is %s', 'cosplay-event-attendees-manager' ), CEAM_Member_Portal::DEFAULT_MEMBER_ICON_URL ) ); ?></small></p>
+			<h2><?php esc_html_e( 'Character catalogue', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Stage 7 behaviours. Each defaults to the agreed behaviour; unticking one turns that behaviour off. The hidden field before each checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
+				<input type="hidden" name="ceam_catalogue_proposals_members_only" value="no">
+				<p><label><input type="checkbox" name="ceam_catalogue_proposals_members_only" value="yes"<?php checked( CEAM_Character_Proposals::proposals_members_only() ); ?>> <?php esc_html_e( 'Character proposals are limited to CA Members', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Only members holding the CA Member role (and administrators) can propose a character — the same gate as event registration. Untick to let any logged-in user propose, as before Stage 7.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<input type="hidden" name="ceam_catalogue_proposal_attachments" value="no">
+				<p><label><input type="checkbox" name="ceam_catalogue_proposal_attachments" value="yes"<?php checked( CEAM_Character_Proposals::proposal_attachments_enabled() ); ?>> <?php esc_html_e( 'Members can attach an image and reference links to a proposal', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'The proposal form offers one image upload and a reference-links box, shown to administrators during moderation. Untick to return to name/franchise/description-only proposals; images and links already submitted stay stored and visible.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<input type="hidden" name="ceam_catalogue_costume_photos" value="no">
+				<p><label><input type="checkbox" name="ceam_catalogue_costume_photos" value="yes"<?php checked( CEAM_Public::costume_photos_enabled() ); ?>> <?php esc_html_e( 'Members can add a costume photo to each activity when registering', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Each attendance activity on the registration form gains an optional photo of the member\'s own costume, shown to the member in My Registrations and to administrators on the registration. Untick to hide the upload fields; photos already uploaded stay stored and visible.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<h2><?php esc_html_e( 'Finder & map', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'How the Member character finder and the member directory search behave. Each checkbox defaults to the agreed Stage 5 behaviour; unticking one turns that behaviour off. The hidden field before each checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
 				<?php foreach ( CEAM_Member_Portal::get_finder_setting_definitions() as $setting_key => $definition ) : ?>
