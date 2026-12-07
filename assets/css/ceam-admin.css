@@ -88,3 +88,12 @@
 .ceam-proposals-table .button-small {
 	margin-right: 4px;
 }
+
+/* Member character finder (0.22.0): a member the map could not plot
+   is marked in the table, so the admin can see at a glance why a
+   row has no marker. Shown only when the "Show geocoding failures"
+   setting is on. */
+.ceam-finder-not-plotted {
+	color: #646970;
+	font-style: italic;
+}
