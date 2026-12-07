@@ -1,7 +1,7 @@
 # Database design
 
-**Schema version:** 0.5.0 (introduced in plugin release 0.18.0)  
-**Status:** Current. [Corrected 2026-12-03: the schema was 0.4.0 at plugin 0.7.0; 0.5.0 added `ceam_member_characters` in plugin 0.18.0.]
+**Schema version:** 0.8.0 (introduced in plugin release 0.26.0)  
+**Status:** Current. [Corrected 2026-12-03: the schema was 0.4.0 at plugin 0.7.0; 0.5.0 added `ceam_member_characters` in plugin 0.18.0. Schema 0.6.0 (plugin 0.23.0) added `ceam_mail_log`; 0.7.0 (plugin 0.24.0) added `reference_links` to `ceam_character_proposals`; 0.8.0 (plugin 0.26.0) adds `ceam_history_entries` and the `event_type` / `location` columns on `ceam_events`. Updated 2026-12-07 for 0.26.0.]
 
 ## Design principles
 
@@ -35,6 +35,8 @@ The implementation creates the following tables:
 | `ceam_field_responses` | Member responses to event-specific questions |
 | `ceam_slot_character_rules` | Per-character allocation and wanted-status overrides for an attendance slot |
 | `ceam_member_characters` | Many-to-many link between a WordPress user and catalogue characters they can portray (member profile character capabilities) |
+| `ceam_mail_log` | Sent-mail log: one row per email the plugin sends (type, recipient, subject, success, timestamp); schema 0.6.0, plugin 0.23.0 |
+| `ceam_history_entries` | Imported historical participation, one row per person per character per past event year; schema 0.8.0, plugin 0.26.0 — see Historical archive below |
 
 ### Events
 
@@ -46,6 +48,8 @@ The implementation creates the following tables:
 - `archived`
 
 Registration opening and closing timestamps are stored as WordPress site-local MySQL datetimes. Date-only event dates use `DATE`.
+
+Since schema 0.8.0 (plugin 0.26.0) the event also carries two optional free-text columns, `event_type` (for example "Carnival") and `location`, shown on the Previous events list alongside the title, dates and description (which serves as the list's notes). Events whose end date has passed are moved to the `archived` status automatically — a daily WP-Cron job plus a throttled check on admin load — and, while the "Freeze archived events" setting is on (the default), an archived event and its activities, registrations, questions and activity character rules cannot be changed until an administrator un-archives it by saving it with a different status.
 
 ### Event slots
 
@@ -102,13 +106,30 @@ The rule is optional. If no row exists for a slot/character pair, the character'
 
 `ceam_character_proposals` stores suggestions separately from the approved catalogue. A proposal does not automatically become an approved character or a confirmed allocation.
 
-The current schema supports pending, approved and rejected moderation states at application level. Duplicate detection is defined: submitting a character already in the active catalogue, or already the subject of a pending proposal (same name and franchise, case-insensitive, trimmed), is blocked (0.18.3). Pending proposals do **not** reserve allocation capacity — capacity is counted only from confirmed daily allocations. [Corrected 2026-12-03.]
+The current schema supports pending, approved and rejected moderation states at application level. Duplicate detection is defined: submitting a character already in the active catalogue, or already the subject of a pending proposal (same name and franchise, case-insensitive, trimmed), is blocked (0.18.3). Pending proposals do **not** reserve allocation capacity — capacity is counted only from confirmed daily allocations. [Corrected 2026-12-03.] Since schema 0.7.0 (plugin 0.24.0) a proposal can also carry `reference_links` (one URL per line) alongside its image attachment.
 
 ### Event questions
 
 `ceam_event_fields` stores event-specific questions and their configuration. `field_options` is intended for structured option data encoded as JSON.
 
 `ceam_field_responses` stores a response for a registration and field. A unique key prevents duplicate responses for the same registration/field pair.
+
+## Historical archive (schema 0.8.0, plugin 0.26.0)
+
+`ceam_history_entries` records participation in events that predate (or sit outside) the live registration workflow, imported by an administrator from a CSV in the "MERGED" master-registrations format (Event Attendees → Historical import). One row is one person's appearance as one character at one past event:
+
+- `event_id` — the archived event for the year (found or created by the import: "Worthing Rotary Carnival 2024/2025/2026")
+- `entry_year` — the year, denormalised from the event for year-grouped member history
+- `user_id` — the WordPress user whose account email matched the row's email (lowercased, trimmed), or 0 for a text-only entry: a person with no account, kept by name
+- `person_name`, `character_name`, `character_franchise` — the original text from the sheet, kept even when the entry links to a catalogue character
+- `character_id` — the catalogue character the entry matched (normalised name + franchise matching, the same rules as proposal moderation), or a character the import auto-created with status `archived`; 0 only if the insert failed
+- `email`, `phone`, `facebook`, `instagram`, `tiktok` — contact details from the sheet, stored as **admin-only data**: no member-facing or public output renders them (the member history view shows year, event and character only, and matches text-only entries to a member by their own account email at display time)
+- `character_picture` — the picture URL as text; images are never downloaded (no photographic archive)
+- `character_bio`, `registration_notes` — the sheet's bio and notes, kept on the entry
+- `dedupe_key` — unique; an MD5 of year + identity (matched-or-row email, else normalised name) + normalised character name + normalised franchise. Re-running an import updates the existing entry instead of duplicating it
+- `source` — `merged_csv` for the CSV import
+
+Reporting treats an archived event's history entries as confirmed participation (plugin 0.26.0, Stage 8 Q8): they are added to the event's confirmed count, its confirmed-member count (unioned by identity with live registrations), its unique characters and its most-registered characters, in the event report and the comparison. They carry no day or activity split, so per-day and per-activity figures remain live-registrations only.
 
 ## Relationship overview
 
@@ -153,7 +174,7 @@ Character catalogue (characters the member can portray)
 
 The schema uses indexed identifiers rather than database foreign-key constraints. This is deliberate for compatibility with WordPress upgrade tooling and the range of MySQL/MariaDB versions used by WordPress hosts. The application must validate parent records before inserting or changing dependent records.
 
-Event deletion is already blocked when attendance slots or registrations exist. Attendance-slot deletion is blocked when registration-slot, character-allocation or slot-specific character-rule records refer to the slot. Administrators must remove slot rules before deleting an otherwise unused slot. Later administration workflows must use the same protective approach for characters, allocations and event questions. Historical registration data must not be silently deleted by deleting a catalogue item.
+Event deletion is already blocked when attendance slots or registrations exist — and, since plugin 0.26.0, when imported history entries exist. Attendance-slot deletion is blocked when registration-slot, character-allocation or slot-specific character-rule records refer to the slot. Administrators must remove slot rules before deleting an otherwise unused slot. Later administration workflows must use the same protective approach for characters, allocations and event questions. Historical registration data must not be silently deleted by deleting a catalogue item.
 
 ## Timestamp convention
 
@@ -171,7 +192,7 @@ Event deletion is already blocked when attendance slots or registrations exist. 
 - Schema changes must be additive or accompanied by a tested migration
 - Never assume that a column or table can be dropped without a data migration and explicit retention decision
 
-## Known limitations in schema 0.5.0
+## Known limitations in schema 0.8.0
 
 - Character catalogue administration is available from plugin version 0.5.0. The member registration allocation service consumes catalogue defaults unless a slot-specific override applies
 - Event-slot administration is available from plugin version 0.3.0, and active slots are exposed through the member registration form from plugin version 0.7.0

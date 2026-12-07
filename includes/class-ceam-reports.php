@@ -33,6 +33,17 @@
  * csv_cell() guard below — is protected against spreadsheet
  * formula injection.
  *
+ * 0.26.0 (Stage 8, Q8): imported historical data counts here.
+ * For an archived event, its imported history entries are
+ * counted as confirmed participation in the status counts, the
+ * confirmed-member count, the unique-character count and the
+ * most-registered characters — in the event report and in the
+ * comparison alike — and the screens say so where it happens.
+ * Imported entries carry no day or activity split (the source
+ * data has none), so the per-day and per-activity tables stay
+ * live-registrations only, as do the cross-event character
+ * report and both exports.
+ *
  * @package CosplayEventAttendeesManager
  */
 
@@ -189,8 +200,66 @@ class CEAM_Reports {
 				$counts[ $row->status ] = (int) $row->total;
 			}
 		}
+		// 0.26.0 (Stage 8, Q8): an archived event's imported
+		// history entries count as confirmed participation.
+		if ( $this->event_is_archived( $event_id ) ) {
+			$counts['confirmed'] += $this->history_entries_count( $event_id );
+		}
 		return $counts;
 	}
+
+	/**
+	 * Whether one event is archived (0.26.0), cached per request.
+	 *
+	 * @param int $event_id Event ID.
+	 * @return bool
+	 */
+	private function event_is_archived( $event_id ) {
+		if ( ! isset( $this->archived_cache[ $event_id ] ) ) {
+			global $wpdb;
+			$tables = CEAM_Database::get_table_names();
+			$this->archived_cache[ $event_id ] = 'archived' === $wpdb->get_var( $wpdb->prepare( "SELECT status FROM {$tables['events']} WHERE id = %d", $event_id ) );
+		}
+		return $this->archived_cache[ $event_id ];
+	}
+
+	/**
+	 * How many imported history entries one event holds (0.26.0).
+	 *
+	 * @param int $event_id Event ID.
+	 * @return int
+	 */
+	private function history_entries_count( $event_id ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tables['history']} WHERE event_id = %d", $event_id ) );
+	}
+
+	/**
+	 * The identity key a history entry counts under (0.26.0):
+	 * the matched user where there is one, else the email, else
+	 * the name — the same identity the import dedupes on.
+	 *
+	 * @param object $row History row with user_id, email, person_name.
+	 * @return string
+	 */
+	private static function history_identity_key( $row ) {
+		if ( (int) $row->user_id ) {
+			return 'u' . (int) $row->user_id;
+		}
+		$email = strtolower( trim( (string) $row->email ) );
+		if ( '' !== $email ) {
+			return 'e' . $email;
+		}
+		return 'n' . strtolower( trim( (string) $row->person_name ) );
+	}
+
+	/**
+	 * Per-event archived-status cache for event_is_archived().
+	 *
+	 * @var array
+	 */
+	private $archived_cache = array();
 
 	/**
 	 * Confirmed members for one event (distinct members with a
@@ -204,7 +273,89 @@ class CEAM_Reports {
 	private function confirmed_member_count( $event_id ) {
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
-		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT user_id) FROM {$tables['registrations']} WHERE event_id = %d AND status = 'confirmed'", $event_id ) );
+		if ( ! $this->event_is_archived( $event_id ) ) {
+			return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT user_id) FROM {$tables['registrations']} WHERE event_id = %d AND status = 'confirmed'", $event_id ) );
+		}
+		// 0.26.0 (Stage 8, Q8): for an archived event, count the
+		// distinct participants across both sources — confirmed
+		// registrations and imported history entries — keyed by
+		// identity, so a person present in both counts once.
+		$identities = array();
+		foreach ( $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT user_id FROM {$tables['registrations']} WHERE event_id = %d AND status = 'confirmed'", $event_id ) ) as $user_id ) {
+			$identities[ 'u' . (int) $user_id ] = true;
+		}
+		$history_rows = $wpdb->get_results( $wpdb->prepare( "SELECT user_id, email, person_name FROM {$tables['history']} WHERE event_id = %d", $event_id ) );
+		foreach ( (array) $history_rows as $history_row ) {
+			$identities[ self::history_identity_key( $history_row ) ] = true;
+		}
+		return count( $identities );
+	}
+
+	/**
+	 * Most-registered characters from one event's imported
+	 * history entries (0.26.0): entries grouped by character —
+	 * the catalogue name where the entry links to one — with
+	 * entry counts and distinct-participant counts, in the same
+	 * shape most_registered_characters() returns.
+	 *
+	 * @param int $event_id Event ID.
+	 * @param int $limit    Maximum rows, or 0 for no limit.
+	 * @return array Rows: character_name, franchise, registration_count, member_count.
+	 */
+	private function history_top_characters( $event_id, $limit = 0 ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$rows   = $wpdb->get_results( $wpdb->prepare(
+			"SELECT h.character_name, h.character_franchise, h.user_id, h.email, h.person_name, c.character_name AS catalogue_name, c.franchise AS catalogue_franchise
+			FROM {$tables['history']} h
+			LEFT JOIN {$tables['characters']} c ON c.id = h.character_id
+			WHERE h.event_id = %d",
+			$event_id
+		) );
+		$groups = array();
+		foreach ( (array) $rows as $row ) {
+			$name      = trim( (string) $row->character_name );
+			$franchise = trim( (string) $row->character_franchise );
+			if ( '' === $name && $row->catalogue_name ) {
+				$name      = $row->catalogue_name;
+				$franchise = (string) $row->catalogue_franchise;
+			}
+			if ( '' === $name ) {
+				continue;
+			}
+			$key = strtolower( $name ) . '|' . strtolower( $franchise );
+			if ( ! isset( $groups[ $key ] ) ) {
+				$groups[ $key ] = array( 'character_name' => $name, 'franchise' => $franchise, 'registration_count' => 0, 'members' => array() );
+			}
+			++$groups[ $key ]['registration_count'];
+			$groups[ $key ]['members'][ self::history_identity_key( $row ) ] = true;
+		}
+		$out = array();
+		foreach ( $groups as $group ) {
+			$out[] = (object) array(
+				'character_name'     => $group['character_name'],
+				'franchise'          => $group['franchise'],
+				'registration_count' => $group['registration_count'],
+				'member_count'       => count( $group['members'] ),
+			);
+		}
+		usort( $out, array( __CLASS__, 'sort_top_characters' ) );
+		return $limit > 0 ? array_slice( $out, 0, $limit ) : $out;
+	}
+
+	/**
+	 * Order top-character rows: most registrations first, then
+	 * name. Shared by the live and history top-character lists.
+	 *
+	 * @param object $a First row.
+	 * @param object $b Second row.
+	 * @return int
+	 */
+	private static function sort_top_characters( $a, $b ) {
+		if ( (int) $a->registration_count === (int) $b->registration_count ) {
+			return strcasecmp( $a->character_name, $b->character_name );
+		}
+		return (int) $a->registration_count < (int) $b->registration_count ? 1 : -1;
 	}
 
 	/**
@@ -302,15 +453,47 @@ class CEAM_Reports {
 	private function event_metrics( $event_id ) {
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
+		$unique_characters = (int) $wpdb->get_var( $wpdb->prepare(
+			"SELECT COUNT(DISTINCT da.character_id) FROM {$tables['daily_allocations']} da JOIN {$tables['registrations']} r ON r.id = da.registration_id AND r.status = 'confirmed' WHERE da.event_id = %d AND da.status = 'active'",
+			$event_id
+		) );
+		$top_characters = $this->most_registered_characters( $event_id, 5 );
+		// 0.26.0 (Stage 8, Q8): for an archived event with
+		// imported entries, merge the history into the unique
+		// characters (by catalogue character) and the
+		// most-registered characters (by character and
+		// franchise, summing the two sources' counts).
+		if ( $this->event_is_archived( $event_id ) && $this->history_entries_count( $event_id ) ) {
+			$character_ids = array();
+			foreach ( $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT da.character_id FROM {$tables['daily_allocations']} da JOIN {$tables['registrations']} r ON r.id = da.registration_id AND r.status = 'confirmed' WHERE da.event_id = %d AND da.status = 'active'", $event_id ) ) as $character_id ) {
+				$character_ids[ (int) $character_id ] = true;
+			}
+			foreach ( $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT character_id FROM {$tables['history']} WHERE event_id = %d AND character_id > 0", $event_id ) ) as $character_id ) {
+				$character_ids[ (int) $character_id ] = true;
+			}
+			$unique_characters = count( $character_ids );
+			$merged = array();
+			foreach ( array_merge( $top_characters, $this->history_top_characters( $event_id, 0 ) ) as $character ) {
+				$key = strtolower( trim( $character->character_name ) ) . '|' . strtolower( trim( (string) $character->franchise ) );
+				if ( ! isset( $merged[ $key ] ) ) {
+					$merged[ $key ] = array( 'character_name' => $character->character_name, 'franchise' => $character->franchise, 'registration_count' => 0, 'member_count' => 0 );
+				}
+				$merged[ $key ]['registration_count'] += (int) $character->registration_count;
+				$merged[ $key ]['member_count']       += (int) $character->member_count;
+			}
+			$top_characters = array();
+			foreach ( $merged as $merged_row ) {
+				$top_characters[] = (object) $merged_row;
+			}
+			usort( $top_characters, array( __CLASS__, 'sort_top_characters' ) );
+			$top_characters = array_slice( $top_characters, 0, 5 );
+		}
 		return array(
 			'status_counts'     => $this->registration_status_counts( $event_id ),
 			'confirmed_members' => $this->confirmed_member_count( $event_id ),
-			'unique_characters' => (int) $wpdb->get_var( $wpdb->prepare(
-				"SELECT COUNT(DISTINCT da.character_id) FROM {$tables['daily_allocations']} da JOIN {$tables['registrations']} r ON r.id = da.registration_id AND r.status = 'confirmed' WHERE da.event_id = %d AND da.status = 'active'",
-				$event_id
-			) ),
+			'unique_characters' => $unique_characters,
 			'per_day'           => $this->characters_per_day( $event_id ),
-			'top_characters'    => $this->most_registered_characters( $event_id, 5 ),
+			'top_characters'    => $top_characters,
 		);
 	}
 
@@ -654,6 +837,12 @@ class CEAM_Reports {
 				<tr><th scope="row"><?php esc_html_e( 'Confirmed members', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( number_format_i18n( $this->confirmed_member_count( (int) $event->id ) ) ); ?></td></tr>
 			</tbody>
 		</table>
+		<?php $history_count = $this->history_entries_count( (int) $event->id ); if ( 'archived' === $event->status && $history_count ) : ?>
+			<p><?php
+			// translators: %d: number of imported historical entries included in this event's confirmed figure.
+			echo esc_html( sprintf( __( 'This event is archived. Its confirmed figures include %d imported historical entries (Stage 8), counted as confirmed participation. Imported entries carry no day or activity split, so the per-day and per-activity tables below cover live registrations only.', 'cosplay-event-attendees-manager' ), $history_count ) );
+			?></p>
+		<?php endif; ?>
 
 		<h3><?php esc_html_e( 'Characters per day', 'cosplay-event-attendees-manager' ); ?></h3>
 		<?php if ( empty( $per_day ) ) : ?>
@@ -748,6 +937,9 @@ class CEAM_Reports {
 				<?php endforeach; ?>
 			</tbody>
 		</table>
+		<?php if ( ( 'archived' === $event_a->status && $this->history_entries_count( (int) $event_a->id ) ) || ( 'archived' === $event_b->status && $this->history_entries_count( (int) $event_b->id ) ) ) : ?>
+			<p><?php esc_html_e( 'Imported historical entries are included in the confirmed figures for the archived event above (Stage 8), counted as confirmed participation.', 'cosplay-event-attendees-manager' ); ?></p>
+		<?php endif; ?>
 
 		<h3><?php esc_html_e( 'Characters per day', 'cosplay-event-attendees-manager' ); ?></h3>
 		<p><?php esc_html_e( 'Days are lined up by position — day 1 against day 1 — because the two events fall on different dates.', 'cosplay-event-attendees-manager' ); ?></p>

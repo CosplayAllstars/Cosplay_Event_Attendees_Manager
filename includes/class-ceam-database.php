@@ -26,11 +26,17 @@ class CEAM_Database {
 
 		$sql = array();
 
+		// 0.26.0 (Stage 8): events gain event_type and location,
+		// shown on the Previous events list (name, type, location,
+		// date, notes — the notes are the existing description).
+		// dbDelta adds both columns to existing installs.
 		$sql[] = "CREATE TABLE {$tables['events']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			title varchar(200) NOT NULL,
 			slug varchar(200) NOT NULL,
 			description longtext NULL,
+			event_type varchar(100) NOT NULL DEFAULT '',
+			location varchar(200) NOT NULL DEFAULT '',
 			start_date date NULL,
 			end_date date NULL,
 			registration_open datetime NULL,
@@ -248,6 +254,44 @@ class CEAM_Database {
 			KEY sent_at (sent_at)
 		) $charset_collate;";
 
+		// 0.26.0 (Stage 8): imported historical participation.
+		// One row per person, per character, per year, linked to
+		// that year's archived historical event. A row may match
+		// a WordPress user (user_id set, matched by email at
+		// import) or be a text-only archive entry for someone
+		// with no account (user_id 0 — Simon's Q4). The email,
+		// phone and social handle columns are administrator-only
+		// record data: nothing member-facing or public ever reads
+		// them. dedupe_key makes re-running the import update
+		// the existing entry instead of duplicating it.
+		$sql[] = "CREATE TABLE {$tables['history']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			event_id bigint(20) unsigned NOT NULL,
+			entry_year int(11) NOT NULL DEFAULT 0,
+			user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			person_name varchar(200) NOT NULL DEFAULT '',
+			email varchar(100) NOT NULL DEFAULT '',
+			phone varchar(50) NOT NULL DEFAULT '',
+			facebook varchar(200) NOT NULL DEFAULT '',
+			instagram varchar(200) NOT NULL DEFAULT '',
+			tiktok varchar(200) NOT NULL DEFAULT '',
+			character_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			character_name varchar(200) NOT NULL DEFAULT '',
+			character_franchise varchar(200) NOT NULL DEFAULT '',
+			character_picture text NULL,
+			character_bio text NULL,
+			registration_notes text NULL,
+			dedupe_key varchar(32) NOT NULL DEFAULT '',
+			source varchar(50) NOT NULL DEFAULT 'merged_csv',
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY dedupe_key (dedupe_key),
+			KEY event_id (event_id),
+			KEY user_id (user_id),
+			KEY entry_year (entry_year)
+		) $charset_collate;";
+
 		foreach ( $sql as $statement ) {
 			dbDelta( $statement );
 		}
@@ -306,6 +350,7 @@ class CEAM_Database {
 			'slot_character_rules' => $wpdb->prefix . 'ceam_slot_character_rules',
 			'member_characters' => $wpdb->prefix . 'ceam_member_characters',
 			'mail_log'         => $wpdb->prefix . 'ceam_mail_log',
+			'history'          => $wpdb->prefix . 'ceam_history_entries',
 		);
 	}
 }

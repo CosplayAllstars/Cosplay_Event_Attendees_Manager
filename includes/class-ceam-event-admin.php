@@ -76,11 +76,17 @@ class CEAM_Event_Admin {
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'deleted' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Event deleted.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'delete_blocked' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be deleted because it has activities or registrations attached. Remove its dependent records first, then try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be deleted because it has activities, registrations or imported history entries attached. Remove its dependent records first, then try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'date_range_conflict' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The event dates were not changed because one or more activities would fall outside the new date range. Edit those activities first, then update the event dates.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be saved. Check the details and try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'frozen' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Archive::frozen_message() ); ?></p></div>
+			<?php endif; ?>
+
+			<?php if ( $event && CEAM_Archive::event_is_frozen( (int) $event->id ) ) : ?>
+				<div class="notice notice-warning inline"><p><?php esc_html_e( 'This event is archived and frozen. The only change that can be saved is a different status, which un-archives it and unfreezes it.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php endif; ?>
 
 			<h2><?php echo $event ? esc_html__( 'Edit event', 'cosplay-event-attendees-manager' ) : esc_html__( 'Add an event', 'cosplay-event-attendees-manager' ); ?></h2>
@@ -95,7 +101,18 @@ class CEAM_Event_Admin {
 					</tr>
 					<tr>
 						<th scope="row"><label for="ceam-description"><?php esc_html_e( 'Description', 'cosplay-event-attendees-manager' ); ?></label></th>
-						<td><textarea name="description" id="ceam-description" class="large-text" rows="4"><?php echo esc_textarea( $event ? $event->description : '' ); ?></textarea></td>
+						<td><textarea name="description" id="ceam-description" class="large-text" rows="4"><?php echo esc_textarea( $event ? $event->description : '' ); ?></textarea>
+						<p class="description"><?php esc_html_e( 'Shown as the notes on the Previous events list once the event is archived.', 'cosplay-event-attendees-manager' ); ?></p></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ceam-event-type"><?php esc_html_e( 'Event type', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td><input name="event_type" id="ceam-event-type" type="text" class="regular-text" maxlength="100" value="<?php echo esc_attr( $event ? $event->event_type : '' ); ?>">
+						<p class="description"><?php esc_html_e( 'Optional, for example Carnival, Parade or Fayre. Shown on the Previous events list.', 'cosplay-event-attendees-manager' ); ?></p></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ceam-location"><?php esc_html_e( 'Location', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td><input name="location" id="ceam-location" type="text" class="regular-text" maxlength="200" value="<?php echo esc_attr( $event ? $event->location : '' ); ?>">
+						<p class="description"><?php esc_html_e( 'Optional, for example Steyne Gardens, Worthing. Shown on the Previous events list.', 'cosplay-event-attendees-manager' ); ?></p></td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="ceam-start-date"><?php esc_html_e( 'Start date', 'cosplay-event-attendees-manager' ); ?></label></th>
@@ -191,12 +208,22 @@ class CEAM_Event_Admin {
 
 		$title              = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
 		$description        = isset( $_POST['description'] ) ? wp_kses_post( wp_unslash( $_POST['description'] ) ) : '';
+		$event_type         = isset( $_POST['event_type'] ) ? sanitize_text_field( wp_unslash( $_POST['event_type'] ) ) : '';
+		$location           = isset( $_POST['location'] ) ? sanitize_text_field( wp_unslash( $_POST['location'] ) ) : '';
 		$start_date         = $this->sanitize_date( $_POST['start_date'] ?? '' );
 		$end_date           = $this->sanitize_date( $_POST['end_date'] ?? '' );
 		$registration_open  = $this->sanitize_datetime_local( $_POST['registration_open'] ?? '' );
 		$registration_close = $this->sanitize_datetime_local( $_POST['registration_close'] ?? '' );
 		$status             = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : 'draft';
 		$event_id           = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
+
+		// 0.26.0 (Stage 8, Q10): a frozen archived event refuses
+		// every save except the one that un-archives it — a save
+		// whose submitted status is no longer 'archived'. That
+		// save is the un-archive, so it is allowed through.
+		if ( $event_id && 'archived' === $status && CEAM_Archive::event_is_frozen( $event_id ) ) {
+			$this->redirect( 'frozen' );
+		}
 
 		if ( '' === $title || false === $start_date || false === $end_date || false === $registration_open || false === $registration_close || ! isset( $this->get_statuses()[ $status ] ) ) {
 			$this->redirect( 'error' );
@@ -233,6 +260,8 @@ class CEAM_Event_Admin {
 			'title'              => $title,
 			'slug'               => $this->unique_slug( $title, $event_id ),
 			'description'        => $description,
+			'event_type'         => $event_type,
+			'location'           => $location,
 			'start_date'         => $start_date,
 			'end_date'           => $end_date,
 			'registration_open'  => $registration_open,
@@ -280,6 +309,12 @@ class CEAM_Event_Admin {
 		$event_id = isset( $_GET['event_id'] ) ? absint( $_GET['event_id'] ) : 0;
 		check_admin_referer( 'ceam_delete_event_' . $event_id );
 
+		// 0.26.0 (Stage 8, Q10): a frozen archived event cannot
+		// be deleted either — un-archive it first.
+		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
+			$this->redirect( 'frozen' );
+		}
+
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 
@@ -289,8 +324,15 @@ class CEAM_Event_Admin {
 		$has_slots = $wpdb->get_var(
 			$wpdb->prepare( "SELECT id FROM {$tables['slots']} WHERE event_id = %d LIMIT 1", $event_id )
 		);
+		// 0.26.0 (Stage 8): imported history entries are
+		// dependent records too — deleting their event would
+		// silently orphan the archive, so they block deletion
+		// exactly as registrations and activities do.
+		$has_history = $wpdb->get_var(
+			$wpdb->prepare( "SELECT id FROM {$tables['history']} WHERE event_id = %d LIMIT 1", $event_id )
+		);
 
-		if ( $has_registrations || $has_slots ) {
+		if ( $has_registrations || $has_slots || $has_history ) {
 			$this->redirect( 'delete_blocked' );
 		}
 

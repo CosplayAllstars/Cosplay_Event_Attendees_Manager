@@ -114,7 +114,13 @@ class CEAM_Registration_Views {
 			}
 		}
 		$out .= '</article>';}
-		if(!$n)$out.='<p>'.esc_html__('No registrations found.','cosplay-event-attendees-manager').'</p>';return $out.'</div>';
+		if(!$n)$out.='<p>'.esc_html__('No registrations found.','cosplay-event-attendees-manager').'</p>';
+		// 0.26.0 (Stage 8, Q6): the member's own past
+		// participation — imported history entries and confirmed
+		// registrations on past/archived events — as a labelled
+		// section under the registration cards.
+		$out .= CEAM_Archive::render_member_history($uid);
+		return $out.'</div>';
 	}
 	/**
 	 * Process a member withdrawal without deleting registration history.

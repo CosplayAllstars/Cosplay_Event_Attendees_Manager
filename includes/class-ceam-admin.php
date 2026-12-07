@@ -170,6 +170,14 @@ class CEAM_Admin {
 		// value is read; no 'default' is registered here, as
 		// with the Stage 6 and Stage 7 settings.
 		register_setting( 'ceam_settings', CEAM_Reports::EMAILS_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		// 0.26.0 (Stage 8): the Archive setting — whether
+		// archived events are frozen (Q10). Simon's answer was
+		// Yes, and the fallback when the option has never been
+		// saved is 'yes', applied in
+		// CEAM_Archive::freeze_enabled() where the value is
+		// read; no 'default' is registered here, as with the
+		// Stage 6, 7 and 9 settings.
+		register_setting( 'ceam_settings', CEAM_Archive::FREEZE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 	}
 
 	/**
@@ -356,6 +364,10 @@ class CEAM_Admin {
 			<p><?php esc_html_e( 'Stage 9 behaviour. The hidden field before the checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
 				<input type="hidden" name="ceam_reports_include_emails" value="no">
 				<p><label><input type="checkbox" name="ceam_reports_include_emails" value="yes"<?php checked( CEAM_Reports::include_emails_in_exports() ); ?>> <?php esc_html_e( 'Include email addresses in CSV exports', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Off by default, as agreed: the registrations and members CSV exports from the Reports screen list names but no email addresses. Tick to add an email column to those two exports. No other export carries email addresses either way — the catalogue export has none to include.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<h2><?php esc_html_e( 'Archive', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Stage 8 behaviour. Events are archived automatically the day after they end, and appear on the Previous events list. The hidden field before the checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
+				<input type="hidden" name="ceam_archive_freeze" value="no">
+				<p><label><input type="checkbox" name="ceam_archive_freeze" value="yes"<?php checked( CEAM_Archive::freeze_enabled() ); ?>> <?php esc_html_e( 'Freeze archived events', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, as agreed: while an event is archived, the event, its activities and its registrations cannot be changed. To change one, un-archive it first — saving it on the Events screen with a different status. Untick to let archived events stay editable, as they were before Stage 8.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<h2><?php esc_html_e( 'Finder & map', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'How the Member character finder and the member directory search behave. Each checkbox defaults to the agreed Stage 5 behaviour; unticking one turns that behaviour off. The hidden field before each checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
 				<?php foreach ( CEAM_Member_Portal::get_finder_setting_definitions() as $setting_key => $definition ) : ?>
@@ -469,7 +481,7 @@ class CEAM_Admin {
 			<div class="notice notice-info inline">
 				<p>
 					<strong><?php echo esc_html( sprintf( __( 'Plugin version %s', 'cosplay-event-attendees-manager' ), CEAM_VERSION ) ); ?></strong>
-					<?php esc_html_e( 'Event, activity, character catalogue, activity-specific rules, initial member registration, catalogue import/export and demo dataset tools are available. Administrator registration management and character proposal submission/moderation are available. The member character directory and member finder are available. Member onboarding (new-member approval and the Peepso member port) is available. Member management (Members screen, with profile editing, status indicators, the inactive status and account closure) is available. Email notifications, announcements and a sent-mail log are available. Reporting — per-event planning summaries, event comparisons, member, character and proposal reports — and CSV exports are available on the Reports screen.', 'cosplay-event-attendees-manager' ); ?>
+					<?php esc_html_e( 'Event, activity, character catalogue, activity-specific rules, initial member registration, catalogue import/export and demo dataset tools are available. Administrator registration management and character proposal submission/moderation are available. The member character directory and member finder are available. Member onboarding (new-member approval and the Peepso member port) is available. Member management (Members screen, with profile editing, status indicators, the inactive status and account closure) is available. Email notifications, announcements and a sent-mail log are available. Reporting — per-event planning summaries, event comparisons, member, character and proposal reports — and CSV exports are available on the Reports screen. The historical archive is available: previous events, the MERGED-format historical import, automatic archiving of finished events, and members\' own participation history.', 'cosplay-event-attendees-manager' ); ?>
 				</p>
 			</div>
 
