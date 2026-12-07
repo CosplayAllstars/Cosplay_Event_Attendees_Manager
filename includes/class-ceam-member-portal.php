@@ -1298,15 +1298,29 @@ class CEAM_Member_Portal {
 	 *
 	 * The place lookup is the same provider as the outward-code
 	 * lookups, so no new external service is introduced: only the
-	 * town name is sent, and the first-ranked place record (OS Open
-	 * Names data) supplies the coordinates and its outward code.
-	 * The coordinates are the town's approximate centre and are less
-	 * precise than a postcode-area centroid — the map says so, and
-	 * town-based markers are labelled as such. Place data is not
-	 * available for Northern Ireland (a limitation of the OS Open
-	 * Names dataset), so a Northern Ireland town simply does not
-	 * resolve. Ambiguous names ("Newport") resolve to Postcodes.io's
-	 * first-ranked match; there is no disambiguation in this release.
+	 * town name is sent, and the best-matching place record (OS
+	 * Open Names data) supplies the coordinates and its outward
+	 * code. The coordinates are the town's approximate centre and
+	 * are less precise than a postcode-area centroid — the map
+	 * says so, and town-based markers are labelled as such. Place
+	 * data is not available for Northern Ireland (a limitation of
+	 * the OS Open Names dataset), so a Northern Ireland town
+	 * simply does not resolve.
+	 *
+	 * Choosing the record (0.22.1): the places service returns
+	 * every place that matches the query, and its first record is
+	 * not always the place meant — "Worthing" returned the
+	 * Norfolk hamlet ahead of the West Sussex town, so the finder
+	 * plotted Worthing members in Norfolk and centred searches
+	 * there. The lookup now asks for the full result set,
+	 * prefers records whose name matches the town exactly, and
+	 * ranks those by place type — City, then Town, Village,
+	 * Hamlet, Suburban Area, Other — keeping the service's order
+	 * within a type. A name shared by two places of the same type
+	 * still resolves to the first-ranked of that type; places of
+	 * the same name and type cannot be told apart from the name
+	 * alone. The place cache key changed with this fix, so
+	 * records cached by the old first-match rule are ignored.
 	 * Caching and failure reasons match get_outcode_coordinates().
 	 *
 	 * @param string      $town Town name as the member entered it.
@@ -1319,7 +1333,7 @@ class CEAM_Member_Portal {
 		if ( '' === $town ) {
 			return false;
 		}
-		$cache_key = 'ceam_place_v' . self::get_geocode_cache_version() . '_' . md5( strtolower( $town ) );
+		$cache_key = 'ceam_place2_v' . self::get_geocode_cache_version() . '_' . md5( strtolower( $town ) );
 		$cached    = get_transient( $cache_key );
 		if ( false !== $cached ) {
 			if ( isset( $cached['failure'] ) ) {
@@ -1329,7 +1343,7 @@ class CEAM_Member_Portal {
 			return $cached;
 		}
 		$response = wp_remote_get(
-			'https://api.postcodes.io/places?query=' . rawurlencode( $town ) . '&limit=1',
+			'https://api.postcodes.io/places?query=' . rawurlencode( $town ) . '&limit=100',
 			array( 'timeout' => 5, 'redirection' => 2 )
 		);
 		if ( is_wp_error( $response ) || 200 !== wp_remote_retrieve_response_code( $response ) ) {
@@ -1337,17 +1351,51 @@ class CEAM_Member_Portal {
 			$failure = 'api';
 			return false;
 		}
-		$body  = json_decode( wp_remote_retrieve_body( $response ), true );
-		$first = isset( $body['result'][0] ) && is_array( $body['result'][0] ) ? $body['result'][0] : null;
-		if ( ! $first || ! isset( $first['latitude'], $first['longitude'] ) || ! is_numeric( $first['latitude'] ) || ! is_numeric( $first['longitude'] ) ) {
+		$body    = json_decode( wp_remote_retrieve_body( $response ), true );
+		$results = isset( $body['result'] ) && is_array( $body['result'] ) ? $body['result'] : array();
+		// 0.22.1: prefer records whose name matches the town
+		// exactly; only when none do, consider every record.
+		$exact = array();
+		foreach ( $results as $result ) {
+			if ( is_array( $result ) && isset( $result['name_1'] ) && strtolower( trim( $result['name_1'] ) ) === strtolower( $town ) ) {
+				$exact[] = $result;
+			}
+		}
+		$pool = ! empty( $exact ) ? $exact : $results;
+		// 0.22.1: rank the pool by place type, best first, so a
+		// town beats the hamlet that shares its name. Records
+		// without usable coordinates are skipped, and the
+		// service's order is kept within a type.
+		$type_ranks = array(
+			'city'          => 0,
+			'town'          => 1,
+			'village'       => 2,
+			'hamlet'        => 3,
+			'suburban area' => 4,
+			'other'         => 5,
+		);
+		$best      = null;
+		$best_rank = null;
+		foreach ( $pool as $result ) {
+			if ( ! is_array( $result ) || ! isset( $result['latitude'], $result['longitude'] ) || ! is_numeric( $result['latitude'] ) || ! is_numeric( $result['longitude'] ) ) {
+				continue;
+			}
+			$type = isset( $result['local_type'] ) ? strtolower( trim( $result['local_type'] ) ) : '';
+			$rank = isset( $type_ranks[ $type ] ) ? $type_ranks[ $type ] : 6;
+			if ( null === $best || $rank < $best_rank ) {
+				$best      = $result;
+				$best_rank = $rank;
+			}
+		}
+		if ( ! $best ) {
 			set_transient( $cache_key, array( 'failure' => 'no_result' ), DAY_IN_SECONDS );
 			$failure = 'no_result';
 			return false;
 		}
 		$place = array(
-			'lat'     => (float) $first['latitude'],
-			'lon'     => (float) $first['longitude'],
-			'outcode' => isset( $first['outcode'] ) ? strtoupper( preg_replace( '/[^A-Z0-9]/', '', $first['outcode'] ) ) : '',
+			'lat'     => (float) $best['latitude'],
+			'lon'     => (float) $best['longitude'],
+			'outcode' => isset( $best['outcode'] ) ? strtoupper( preg_replace( '/[^A-Z0-9]/', '', $best['outcode'] ) ) : '',
 		);
 		set_transient( $cache_key, $place, 30 * DAY_IN_SECONDS );
 		return $place;

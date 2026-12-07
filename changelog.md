@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.22.1 — 2026-12-07
+
+Fix release on 0.22.0, from its live test. No database changes (schema stays 0.5.0).
+
+- Town geocoding disambiguation: `get_place()` took the first Postcodes.io places result, so "Worthing" resolved to the Norfolk hamlet (local_type Hamlet) ahead of the West Sussex town — town-only members in Worthing were plotted in Norfolk, and a "Worthing" location search anchored there and missed the nearby BN members. The lookup now requests the full result set (limit 100), prefers records whose `name_1` matches the town exactly, and ranks the candidates by `local_type` — City > Town > Village > Hamlet > Suburban Area > Other — keeping the service's order within a type; records without numeric coordinates are skipped, and if none remain the existing 'no_result' failure applies. The place cache key prefix changed (`ceam_place_v` → `ceam_place2_v`) so results cached under the old first-match rule are ignored; the outward-code cache is untouched
+- Nearby-search radius field: the Settings radius input carried min="1" max="50" attributes, so the browser refused values such as 51 before submit and the server-side clamp in `sanitize_nearby_radius()` never ran. The attributes are removed; out-of-range values are now clamped on save (>50 → 50, <1 → the 10-mile default)
+
 ## 0.22.0 — 2026-12-04
 
 Stage 5: location and character finder. No database changes (schema stays 0.5.0); the new finder behaviours are options (`ceam_finder_*`), and geocoding results are cached in transients as before.

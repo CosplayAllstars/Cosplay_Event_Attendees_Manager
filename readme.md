@@ -1,8 +1,15 @@
 # Cosplay Event Attendees Manager
 
 **Author:** K2Joom  
-**Version:** 0.22.0  
+**Version:** 0.22.1  
 **Database schema:** 0.5.0
+
+## Version 0.22.1 — 2026-12-07
+
+Fix release on the 0.22.0 finder work, from its live test. No database changes (schema stays 0.5.0).
+
+- Town lookups now pick the right place: the finder geocodes a member's town — and a town you search for — through Postcodes.io, but it used the first place the service returned, and some names are shared by more than one place. "Worthing" resolved to the hamlet in Norfolk instead of the town in West Sussex, so Worthing members were plotted in Norfolk and a "Worthing" search centred there too. The lookup now prefers places whose name matches exactly and ranks them by place type (city, then town, village, hamlet), so the town wins over the hamlet. Locations cached by the old rule are ignored, so corrected positions appear straight away
+- Nearby-search radius field: entering a radius over 50 miles was refused by the browser before the settings form could be saved. The field no longer blocks it — the value is corrected on save instead (over 50 becomes 50; under 1 becomes the 10-mile default), as the setting always intended
 
 ## Version 0.22.0 — 2026-12-04
 

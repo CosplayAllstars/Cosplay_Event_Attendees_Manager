@@ -276,7 +276,7 @@ class CEAM_Admin {
 				<input type="hidden" name="ceam_finder_<?php echo esc_attr( $setting_key ); ?>" value="no">
 				<p><label><input type="checkbox" name="ceam_finder_<?php echo esc_attr( $setting_key ); ?>" value="yes"<?php checked( CEAM_Member_Portal::finder_setting_enabled( $setting_key ) ); ?>> <?php echo esc_html( $definition['label'] ); ?></label><br><span><?php echo esc_html( $definition['description'] ); ?></span></p>
 				<?php endforeach; ?>
-				<p><label><?php esc_html_e( 'Nearby search radius (miles)', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_finder_nearby_radius_miles" value="<?php echo esc_attr( CEAM_Member_Portal::get_nearby_radius_miles() ); ?>" min="1" max="50" step="1" style="width: 4em;"></label><br><span><?php esc_html_e( 'Location search finds members within this many miles of the searched place — members whose postcode area is within the radius, and town-only members whose town is within it. Defaults to 10 miles.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<p><label><?php esc_html_e( 'Nearby search radius (miles)', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_finder_nearby_radius_miles" value="<?php echo esc_attr( CEAM_Member_Portal::get_nearby_radius_miles() ); ?>" step="1" style="width: 4em;"></label><br><span><?php esc_html_e( 'Location search finds members within this many miles of the searched place — members whose postcode area is within the radius, and town-only members whose town is within it. Defaults to 10 miles.', 'cosplay-event-attendees-manager' ); ?></span></p>
 				<?php submit_button(); ?>
 			</form>
 			<h2><?php esc_html_e( 'Shortcodes', 'cosplay-event-attendees-manager' ); ?></h2>
