@@ -1,8 +1,22 @@
 # Cosplay Event Attendees Manager
 
 **Author:** K2Joom  
-**Version:** 0.22.1  
-**Database schema:** 0.5.0
+**Version:** 0.23.0  
+**Database schema:** 0.6.0
+
+## Version 0.23.0 — 2026-12-07
+
+Stage 6: notifications. The plugin can send email for the first time — everything goes through one shared sender, and every send is recorded. Database schema rises to 0.6.0 for the new sent-mail log table; existing installs gain the table automatically on upgrade, and nothing else about the data changes.
+
+- Member emails when things happen to them: a registration's status changes (approved, withdrawn by an admin, or changed on the admin edit screen), a new member's account is approved or declined, and a character proposal is decided — the proposal email includes the administrator's moderation notes. There is deliberately no receipt email when a member saves a registration (Simon's Q1: No) — the on-screen confirmation stays the receipt
+- Admin alerts: the admin recipient is emailed when a member registers, amends a registration or withdraws, and when a new character proposal is submitted. The recipient defaults to the site admin email and can be changed in Settings
+- Event announcements: a new Announcements screen (Event Attendees → Announcements) composes a subject and message and sends them to all CA Members. Members can opt out with the new "Email me about new events and announcements" checkbox on My Profile — opted-out members are never included, and the screen shows how many members will receive an announcement before it is sent. The opt-out never stops emails about a member's own registrations, membership or proposals
+- Automatic new-event email (Simon's addition, 2026-12-07): creating a brand-new event in the admin can email all CA Members (minus opt-outs) that a new event is live. Editing an existing event never sends it. This one is switched OFF by default — turn it on under Settings → Notifications if you want it
+- Email wording is editable: Settings → Notifications has the From address and name, the admin recipient, a switch for each email type, and the subject and message for every member-facing email, with placeholders (member name, event name and dates, character name, and more — each template lists the ones it can use). Clearing a wording field restores the default text
+- Sent-mail log: a new Mail log screen (Event Attendees → Mail log) records every email the plugin sends — type, recipient, subject, time, and whether wp_mail() reported success — paginated and filterable by type. Old entries can be purged by hand (tick them, then Delete selected, with an in-page confirm); nothing is ever deleted automatically
+- Test email: Settings has a "Send test email" button that sends a test to the admin recipient using the From settings, so mail delivery can be checked before relying on the notifications. A successful send means WordPress handed the message to the mail system — if it never arrives, the site's mail transport is the problem, not the plugin
+- Ported members one-off email: the Member onboarding screen gains an "Email ported members about their profile" button, sending the members imported by the Peepso port a one-off email inviting them to check their profile. It only ever sends from that button (with an in-page confirm), the screen shows when it was last sent, and sending again re-emails everyone
+- Event Characters table: the front-end table now has fixed column widths, so the Activities column no longer starves the others and headers such as "Places remaining" wrap cleanly instead of truncating (CSS only)
 
 ## Version 0.22.1 — 2026-12-07
 

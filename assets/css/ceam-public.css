@@ -1499,9 +1499,21 @@
    Horizontal scroll on mobile is kept (table min-width
    inside the scrolling wrap). Cell spacing is increased,
    Registered / Places Remaining do not wrap awkwardly, and
-   the empty state is a clear centred tinted row. */
+   the empty state is a clear centred tinted row.
+   0.23.0: column sizing. The table used automatic layout
+   with no widths, so the long Activities lists took whatever
+   width they wanted and the other columns were starved —
+   header text truncated ("Places remaining" was the worst).
+   The table now uses fixed layout with deliberate widths:
+   Activities gets the most room, and headers wrap cleanly
+   onto two lines instead of being cut off. 0.23.0 retest:
+   Registered at 9% still split its one word mid-word, so
+   the count columns were widened (Registered 13%, Places
+   remaining 16%) at Activities' expense, and headers now
+   wrap only at spaces — a word never splits. */
 .ceam-event-characters .ceam-character-table {
 	min-width: 44rem;
+	table-layout: fixed;
 }
 
 .ceam-event-characters .ceam-character-table th,
@@ -1509,11 +1521,67 @@
 	padding: 0.75em 0.9em;
 }
 
+.ceam-event-characters .ceam-character-table th:nth-child(1),
+.ceam-event-characters .ceam-character-table td:nth-child(1) {
+	width: 19%;
+}
+
+.ceam-event-characters .ceam-character-table th:nth-child(2),
+.ceam-event-characters .ceam-character-table td:nth-child(2) {
+	width: 14%;
+}
+
+.ceam-event-characters .ceam-character-table th:nth-child(3),
+.ceam-event-characters .ceam-character-table td:nth-child(3) {
+	width: 12%;
+}
+
+.ceam-event-characters .ceam-character-table th:nth-child(4),
+.ceam-event-characters .ceam-character-table td:nth-child(4) {
+	width: 26%;
+}
+
 .ceam-event-characters .ceam-character-table th:nth-child(5),
+.ceam-event-characters .ceam-character-table td:nth-child(5) {
+	width: 13%;
+}
+
 .ceam-event-characters .ceam-character-table th:nth-child(6),
+.ceam-event-characters .ceam-character-table td:nth-child(6) {
+	width: 16%;
+}
+
+/* Headers wrap at spaces rather than truncate, and a word
+   never splits mid-word (break-word split "Registered" at
+   9% in the 0.23.0 test). Slightly smaller, so most fit on
+   one line at desktop widths. The sort buttons inside three
+   of the headers wrap with them. */
+.ceam-event-characters .ceam-character-table th {
+	font-size: 0.82em;
+	white-space: normal;
+	overflow-wrap: normal;
+	word-break: normal;
+}
+
+.ceam-event-characters .ceam-sort {
+	white-space: normal;
+	text-align: left;
+}
+
+/* Long character or franchise names wrap inside their fixed
+   column instead of forcing it wider. */
+.ceam-event-characters .ceam-character-table td {
+	overflow-wrap: break-word;
+}
+
 .ceam-event-characters .ceam-character-table td:nth-child(5),
 .ceam-event-characters .ceam-character-table td:nth-child(6) {
 	white-space: nowrap;
+	text-align: center;
+}
+
+.ceam-event-characters .ceam-character-table th:nth-child(5),
+.ceam-event-characters .ceam-character-table th:nth-child(6) {
 	text-align: center;
 }
 

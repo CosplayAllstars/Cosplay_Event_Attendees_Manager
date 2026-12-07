@@ -429,6 +429,12 @@ class CEAM_Public {
 		// so it covers every current registration, not just the
 		// ones in this submission.
 		$saved_statuses = array();
+		// 0.23.0 (Stage 6, Q3): what each saved event's admin
+		// alert should say — a new registration (including a
+		// re-registration of a withdrawn one) or an amendment of
+		// a live one. The alerts themselves are sent after the
+		// commit below, never inside the transaction.
+		$mail_events = array();
 
 		foreach ( $event_ids as $event_id ) {
 			$event = $wpdb->get_row(
@@ -663,6 +669,10 @@ class CEAM_Public {
 			}
 
 			$saved_statuses[] = $new_status;
+			$mail_events[]    = array(
+				'event_id' => $event_id,
+				'action'   => ( $existing_registration && 'withdrawn' !== $existing_status ) ? 'amended' : 'registered',
+			);
 		}
 
 		if ( $error ) {
@@ -672,6 +682,16 @@ class CEAM_Public {
 		}
 
 		$wpdb->query( 'COMMIT' );
+
+		// 0.23.0 (Stage 6, Q3): tell the admin recipient about
+		// each registration saved here. This runs after the
+		// commit and before set_result() (which exits), so a
+		// failed save sends nothing and a mail problem cannot
+		// affect the save. There is deliberately no receipt
+		// email to the member (Q1: No).
+		foreach ( $mail_events as $mail_event ) {
+			CEAM_Mail::notify_admin_registration( $user_id, $mail_event['event_id'], $mail_event['action'] );
+		}
 
 		// 0.20.0: the message says whether anything is still
 		// awaiting approval; the summary lists what was saved.

@@ -199,7 +199,7 @@ class CEAM_Registration_Admin {
 	public function save() {
 		$this->access();$id=isset($_POST['registration_id'])?absint($_POST['registration_id']):0;check_admin_referer('ceam_admin_save_registration_'.$id,'ceam_admin_nonce');
 		global $wpdb;$t=CEAM_Database::get_table_names();$r=$id?$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['registrations']} WHERE id=%d",$id)):null;
-		$is_new=!$id;$event_id=$is_new?(isset($_POST['event_id'])?absint($_POST['event_id']):0):($r?(int)$r->event_id:0);$user_id=$is_new?(isset($_POST['user_id'])?absint($_POST['user_id']):0):($r?(int)$r->user_id:0);
+		$is_new=!$id;$old_status=$r?$r->status:'';$event_id=$is_new?(isset($_POST['event_id'])?absint($_POST['event_id']):0):($r?(int)$r->event_id:0);$user_id=$is_new?(isset($_POST['user_id'])?absint($_POST['user_id']):0):($r?(int)$r->user_id:0);
 		if(!$event_id||!$user_id||($id&&!$r)||!get_userdata($user_id)||!$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['events']} WHERE id=%d",$event_id)))wp_die(esc_html__('Select a valid member and event.','cosplay-event-attendees-manager'));
 		if($is_new&&$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['registrations']} WHERE event_id=%d AND user_id=%d",$event_id,$user_id)))wp_die(esc_html__('This member already has a registration for that event.','cosplay-event-attendees-manager'));
 		$status=isset($_POST['status'])?sanitize_key(wp_unslash($_POST['status'])):'confirmed';if(!in_array($status,array('confirmed','pending_approval','withdrawn'),true))$status='confirmed';
@@ -246,7 +246,14 @@ class CEAM_Registration_Admin {
 				foreach($bydate as $date=>$day){$cid=absint($chars[$date]);$wpdb->query($wpdb->prepare("INSERT INTO {$t['daily_allocations']} (registration_id,event_id,allocation_date,character_id,user_id,status,created_at,updated_at) VALUES (%d,%d,%s,%d,%d,%s,%s,%s) ON DUPLICATE KEY UPDATE character_id=VALUES(character_id),status=VALUES(status),updated_at=VALUES(updated_at)",$id,$event_id,$date,$cid,$user_id,$allocation_status,$now,$now));}
 			}
 		}
-		if($error){$wpdb->query('ROLLBACK');wp_die(esc_html($error));}$wpdb->query('COMMIT');wp_safe_redirect(admin_url('admin.php?page=ceam-registrations&registration_id='.$id.'&updated=1'));exit;
+		if($error){$wpdb->query('ROLLBACK');wp_die(esc_html($error));}$wpdb->query('COMMIT');
+		// 0.23.0 (Stage 6, Q2): tell the member when this save
+		// changed their registration's status. A registration
+		// created on this screen is not a change to an existing
+		// one, so it sends nothing. After the commit, as with
+		// every notification send.
+		if ( ! $is_new && $old_status !== $status ) { CEAM_Mail::notify_registration_status( $user_id, $event_id, $status ); }
+		wp_safe_redirect(admin_url('admin.php?page=ceam-registrations&registration_id='.$id.'&updated=1'));exit;
 	}
 	/**
 	 * Quick approve from the Registrations list (0.20.0, Stage 3).
@@ -313,12 +320,18 @@ class CEAM_Registration_Admin {
 			}
 		}
 		$wpdb->query( 'COMMIT' );
+		// 0.23.0 (Stage 6, Q2): the approval is a status change,
+		// so the member is told — after the commit.
+		CEAM_Mail::notify_registration_status( (int) $r->user_id, (int) $r->event_id, 'confirmed' );
 		wp_safe_redirect( add_query_arg( 'ceam_approve', 'done', $redirect ) );
 		exit;
 	}
 	public function withdraw() { $this->access();$id=isset($_GET['registration_id'])?absint($_GET['registration_id']):0;check_admin_referer('ceam_admin_withdraw_'.$id);global $wpdb;$t=CEAM_Database::get_table_names();
 		// 0.20.0: refuse a withdraw for a registration that does not
 		// exist, instead of reporting success for nothing.
-		if(!$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['registrations']} WHERE id=%d",$id)))wp_die(esc_html__('Registration not found.','cosplay-event-attendees-manager'));
-		$wpdb->query('START TRANSACTION');$now=current_time('mysql');$a=$wpdb->update($t['registrations'],array('status'=>'withdrawn','updated_at'=>$now),array('id'=>$id));$b=$wpdb->update($t['registration_slots'],array('status'=>'withdrawn','updated_at'=>$now),array('registration_id'=>$id,'status'=>'attending'));$c=$wpdb->update($t['daily_allocations'],array('status'=>'inactive','updated_at'=>$now),array('registration_id'=>$id,'status'=>'active'));if(false===$a||false===$b||false===$c){$wpdb->query('ROLLBACK');wp_die(esc_html__('Withdrawal failed.','cosplay-event-attendees-manager'));}$wpdb->query('COMMIT');wp_safe_redirect(admin_url('admin.php?page=ceam-registrations'));exit; }
+		// 0.23.0: the row is loaded in full, because the member is
+		// emailed about the withdrawal (Q2) and that needs the
+		// member and event.
+		$reg=$wpdb->get_row($wpdb->prepare("SELECT user_id, event_id FROM {$t['registrations']} WHERE id=%d",$id));if(!$reg)wp_die(esc_html__('Registration not found.','cosplay-event-attendees-manager'));
+		$wpdb->query('START TRANSACTION');$now=current_time('mysql');$a=$wpdb->update($t['registrations'],array('status'=>'withdrawn','updated_at'=>$now),array('id'=>$id));$b=$wpdb->update($t['registration_slots'],array('status'=>'withdrawn','updated_at'=>$now),array('registration_id'=>$id,'status'=>'attending'));$c=$wpdb->update($t['daily_allocations'],array('status'=>'inactive','updated_at'=>$now),array('registration_id'=>$id,'status'=>'active'));if(false===$a||false===$b||false===$c){$wpdb->query('ROLLBACK');wp_die(esc_html__('Withdrawal failed.','cosplay-event-attendees-manager'));}$wpdb->query('COMMIT');CEAM_Mail::notify_registration_status((int)$reg->user_id,(int)$reg->event_id,'withdrawn');wp_safe_redirect(admin_url('admin.php?page=ceam-registrations'));exit; }
 }
