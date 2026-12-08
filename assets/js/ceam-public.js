@@ -360,10 +360,16 @@
 	// .ceam-user-menu-js (the CSS then hides the panel unless
 	// the wrapper is .open) and wire up toggling, Esc-to-close
 	// (returning focus to the button) and outside-click-to-close.
-	function closeMenu(wrapper, button) {
-		wrapper.classList.remove('open');
-		button.setAttribute('aria-expanded', 'false');
-	}
+	//
+	// 0.28.6: the toggle is a small avatar (Simon's decision)
+	// and on hover-capable devices the dropdown also opens on
+	// hover: moving the pointer over the wrapper opens it, and
+	// moving away closes it after a short grace delay so
+	// diagonal movement towards the panel does not slam it
+	// shut. Click/tap still toggles on every device (touch has
+	// no hover), and the keyboard path is the click path, so
+	// Enter/Space on the focused button keeps working.
+	var hoverCapable = window.matchMedia && window.matchMedia('(hover: hover)').matches;
 
 	document.querySelectorAll('.ceam-user-menu').forEach(function (wrapper) {
 		var button = wrapper.querySelector('.ceam-user-menu-button');
@@ -371,21 +377,54 @@
 		if (!button || !panel) {
 			return;
 		}
+		var closeTimer = null;
+
+		function cancelClose() {
+			if (null !== closeTimer) {
+				window.clearTimeout(closeTimer);
+				closeTimer = null;
+			}
+		}
+
+		function openMenu() {
+			cancelClose();
+			wrapper.classList.add('open');
+			button.setAttribute('aria-expanded', 'true');
+		}
+
+		function closeMenu() {
+			cancelClose();
+			wrapper.classList.remove('open');
+			button.setAttribute('aria-expanded', 'false');
+		}
+
+		function scheduleClose() {
+			cancelClose();
+			closeTimer = window.setTimeout(closeMenu, 300);
+		}
+
 		button.hidden = false;
 		wrapper.classList.add('ceam-user-menu-js');
 		button.addEventListener('click', function () {
-			var open = wrapper.classList.toggle('open');
-			button.setAttribute('aria-expanded', open ? 'true' : 'false');
+			if (wrapper.classList.contains('open')) {
+				closeMenu();
+			} else {
+				openMenu();
+			}
 		});
+		if (hoverCapable) {
+			wrapper.addEventListener('mouseenter', openMenu);
+			wrapper.addEventListener('mouseleave', scheduleClose);
+		}
 		document.addEventListener('keydown', function (event) {
 			if ('Escape' === event.key && wrapper.classList.contains('open')) {
-				closeMenu(wrapper, button);
+				closeMenu();
 				button.focus();
 			}
 		});
 		document.addEventListener('click', function (event) {
 			if (wrapper.classList.contains('open') && !wrapper.contains(event.target)) {
-				closeMenu(wrapper, button);
+				closeMenu();
 			}
 		});
 	});

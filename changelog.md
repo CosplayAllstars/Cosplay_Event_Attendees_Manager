@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.28.6 - 2026-12-08
+
+Point release: one change - the header user menu toggle becomes a small avatar with a hover dropdown (Simon's decision, 2026-12-08, after seeing the 0.28.3 name button live and finding it still too big). No database change - the schema stays 0.9.0.
+
+- Avatar toggle: `CEAM_Login_Box::render_member_menu()` no longer renders the member's display name as the toggle text. The button shows a small round avatar (38px) plus a subtle caret, and carries the accessible name "Account menu for <display name>". The image comes from `CEAM_Member_Portal::get_member_image()` - the same helper the member portal and directory use - so it is the member's CEAM profile image when they have one, else the configured default member icon, else the WordPress avatar; it can never render empty. The panel gains a visible header line, "Logged in as <full display name>", above the same four items (Dashboard / My profile / My registrations / Log out, same URLs and skip-if-missing logic as before), so the name the header no longer shows is one click away.
+- Hover dropdown: on hover-capable devices (`matchMedia('(hover: hover)')`) moving the pointer over the menu opens the panel and moving away closes it after a 300ms grace delay, so diagonal movement towards the panel does not slam it shut. Click/tap still toggles the menu on every device (touch has no hover), the toggle stays keyboard-operable through the same click path, and Esc-to-close (returning focus to the button) and outside-click-to-close are unchanged. Progressive enhancement is unchanged: without JavaScript the button stays hidden and the panel - header line included - renders as a small usable list.
+- Panel link colours: the panel's links are pinned to a dark neutral colour (#1f1f1f) with the existing pale hover/focus background, in both the JavaScript dropdown and the no-JavaScript list. The theme renders links in its yellow, which is unreadable on the white panel; every rule is scoped to `.ceam-user-menu`, so no theme style anywhere else is affected. Admin screens and the dashboard's own `.ceam-portal-links` are untouched. No new settings.
+
 ## 0.28.5 - 2026-12-08
 
 Point release: one fix in the GitHub self-updater. No database change - the schema stays 0.9.0.

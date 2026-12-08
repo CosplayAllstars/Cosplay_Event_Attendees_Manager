@@ -1916,7 +1916,14 @@
    Without JavaScript the panel is a small plain list under the
    (hidden) toggle button's place; with JavaScript the wrapper
    gains .ceam-user-menu-js and the panel becomes an absolutely
-   positioned dropdown, shown only while the wrapper is .open. */
+   positioned dropdown, shown only while the wrapper is .open.
+   0.28.6: the toggle is a small round avatar instead of the
+   member's name in text (Simon found the name button still
+   too big), the panel gains a "Logged in as" header line, and
+   the panel links are pinned to a dark neutral colour in both
+   modes - the theme's link yellow is unreadable on the white
+   panel. Everything is scoped to .ceam-user-menu so no theme
+   style anywhere else is affected. */
 .ceam-user-menu {
 	position: relative;
 	display: inline-block;
@@ -1938,15 +1945,41 @@
 .ceam-user-menu-button {
 	background: none;
 	border: 0;
-	padding: 0.3em 0.2em;
+	padding: 0.15em;
 	font: inherit;
-	font-weight: 700;
 	color: inherit;
 	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	line-height: 1;
+}
+
+.ceam-user-menu-avatar {
+	display: inline-block;
+	width: 38px;
+	height: 38px;
+	border-radius: 50%;
+	overflow: hidden;
+}
+
+.ceam-user-menu-avatar img {
+	display: block;
+	width: 38px;
+	height: 38px;
+	border-radius: 50%;
+	object-fit: cover;
 }
 
 .ceam-user-menu-caret {
 	font-size: 0.8em;
+	margin-left: 0.25em;
+}
+
+.ceam-user-menu-who {
+	margin: 0 0 0.3em;
+	font-size: 0.85em;
+	color: #5a5a5a;
+	white-space: nowrap;
 }
 
 .ceam-user-menu-panel ul {
@@ -1957,6 +1990,10 @@
 
 .ceam-user-menu-panel li {
 	margin: 0.2em 0;
+}
+
+.ceam-user-menu .ceam-user-menu-panel a {
+	color: #1f1f1f;
 }
 
 .ceam-user-menu-js .ceam-user-menu-panel {
@@ -1976,6 +2013,12 @@
 	display: block;
 }
 
+.ceam-user-menu-js .ceam-user-menu-who {
+	margin: 0;
+	padding: 0.5em 1em 0.45em;
+	border-bottom: 1px solid var(--ceam-line);
+}
+
 .ceam-user-menu-js .ceam-user-menu-panel ul {
 	margin: 0;
 }
@@ -1987,7 +2030,7 @@
 .ceam-user-menu-js .ceam-user-menu-panel a {
 	display: block;
 	padding: 0.45em 1em;
-	color: var(--ceam-body);
+	color: #1f1f1f;
 	text-decoration: none;
 	white-space: nowrap;
 }
@@ -1995,4 +2038,5 @@
 .ceam-user-menu-js .ceam-user-menu-panel a:hover,
 .ceam-user-menu-js .ceam-user-menu-panel a:focus {
 	background: var(--ceam-cream-light);
+	color: #1f1f1f;
 }
