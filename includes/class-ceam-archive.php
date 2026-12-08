@@ -922,7 +922,7 @@ class CEAM_Archive {
 			return '';
 		}
 		$out = '<section class="ceam-my-history">';
-		$out .= '<h2>' . esc_html__( 'Your history', 'cosplay-event-attendees-manager' ) . '</h2>';
+		$out .= '<h2 class="ceam-title">' . esc_html__( 'Your history', 'cosplay-event-attendees-manager' ) . '</h2>';
 		$out .= '<p>' . esc_html__( 'Your past participation, grouped by year — your registrations for events that have finished, and imported records from before this website kept registrations, shown as they were recorded at the time.', 'cosplay-event-attendees-manager' ) . '</p>';
 		foreach ( $by_year as $year => $items ) {
 			$out .= '<h3>' . esc_html( (string) $year ) . '</h3><ul>';
