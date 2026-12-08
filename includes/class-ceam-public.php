@@ -25,13 +25,13 @@ class CEAM_Public {
 	/**
 	 * Whether a user may register for events (0.20.0, Stage 3).
 	 *
-	 * Event registration is for CA Members — holders of the
+	 * Event registration is for CA Members - holders of the
 	 * um_ca-member role. Administrators can always register, so
 	 * they can test the form and register on a member's behalf.
 	 * The role slug lives in CEAM_Onboarding::MEMBER_ROLE so it
 	 * is defined in one place. 0.21.0 (Stage 4): an inactive
 	 * member still holds the role, so the check cannot be
-	 * role-only — inactive members are refused too.
+	 * role-only - inactive members are refused too.
 	 *
 	 * @param int $user_id WordPress user ID.
 	 * @return bool
@@ -55,7 +55,7 @@ class CEAM_Public {
 	 * (0.24.0, Stage 7, Q5).
 	 *
 	 * A Settings toggle (ceam_catalogue_costume_photos), default
-	 * 'yes' — Simon's Stage 7 answer. Turning it off hides the
+	 * 'yes' - Simon's Stage 7 answer. Turning it off hides the
 	 * upload fields on the registration form and ignores any
 	 * costume upload posted anyway; photos already stored keep
 	 * showing in My Registrations and the admin screens.
@@ -93,7 +93,7 @@ class CEAM_Public {
 	/**
 	 * The head of one event's Layout A row (0.28.0): the event
 	 * name, its dates and venue, the member's status chip, and
-	 * — when the event has a form to show — the Register now /
+	 * - when the event has a form to show - the Register now /
 	 * Amend button that expands it. The button is progressive
 	 * enhancement: without JavaScript every form starts
 	 * visible, and ceam-public.js collapses the rows on load.
@@ -119,10 +119,10 @@ class CEAM_Public {
 		}
 		if ( $existing_registration && 'confirmed' === $existing_registration->status ) {
 			$chip_class = 'confirmed';
-			$chip_label = sprintf( __( 'Registered — %s', 'cosplay-event-attendees-manager' ), CEAM_Registration_Views::status_label( 'confirmed' ) );
+			$chip_label = sprintf( __( 'Registered - %s', 'cosplay-event-attendees-manager' ), CEAM_Registration_Views::status_label( 'confirmed' ) );
 		} elseif ( $existing_registration && 'pending_approval' === $existing_registration->status ) {
 			$chip_class = 'pending_approval';
-			$chip_label = sprintf( __( 'Registered — %s', 'cosplay-event-attendees-manager' ), CEAM_Registration_Views::status_label( 'pending_approval' ) );
+			$chip_label = sprintf( __( 'Registered - %s', 'cosplay-event-attendees-manager' ), CEAM_Registration_Views::status_label( 'pending_approval' ) );
 		} else {
 			$chip_class = 'none';
 			$chip_label = __( 'Not registered', 'cosplay-event-attendees-manager' );
@@ -163,7 +163,7 @@ class CEAM_Public {
 			if ( CEAM_Members::is_member_inactive( get_current_user_id() ) ) {
 				return $output . '<p>' . esc_html__( 'Your membership is currently inactive, so you cannot register for events. Please contact an administrator if this is wrong.', 'cosplay-event-attendees-manager' ) . '</p></div>';
 			}
-			return $output . '<p>' . esc_html__( 'Event registration is for Cosplay Allstars members. Your account does not hold the CA Member role yet — once an administrator has approved your membership you will be able to register for events here.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+			return $output . '<p>' . esc_html__( 'Event registration is for Cosplay Allstars members. Your account does not hold the CA Member role yet - once an administrator has approved your membership you will be able to register for events here.', 'cosplay-event-attendees-manager' ) . '</p></div>';
 		}
 
 		global $wpdb;
@@ -206,7 +206,7 @@ class CEAM_Public {
 		if ( empty( $events ) && ! $any_open ) {
 			return $output . '<p>' . esc_html__( 'There are no events currently open for registration.', 'cosplay-event-attendees-manager' ) . '</div>';
 		}
-		$output .= '<p class="ceam-registration-guidance">' . esc_html__( 'Each event is saved separately, and existing selections are pre-filled so you can amend them. Choose one character for each date you attend — it applies to every activity selected on that date.', 'cosplay-event-attendees-manager' ) . '</p>';
+		$output .= '<p class="ceam-registration-guidance">' . esc_html__( 'Each event is saved separately, and existing selections are pre-filled so you can amend them. Choose one character for each date you attend - it applies to every activity selected on that date.', 'cosplay-event-attendees-manager' ) . '</p>';
 
 		foreach ( $events as $event ) {
 			$slots = $wpdb->get_results(
@@ -235,7 +235,7 @@ class CEAM_Public {
 				// Item 3 (live inspection): an event with no activities
 				// used to vanish from this page without a word, while
 				// the dashboard still called its registration open.
-				// Show the event with the reason instead — in
+				// Show the event with the reason instead - in
 				// Layout A, the explanatory row with no button.
 				$output .= '<div class="ceam-event-row-body"><p>' . esc_html__( 'No activities have been published for this event yet, so registration is not available.', 'cosplay-event-attendees-manager' ) . '</p></div></div>';
 				continue;
@@ -252,7 +252,7 @@ class CEAM_Public {
 			// 0.20.0: pre-fill covers confirmed and pending_approval
 			// registrations, so a member can see and amend what they
 			// asked for while it awaits approval. A withdrawn
-			// registration is not pre-filled — re-registering starts
+			// registration is not pre-filled - re-registering starts
 			// fresh. (0.28.0: the query itself moved above the
 			// Layout A row head; these reads build on it.)
 			$existing_registration_id = $existing_registration ? (int) $existing_registration->id : 0;
@@ -268,7 +268,7 @@ class CEAM_Public {
 				// 0.20.0: a pending registration records its requested
 				// character as an inactive allocation (see
 				// handle_registration()), so read allocations of any
-				// status here — one row per date, so this is exact.
+				// status here - one row per date, so this is exact.
 				$allocations = $wpdb->get_results( $wpdb->prepare(
 					"SELECT allocation_date, character_id FROM {$tables['daily_allocations']} WHERE registration_id = %d",
 					$existing_registration_id
@@ -297,8 +297,8 @@ class CEAM_Public {
 
 			// 0.20.0: an anchor per event, so the "Amend" link on
 			// My Registrations can jump straight to this event's
-			// form. 0.28.0 (Layout A): the anchor — the
-			// ceam-event-<id> id — now sits on the row wrapper
+			// form. 0.28.0 (Layout A): the anchor - the
+			// ceam-event-<id> id - now sits on the row wrapper
 			// above, and the event's name is the row head's
 			// title, so the form no longer repeats it in a
 			// fieldset legend.
@@ -339,7 +339,7 @@ class CEAM_Public {
 					$output .= '<label class="ceam-slot-option"><input type="checkbox" name="ceam_slots[' . absint( $event->id ) . '][]" value="' . absint( $slot->id ) . '" ' . checked( in_array( (int) $slot->id, $existing_slot_ids, true ), true, false ) . '> ' . esc_html( $label ) . '</label>';
 					// 0.24.0 (Stage 7, Q5): an optional photo of the
 					// member's own costume for this activity, stored
-					// on the registration slot (costume_image_id) —
+					// on the registration slot (costume_image_id) -
 					// deliberately separate from the catalogue
 					// character image. An existing photo is shown
 					// with replace/remove controls; the upload is
@@ -364,11 +364,11 @@ class CEAM_Public {
 				// franchise (the list already arrives ordered by
 				// franchise, then name) and a search box filters its
 				// options client-side. The server-side list is
-				// unchanged — capacity filtering in
+				// unchanged - capacity filtering in
 				// get_visible_characters_for_date() still decides
 				// which characters are offered at all.
 				// 0.27.0 fix round (§6 accessibility): both picker
-				// controls get date-specific accessible names — the
+				// controls get date-specific accessible names - the
 				// select previously had none at all (its wrapping
 				// label binds to the search box), and every search
 				// box on the page announced identically.
@@ -390,7 +390,7 @@ class CEAM_Public {
 					// member is listed, labelled Reserved, but
 					// cannot be selected. The one exception is
 					// the character this registration already
-					// holds for this date — an existing claim
+					// holds for this date - an existing claim
 					// stays (Simon's Q2), so its option stays
 					// enabled and selected.
 					$reserved_other     = CEAM_Character_Admin::reserved_blocked_for( $character, get_current_user_id() );
@@ -406,7 +406,7 @@ class CEAM_Public {
 			// 0.20.0: notes for the organiser, stored in the
 			// registrations.member_notes column and shown to admins
 			// on the registration edit screen.
-			$output .= '<p class="ceam-event-notes"><label>' . esc_html__( 'Notes for the organiser', 'cosplay-event-attendees-manager' ) . '<br><small>' . esc_html__( 'Optional — anything the event organisers should know about this registration. Only administrators see this.', 'cosplay-event-attendees-manager' ) . '</small><br><textarea name="ceam_member_notes[' . absint( $event->id ) . ']" rows="3">' . esc_textarea( $existing_member_notes ) . '</textarea></label></p>';
+			$output .= '<p class="ceam-event-notes"><label>' . esc_html__( 'Notes for the organiser', 'cosplay-event-attendees-manager' ) . '<br><small>' . esc_html__( 'Optional - anything the event organisers should know about this registration. Only administrators see this.', 'cosplay-event-attendees-manager' ) . '</small><br><textarea name="ceam_member_notes[' . absint( $event->id ) . ']" rows="3">' . esc_textarea( $existing_member_notes ) . '</textarea></label></p>';
 			$output .= '<p><button type="submit" name="ceam_submit_registration" value="1">' . esc_html( sprintf( __( 'Save registration for %s', 'cosplay-event-attendees-manager' ), $event->title ) ) . '</button></p>';
 			$output .= '</form></div></div>';
 		}
@@ -426,8 +426,8 @@ class CEAM_Public {
 				$reason = __( 'Registration is not currently open for this event.', 'cosplay-event-attendees-manager' );
 			}
 			// 0.28.0 (Layout A): the same row shape as the
-			// registrable events — head with the name and the
-			// dates/venue line, then the reason — with no
+			// registrable events - head with the name and the
+			// dates/venue line, then the reason - with no
 			// button and no status chip (registration is not
 			// open, so a chip would mislead).
 			$open_meta = $this->event_row_meta( $open_event );
@@ -699,7 +699,7 @@ class CEAM_Public {
 		// ones in this submission.
 		$saved_statuses = array();
 		// 0.23.0 (Stage 6, Q3): what each saved event's admin
-		// alert should say — a new registration (including a
+		// alert should say - a new registration (including a
 		// re-registration of a withdrawn one) or an amendment of
 		// a live one. The alerts themselves are sent after the
 		// commit below, never inside the transaction.
@@ -773,7 +773,7 @@ class CEAM_Public {
 			// for a new one) is excluded from the allocation counts
 			// below, so re-saving with the same character still works.
 			// 0.20.0: the status is read too, because it decides what
-			// the registration ends up as — a member re-save must
+			// the registration ends up as - a member re-save must
 			// never confirm a registration on its own. Only a
 			// registration that is already confirmed stays confirmed;
 			// a new registration, a pending one being amended, and a
@@ -812,7 +812,7 @@ class CEAM_Public {
 				// 0.28.0: a Reserved character can only be newly
 				// claimed by its assigned member. An allocation
 				// this registration already holds for this date
-				// may stay (Simon's Q2) — that exact case is
+				// may stay (Simon's Q2) - that exact case is
 				// looked for before refusing.
 				if ( CEAM_Character_Admin::reserved_blocked_for( $character, $user_id ) ) {
 					$already_held = $registration_id ? (int) $wpdb->get_var( $wpdb->prepare(
@@ -932,7 +932,7 @@ class CEAM_Public {
 			foreach($field_values as $field_id=>$field_value){$saved=$wpdb->query($wpdb->prepare("INSERT INTO {$tables['field_responses']} (registration_id,event_field_id,response_value,created_at,updated_at) VALUES (%d,%d,%s,%s,%s) ON DUPLICATE KEY UPDATE response_value=VALUES(response_value),updated_at=VALUES(updated_at)",$registration_id,$field_id,$field_value,$now,$now));if(false===$saved){$error=__('Event question responses could not be saved.','cosplay-event-attendees-manager');break 2;}}
 			foreach ( $locked_slots as $slot ) {
 				// 0.24.0 (Stage 7, Q5): the costume photo for this
-				// activity — a new upload wins, then an explicit
+				// activity - a new upload wins, then an explicit
 				// Remove, then the photo carried over from the
 				// previous save. Removing only clears the reference;
 				// the file stays in the Media Library, exactly as
@@ -969,7 +969,7 @@ class CEAM_Public {
 				// requested character as an inactive allocation, so it
 				// does not count against the allocation limit and does
 				// not show in the event character list until an
-				// administrator approves it — but the member can still
+				// administrator approves it - but the member can still
 				// see what they asked for.
 				$inserted = $wpdb->insert(
 					$tables['daily_allocations'],
@@ -1029,7 +1029,7 @@ class CEAM_Public {
 		}
 		// 0.20.0 fix: the summary covers ALL of the member's
 		// current registrations (Simon's decision, 2026-12-06),
-		// not only the event(s) in this submission — saving a
+		// not only the event(s) in this submission - saving a
 		// second event no longer replaces the first event's
 		// summary with one that mentions only the second. The
 		// just-saved event(s) come first. The same HTML goes to
@@ -1082,8 +1082,8 @@ class CEAM_Public {
 	 * 2026-12-06).
 	 *
 	 * One build_registration_summary() block for every current
-	 * registration the member holds — every event, excluding
-	 * withdrawn registrations — with the just-saved event(s)
+	 * registration the member holds - every event, excluding
+	 * withdrawn registrations - with the just-saved event(s)
 	 * first and the rest in event-date order. Called after the
 	 * save transaction commits, so the blocks are read back from
 	 * what was actually written and always match My
@@ -1183,6 +1183,14 @@ class CEAM_Public {
 	private function set_result( $type, $message, $summary = '', $event_id = 0 ) {
 		if ( wp_doing_ajax() ) {
 			if ( 'success' === $type ) {
+				// 0.28.3: also store the result transient on the
+				// AJAX success path. The JavaScript redirects to
+				// the saved event's row after the confirmation
+				// modal, and the landing page renders the in-row
+				// notice from this transient (take_result());
+				// without it, JavaScript users never saw the
+				// notice inside the row as designed.
+				set_transient( 'ceam_registration_result_' . get_current_user_id(), array( 'type' => $type, 'message' => $message, 'summary' => $summary, 'event_id' => (int) $event_id ), 60 );
 				wp_send_json_success( array( 'message' => $message, 'summary' => $summary, 'event_id' => (int) $event_id ) );
 			}
 			wp_send_json_error( array( 'message' => $message, 'event_id' => (int) $event_id ) );
