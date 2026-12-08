@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.9 - 2026-12-08
+
+Point release: one fix - on hover-capable devices the header user menu's hover and click no longer fight over the open state (the live check of 0.28.8 found that a click would not reliably close a hover-opened menu, and the first click just after the pointer left did nothing). JavaScript only (`assets/js/ceam-public.js`); markup, CSS and PHP unchanged. No database change - the schema stays 0.9.0.
+
+- Hover owns the state while the pointer is over the menu: the menu wiring now tracks whether the pointer is over the `.ceam-user-menu` wrapper (set by its existing mouseenter/mouseleave handlers), and on hover-capable devices (the existing `matchMedia('(hover: hover)')` guard) a click on the toggle while the pointer is over the wrapper is ignored - it changes nothing. A click with the pointer elsewhere still toggles, which is the keyboard path (Enter/Space on the focused button fires a click), and on devices without hover the click toggles exactly as before. The 300ms mouseleave grace delay, Esc-to-close (returning focus to the button) and outside-click-to-close are unchanged. No new settings.
+
 ## 0.28.8 - 2026-12-08
 
 Point release: one fix - the header user menu's CSS is hardened against the site theme (the live check of 0.28.6 on 2026-12-08 showed the rules were correct on paper but the theme still won on the site). CSS only, all scoped inside `.ceam-user-menu`; markup and JavaScript unchanged. No database change - the schema stays 0.9.0.
