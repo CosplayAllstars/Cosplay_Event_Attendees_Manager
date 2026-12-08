@@ -1,6 +1,6 @@
 /*
  * Cosplay Event Attendees Manager
- * Public-facing stylesheet — frontend refresh (frontend-refresh branch)
+ * Public-facing stylesheet - frontend refresh (frontend-refresh branch)
  *
  * Design reference: cosplay-allstars.co.uk, sampled 2026-11-30
  *   Primary blue   #0685e3  (header / hero blues #25a5ee, #0c8ee2)
@@ -8,7 +8,7 @@
  *   Accent yellow  #fbe006  (also #fac308 on dividers)
  *   Cream          #ebe9e1  (page / footer background)
  *   Headings       near-black, heavy, uppercase; site headings are a
- *                  rounded comic-book style — the exact font name was
+ *                  rounded comic-book style - the exact font name was
  *                  not verified, so no font-family is declared here and
  *                  the active theme's fonts are inherited instead.
  *   Corners        sharp (border-radius 0) almost everywhere on the
@@ -18,7 +18,7 @@
  *                  pills are small rounded chips.
  *   Buttons        flat, rectangular, solid hot pink, white bold
  *                  uppercase text, generous padding, no shadow.
- *   Cards          the site does not box its group cards — logos sit
+ *   Cards          the site does not box its group cards - logos sit
  *                  on cream with a bold hot-pink name underneath. The
  *                  plugin still needs visible grouping for forms, so
  *                  panels use cream/white fills, a 2px near-black
@@ -88,7 +88,7 @@
 
 
 /* Top divider on each shortcode root (0.18.3): the plugin no longer
-   renders its own H2 titles — the page's Heading block is the title —
+   renders its own H2 titles - the page's Heading block is the title -
    so the yellow rule that used to sit under the H2 now sits at the top
    of the plugin content instead. */
 .ceam-registration,
@@ -106,7 +106,7 @@
 }
 
 /* Event Characters event title (0.18.3 feedback): the H2 is back for
-   this view only, styled like the Event Registration legend — yellow
+   this view only, styled like the Event Registration legend - yellow
    background, near-black bold uppercase text. */
 .ceam-event-characters .ceam-event-characters-title {
 	display: inline-block;
@@ -147,7 +147,7 @@
 }
 
 /* Primary buttons: flat, rectangular, solid hot pink, white bold
-   uppercase text — the site's CONTACT US / SUBSCRIBE style. */
+   uppercase text - the site's CONTACT US / SUBSCRIBE style. */
 .ceam-registration-form button[type="submit"],
 .ceam-member-profile button[type="submit"],
 .ceam-result-modal .ceam-modal-ok {
@@ -244,7 +244,7 @@
 	gap: 0.5em;
 }
 
-/* 0.28.0 (Layout A): the registration page's event rows —
+/* 0.28.0 (Layout A): the registration page's event rows -
    the compact list that replaced the stacked full forms.
    The row carries the old section styling; the head holds
    the name, the dates/venue line, the member's status chip
@@ -397,7 +397,7 @@
 }
 
 /* 0.24.0 (Stage 7, Q5): each attendance activity is now an
-   entry — the option pill, with its costume photo controls
+   entry - the option pill, with its costume photo controls
    underneath when it has any. */
 .ceam-registration .ceam-slot-entry {
 	display: flex;
@@ -428,7 +428,7 @@
 	margin-top: 0.35em;
 }
 
-/* 0.24.0 (Stage 7, Q1): the My Profile character picker rows —
+/* 0.24.0 (Stage 7, Q1): the My Profile character picker rows -
    checkbox, catalogue thumbnail and name on one line. */
 .ceam-member-profile .ceam-character-option {
 	display: flex;
@@ -495,7 +495,7 @@
 	accent-color: var(--ceam-pink-deep);
 }
 
-/* Notices: colour-block left bar, black text on a tint — never
+/* Notices: colour-block left bar, black text on a tint - never
    coloured text on a coloured background. */
 .ceam-registration .ceam-notice,
 .ceam-my-registrations .ceam-notice,
@@ -812,7 +812,7 @@
 }
 
 /* 0.27.0 fix round (§6 accessibility): the modal's buttons took
-   keyboard focus without any visible indicator — the trap worked
+   keyboard focus without any visible indicator - the trap worked
    but a keyboard user could not see where they were. A strong
    focus-visible outline on both buttons, matching the profile
    form's focus treatment. */
@@ -823,7 +823,7 @@
 }
 
 /* 0.27.0 fix round: the member history section (moved to My
-   Profile) styled like the other member sections — the h2 picks
+   Profile) styled like the other member sections - the h2 picks
    up the .ceam-member-profile h2 treatment (yellow rule) when it
    renders there; years sit under it as h3 with a plain list. */
 .ceam-my-history {
@@ -1257,7 +1257,7 @@
 }
 
 /* ============================================================
- * Frontend refresh v2 — layout fixes from Simon's logged-in
+ * Frontend refresh v2 - layout fixes from Simon's logged-in
  * screenshots, 2026-12-01 (My Dashboard, My Profile, My
  * Registrations, Event Registration, Characters, Character
  * Proposal, Event Characters).
@@ -1612,10 +1612,10 @@
    Simon asked for these to be buttons, not small pale pink
    text links: the edit action is a flat deep-pink button
    and Log out is the blue secondary, both white bold
-   uppercase with sharp corners — the theme's button style.
+   uppercase with sharp corners - the theme's button style.
    The same treatment applies to the "Edit member profile"
    link in the portal profile card. Non-action text (slot
-   lines, descriptions) is NOT buttonised — it just gets
+   lines, descriptions) is NOT buttonised - it just gets
    dark readable text (see section 1). */
 .ceam-portal-links ul {
 	list-style: none;
@@ -1664,7 +1664,7 @@
    the empty state is a clear centred tinted row.
    0.23.0: column sizing. The table used automatic layout
    with no widths, so the long Activities lists took whatever
-   width they wanted and the other columns were starved —
+   width they wanted and the other columns were starved -
    header text truncated ("Places remaining" was the worst).
    The table now uses fixed layout with deliberate widths:
    Activities gets the most room, and headers wrap cleanly
@@ -1672,7 +1672,7 @@
    Registered at 9% still split its one word mid-word, so
    the count columns were widened (Registered 13%, Places
    remaining 16%) at Activities' expense, and headers now
-   wrap only at spaces — a word never splits. */
+   wrap only at spaces - a word never splits. */
 .ceam-event-characters .ceam-character-table {
 	min-width: 44rem;
 	table-layout: fixed;
@@ -1907,4 +1907,92 @@
 
 .ceam-my-history ul {
 	margin-top: 0.25em;
+}
+
+/* 0.28.3: the header user menu pop-out (see
+   CEAM_Login_Box::render_member_menu()). Deliberately compact
+   and neutral - this replaces the big .ceam-portal-links theme
+   buttons in the site header, which Simon found far too large.
+   Without JavaScript the panel is a small plain list under the
+   (hidden) toggle button's place; with JavaScript the wrapper
+   gains .ceam-user-menu-js and the panel becomes an absolutely
+   positioned dropdown, shown only while the wrapper is .open. */
+.ceam-user-menu {
+	position: relative;
+	display: inline-block;
+	text-align: left;
+}
+
+.ceam-user-menu .screen-reader-text {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0, 0, 0, 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+.ceam-user-menu-button {
+	background: none;
+	border: 0;
+	padding: 0.3em 0.2em;
+	font: inherit;
+	font-weight: 700;
+	color: inherit;
+	cursor: pointer;
+}
+
+.ceam-user-menu-caret {
+	font-size: 0.8em;
+}
+
+.ceam-user-menu-panel ul {
+	list-style: none;
+	margin: 0.4em 0 0;
+	padding: 0;
+}
+
+.ceam-user-menu-panel li {
+	margin: 0.2em 0;
+}
+
+.ceam-user-menu-js .ceam-user-menu-panel {
+	display: none;
+	position: absolute;
+	right: 0;
+	top: 100%;
+	z-index: 1000;
+	min-width: 12em;
+	background: #ffffff;
+	border: 1px solid var(--ceam-line);
+	box-shadow: 0 0.4em 1em rgba(0, 0, 0, 0.18);
+	padding: 0.4em 0;
+}
+
+.ceam-user-menu-js.open .ceam-user-menu-panel {
+	display: block;
+}
+
+.ceam-user-menu-js .ceam-user-menu-panel ul {
+	margin: 0;
+}
+
+.ceam-user-menu-js .ceam-user-menu-panel li {
+	margin: 0;
+}
+
+.ceam-user-menu-js .ceam-user-menu-panel a {
+	display: block;
+	padding: 0.45em 1em;
+	color: var(--ceam-body);
+	text-decoration: none;
+	white-space: nowrap;
+}
+
+.ceam-user-menu-js .ceam-user-menu-panel a:hover,
+.ceam-user-menu-js .ceam-user-menu-panel a:focus {
+	background: var(--ceam-cream-light);
 }
