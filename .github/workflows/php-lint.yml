@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - main
+      # 0.27.0 (Stage 10, Q5): release branches are linted too,
+      # so a syntax error is caught on the branch where the
+      # work happens, not only when it reaches main.
+      - 'release-*'
   pull_request:
     branches:
       - main
@@ -21,3 +25,4 @@ jobs:
       - name: Lint PHP files
         run: |
           find . -type f -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
+
