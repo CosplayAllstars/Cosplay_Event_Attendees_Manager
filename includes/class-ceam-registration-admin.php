@@ -12,6 +12,7 @@ class CEAM_Registration_Admin {
 		add_action( 'admin_post_ceam_admin_save_registration', array( $this, 'save' ) );
 		add_action( 'admin_post_ceam_admin_approve_registration', array( $this, 'approve' ) );
 		add_action( 'admin_post_ceam_admin_withdraw_registration', array( $this, 'withdraw' ) );
+		add_action( 'admin_post_ceam_admin_delete_registration', array( $this, 'delete' ) );
 	}
 	public function menu() {
 		add_submenu_page( 'ceam-dashboard', __( 'Registrations', 'cosplay-event-attendees-manager' ), __( 'Registrations', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-registrations', array( $this, 'page' ) );
@@ -38,6 +39,15 @@ class CEAM_Registration_Admin {
 			);
 			$reason = isset( $_GET['ceam_approve_reason'] ) ? sanitize_key( wp_unslash( $_GET['ceam_approve_reason'] ) ) : '';
 			echo '<div class="notice notice-error"><p>' . esc_html( isset( $approve_reasons[ $reason ] ) ? $approve_reasons[ $reason ] : __( 'That registration could not be approved.', 'cosplay-event-attendees-manager' ) ) . '</p></div>';
+		}
+		if ( isset( $_GET['ceam_deleted'] ) && 'done' === $_GET['ceam_deleted'] ) {
+			echo '<div class="notice notice-success"><p>' . esc_html__( 'Registration deleted, together with its activity attendance, character allocations and question responses.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+		}
+		if ( isset( $_GET['ceam_deleted'] ) && 'frozen' === $_GET['ceam_deleted'] ) {
+			echo '<div class="notice notice-error"><p>' . esc_html__( 'That registration belongs to an archived event, which is frozen. Un-archive the event before deleting its registrations.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+		}
+		if ( isset( $_GET['ceam_deleted'] ) && 'failed' === $_GET['ceam_deleted'] ) {
+			echo '<div class="notice notice-error"><p>' . esc_html__( 'The registration could not be deleted. Nothing was changed — please check the error log and try again.', 'cosplay-event-attendees-manager' ) . '</p></div>';
 		}
 		if($adding){
 			$events=$wpdb->get_results("SELECT id,title FROM {$t['events']} ORDER BY start_date DESC");
@@ -92,7 +102,7 @@ class CEAM_Registration_Admin {
 			foreach($bydate as $date=>$day){echo '<fieldset style="border:1px solid #ccd0d4;padding:12px;margin:12px 0"><legend><strong>'.esc_html(date_i18n(get_option('date_format'),strtotime($date.' 12:00:00'))).'</strong></legend>';
 				foreach($day as $s){$label='#'.absint($s->id).' '.$s->slot_name.($s->activity?' ('.$s->activity.')':'');echo '<label style="display:block;margin:6px 0"><input type="checkbox" name="slot_ids[]" value="'.absint($s->id).'" '.checked(in_array((int)$s->id,$selected,true),true,false).'> '.esc_html($label).' '.($s->status!=='active'?'['.esc_html($s->status).']':'').'</label>';if(isset($costume_images[(int)$s->id]))echo '<div style="margin:4px 0 8px 24px">'.wp_get_attachment_image($costume_images[(int)$s->id],'thumbnail',false,array('style'=>'max-width:150px;height:auto;')).'<br><small>'.esc_html__('Member’s costume photo','cosplay-event-attendees-manager').'</small></div>';}
 				echo '<label>'.esc_html__('Character for this date','cosplay-event-attendees-manager').' <select name="characters['.esc_attr($date).']"><option value="0">'.esc_html__('Choose character','cosplay-event-attendees-manager').'</option>';
-				$cs=$wpdb->get_results("SELECT id,character_name,franchise FROM {$t['characters']} WHERE status='active' ORDER BY franchise,character_name");foreach($cs as $c){echo '<option value="'.absint($c->id).'" '.selected(isset($chars[$date])?$chars[$date]:0,$c->id,false).'>'.esc_html('#'.absint($c->id).' '.$c->character_name.($c->franchise?' ('.$c->franchise.')':'')).'</option>';}
+				$cs=$wpdb->get_results("SELECT id,character_name,franchise,is_reserved FROM {$t['characters']} WHERE status='active' ORDER BY franchise,character_name");foreach($cs as $c){echo '<option value="'.absint($c->id).'" '.selected(isset($chars[$date])?$chars[$date]:0,$c->id,false).'>'.esc_html('#'.absint($c->id).' '.$c->character_name.($c->franchise?' ('.$c->franchise.')':'').(!empty($c->is_reserved)?' — '.__('Reserved','cosplay-event-attendees-manager'):'' )).'</option>';}
 				echo '</select></label></fieldset>';
 			}
 			echo '<p><button type="submit" class="button button-primary">'.esc_html__('Save registration','cosplay-event-attendees-manager').'</button> <a class="button" href="'.esc_url(admin_url('admin.php?page=ceam-registrations')).'">'.esc_html__('Back to registrations','cosplay-event-attendees-manager').'</a>';
@@ -118,6 +128,16 @@ class CEAM_Registration_Admin {
 			if ( in_array( $r->status, array( 'confirmed', 'pending_approval' ), true ) ) {
 				echo '<script>document.addEventListener("click",function(e){var link=e.target.closest(".ceam-confirm-link");if(!link){return;}if(link.getAttribute("data-ceam-armed")==="1"){return;}e.preventDefault();link.setAttribute("data-ceam-armed","1");link.textContent=link.getAttribute("data-ceam-confirm-label")||"Confirm?";});</script>';
 			}
+			// 0.28.0: permanent delete for one registration —
+			// the tool that clears test data and the orphan
+			// registrations a deleted member leaves behind
+			// (which block the Single-character tidy-up).
+			// Two-step in-page confirmation, like the other
+			// destructive admin actions; the handler refuses
+			// registrations on frozen (archived) events.
+			echo '<h2>' . esc_html__( 'Delete this registration', 'cosplay-event-attendees-manager' ) . '</h2><p>' . esc_html__( 'Permanently delete this registration, together with its activity attendance, character allocations and question responses. The member and the event are not affected. This cannot be undone.', 'cosplay-event-attendees-manager' ) . '</p>';
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="ceam_admin_delete_registration"><input type="hidden" name="registration_id" value="' . absint( $id ) . '">';wp_nonce_field( 'ceam_admin_delete_registration_' . $id, 'ceam_admin_delete_nonce' );
+			echo '<button class="button ceam-confirm-submit" data-confirm-label="' . esc_attr__( 'Click again to delete permanently', 'cosplay-event-attendees-manager' ) . '">' . esc_html__( 'Delete registration permanently', 'cosplay-event-attendees-manager' ) . '</button></form>';CEAM_Mail::confirm_submit_script();
 			echo '</div>';return;
 		}
 		// 0.20.0: event and status filters (Q7).
@@ -142,13 +162,22 @@ class CEAM_Registration_Admin {
 		echo $out_event . '</select></label> <label>'.esc_html__('Status','cosplay-event-attendees-manager').' <select name="ceam_reg_status"><option value="">'.esc_html__('All statuses','cosplay-event-attendees-manager').'</option><option value="confirmed" '.selected($filter_status,'confirmed',false).'>'.esc_html__('Confirmed','cosplay-event-attendees-manager').'</option><option value="pending_approval" '.selected($filter_status,'pending_approval',false).'>'.esc_html__('Pending approval','cosplay-event-attendees-manager').'</option><option value="withdrawn" '.selected($filter_status,'withdrawn',false).'>'.esc_html__('Withdrawn','cosplay-event-attendees-manager').'</option></select></label> <label>'.esc_html__('Member','cosplay-event-attendees-manager').' <select name="ceam_reg_member"><option value="0">'.esc_html__('All members','cosplay-event-attendees-manager').'</option>';
 		$out_member='';foreach($filter_members as $fm)$out_member.='<option value="'.absint($fm->ID).'" '.selected($filter_member,$fm->ID,false).'>'.esc_html($fm->display_name).'</option>';
 		echo $out_member . '</select></label> <button class="button">'.esc_html__('Filter','cosplay-event-attendees-manager').'</button></form>';
-		echo '<table class="widefat striped"><thead><tr><th>ID</th><th>'.esc_html__('Member','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Event','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Status','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Activities','cosplay-event-attendees-manager').'</th><th></th></tr></thead><tbody>';
+		echo '<table class="widefat striped"><thead><tr><th>ID</th><th>'.esc_html__('Member','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Event','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Status','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Character(s)','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Activities','cosplay-event-attendees-manager').'</th><th></th></tr></thead><tbody>';
+		// 0.28.0: each registration's assigned character(s),
+		// loaded in one query for the whole list. One name when
+		// the character is the same on every date; a dated line
+		// per date when they differ (Simon's decision,
+		// 2026-12-07).
+		$list_chars=array();foreach((array)$wpdb->get_results("SELECT da.registration_id,da.allocation_date,c.character_name FROM {$t['daily_allocations']} da JOIN {$t['characters']} c ON c.id=da.character_id ORDER BY da.allocation_date ASC") as $alloc_row)$list_chars[(int)$alloc_row->registration_id][]=$alloc_row;
 		foreach($rows as $r){echo '<tr><td>'.absint($r->id).'</td><td>';
 		// 0.21.0 (Q6): the member name links to their record on
 		// the Members screen. A deleted user ("User N") has no
 		// record to link to.
 		if ( $r->display_name ) { echo '<a href="'.esc_url(admin_url('admin.php?page=ceam-members&member_id='.absint($r->user_id))).'">'.esc_html($r->display_name).'</a>'; } else { echo esc_html('User '.$r->user_id); }
-		echo '<br><small>'.esc_html($r->user_email).'</small></td><td>'.esc_html($r->title).'</td><td>'.esc_html(CEAM_Registration_Views::status_label($r->status)).'</td><td>'.absint($r->attendance_count).'</td><td><a class="button" href="'.esc_url(add_query_arg(array('page'=>'ceam-registrations','registration_id'=>$r->id),admin_url('admin.php'))).'">'.esc_html__('View / edit','cosplay-event-attendees-manager').'</a>';
+		echo '<br><small>'.esc_html($r->user_email).'</small></td><td>'.esc_html($r->title).'</td><td>'.esc_html(CEAM_Registration_Views::status_label($r->status)).'</td><td>';
+		$reg_chars=isset($list_chars[(int)$r->id])?$list_chars[(int)$r->id]:array();$char_names=array();foreach($reg_chars as $alloc_row)$char_names[]=$alloc_row->character_name;
+		if(!$reg_chars)echo '&mdash;';elseif(count(array_unique($char_names))===1)echo esc_html($reg_chars[0]->character_name);else{$char_lines=array();foreach($reg_chars as $alloc_row)$char_lines[]=esc_html(date_i18n('d-m-Y',strtotime($alloc_row->allocation_date.' 12:00:00')).': '.$alloc_row->character_name);echo implode('<br>',$char_lines);}
+		echo '</td><td>'.absint($r->attendance_count).'</td><td><a class="button" href="'.esc_url(add_query_arg(array('page'=>'ceam-registrations','registration_id'=>$r->id),admin_url('admin.php'))).'">'.esc_html__('View / edit','cosplay-event-attendees-manager').'</a>';
 		// 0.20.0: quick approve for registrations awaiting approval
 		// (Q1). Approving from the edit screen still works the same
 		// way, through the status dropdown.
@@ -158,7 +187,7 @@ class CEAM_Registration_Admin {
 			echo '<button class="button button-primary">' . esc_html__( 'Approve', 'cosplay-event-attendees-manager' ) . '</button></form>';
 		}
 		echo '</td></tr>';}
-		if(!$rows)echo '<tr><td colspan="6">'.esc_html__('No registrations found.','cosplay-event-attendees-manager').'</td></tr>';echo '</tbody></table></div>';
+		if(!$rows)echo '<tr><td colspan="7">'.esc_html__('No registrations found.','cosplay-event-attendees-manager').'</td></tr>';echo '</tbody></table></div>';
 	}
 	/**
 	 * Check a character choice for every attended date (0.20.0).
@@ -352,4 +381,43 @@ class CEAM_Registration_Admin {
 		// registrations cannot be withdrawn either.
 		if(CEAM_Archive::event_is_frozen((int)$reg->event_id))wp_die(esc_html(CEAM_Archive::frozen_message()));
 		$wpdb->query('START TRANSACTION');$now=current_time('mysql');$a=$wpdb->update($t['registrations'],array('status'=>'withdrawn','updated_at'=>$now),array('id'=>$id));$b=$wpdb->update($t['registration_slots'],array('status'=>'withdrawn','updated_at'=>$now),array('registration_id'=>$id,'status'=>'attending'));$c=$wpdb->update($t['daily_allocations'],array('status'=>'inactive','updated_at'=>$now),array('registration_id'=>$id,'status'=>'active'));if(false===$a||false===$b||false===$c){$wpdb->query('ROLLBACK');wp_die(esc_html__('Withdrawal failed.','cosplay-event-attendees-manager'));}$wpdb->query('COMMIT');CEAM_Mail::notify_registration_status((int)$reg->user_id,(int)$reg->event_id,'withdrawn');wp_safe_redirect(admin_url('admin.php?page=ceam-registrations'));exit; }
+
+	/**
+	 * Permanently delete one registration (0.28.0).
+	 *
+	 * Removes the registration with everything that hangs off
+	 * it — question responses, legacy allocations (through
+	 * their registration_slots rows), the attendance rows
+	 * themselves and the daily character allocations — in one
+	 * transaction. This is the tool that clears test data and
+	 * the orphan registrations a deleted member leaves behind.
+	 * A registration on a frozen (archived) event is refused,
+	 * like every other write to an archived event.
+	 */
+	public function delete() {
+		$this->access();
+		$id = isset( $_POST['registration_id'] ) ? absint( $_POST['registration_id'] ) : 0;
+		check_admin_referer( 'ceam_admin_delete_registration_' . $id, 'ceam_admin_delete_nonce' );
+		global $wpdb; $t = CEAM_Database::get_table_names();
+		$registration = $id ? $wpdb->get_row( $wpdb->prepare( "SELECT id, event_id FROM {$t['registrations']} WHERE id = %d", $id ) ) : null;
+		if ( ! $registration ) { wp_safe_redirect( admin_url( 'admin.php?page=ceam-registrations' ) ); exit; }
+		if ( CEAM_Archive::event_is_frozen( (int) $registration->event_id ) ) {
+			wp_safe_redirect( add_query_arg( 'ceam_deleted', 'frozen', admin_url( 'admin.php?page=ceam-registrations' ) ) );
+			exit;
+		}
+		$wpdb->query( 'START TRANSACTION' );
+		$ok = true;
+		$ok = false !== $wpdb->delete( $t['field_responses'], array( 'registration_id' => $id ), array( '%d' ) ) && $ok;
+		$slot_ids = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$t['registration_slots']} WHERE registration_id = %d", $id ) ) );
+		if ( $slot_ids ) {
+			// The IDs are ints read back from the database.
+			$ok = false !== $wpdb->query( "DELETE FROM {$t['allocations']} WHERE registration_slot_id IN (" . implode( ',', $slot_ids ) . ")" ) && $ok; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- integer IDs from the database, imploded.
+		}
+		$ok = false !== $wpdb->delete( $t['registration_slots'], array( 'registration_id' => $id ), array( '%d' ) ) && $ok;
+		$ok = false !== $wpdb->delete( $t['daily_allocations'], array( 'registration_id' => $id ), array( '%d' ) ) && $ok;
+		$ok = false !== $wpdb->delete( $t['registrations'], array( 'id' => $id ), array( '%d' ) ) && $ok;
+		if ( $ok ) { $wpdb->query( 'COMMIT' ); } else { $wpdb->query( 'ROLLBACK' ); }
+		wp_safe_redirect( add_query_arg( 'ceam_deleted', $ok ? 'done' : 'failed', admin_url( 'admin.php?page=ceam-registrations' ) ) );
+		exit;
+	}
 }

@@ -571,6 +571,19 @@ class CEAM_Admin {
 			<?php endif; ?>
 
 			<p><a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-events' ) ); ?>"><?php esc_html_e( 'Manage events', 'cosplay-event-attendees-manager' ); ?></a> <a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-reports' ) ); ?>"><?php esc_html_e( 'View reports', 'cosplay-event-attendees-manager' ); ?></a></p>
+
+			<?php if ( isset( $_GET['ceam_reset'] ) && 'done' === sanitize_key( wp_unslash( $_GET['ceam_reset'] ) ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- status flag only. ?>
+				<div class="notice notice-success inline"><p><?php echo esc_html( sprintf( __( 'Event data reset complete: %1$d event(s) deleted. %2$d protected event(s) were skipped — events with imported history entries, and frozen archived events, are never touched by the reset.', 'cosplay-event-attendees-manager' ), isset( $_GET['ceam_reset_deleted'] ) ? absint( $_GET['ceam_reset_deleted'] ) : 0, isset( $_GET['ceam_reset_skipped'] ) ? absint( $_GET['ceam_reset_skipped'] ) : 0 ) ); ?></p></div>
+			<?php endif; ?>
+
+			<h2><?php esc_html_e( 'Reset event data', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Delete ALL event data — every event, activity, registration and question — and start from new, for example after testing. The character catalogue, character proposals, members and their claimed characters, settings and the sent-mail log are NOT cleared. Events with imported history entries, and frozen archived events, are protected and skipped: the imported history is never deleted.', 'cosplay-event-attendees-manager' ); ?></p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="ceam_reset_event_data">
+				<?php wp_nonce_field( 'ceam_reset_event_data' ); ?>
+				<button type="submit" class="button ceam-confirm-submit" data-confirm-label="<?php esc_attr_e( 'Click again to reset ALL event data', 'cosplay-event-attendees-manager' ); ?>"><?php esc_html_e( 'Reset all event data', 'cosplay-event-attendees-manager' ); ?></button>
+			</form>
+			<?php CEAM_Mail::confirm_submit_script(); ?>
 		</div>
 		<?php
 	}
