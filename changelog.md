@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.7 - 2026-12-08
+
+Point release: one addition - a `[ceam_stat]` shortcode that prints real counts, so the stat panels stop showing typed-in placeholder numbers (Simon's request, 2026-12-08: the My Dashboard counters animate to a typed-in 100 while the same page lists 4 upcoming events, and the home page shows "0+" placeholders). No database change - the schema stays 0.9.0.
+
+- New shortcode `[ceam_stat type="..."]` (`CEAM_Stats`, registered from `CEAM_Plugin::run()` like every other CEAM shortcode, so it works on any page, including the home page): prints a plain number inside `<span class="ceam-stat" data-type="...">` for the theme to style. Types: `upcoming_events` (exactly the member dashboard's Upcoming events selection - not archived, open or registered-for by the viewer, and not ended - so the panel always agrees with the list beside it), `characters` (catalogue characters with status active), `registrations` (site-wide registrations in an active status: confirmed or pending approval - withdrawn is the only other status the code has and is excluded), `my_registrations` and `my_characters` (the viewing member's own active registrations and claimed characters; both print 0 when logged out), and `members` (CA Members with a CEAM profile - the same figure the CEAM dashboard and Reports screen show, via `CEAM_Members::get_member_counts()`, so it cannot drift from the admin screens). Each count is a single COUNT query except `members`, which reuses that batched count. An unknown or missing type prints only an HTML comment naming the type - never an error and never a guessed number. Note for the page edits: a Spectra counter block's target number is a block attribute and cannot read a shortcode, so the panels need the shortcode in an ordinary text or heading block (a styled real number, without the count-up animation). No new settings.
+
 ## 0.28.6 - 2026-12-08
 
 Point release: one change - the header user menu toggle becomes a small avatar with a hover dropdown (Simon's decision, 2026-12-08, after seeing the 0.28.3 name button live and finding it still too big). No database change - the schema stays 0.9.0.
