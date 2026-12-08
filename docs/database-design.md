@@ -1,7 +1,7 @@
 # Database design
 
-**Schema version:** 0.8.0 (introduced in plugin release 0.26.0)  
-**Status:** Current. [Corrected 2026-12-03: the schema was 0.4.0 at plugin 0.7.0; 0.5.0 added `ceam_member_characters` in plugin 0.18.0. Schema 0.6.0 (plugin 0.23.0) added `ceam_mail_log`; 0.7.0 (plugin 0.24.0) added `reference_links` to `ceam_character_proposals`; 0.8.0 (plugin 0.26.0) adds `ceam_history_entries` and the `event_type` / `location` columns on `ceam_events`. Updated 2026-12-07 for 0.26.0.]
+**Schema version:** 0.9.0 (introduced in plugin release 0.28.0)  
+**Status:** Current. [Corrected 2026-12-03: the schema was 0.4.0 at plugin 0.7.0; 0.5.0 added `ceam_member_characters` in plugin 0.18.0. Schema 0.6.0 (plugin 0.23.0) added `ceam_mail_log`; 0.7.0 (plugin 0.24.0) added `reference_links` to `ceam_character_proposals`; 0.8.0 (plugin 0.26.0) adds `ceam_history_entries` and the `event_type` / `location` columns on `ceam_events`; 0.9.0 (plugin 0.28.0) adds `is_reserved` and `reserved_user_id` to `ceam_characters`. Updated 2026-12-08 for 0.28.0.]
 
 ## Design principles
 
@@ -68,6 +68,8 @@ A member attending three days therefore has one event registration and three reg
 ### Characters and allocations
 
 `ceam_characters` is the reusable catalogue. Administrator catalogue management is available from plugin version 0.5.0. It supports character name, franchise/universe, description, a WordPress Media Library attachment, global wanted status, active/archived status and global allocation defaults.
+
+Since schema 0.9.0 (plugin 0.28.0) a character can also be **Reserved**: `is_reserved` flags it and `reserved_user_id` names the one member account it is reserved for (0 = nobody assigned). Only the assigned member can newly claim the character or register with it; claims and allocations that already exist are never removed by the reservation. The columns are set on the character edit screen and enforced where claims are made (member profile save and member registration).
 
 Duplicate checking compares trimmed character names and franchise values without case sensitivity. This is an application-level check, not a database uniqueness constraint; concurrent administrator submissions could still create duplicates.
 

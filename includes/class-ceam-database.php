@@ -98,6 +98,13 @@ class CEAM_Database {
 			KEY status (status)
 		) $charset_collate;";
 
+		// 0.28.0: characters gain the Reserved flag and its
+		// assigned member (reserved_user_id, 0 = nobody assigned).
+		// A reserved character can only be claimed or registered
+		// with by its assigned member; everyone else sees it
+		// labelled Reserved. dbDelta adds both columns to
+		// existing installs on upgrade (schema 0.9.0); no
+		// existing data changes.
 		$sql[] = "CREATE TABLE {$tables['characters']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			character_name varchar(200) NOT NULL,
@@ -107,6 +114,8 @@ class CEAM_Database {
 			allocation_type varchar(20) NOT NULL DEFAULT 'single',
 			allocation_limit int(11) unsigned NOT NULL DEFAULT 1,
 			is_wanted tinyint(1) NOT NULL DEFAULT 0,
+			is_reserved tinyint(1) NOT NULL DEFAULT 0,
+			reserved_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			status varchar(20) NOT NULL DEFAULT 'active',
 			admin_notes text NULL,
 			created_at datetime NOT NULL,
@@ -115,7 +124,8 @@ class CEAM_Database {
 			KEY character_name (character_name),
 			KEY franchise (franchise),
 			KEY status (status),
-			KEY is_wanted (is_wanted)
+			KEY is_wanted (is_wanted),
+			KEY reserved_user_id (reserved_user_id)
 		) $charset_collate;";
 
 		$sql[] = "CREATE TABLE {$tables['allocations']} (

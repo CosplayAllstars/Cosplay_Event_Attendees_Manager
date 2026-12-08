@@ -122,3 +122,14 @@
 .ceam-proposal-card-attachments {
 	margin-bottom: 8px;
 }
+
+/* 0.28.0: the Reserved flag shown to the admin on a
+   proposal whose name matches a Reserved character —
+   the proposal is allowed (Simon's Q1) but must not be
+   approved blind. Plain admin styling only. */
+.ceam-reserved-flag {
+	background: #fcf9e8;
+	border: 1px solid #dba617;
+	padding: 2px 8px;
+	font-weight: 600;
+}

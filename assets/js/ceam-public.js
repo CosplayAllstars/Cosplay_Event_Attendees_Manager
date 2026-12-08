@@ -44,6 +44,10 @@
 			var summaryEl = modal.querySelector('.ceam-modal-summary');
 			if (summaryEl) { summaryEl.innerHTML = (response && response.data && response.data.summary) ? response.data.summary : ''; }
 			modal.dataset.refreshOnConfirm = response.success ? '1' : '0';
+			// 0.28.0 (Layout A): remember which event was saved,
+			// so the refresh after a successful save returns to
+			// that event's row (see closeModal below).
+			modal.dataset.ceamEventId = (response && response.data && response.data.event_id) ? String(response.data.event_id) : '';
 			// 0.27.0 (Stage 10, accessibility): remember the
 			// button that opened the modal so focus can be
 			// returned to it when the modal closes (see
@@ -69,9 +73,23 @@
 		if (!modal) return;
 		var shouldRefresh = modal.dataset.refreshOnConfirm === '1';
 		var returnFocus = modal._ceamReturnFocus || null;
+		var savedEventId = modal.dataset.ceamEventId || '';
 		modal.hidden = true;
 		modal._ceamReturnFocus = null;
-		if (shouldRefresh) { window.location.reload(); return; }
+		if (shouldRefresh) {
+			// 0.28.0 (Layout A): after a successful save the
+			// member returns to the saved event's row — the
+			// ?event= parameter reopens it server-side and the
+			// anchor scrolls to it.
+			if (savedEventId) {
+				var target = new URL(window.location.href);
+				target.searchParams.set('event', savedEventId);
+				target.hash = 'ceam-event-' + savedEventId;
+				window.location = target.toString();
+				return;
+			}
+			window.location.reload(); return;
+		}
 		if (returnFocus && document.contains(returnFocus)) { returnFocus.focus(); }
 	}
 	document.addEventListener('click', function (event) {
@@ -151,6 +169,76 @@
 			return av.localeCompare(bv, undefined, {numeric:true, sensitivity:'base'}) * (direction === 'asc' ? 1 : -1);
 		});
 		rows.forEach(function (row) { body.appendChild(row); });
+	});
+})();
+
+(function () {
+	'use strict';
+
+	// 0.28.0 (Layout A): the registration page's event rows.
+	// The server renders every row's form visible, so the page
+	// works in full without JavaScript; this script collapses
+	// the rows on load — all but the deep-linked / just-saved
+	// one, which the server marks .is-open — and wires the
+	// Register now / Amend buttons to expand one row at a
+	// time. A #ceam-event-<id> anchor (the My Registrations
+	// Amend links) also opens its row.
+	function openRow(row) {
+		document.querySelectorAll('.ceam-registration .ceam-event-row').forEach(function (other) {
+			var otherBody = other.querySelector('.ceam-event-row-body');
+			var otherToggle = other.querySelector('[data-ceam-event-toggle]');
+			if (other === row) {
+				other.classList.add('is-open');
+				if (otherBody) { otherBody.hidden = false; }
+				if (otherToggle) { otherToggle.setAttribute('aria-expanded', 'true'); }
+			} else {
+				other.classList.remove('is-open');
+				if (otherBody) { otherBody.hidden = true; }
+				if (otherToggle) { otherToggle.setAttribute('aria-expanded', 'false'); }
+			}
+		});
+	}
+	function initRows() {
+		var rows = document.querySelectorAll('.ceam-registration .ceam-event-row');
+		if (!rows.length) return;
+		var focusRow = null;
+		if (window.location.hash && window.location.hash.indexOf('#ceam-event-') === 0) {
+			try {
+				focusRow = document.querySelector(window.location.hash + '.ceam-event-row');
+			} catch (ignore) {
+				focusRow = null;
+			}
+		}
+		if (!focusRow) {
+			focusRow = document.querySelector('.ceam-registration .ceam-event-row.is-open');
+		}
+		rows.forEach(function (row) {
+			var body = row.querySelector('.ceam-event-row-body');
+			var toggle = row.querySelector('[data-ceam-event-toggle]');
+			if (!body || !toggle) return;
+			var startOpen = (row === focusRow);
+			row.classList.toggle('is-open', startOpen);
+			body.hidden = !startOpen;
+			toggle.setAttribute('aria-expanded', startOpen ? 'true' : 'false');
+		});
+		// Rows without a form (no activities yet, or the
+		// registration window is shut) have no toggle; their
+		// explanatory body always stays visible.
+	}
+	document.addEventListener('DOMContentLoaded', initRows);
+	document.addEventListener('click', function (event) {
+		var toggle = event.target.closest('[data-ceam-event-toggle]');
+		if (!toggle) return;
+		var row = toggle.closest('.ceam-event-row');
+		if (!row) return;
+		if (row.classList.contains('is-open')) {
+			var body = row.querySelector('.ceam-event-row-body');
+			row.classList.remove('is-open');
+			if (body) { body.hidden = true; }
+			toggle.setAttribute('aria-expanded', 'false');
+		} else {
+			openRow(row);
+		}
 	});
 })();
 
