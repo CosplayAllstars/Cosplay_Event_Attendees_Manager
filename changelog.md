@@ -268,3 +268,10 @@ Frontend refresh, tested. No database changes (schema stays 0.5.0) and no logic,
 - Event Characters sort buttons: named "Sort by <column>", and the active button announces the current direction; aria-sort on the header (0.27.0) unchanged.
 - My Profile: the current profile photo gets the alt text "Your current profile photo".
 - Your history: MOVED from My Event Registrations to My Profile (Simon's request) and restyled to match the other member sections (h2 with the section treatment, styled year lists). The data shown is unchanged.
+
+### 0.27.1 — GitHub self-update (point release, Simon's request)
+- NEW: the plugin checks its public GitHub repository (CosplayAllstars/Cosplay_Event_Attendees_Manager, main branch) for newer versions and feeds them into WordPress's native update flow — a landed release appears on the Plugins screen and under Dashboard → Updates and installs with the normal one click. The version is read from the plugin file on main (raw file, cached 12h; 1h after a failed read). The package is the main-branch codeload ZIP; upgrader_source_selection renames the extracted "Cosplay_Event_Attendees_Manager-main" folder to the plugin's actual folder. A plugins_api response serves the View details popup. The version cache is cleared after the plugin updates itself.
+- Settings: new "Plugin updates" group with the toggle "Check GitHub for plugin updates" (option ceam_github_updates_enabled, default on). Untracking never blocks manual ZIP installs.
+- Updates track MAIN only: branch builds keep the manual ZIP route, so the site is never offered a half-tested branch. First live proof is expected when 0.28.0 lands on main (or an earlier version-string-only bump, if Simon wants the proof sooner).
+- Front-end headings: every plugin-rendered front-end <h2> now carries the ceam-title class (member portal, profile, member detail, finder, close-account confirmation, Your history, Event Characters title, and the registration modal title), so the theme can style them from Additional CSS — Simon's restyle (2026-12-08). Admin screens unchanged (plain WordPress admin).
+- Database unchanged (0.8.0). No other behaviour changes.
