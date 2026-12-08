@@ -262,8 +262,14 @@ class CEAM_Public {
 				// unchanged — capacity filtering in
 				// get_visible_characters_for_date() still decides
 				// which characters are offered at all.
-				$output .= '<input type="search" class="ceam-character-search-select" placeholder="' . esc_attr__( 'Search characters…', 'cosplay-event-attendees-manager' ) . '" aria-label="' . esc_attr__( 'Search characters', 'cosplay-event-attendees-manager' ) . '">';
-				$output .= '<select name="ceam_characters[' . absint( $event->id ) . '][' . esc_attr( $date ) . ']">';
+				// 0.27.0 fix round (§6 accessibility): both picker
+				// controls get date-specific accessible names — the
+				// select previously had none at all (its wrapping
+				// label binds to the search box), and every search
+				// box on the page announced identically.
+				$ceam_date_label = date_i18n( get_option( 'date_format' ), strtotime( $date . ' 12:00:00' ) );
+				$output .= '<input type="search" class="ceam-character-search-select" placeholder="' . esc_attr__( 'Search characters…', 'cosplay-event-attendees-manager' ) . '" aria-label="' . esc_attr( sprintf( __( 'Search characters for %s', 'cosplay-event-attendees-manager' ), $ceam_date_label ) ) . '">';
+				$output .= '<select name="ceam_characters[' . absint( $event->id ) . '][' . esc_attr( $date ) . ']" aria-label="' . esc_attr( sprintf( __( 'Character for %s', 'cosplay-event-attendees-manager' ), $ceam_date_label ) ) . '">';
 				$output .= '<option value="">' . esc_html__( 'Choose a character', 'cosplay-event-attendees-manager' ) . '</option>';
 				$current_franchise = null;
 				foreach ( $characters as $character ) {
