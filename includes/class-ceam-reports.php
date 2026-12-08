@@ -7,20 +7,20 @@
  * comparison, a member report, a character report and a proposals
  * report, plus the two CSV exports (registrations for one event,
  * and the member list). Everything here is a read-only query over
- * tables that already exist — this stage adds no tables, and the
+ * tables that already exist - this stage adds no tables, and the
  * database version stays 0.7.0.
  *
  * Two rules run through the whole screen, from the Stage 9 plan:
  *
  * - Reports count registrations, never attendance. There is no
  *   check-in data anywhere in the plugin, so a "confirmed"
- *   registration means the member registered and was approved —
+ *   registration means the member registered and was approved -
  *   not that they turned up. The screen says so, and every figure
  *   is labelled a registration figure.
  * - Profile visibility does not filter admin reports. The public
  *   directory honours a member's visibility choice; administrators
- *   planning an event need complete counts, so — like the admin
- *   finder — these reports include private profiles. The screen
+ *   planning an event need complete counts, so - like the admin
+ *   finder - these reports include private profiles. The screen
  *   says that too, so it is a decision, not an accident.
  *
  * The exports follow the catalogue export pattern exactly
@@ -29,16 +29,16 @@
  * email addresses are not exported unless the "Reports & exports"
  * setting on the Settings screen is switched on (Simon's Q9
  * answer was No; the setting defaults to off). Every cell of
- * every export — the catalogue export included, via the shared
- * csv_cell() guard below — is protected against spreadsheet
+ * every export - the catalogue export included, via the shared
+ * csv_cell() guard below - is protected against spreadsheet
  * formula injection.
  *
  * 0.26.0 (Stage 8, Q8): imported historical data counts here.
  * For an archived event, its imported history entries are
  * counted as confirmed participation in the status counts, the
  * confirmed-member count, the unique-character count and the
- * most-registered characters — in the event report and in the
- * comparison alike — and the screens say so where it happens.
+ * most-registered characters - in the event report and in the
+ * comparison alike - and the screens say so where it happens.
  * Imported entries carry no day or activity split (the source
  * data has none), so the per-day and per-activity tables stay
  * live-registrations only, as do the cross-event character
@@ -80,7 +80,7 @@ class CEAM_Reports {
 	 * Whether CSV exports include member email addresses (Q9).
 	 *
 	 * Simon's answer was No, so the fallback when the option has
-	 * never been saved is 'no'. No registered 'default' either —
+	 * never been saved is 'no'. No registered 'default' either -
 	 * as with the Stage 6 and Stage 7 settings, the fallback
 	 * lives here, where the value is read.
 	 *
@@ -238,7 +238,7 @@ class CEAM_Reports {
 	/**
 	 * The identity key a history entry counts under (0.26.0):
 	 * the matched user where there is one, else the email, else
-	 * the name — the same identity the import dedupes on.
+	 * the name - the same identity the import dedupes on.
 	 *
 	 * @param object $row History row with user_id, email, person_name.
 	 * @return string
@@ -263,7 +263,7 @@ class CEAM_Reports {
 
 	/**
 	 * Confirmed members for one event (distinct members with a
-	 * confirmed registration — one registration per member per
+	 * confirmed registration - one registration per member per
 	 * event, so this also equals the confirmed count; it is
 	 * computed distinctly so the figure means what it says).
 	 *
@@ -277,8 +277,8 @@ class CEAM_Reports {
 			return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT user_id) FROM {$tables['registrations']} WHERE event_id = %d AND status = 'confirmed'", $event_id ) );
 		}
 		// 0.26.0 (Stage 8, Q8): for an archived event, count the
-		// distinct participants across both sources — confirmed
-		// registrations and imported history entries — keyed by
+		// distinct participants across both sources - confirmed
+		// registrations and imported history entries - keyed by
 		// identity, so a person present in both counts once.
 		$identities = array();
 		foreach ( $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT user_id FROM {$tables['registrations']} WHERE event_id = %d AND status = 'confirmed'", $event_id ) ) as $user_id ) {
@@ -293,8 +293,8 @@ class CEAM_Reports {
 
 	/**
 	 * Most-registered characters from one event's imported
-	 * history entries (0.26.0): entries grouped by character —
-	 * the catalogue name where the entry links to one — with
+	 * history entries (0.26.0): entries grouped by character -
+	 * the catalogue name where the entry links to one - with
 	 * entry counts and distinct-participant counts, in the same
 	 * shape most_registered_characters() returns.
 	 *
@@ -364,8 +364,8 @@ class CEAM_Reports {
 	 * distinct members, over how many daily allocations.
 	 *
 	 * "Registered" follows the member-facing Event Characters
-	 * view exactly — confirmed registrations with active daily
-	 * allocations — so the admin report and the member page agree.
+	 * view exactly - confirmed registrations with active daily
+	 * allocations - so the admin report and the member page agree.
 	 *
 	 * @param int $event_id Event ID.
 	 * @return array Rows: allocation_date, character_count, member_count, allocation_count.
@@ -389,7 +389,7 @@ class CEAM_Reports {
 	 * level: every activity of the event, including ones nobody
 	 * has registered for, with the distinct characters and
 	 * members registered for it. This is deliberately not a fill
-	 * report (Q6 was No): no capacities and no places remaining —
+	 * report (Q6 was No): no capacities and no places remaining -
 	 * that stays with the member-facing Event Characters page.
 	 *
 	 * @param int $event_id Event ID.
@@ -501,7 +501,7 @@ class CEAM_Reports {
 	 * The member report rows (Q3): every CA Member, with the
 	 * facts the report and the member export both show.
 	 *
-	 * Profile visibility is not consulted — see the class
+	 * Profile visibility is not consulted - see the class
 	 * docblock. Character claims and event registrations are
 	 * loaded in two batched queries, not one per member.
 	 *
@@ -706,14 +706,14 @@ class CEAM_Reports {
 	 */
 	private function format_date( $date ) {
 		if ( ! $date || '0000-00-00' === $date ) {
-			return '—';
+			return '-';
 		}
 		return date_i18n( get_option( 'date_format' ), strtotime( $date . ' 12:00:00' ) );
 	}
 
 	/**
 	 * An activity's label: slot name, its activity text, and its
-	 * times when set — the same shape the member views use.
+	 * times when set - the same shape the member views use.
 	 *
 	 * @param object $slot Slot row with slot_name, activity, start_time, end_time.
 	 * @return string
@@ -763,7 +763,7 @@ class CEAM_Reports {
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Reports', 'cosplay-event-attendees-manager' ); ?></h1>
 			<div class="notice notice-info inline">
-				<p><?php esc_html_e( 'Every figure on this screen counts registrations, not attendance. A confirmed registration means a member registered and was approved — the plugin does not record who actually came, so no figure here says anything about turnout. Pending-approval and withdrawn registrations are always counted separately from confirmed ones.', 'cosplay-event-attendees-manager' ); ?></p>
+				<p><?php esc_html_e( 'Every figure on this screen counts registrations, not attendance. A confirmed registration means a member registered and was approved - the plugin does not record who actually came, so no figure here says anything about turnout. Pending-approval and withdrawn registrations are always counted separately from confirmed ones.', 'cosplay-event-attendees-manager' ); ?></p>
 				<p><?php esc_html_e( 'Profile visibility does not affect these reports: administrators see every CA Member, including members whose profile is private, because event planning needs complete counts. Per-member detail stays on the Members screen.', 'cosplay-event-attendees-manager' ); ?></p>
 			</div>
 			<?php if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) : ?>
@@ -887,7 +887,7 @@ class CEAM_Reports {
 	/**
 	 * The event-versus-event comparison (Q4).
 	 *
-	 * Only events already in CEAM can be compared — importing
+	 * Only events already in CEAM can be compared - importing
 	 * pre-CEAM history is Stage 8's job, not this stage's.
 	 *
 	 * @param array $events    All events.
@@ -942,7 +942,7 @@ class CEAM_Reports {
 		<?php endif; ?>
 
 		<h3><?php esc_html_e( 'Characters per day', 'cosplay-event-attendees-manager' ); ?></h3>
-		<p><?php esc_html_e( 'Days are lined up by position — day 1 against day 1 — because the two events fall on different dates.', 'cosplay-event-attendees-manager' ); ?></p>
+		<p><?php esc_html_e( 'Days are lined up by position - day 1 against day 1 - because the two events fall on different dates.', 'cosplay-event-attendees-manager' ); ?></p>
 		<?php $day_count = max( count( $metrics_a['per_day'] ), count( $metrics_b['per_day'] ) ); ?>
 		<?php if ( ! $day_count ) : ?>
 			<p><?php esc_html_e( 'Neither event has any characters registered yet.', 'cosplay-event-attendees-manager' ); ?></p>
@@ -953,12 +953,12 @@ class CEAM_Reports {
 					<?php for ( $i = 0; $i < $day_count; $i++ ) : $day_a = isset( $metrics_a['per_day'][ $i ] ) ? $metrics_a['per_day'][ $i ] : null; $day_b = isset( $metrics_b['per_day'][ $i ] ) ? $metrics_b['per_day'][ $i ] : null; ?>
 						<tr>
 							<th scope="row"><?php echo esc_html( sprintf( __( 'Day %d', 'cosplay-event-attendees-manager' ), $i + 1 ) ); ?></th>
-							<td><?php echo esc_html( $day_a ? $this->format_date( $day_a->allocation_date ) : '—' ); ?></td>
-							<td><?php echo esc_html( $day_a ? number_format_i18n( $day_a->character_count ) : '—' ); ?></td>
-							<td><?php echo esc_html( $day_a ? number_format_i18n( $day_a->member_count ) : '—' ); ?></td>
-							<td><?php echo esc_html( $day_b ? $this->format_date( $day_b->allocation_date ) : '—' ); ?></td>
-							<td><?php echo esc_html( $day_b ? number_format_i18n( $day_b->character_count ) : '—' ); ?></td>
-							<td><?php echo esc_html( $day_b ? number_format_i18n( $day_b->member_count ) : '—' ); ?></td>
+							<td><?php echo esc_html( $day_a ? $this->format_date( $day_a->allocation_date ) : '-' ); ?></td>
+							<td><?php echo esc_html( $day_a ? number_format_i18n( $day_a->character_count ) : '-' ); ?></td>
+							<td><?php echo esc_html( $day_a ? number_format_i18n( $day_a->member_count ) : '-' ); ?></td>
+							<td><?php echo esc_html( $day_b ? $this->format_date( $day_b->allocation_date ) : '-' ); ?></td>
+							<td><?php echo esc_html( $day_b ? number_format_i18n( $day_b->character_count ) : '-' ); ?></td>
+							<td><?php echo esc_html( $day_b ? number_format_i18n( $day_b->member_count ) : '-' ); ?></td>
 						</tr>
 					<?php endfor; ?>
 				</tbody>
@@ -999,8 +999,8 @@ class CEAM_Reports {
 	/**
 	 * The member report (Q3) and its export.
 	 *
-	 * The per-member management detail — editing, status changes,
-	 * closure — stays on the Members screen (Stage 4); this is
+	 * The per-member management detail - editing, status changes,
+	 * closure - stays on the Members screen (Stage 4); this is
 	 * the reporting view over the same members, and the screen
 	 * links across.
 	 *
@@ -1029,11 +1029,11 @@ class CEAM_Reports {
 					<?php foreach ( $rows as $row ) : ?>
 						<tr>
 							<td><strong><?php echo esc_html( $row['name'] ); ?></strong><?php if ( $row['inactive'] ) : ?> <span class="description">(<?php esc_html_e( 'inactive', 'cosplay-event-attendees-manager' ); ?>)</span><?php endif; ?></td>
-							<td><?php echo esc_html( '' !== $row['town'] ? $row['town'] : '—' ); ?></td>
-							<td><?php echo esc_html( '' !== $row['postcode'] ? $row['postcode'] : '—' ); ?></td>
-							<td><?php echo esc_html( $row['characters'] ? implode( ', ', $row['characters'] ) : '—' ); ?></td>
+							<td><?php echo esc_html( '' !== $row['town'] ? $row['town'] : '-' ); ?></td>
+							<td><?php echo esc_html( '' !== $row['postcode'] ? $row['postcode'] : '-' ); ?></td>
+							<td><?php echo esc_html( $row['characters'] ? implode( ', ', $row['characters'] ) : '-' ); ?></td>
 							<td><?php echo esc_html( sprintf( '%d%%', $row['completeness'] ) ); ?></td>
-							<td><?php echo esc_html( $row['events'] ? implode( ', ', $row['events'] ) : '—' ); ?></td>
+							<td><?php echo esc_html( $row['events'] ? implode( ', ', $row['events'] ) : '-' ); ?></td>
 						</tr>
 					<?php endforeach; ?>
 				</tbody>
@@ -1104,7 +1104,7 @@ class CEAM_Reports {
 	 * received/approved/rejected by month.
 	 *
 	 * Outcomes are the proposals' current statuses, grouped by
-	 * the month the proposal was received — a proposal's status
+	 * the month the proposal was received - a proposal's status
 	 * can change later (a revoked proposal returns to pending),
 	 * and there is no status-change history to report from.
 	 *
@@ -1138,7 +1138,7 @@ class CEAM_Reports {
 			</tbody>
 		</table>
 		<h3><?php esc_html_e( 'Proposals by month', 'cosplay-event-attendees-manager' ); ?></h3>
-		<p><?php esc_html_e( 'Grouped by the month each proposal was received, showing its current outcome. Outcomes can change later — a revoked proposal returns to pending — and no earlier outcome is kept, so past months can change.', 'cosplay-event-attendees-manager' ); ?></p>
+		<p><?php esc_html_e( 'Grouped by the month each proposal was received, showing its current outcome. Outcomes can change later - a revoked proposal returns to pending - and no earlier outcome is kept, so past months can change.', 'cosplay-event-attendees-manager' ); ?></p>
 		<?php if ( empty( $by_month ) ) : ?>
 			<p><?php esc_html_e( 'No character proposals have been received yet.', 'cosplay-event-attendees-manager' ); ?></p>
 		<?php else : ?>

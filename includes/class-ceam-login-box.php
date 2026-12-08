@@ -58,24 +58,25 @@ class CEAM_Login_Box {
 	 * ?redirect_to=… is honoured (validated to this site), and otherwise
 	 * the member lands on the dashboard (CA-My Dashboard,
 	 * [ceam_member_portal]). Logging in from a member page still returns
-	 * the member to that page — those pages use render() above, unchanged.
+	 * the member to that page - those pages use render() above, unchanged.
 	 *
-	 * Already logged in: "logged in as X" with the minimal member menu
-	 * Simon chose on 2026-12-03 (dashboard / profile / registrations /
-	 * log out, using only what CEAM already has). No Notifications, Blog,
-	 * Followers, About or Preferences in 0.18.4 (Notifications is Stage 6).
+	 * Already logged in: the compact pop-out user menu (0.28.3,
+	 * Simon's decision on 2026-12-08) over the same minimal member
+	 * menu Simon chose on 2026-12-03 (dashboard / profile /
+	 * registrations / log out, using only what CEAM already has).
+	 * No Notifications, Blog, Followers, About or Preferences in
+	 * 0.18.4 (Notifications is Stage 6).
 	 *
 	 * @return string
 	 */
 	public static function render_login() {
 		wp_enqueue_style( 'ceam-public' );
+		// 0.28.3: the pop-out toggle needs the public script
+		// wherever [ceam_login] renders (e.g. the site header),
+		// not just on the member pages that already load it.
+		wp_enqueue_script( 'ceam-public' );
 		if ( is_user_logged_in() ) {
-			$user = wp_get_current_user();
-			$out  = '<div class="ceam-login-box"><p>' . sprintf(
-				/* translators: %s: the logged-in member's display name. */
-				esc_html__( 'Logged in as %s.', 'cosplay-event-attendees-manager' ),
-				esc_html( $user->display_name )
-			) . '</p>';
+			$out  = '<div class="ceam-login-box">';
 			$out .= self::render_member_menu();
 			$out .= '</div>';
 			return $out;
@@ -89,14 +90,22 @@ class CEAM_Login_Box {
 	}
 
 	/**
-	 * Minimal logged-in member menu (0.18.4): dashboard, profile,
-	 * registrations, log out — only what CEAM already has.
+	 * Logged-in member menu: dashboard, profile, registrations,
+	 * log out - only what CEAM already has (0.18.4).
 	 *
-	 * The links reuse the .ceam-portal-links styling from the member
-	 * dashboard, so they render as the same theme-style buttons, with
-	 * Log out in blue as the last item. A link is left out when its page
-	 * does not exist yet (the dashboard link falls back to the home page).
-	 * Log out goes to the home page, matching the portal link.
+	 * 0.28.3: rendered as a compact pop-out menu (Simon's decision,
+	 * 2026-12-08) instead of the .ceam-portal-links button list,
+	 * which was far too big for the site header where [ceam_login]
+	 * sits. Progressive enhancement: the toggle button starts
+	 * hidden and the panel starts visible as a small plain list,
+	 * so without JavaScript the menu is still usable;
+	 * ceam-public.js unhides the button, marks the wrapper
+	 * .ceam-user-menu-js and turns the panel into a dropdown
+	 * (see the matching CSS in ceam-public.css).
+	 *
+	 * A link is left out when its page does not exist yet (the
+	 * dashboard link falls back to the home page). Log out goes
+	 * to the home page, matching the portal link.
 	 *
 	 * @return string
 	 */
@@ -119,12 +128,19 @@ class CEAM_Login_Box {
 				'label' => __( 'Log out', 'cosplay-event-attendees-manager' ),
 			),
 		);
-		$out = '<nav class="ceam-portal-links"><ul>';
+		$user = wp_get_current_user();
+		$out  = '<div class="ceam-user-menu">';
+		$out .= '<button type="button" class="ceam-user-menu-button" aria-expanded="false" aria-haspopup="true" hidden>';
+		$out .= '<span class="screen-reader-text">' . esc_html__( 'Logged in as', 'cosplay-event-attendees-manager' ) . ' </span>';
+		$out .= esc_html( $user->display_name );
+		$out .= ' <span class="ceam-user-menu-caret" aria-hidden="true">&#9662;</span>';
+		$out .= '</button>';
+		$out .= '<div class="ceam-user-menu-panel"><ul>';
 		foreach ( $items as $item ) {
 			if ( ! $item['url'] ) { continue; }
 			$out .= '<li><a href="' . esc_url( $item['url'] ) . '">' . esc_html( $item['label'] ) . '</a></li>';
 		}
-		$out .= '</ul></nav>';
+		$out .= '</ul></div></div>';
 		return $out;
 	}
 
@@ -146,7 +162,7 @@ class CEAM_Login_Box {
 	 * URL of the published page carrying a given shortcode, or ''.
 	 *
 	 * Pages are found by their content, so the CA- pages keep working
-	 * if Simon renames them — no page slug is hard-coded here.
+	 * if Simon renames them - no page slug is hard-coded here.
 	 *
 	 * Public since 0.20.0: the member dashboard and the My
 	 * Registrations view link to the registration pages through it.

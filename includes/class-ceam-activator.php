@@ -33,7 +33,7 @@ class CEAM_Activator {
 
 		// 0.19.0: pretty member URLs. The directory rewrite rule is
 		// registered on init, which has already fired on the activation
-		// request, so register it here as well and flush — otherwise
+		// request, so register it here as well and flush - otherwise
 		// /members-directory/<name> would 404 until the next flush
 		// (for example, re-saving Settings → Permalinks).
 		$portal = new CEAM_Member_Portal();

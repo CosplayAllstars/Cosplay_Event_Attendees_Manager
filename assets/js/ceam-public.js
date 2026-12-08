@@ -11,7 +11,7 @@
 
 
 // 0.27.0 (Stage 10): the dead ceam_events[] checkbox handler that
-// used to sit here is removed — the field is a hidden input, so the
+// used to sit here is removed - the field is a hidden input, so the
 // handler could never match anything.
 (function () {
 	'use strict';
@@ -78,7 +78,7 @@
 		modal._ceamReturnFocus = null;
 		if (shouldRefresh) {
 			// 0.28.0 (Layout A): after a successful save the
-			// member returns to the saved event's row — the
+			// member returns to the saved event's row - the
 			// ?event= parameter reopens it server-side and the
 			// anchor scrolls to it.
 			if (savedEventId) {
@@ -151,14 +151,14 @@
 		table.querySelectorAll('.ceam-sort').forEach(function (b) { delete b.dataset.direction; });
 		button.dataset.direction = direction;
 		// 0.27.0 (Stage 10, accessibility): announce the sort
-		// state to assistive technology — aria-sort belongs on
+		// state to assistive technology - aria-sort belongs on
 		// the column header (the button's <th>), set on the
 		// sorted column and removed from all the others.
 		table.querySelectorAll('thead th').forEach(function (th) { th.removeAttribute('aria-sort'); });
 		var header = button.closest('th');
 		if (header) { header.setAttribute('aria-sort', direction === 'asc' ? 'ascending' : 'descending'); }
 		// 0.27.0 fix round (§6 accessibility): the buttons
-		// themselves also announce the state — reset every sort
+		// themselves also announce the state - reset every sort
 		// button to its plain "Sort by X" name, then mark the
 		// active one with the current direction.
 		table.querySelectorAll('.ceam-sort').forEach(function (b) { b.setAttribute('aria-label', 'Sort by ' + b.textContent.trim()); });
@@ -178,8 +178,8 @@
 	// 0.28.0 (Layout A): the registration page's event rows.
 	// The server renders every row's form visible, so the page
 	// works in full without JavaScript; this script collapses
-	// the rows on load — all but the deep-linked / just-saved
-	// one, which the server marks .is-open — and wires the
+	// the rows on load - all but the deep-linked / just-saved
+	// one, which the server marks .is-open - and wires the
 	// Register now / Amend buttons to expand one row at a
 	// time. A #ceam-event-<id> anchor (the My Registrations
 	// Amend links) also opens its row.
@@ -345,6 +345,48 @@
 				}
 			});
 			group.hidden = !anyVisible;
+		});
+	});
+})();
+
+(function () {
+	'use strict';
+
+	// 0.28.3: the header user menu pop-out (see
+	// CEAM_Login_Box::render_member_menu()). Progressive
+	// enhancement: the server renders the toggle button hidden
+	// and the panel as a plain list, so the menu works without
+	// JavaScript. Here we unhide the button, mark the wrapper
+	// .ceam-user-menu-js (the CSS then hides the panel unless
+	// the wrapper is .open) and wire up toggling, Esc-to-close
+	// (returning focus to the button) and outside-click-to-close.
+	function closeMenu(wrapper, button) {
+		wrapper.classList.remove('open');
+		button.setAttribute('aria-expanded', 'false');
+	}
+
+	document.querySelectorAll('.ceam-user-menu').forEach(function (wrapper) {
+		var button = wrapper.querySelector('.ceam-user-menu-button');
+		var panel = wrapper.querySelector('.ceam-user-menu-panel');
+		if (!button || !panel) {
+			return;
+		}
+		button.hidden = false;
+		wrapper.classList.add('ceam-user-menu-js');
+		button.addEventListener('click', function () {
+			var open = wrapper.classList.toggle('open');
+			button.setAttribute('aria-expanded', open ? 'true' : 'false');
+		});
+		document.addEventListener('keydown', function (event) {
+			if ('Escape' === event.key && wrapper.classList.contains('open')) {
+				closeMenu(wrapper, button);
+				button.focus();
+			}
+		});
+		document.addEventListener('click', function (event) {
+			if (wrapper.classList.contains('open') && !wrapper.contains(event.target)) {
+				closeMenu(wrapper, button);
+			}
 		});
 	});
 })();

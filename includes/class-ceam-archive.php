@@ -13,21 +13,21 @@
  *   users by email; anyone unmatched is a text-only archive
  *   entry (Simon's Q4). Characters are matched against the
  *   catalogue and auto-created as archived entries when absent
- *   (Q5). The import NEVER sends any email — it writes rows and
+ *   (Q5). The import NEVER sends any email - it writes rows and
  *   an import report, nothing else (Stage 6 rule).
- * - The Previous events admin screen: every archived event —
+ * - The Previous events admin screen: every archived event -
  *   imported historical events and live events that have rolled
- *   into the archive — with its type, location, dates, notes
+ *   into the archive - with its type, location, dates, notes
  *   and participation counts.
  * - Auto-archive: a daily cron job, plus a lazy check when the
  *   admin loads, moves an event to Archived the day after it
- *   ends (Simon's decision, 2026-12-07 — no grace period).
+ *   ends (Simon's decision, 2026-12-07 - no grace period).
  * - The freeze (Q10): while an event is archived and the
  *   "Freeze archived events" setting is on, the event, its
  *   activities and its registrations cannot be edited; the
  *   event admin's status change away from Archived is the one
  *   save allowed, because that is what un-archives it. The
- *   checks themselves live in the screens' own save handlers —
+ *   checks themselves live in the screens' own save handlers -
  *   they call event_is_frozen() below.
  * - The member history block appended to My Registrations
  *   (Q6): the member's own imported entries and their confirmed
@@ -36,8 +36,8 @@
  *
  * The contact columns on a history entry (email, phone, social
  * handles) are administrator-only record data. Nothing in this
- * class — and nothing member-facing or public anywhere in the
- * plugin — renders them.
+ * class - and nothing member-facing or public anywhere in the
+ * plugin - renders them.
  *
  * @package CosplayEventAttendeesManager
  */
@@ -130,7 +130,7 @@ class CEAM_Archive {
 	 * Whether archived events are frozen (Q10).
 	 *
 	 * Simon's answer was Yes, so the fallback when the option
-	 * has never been saved is 'yes'. No registered 'default' —
+	 * has never been saved is 'yes'. No registered 'default' -
 	 * as with the Stage 6, 7 and 9 settings, the fallback lives
 	 * here, where the value is read.
 	 *
@@ -168,7 +168,7 @@ class CEAM_Archive {
 	 * @return string
 	 */
 	public static function frozen_message() {
-		return __( 'This event is archived and frozen, so it cannot be changed. Un-archive it first (Events screen — saving it with a different status), or turn off "Freeze archived events" in Settings.', 'cosplay-event-attendees-manager' );
+		return __( 'This event is archived and frozen, so it cannot be changed. Un-archive it first (Events screen - saving it with a different status), or turn off "Freeze archived events" in Settings.', 'cosplay-event-attendees-manager' );
 	}
 
 	// ---------------------------------------------------------------
@@ -178,8 +178,8 @@ class CEAM_Archive {
 	/**
 	 * Archive every event that has ended.
 	 *
-	 * An event moves to Archived the day after its end date —
-	 * the first day on which end_date is before today — with no
+	 * An event moves to Archived the day after its end date -
+	 * the first day on which end_date is before today - with no
 	 * grace period (Simon's decision, 2026-12-07). Events with
 	 * no end date cannot be judged and are left alone, as are
 	 * events already archived.
@@ -205,7 +205,7 @@ class CEAM_Archive {
 	 * The lazy half of auto-archive: run the same check when the
 	 * admin loads, at most once every five minutes, so events
 	 * still roll into the archive promptly on sites whose cron
-	 * is unreliable. (Was hourly until the 0.26.0 live test —
+	 * is unreliable. (Was hourly until the 0.26.0 live test -
 	 * the hour's throttle swallowed a newly-ended event for the
 	 * whole test window and made the feature look broken.)
 	 *
@@ -228,8 +228,8 @@ class CEAM_Archive {
 	 *
 	 * The 2026 dates are the confirmed Worthing Rotary Carnival
 	 * 2026 dates (30–31 Aug 2026). The 2024 and 2025 dates are
-	 * derived from the August bank-holiday pattern — the
-	 * carnival runs on the Sunday and Monday of that weekend —
+	 * derived from the August bank-holiday pattern - the
+	 * carnival runs on the Sunday and Monday of that weekend -
 	 * and are flagged in the build notes for Simon to verify.
 	 *
 	 * @return array Year => title, start_date, end_date.
@@ -245,8 +245,8 @@ class CEAM_Archive {
 	/**
 	 * Find one year's historical event, or create it archived.
 	 *
-	 * Matched by slug, so a second import — or an administrator
-	 * who created the event by hand under the same title —
+	 * Matched by slug, so a second import - or an administrator
+	 * who created the event by hand under the same title -
 	 * reuses the existing event rather than duplicating it.
 	 *
 	 * @param int $year Import year.
@@ -297,7 +297,7 @@ class CEAM_Archive {
 	 */
 	private function format_display_date( $date ) {
 		if ( ! $date || '0000-00-00' === $date ) {
-			return '—';
+			return '-';
 		}
 		$parsed = DateTime::createFromFormat( '!Y-m-d', $date );
 		return $parsed ? $parsed->format( 'd-m-Y' ) : $date;
@@ -312,21 +312,21 @@ class CEAM_Archive {
 	 *
 	 * Stage 8 stored the imported entries' admin-only details
 	 * (bio, picture link, phone, socials, notes) but no screen
-	 * ever listed an individual entry — admins saw counts
+	 * ever listed an individual entry - admins saw counts
 	 * only. This screen lists them, with the details, and is
 	 * where an entry is assigned, reassigned or unassigned
 	 * between accounts: needed because an entry is matched to
 	 * an account by email alone, and a shared email can match
 	 * the wrong person (the hellothere@ case, 2026-12-08).
 	 * Simon's policy stands: families sharing one email are
-	 * expected — the primary account holder carries the
-	 * children's entries unless they register individually —
+	 * expected - the primary account holder carries the
+	 * children's entries unless they register individually -
 	 * so nothing here bulk-cleans shared emails; each fix is
 	 * one deliberate entry at a time.
 	 *
 	 * Two further actions live here by Simon's decisions:
 	 * "Create account" for a text-only entry that supplied an
-	 * email (Q3), and deleting one individual entry (Q4) —
+	 * email (Q3), and deleting one individual entry (Q4) -
 	 * the deliberate exception to the rule that the event
 	 * delete tools never touch imported history.
 	 *
@@ -347,10 +347,10 @@ class CEAM_Archive {
 		$messages = array(
 			'assigned'      => array( 'success', __( 'History entry assigned.', 'cosplay-event-attendees-manager' ) ),
 			'unassigned'    => array( 'success', __( 'History entry unassigned. It is now a text-only archive entry.', 'cosplay-event-attendees-manager' ) ),
-			'created'       => array( 'success', __( 'Account created and assigned to every text-only entry with that email address. No email was sent — the member sets their password with the Forgot password link on the login page.', 'cosplay-event-attendees-manager' ) ),
+			'created'       => array( 'success', __( 'Account created and assigned to every text-only entry with that email address. No email was sent - the member sets their password with the Forgot password link on the login page.', 'cosplay-event-attendees-manager' ) ),
 			'exists'        => array( 'error', __( 'An account with that email address already exists. Use the assign control on the entry instead.', 'cosplay-event-attendees-manager' ) ),
 			'no_email'      => array( 'error', __( 'That entry has no usable email address, so no account can be created from it.', 'cosplay-event-attendees-manager' ) ),
-			'create_failed' => array( 'error', __( 'The account could not be created. The entry is unchanged — please check the error log and try again.', 'cosplay-event-attendees-manager' ) ),
+			'create_failed' => array( 'error', __( 'The account could not be created. The entry is unchanged - please check the error log and try again.', 'cosplay-event-attendees-manager' ) ),
 			'deleted'       => array( 'success', __( 'History entry deleted.', 'cosplay-event-attendees-manager' ) ),
 		);
 		$message_key = isset( $_GET['ceam_history_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_history_message'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- status flag only.
@@ -372,7 +372,7 @@ class CEAM_Archive {
 		$where  = array( '1=1' );
 		$params = array();
 		if ( $filter_year ) {
-			$where[]  = 'h.history_year = %d';
+			$where[]  = 'h.entry_year = %d';
 			$params[] = $filter_year;
 		}
 		if ( 'matched' === $filter_link ) {
@@ -390,8 +390,8 @@ class CEAM_Archive {
 		}
 		$where_sql = implode( ' AND ', $where );
 		$total     = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tables['history']} h WHERE {$where_sql}", $params ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where_sql is built from fixed fragments with placeholders.
-		$rows      = $wpdb->get_results( $wpdb->prepare( "SELECT h.*, e.title AS event_title, u.display_name AS account_name FROM {$tables['history']} h LEFT JOIN {$tables['events']} e ON e.id = h.event_id LEFT JOIN {$wpdb->users} u ON u.ID = h.user_id WHERE {$where_sql} ORDER BY h.history_year DESC, h.person_name ASC, h.id ASC LIMIT %d OFFSET %d", array_merge( $params, array( $per_page, ( $paged - 1 ) * $per_page ) ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where_sql is built from fixed fragments with placeholders.
-		$years     = $wpdb->get_col( "SELECT DISTINCT history_year FROM {$tables['history']} ORDER BY history_year DESC" );
+		$rows      = $wpdb->get_results( $wpdb->prepare( "SELECT h.*, e.title AS event_title, u.display_name AS account_name FROM {$tables['history']} h LEFT JOIN {$tables['events']} e ON e.id = h.event_id LEFT JOIN {$wpdb->users} u ON u.ID = h.user_id WHERE {$where_sql} ORDER BY h.entry_year DESC, h.person_name ASC, h.id ASC LIMIT %d OFFSET %d", array_merge( $params, array( $per_page, ( $paged - 1 ) * $per_page ) ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where_sql is built from fixed fragments with placeholders.
+		$years     = $wpdb->get_col( "SELECT DISTINCT entry_year FROM {$tables['history']} ORDER BY entry_year DESC" );
 		$users     = get_users( array( 'fields' => array( 'ID', 'display_name', 'user_email' ), 'orderby' => 'display_name' ) );
 		$pages     = max( 1, (int) ceil( $total / $per_page ) );
 		$base      = admin_url( 'admin.php?page=ceam-history' );
@@ -448,16 +448,16 @@ class CEAM_Archive {
 			}
 
 			echo '<tr>';
-			echo '<td>' . absint( $entry->history_year ) . '</td>';
-			echo '<td>' . esc_html( $entry->event_title ? $entry->event_title : '—' ) . '</td>';
+			echo '<td>' . absint( $entry->entry_year ) . '</td>';
+			echo '<td>' . esc_html( $entry->event_title ? $entry->event_title : '-' ) . '</td>';
 			echo '<td><strong>' . esc_html( $entry->person_name ) . '</strong></td>';
 			echo '<td>' . esc_html( $entry->character_name ) . ( '' !== trim( (string) $entry->franchise ) ? '<br><span class="description">' . esc_html( $entry->franchise ) . '</span>' : '' ) . '</td>';
 			echo '<td>' . ( (int) $entry->user_id > 0 ? esc_html( $entry->account_name ? $entry->account_name : sprintf( __( 'User %d', 'cosplay-event-attendees-manager' ), (int) $entry->user_id ) ) : '<em>' . esc_html__( 'Text only', 'cosplay-event-attendees-manager' ) . '</em>' ) . '</td>';
-			echo '<td>' . ( $details_html ? implode( '<br>', $details_html ) : '—' ) . '</td>';
+			echo '<td>' . ( $details_html ? implode( '<br>', $details_html ) : '-' ) . '</td>';
 			echo '<td>';
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="ceam_history_assign"><input type="hidden" name="entry_id" value="' . absint( $entry->id ) . '">';
 			wp_nonce_field( 'ceam_history_assign_' . (int) $entry->id );
-			echo '<label class="screen-reader-text" for="ceam-history-user-' . absint( $entry->id ) . '">' . esc_html__( 'Assign to account', 'cosplay-event-attendees-manager' ) . '</label><select id="ceam-history-user-' . absint( $entry->id ) . '" name="user_id"><option value="0">' . esc_html__( '— Text only (no account) —', 'cosplay-event-attendees-manager' ) . '</option>';
+			echo '<label class="screen-reader-text" for="ceam-history-user-' . absint( $entry->id ) . '">' . esc_html__( 'Assign to account', 'cosplay-event-attendees-manager' ) . '</label><select id="ceam-history-user-' . absint( $entry->id ) . '" name="user_id"><option value="0">' . esc_html__( '- Text only (no account) -', 'cosplay-event-attendees-manager' ) . '</option>';
 			foreach ( (array) $users as $user ) {
 				echo '<option value="' . absint( $user->ID ) . '"' . selected( (int) $entry->user_id, (int) $user->ID, false ) . '>' . esc_html( $user->display_name . ' (' . $user->user_email . ')' ) . '</option>';
 			}
@@ -524,13 +524,13 @@ class CEAM_Archive {
 	 * (0.28.0, Simon's Q3).
 	 *
 	 * The account is created silently: wp_insert_user() sends
-	 * no mail itself and no notification is sent from here —
+	 * no mail itself and no notification is sent from here -
 	 * the member sets their own password with the Forgot
 	 * password link, exactly as the plan describes. The role
 	 * is the site's default role for a new user. Every
 	 * text-only entry carrying the same email is assigned to
 	 * the new account, mirroring the import's email identity
-	 * rule — a returning person picks up all their past
+	 * rule - a returning person picks up all their past
 	 * entries at once.
 	 *
 	 * @return void
@@ -579,7 +579,7 @@ class CEAM_Archive {
 
 	/**
 	 * Delete one individual history entry (0.28.0, Simon's
-	 * Q4) — the deliberate exception to the rule that the
+	 * Q4) - the deliberate exception to the rule that the
 	 * event delete and reset tools never touch imported
 	 * history: here the admin deletes one named entry, on
 	 * purpose, from this screen only.
@@ -599,8 +599,8 @@ class CEAM_Archive {
 	/**
 	 * Render the Previous events screen: every archived event,
 	 * imported and auto-archived alike, with the record Simon
-	 * asked for — name, type, location, date and notes (the
-	 * event description) — plus how much participation each one
+	 * asked for - name, type, location, date and notes (the
+	 * event description) - plus how much participation each one
 	 * holds.
 	 *
 	 * @return void
@@ -616,7 +616,7 @@ class CEAM_Archive {
 			<?php if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) : ?>
 				<div class="notice notice-error inline"><p><?php esc_html_e( 'The database is not ready, so previous events are unavailable.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php else : ?>
-				<p><?php esc_html_e( 'Every archived event: the historical events created by the import, and events that have rolled into the archive automatically the day after they ended. An archived event is frozen while "Freeze archived events" is on in Settings — un-archive an event on the Events screen to change it.', 'cosplay-event-attendees-manager' ); ?></p>
+				<p><?php esc_html_e( 'Every archived event: the historical events created by the import, and events that have rolled into the archive automatically the day after they ended. An archived event is frozen while "Freeze archived events" is on in Settings - un-archive an event on the Events screen to change it.', 'cosplay-event-attendees-manager' ); ?></p>
 				<?php
 				global $wpdb;
 				$tables = CEAM_Database::get_table_names();
@@ -631,7 +631,7 @@ class CEAM_Archive {
 				}
 				?>
 				<?php if ( empty( $events ) ) : ?>
-					<p><?php esc_html_e( 'No events have been archived yet. Events appear here once they are archived — by the historical import, by the automatic archive the day after an event ends, or by setting an event\'s status to Archived on the Events screen.', 'cosplay-event-attendees-manager' ); ?></p>
+					<p><?php esc_html_e( 'No events have been archived yet. Events appear here once they are archived - by the historical import, by the automatic archive the day after an event ends, or by setting an event\'s status to Archived on the Events screen.', 'cosplay-event-attendees-manager' ); ?></p>
 				<?php else : ?>
 					<table class="widefat striped">
 						<thead><tr><th><?php esc_html_e( 'Event', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Type', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Location', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Dates', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Notes', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Participation', 'cosplay-event-attendees-manager' ); ?></th><th></th></tr></thead>
@@ -639,10 +639,10 @@ class CEAM_Archive {
 							<?php foreach ( $events as $event ) : ?>
 								<tr>
 									<td><strong><?php echo esc_html( $event->title ); ?></strong></td>
-									<td><?php echo esc_html( '' !== trim( (string) $event->event_type ) ? $event->event_type : '—' ); ?></td>
-									<td><?php echo esc_html( '' !== trim( (string) $event->location ) ? $event->location : '—' ); ?></td>
+									<td><?php echo esc_html( '' !== trim( (string) $event->event_type ) ? $event->event_type : '-' ); ?></td>
+									<td><?php echo esc_html( '' !== trim( (string) $event->location ) ? $event->location : '-' ); ?></td>
 									<td><?php echo esc_html( $this->format_display_date( $event->start_date ) ); ?><?php if ( $event->end_date && $event->end_date !== $event->start_date ) : ?> – <?php echo esc_html( $this->format_display_date( $event->end_date ) ); ?><?php endif; ?></td>
-									<td><?php echo esc_html( '' !== trim( (string) $event->description ) ? wp_trim_words( wp_strip_all_tags( $event->description ), 30, '…' ) : '—' ); ?></td>
+									<td><?php echo esc_html( '' !== trim( (string) $event->description ) ? wp_trim_words( wp_strip_all_tags( $event->description ), 30, '…' ) : '-' ); ?></td>
 									<td>
 										<?php
 										$parts = array();
@@ -654,7 +654,7 @@ class CEAM_Archive {
 											// translators: %d: number of imported historical entries.
 											$parts[] = sprintf( _n( '%d imported entry', '%d imported entries', $history_counts[ (int) $event->id ], 'cosplay-event-attendees-manager' ), $history_counts[ (int) $event->id ] );
 										}
-										echo esc_html( $parts ? implode( ' · ', $parts ) : '—' );
+										echo esc_html( $parts ? implode( ' · ', $parts ) : '-' );
 										?>
 									</td>
 									<td><a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-reports&ceam_event=' . absint( $event->id ) ) ); ?>"><?php esc_html_e( 'View report', 'cosplay-event-attendees-manager' ); ?></a></td>
@@ -706,9 +706,9 @@ class CEAM_Archive {
 			<?php $report = get_option( self::REPORT_OPTION ); if ( $report ) : ?>
 				<div class="notice notice-info"><p><?php echo nl2br( esc_html( $report ) ); ?></p></div>
 			<?php endif; ?>
-			<p><?php esc_html_e( 'Import past participation from a CSV in the MERGED format of the CA - MASTER REGISTRATIONS workbook — one row per person and character, with the years they took part in the Years column. Each row becomes one archive entry per year for 2024, 2025 and 2026, attached to that year\'s historical event (created as an archived event the first time it is needed).', 'cosplay-event-attendees-manager' ); ?></p>
-			<p><?php esc_html_e( 'People are matched to member accounts by email address; anyone without an account becomes a text-only archive entry. Characters are matched to the catalogue, and a character that is not there yet is created as an archived catalogue entry. Contact details (email, phone, social handles) are stored on the archive entry for administrators only — they are never shown to members or the public. Importing never sends any email.', 'cosplay-event-attendees-manager' ); ?></p>
-			<p><?php esc_html_e( 'A row with no Years value, or with no year in 2024–2026, is skipped and listed in the import report — nothing is imported for it. A year that cannot be used (a typo, or a year outside 2024–2026) on a row that also has usable years is flagged in the report, and the usable years are imported. Running the import again with the same file updates the existing entries instead of duplicating them.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'Import past participation from a CSV in the MERGED format of the CA - MASTER REGISTRATIONS workbook - one row per person and character, with the years they took part in the Years column. Each row becomes one archive entry per year for 2024, 2025 and 2026, attached to that year\'s historical event (created as an archived event the first time it is needed).', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'People are matched to member accounts by email address; anyone without an account becomes a text-only archive entry. Characters are matched to the catalogue, and a character that is not there yet is created as an archived catalogue entry. Contact details (email, phone, social handles) are stored on the archive entry for administrators only - they are never shown to members or the public. Importing never sends any email.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'A row with no Years value, or with no year in 2024–2026, is skipped and listed in the import report - nothing is imported for it. A year that cannot be used (a typo, or a year outside 2024–2026) on a row that also has usable years is flagged in the report, and the usable years are imported. Running the import again with the same file updates the existing entries instead of duplicating them.', 'cosplay-event-attendees-manager' ); ?></p>
 			<?php if ( CEAM_DB_VERSION === get_option( 'ceam_db_version' ) ) : ?>
 				<?php
 				global $wpdb;
@@ -771,7 +771,7 @@ class CEAM_Archive {
 	}
 
 	/**
-	 * Normalise a name for comparison — the same rules as the
+	 * Normalise a name for comparison - the same rules as the
 	 * catalogue matching in CEAM_Character_Proposals (0.24.0,
 	 * R7): lowercase, punctuation removed, whitespace collapsed,
 	 * so "Spider-Man", "Spider Man" and "SPIDER-MAN" compare
@@ -791,7 +791,7 @@ class CEAM_Archive {
 
 	/**
 	 * A name with a trailing parenthetical removed when the
-	 * parenthetical just repeats the franchise — the companion
+	 * parenthetical just repeats the franchise - the companion
 	 * to normalise_name(), mirroring CEAM_Character_Proposals.
 	 *
 	 * @param string $name Raw character name.
@@ -836,9 +836,9 @@ class CEAM_Archive {
 	 * Resolve one imported character to a catalogue ID.
 	 *
 	 * Matches the whole catalogue (active and archived) on the
-	 * normalised name with a compatible franchise — equal after
+	 * normalised name with a compatible franchise - equal after
 	 * normalising, either side empty, or one side carrying the
-	 * other's franchise as the name parenthetical — preferring
+	 * other's franchise as the name parenthetical - preferring
 	 * an active entry, then the lowest ID. When nothing matches,
 	 * the character is created with status 'archived' (Q5) and
 	 * added to the in-memory catalogue so later rows in the
@@ -931,7 +931,7 @@ class CEAM_Archive {
 	 * Follows the catalogue import's shape: capability + nonce +
 	 * database check, header validation, a stored report. Two
 	 * deliberate differences: the headers are the workbook's
-	 * titles, and this handler can never send email — there is
+	 * titles, and this handler can never send email - there is
 	 * no mail call anywhere in the import path.
 	 *
 	 * @return void
@@ -942,7 +942,7 @@ class CEAM_Archive {
 			$this->redirect_import( 'bad_file' );
 		}
 		// 0.27.0 (Stage 10): import ceilings, matching the
-		// catalogue import — a file over 5 MB is refused up
+		// catalogue import - a file over 5 MB is refused up
 		// front, and at most 10,000 data rows are read (the
 		// MERGED sheet is under 1,000). Rows past the cap are
 		// counted as skipped and the report says so.
@@ -1007,7 +1007,7 @@ class CEAM_Archive {
 			}
 			if ( count( $data ) !== count( $headers ) ) {
 				++$skipped;
-				$add_reason( sprintf( 'Row %d: skipped — wrong number of columns.', $row_number ) );
+				$add_reason( sprintf( 'Row %d: skipped - wrong number of columns.', $row_number ) );
 				continue;
 			}
 			$row = array_combine( $headers, $data );
@@ -1018,16 +1018,16 @@ class CEAM_Archive {
 			$email     = strtolower( trim( sanitize_email( (string) $row['email address'] ) ) );
 			if ( '' === $name ) {
 				++$skipped;
-				$add_reason( sprintf( 'Row %d: skipped — no name recorded.', $row_number ) );
+				$add_reason( sprintf( 'Row %d: skipped - no name recorded.', $row_number ) );
 				continue;
 			}
 			$years = self::parse_years( $years_raw );
 			if ( ! $years['valid'] ) {
 				++$skipped;
 				if ( '' === trim( $years_raw ) ) {
-					$add_reason( sprintf( 'Row %d (%s): skipped — no Years value.', $row_number, $name ) );
+					$add_reason( sprintf( 'Row %d (%s): skipped - no Years value.', $row_number, $name ) );
 				} else {
-					$add_reason( sprintf( 'Row %d (%s): skipped — no year in 2024–2026 (Years: "%s").', $row_number, $name, trim( $years_raw ) ) );
+					$add_reason( sprintf( 'Row %d (%s): skipped - no year in 2024–2026 (Years: "%s").', $row_number, $name, trim( $years_raw ) ) );
 				}
 				continue;
 			}
@@ -1066,7 +1066,7 @@ class CEAM_Archive {
 				}
 				if ( ! $event_ids[ $year ] ) {
 					++$skipped;
-					$add_reason( sprintf( 'Row %d (%s): skipped for %d — the historical event could not be created.', $row_number, $name, $year ) );
+					$add_reason( sprintf( 'Row %d (%s): skipped for %d - the historical event could not be created.', $row_number, $name, $year ) );
 					continue;
 				}
 				$dedupe = md5( $year . '|' . $identity . '|' . self::normalise_name( $character ) . '|' . self::normalise_name( $franchise ) );
@@ -1083,7 +1083,7 @@ class CEAM_Archive {
 						++$added;
 					} else {
 						++$skipped;
-						$add_reason( sprintf( 'Row %d (%s): skipped for %d — the entry could not be saved.', $row_number, $name, $year ) );
+						$add_reason( sprintf( 'Row %d (%s): skipped for %d - the entry could not be saved.', $row_number, $name, $year ) );
 					}
 				}
 			}
@@ -1121,18 +1121,18 @@ class CEAM_Archive {
 	 *
 	 * Two sources, both the member's own records only:
 	 *
-	 * - Imported history entries matched to them — by user_id
+	 * - Imported history entries matched to them - by user_id
 	 *   where the import matched their account, or by their
 	 *   account's email address where the entry is still
 	 *   text-only (so a member who joins later still sees the
 	 *   history the import recorded under their email).
 	 * - Their confirmed registrations on past or archived
 	 *   events. Withdrawn and pending registrations are not
-	 *   participation and are left out — they still show as
+	 *   participation and are left out - they still show as
 	 *   cards in My Registrations itself.
 	 *
 	 * Each item carries year, event title and character label
-	 * only — never any contact data, never anyone else's record.
+	 * only - never any contact data, never anyone else's record.
 	 *
 	 * @param int $user_id WordPress user ID.
 	 * @return array Year (int, descending) => list of items with
@@ -1220,11 +1220,11 @@ class CEAM_Archive {
 		}
 		$out = '<section class="ceam-my-history">';
 		$out .= '<h2 class="ceam-title">' . esc_html__( 'Your history', 'cosplay-event-attendees-manager' ) . '</h2>';
-		$out .= '<p>' . esc_html__( 'Your past participation, grouped by year — your registrations for events that have finished, and imported records from before this website kept registrations, shown as they were recorded at the time.', 'cosplay-event-attendees-manager' ) . '</p>';
+		$out .= '<p>' . esc_html__( 'Your past participation, grouped by year - your registrations for events that have finished, and imported records from before this website kept registrations, shown as they were recorded at the time.', 'cosplay-event-attendees-manager' ) . '</p>';
 		foreach ( $by_year as $year => $items ) {
 			$out .= '<h3>' . esc_html( (string) $year ) . '</h3><ul>';
 			foreach ( $items as $item ) {
-				$out .= '<li><strong>' . esc_html( $item['event'] ) . '</strong> — ' . esc_html( $item['character'] ) . '</li>';
+				$out .= '<li><strong>' . esc_html( $item['event'] ) . '</strong> - ' . esc_html( $item['character'] ) . '</li>';
 			}
 			$out .= '</ul>';
 		}

@@ -97,7 +97,7 @@ class CEAM_Catalogue_Tools {
 		fputcsv( $out, array( 'character_name','franchise','description','allocation_type','allocation_limit','is_wanted','status','image_attachment_id' ) );
 		foreach ( $rows as $row ) {
 			// 0.25.0: every cell passes the shared formula-
-			// injection guard, as in the Stage 9 exports — a
+			// injection guard, as in the Stage 9 exports - a
 			// character name starting with =, +, -, @, a tab or
 			// a carriage return must not be read as a formula
 			// when the file is opened in a spreadsheet.
@@ -112,7 +112,7 @@ class CEAM_Catalogue_Tools {
 		if ( empty( $_FILES['ceam_csv']['tmp_name'] ) || ! is_uploaded_file( $_FILES['ceam_csv']['tmp_name'] ) ) {
 			$this->redirect( 'bad_file' );
 		}
-		// 0.27.0 (Stage 10): import ceilings — a file over 5 MB is
+		// 0.27.0 (Stage 10): import ceilings - a file over 5 MB is
 		// refused up front, and at most 5,000 data rows are
 		// processed (rows past the cap are counted as skipped and
 		// the report says so). Both importers carry the same

@@ -4,7 +4,7 @@
  * announcements and the sent-mail log (0.23.0, Stage 6).
  *
  * Every email the plugin sends goes through this class. No other
- * class calls wp_mail() — that keeps the sender (From address and
+ * class calls wp_mail() - that keeps the sender (From address and
  * name from the Settings screen), the skip-if-nobody-to-email
  * guard and the sent-mail log in exactly one place. Transport is
  * plain wp_mail(); there is no SMTP configuration in the plugin.
@@ -92,31 +92,31 @@ class CEAM_Mail {
 	public static function get_email_types() {
 		return array(
 			'registration_status' => array(
-				'label'   => __( 'Registration status emails to members — sent when an administrator approves, withdraws or otherwise changes a member\'s registration status (Q2).', 'cosplay-event-attendees-manager' ),
+				'label'   => __( 'Registration status emails to members - sent when an administrator approves, withdraws or otherwise changes a member\'s registration status (Q2).', 'cosplay-event-attendees-manager' ),
 				'default' => true,
 			),
 			'registration_admin'  => array(
-				'label'   => __( 'Registration alerts to the admin recipient — sent when a member registers, amends a registration or withdraws (Q3).', 'cosplay-event-attendees-manager' ),
+				'label'   => __( 'Registration alerts to the admin recipient - sent when a member registers, amends a registration or withdraws (Q3).', 'cosplay-event-attendees-manager' ),
 				'default' => true,
 			),
 			'membership_decision' => array(
-				'label'   => __( 'Membership decision emails — sent to a new member when their account is approved or declined (Q4).', 'cosplay-event-attendees-manager' ),
+				'label'   => __( 'Membership decision emails - sent to a new member when their account is approved or declined (Q4).', 'cosplay-event-attendees-manager' ),
 				'default' => true,
 			),
 			'proposal_outcome'    => array(
-				'label'   => __( 'Proposal outcome emails to proposers — sent when a character proposal is approved, merged or rejected, including the administrator\'s notes (Q5).', 'cosplay-event-attendees-manager' ),
+				'label'   => __( 'Proposal outcome emails to proposers - sent when a character proposal is approved, merged or rejected, including the administrator\'s notes (Q5).', 'cosplay-event-attendees-manager' ),
 				'default' => true,
 			),
 			'proposal_admin'      => array(
-				'label'   => __( 'New proposal alerts to the admin recipient — sent when a member submits a character proposal (Q6).', 'cosplay-event-attendees-manager' ),
+				'label'   => __( 'New proposal alerts to the admin recipient - sent when a member submits a character proposal (Q6).', 'cosplay-event-attendees-manager' ),
 				'default' => true,
 			),
 			'announcement'        => array(
-				'label'   => __( 'Event announcements — the Announcements screen can email all CA Members (Q7, Q8). Members who opted out on My Profile never receive them (Q10).', 'cosplay-event-attendees-manager' ),
+				'label'   => __( 'Event announcements - the Announcements screen can email all CA Members (Q7, Q8). Members who opted out on My Profile never receive them (Q10).', 'cosplay-event-attendees-manager' ),
 				'default' => true,
 			),
 			'new_event'           => array(
-				'label'   => __( 'Automatic new-event email — when a new event is created in the admin, email all CA Members (minus opt-outs) that a new event is live. Defaults OFF (Simon\'s decision, 2026-12-07).', 'cosplay-event-attendees-manager' ),
+				'label'   => __( 'Automatic new-event email - when a new event is created in the admin, email all CA Members (minus opt-outs) that a new event is live. Defaults OFF (Simon\'s decision, 2026-12-07).', 'cosplay-event-attendees-manager' ),
 				'default' => false,
 			),
 		);
@@ -164,7 +164,7 @@ class CEAM_Mail {
 				'label'        => __( 'Membership approved (to the new member)', 'cosplay-event-attendees-manager' ),
 				'placeholders' => '{member_name}, {login_link}, {profile_link}, {site_name}, {site_url}',
 				'subject'      => 'Your {site_name} membership has been approved',
-				'body'         => "Hello {member_name},\n\nGood news — your membership of {site_name} has been approved. You can now log in and use the member pages, including registering for events.\n\nLog in: {login_link}\nComplete your profile: {profile_link}\n\nWelcome aboard.\n\n{site_name}\n{site_url}",
+				'body'         => "Hello {member_name},\n\nGood news - your membership of {site_name} has been approved. You can now log in and use the member pages, including registering for events.\n\nLog in: {login_link}\nComplete your profile: {profile_link}\n\nWelcome aboard.\n\n{site_name}\n{site_url}",
 			),
 			'membership_declined' => array(
 				'label'        => __( 'Membership declined (to the new member)', 'cosplay-event-attendees-manager' ),
@@ -188,7 +188,7 @@ class CEAM_Mail {
 				'label'        => __( 'Ported members one-off email (Member onboarding button)', 'cosplay-event-attendees-manager' ),
 				'placeholders' => '{member_name}, {login_link}, {profile_link}, {site_name}, {site_url}',
 				'subject'      => 'Your {site_name} member profile has moved',
-				'body'         => "Hello {member_name},\n\nYour Cosplay Allstars member profile is now on our website. We have moved it over from the old system, so you may find some details already filled in.\n\nPlease log in and check your profile — you can update anything that has changed: {profile_link}\n\nLog in: {login_link}\n\n{site_name}\n{site_url}",
+				'body'         => "Hello {member_name},\n\nYour Cosplay Allstars member profile is now on our website. We have moved it over from the old system, so you may find some details already filled in.\n\nPlease log in and check your profile - you can update anything that has changed: {profile_link}\n\nLog in: {login_link}\n\n{site_name}\n{site_url}",
 			),
 		);
 	}
@@ -302,14 +302,14 @@ class CEAM_Mail {
 			$to_user_id,
 			$subject,
 			$sent ? 'sent' : 'failed',
-			$sent ? '' : __( 'wp_mail() returned false — WordPress could not hand the message to the mail system.', 'cosplay-event-attendees-manager' )
+			$sent ? '' : __( 'wp_mail() returned false - WordPress could not hand the message to the mail system.', 'cosplay-event-attendees-manager' )
 		);
 		return (bool) $sent;
 	}
 
 	/**
 	 * Send one email to a WordPress user, guarding the deleted-user
-	 * case (registrations can outlive their member — see the
+	 * case (registrations can outlive their member - see the
 	 * "User N" rows on the Registrations screen).
 	 *
 	 * @param string $email_type Log type key.
@@ -617,8 +617,8 @@ class CEAM_Mail {
 	/**
 	 * Automatic new-event email (Simon's addition, 2026-12-07).
 	 *
-	 * Called from CEAM_Event_Admin::save_event() after — and only
-	 * after — a brand-new event has been inserted. Edits to an
+	 * Called from CEAM_Event_Admin::save_event() after - and only
+	 * after - a brand-new event has been inserted. Edits to an
 	 * existing event never reach this. Behind its own toggle,
 	 * which defaults OFF.
 	 *
@@ -646,7 +646,7 @@ class CEAM_Mail {
 
 	/**
 	 * Whether a member has opted out of announcement emails
-	 * (Q10 — the checkbox on My Profile). Transactional emails
+	 * (Q10 - the checkbox on My Profile). Transactional emails
 	 * (registration status, decisions, proposal outcomes) are
 	 * not affected by the opt-out and always send.
 	 *
@@ -751,7 +751,7 @@ class CEAM_Mail {
 	/**
 	 * Send the ported-members email to every ported member and
 	 * record the send (option timestamp + the log rows written by
-	 * send()). Called only from the onboarding button handler —
+	 * send()). Called only from the onboarding button handler -
 	 * never automatically.
 	 *
 	 * @return int Number of emails wp_mail() accepted.
@@ -781,7 +781,7 @@ class CEAM_Mail {
 	 * with the ceam-confirm-submit class: the first click arms the
 	 * button and re-labels it ("Click again to confirm"), the
 	 * second submits. The plugin's answer to window.confirm(),
-	 * which automated browsers auto-dismiss — the same pattern the
+	 * which automated browsers auto-dismiss - the same pattern the
 	 * proposals screen uses for its Delete link.
 	 *
 	 * @return string Script tag.
@@ -821,7 +821,7 @@ class CEAM_Mail {
 			sprintf( __( 'Sent at: %s', 'cosplay-event-attendees-manager' ), current_time( 'mysql' ) ),
 			sprintf( __( 'From: %1$s <%2$s>', 'cosplay-event-attendees-manager' ), self::get_from_name(), self::get_from_email() ),
 			'',
-			__( 'If this email arrived, WordPress mail from the plugin is working, and the notification emails will use these same From settings. wp_mail() reporting success only means WordPress handed the message to the mail system — if a test email does not arrive, the problem is the site\'s mail transport, not the plugin.', 'cosplay-event-attendees-manager' ),
+			__( 'If this email arrived, WordPress mail from the plugin is working, and the notification emails will use these same From settings. wp_mail() reporting success only means WordPress handed the message to the mail system - if a test email does not arrive, the problem is the site\'s mail transport, not the plugin.', 'cosplay-event-attendees-manager' ),
 		) );
 		$sent = self::send( 'test', $recipient, 0, $subject, $body );
 		wp_safe_redirect( add_query_arg( array( 'page' => 'ceam-settings', 'ceam_test_mail' => $sent ? 'sent' : 'failed' ), admin_url( 'admin.php' ) ) );
@@ -849,7 +849,7 @@ class CEAM_Mail {
 
 	/**
 	 * Purge the log rows ticked on the Mail log screen. Manual
-	 * housekeeping only — nothing is ever deleted automatically.
+	 * housekeeping only - nothing is ever deleted automatically.
 	 *
 	 * @return void
 	 */
@@ -894,7 +894,7 @@ class CEAM_Mail {
 			<?php elseif ( 'error' === $result ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The announcement was not sent. Enter a subject and a message, and check that announcement emails are switched on in Settings.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php endif; ?>
-			<p><?php esc_html_e( 'Announcements go to all CA Members — not just the members registered for one event — so they work as promotion to the whole membership. Members who unticked "Email me about new events and announcements" on My Profile are never included.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'Announcements go to all CA Members - not just the members registered for one event - so they work as promotion to the whole membership. Members who unticked "Email me about new events and announcements" on My Profile are never included.', 'cosplay-event-attendees-manager' ); ?></p>
 			<p>
 				<?php
 				echo esc_html( sprintf(
@@ -921,7 +921,7 @@ class CEAM_Mail {
 							<th scope="row"><label for="ceam_announcement_body"><?php esc_html_e( 'Message', 'cosplay-event-attendees-manager' ); ?></label></th>
 							<td>
 								<textarea id="ceam_announcement_body" name="ceam_announcement_body" class="large-text" rows="10" required></textarea>
-								<p class="description"><?php esc_html_e( 'Plain text. You can use {member_name}, {site_name} and {site_url} — they are replaced for each member.', 'cosplay-event-attendees-manager' ); ?></p>
+								<p class="description"><?php esc_html_e( 'Plain text. You can use {member_name}, {site_name} and {site_url} - they are replaced for each member.', 'cosplay-event-attendees-manager' ); ?></p>
 							</td>
 						</tr>
 					</table>
@@ -969,7 +969,7 @@ class CEAM_Mail {
 			<?php if ( null !== $purged ) : ?>
 				<div class="notice notice-success"><p><?php echo esc_html( sprintf( _n( '%d log entry deleted.', '%d log entries deleted.', $purged, 'cosplay-event-attendees-manager' ), $purged ) ); ?></p></div>
 			<?php endif; ?>
-			<p><?php esc_html_e( 'Every email the plugin sends is recorded here — what was sent, to whom, when, and whether wp_mail() reported success. A "sent" entry means WordPress handed the message to the mail system; it is not proof of delivery. Entries are only ever removed by hand, using the purge below — nothing expires automatically.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'Every email the plugin sends is recorded here - what was sent, to whom, when, and whether wp_mail() reported success. A "sent" entry means WordPress handed the message to the mail system; it is not proof of delivery. Entries are only ever removed by hand, using the purge below - nothing expires automatically.', 'cosplay-event-attendees-manager' ); ?></p>
 			<form method="get">
 				<input type="hidden" name="page" value="ceam-mail-log">
 				<p>

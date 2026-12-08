@@ -141,7 +141,7 @@ class CEAM_Slot_Character_Rule_Admin {
 
 			<?php if ( $event && ! empty( $slots ) ) : ?>
 				<?php
-				// 0.24.0 (Stage 7, Q8): event-wide actions — set the
+				// 0.24.0 (Stage 7, Q8): event-wide actions - set the
 				// same rule for one character on every activity of
 				// this event at once (hiding a character from the
 				// whole event is the common case: Inherit allocation
@@ -279,7 +279,7 @@ class CEAM_Slot_Character_Rule_Admin {
 				// 0.24.0 fix round (§11): this block previously sat
 				// OUTSIDE the PHP tags, so the code printed as raw
 				// text above the table and $rule_map was never
-				// built — every row then fell back to the defaults
+				// built - every row then fell back to the defaults
 				// (Inherit / Visible) further down, even when a
 				// rule hid the character for the slot.
 				$rules = $wpdb->get_results(
@@ -317,7 +317,7 @@ class CEAM_Slot_Character_Rule_Admin {
 								$wanted_value = ! $rule || null === $rule->is_wanted ? 'inherit' : ( (int) $rule->is_wanted ? 'yes' : 'no' );
 								// 0.24.0 fix round (§11): this status is
 								// the EFFECTIVE visibility for this
-								// slot — the registration form offers
+								// slot - the registration form offers
 								// the character for a slot unless this
 								// slot's rule row says 'hidden', and
 								// an event-wide rule is stored as a
@@ -534,7 +534,7 @@ class CEAM_Slot_Character_Rule_Admin {
 	 * of an event (0.24.0, Stage 7, Q8).
 	 *
 	 * "Apply" upserts the submitted rule for the character on
-	 * every slot of the event — the quick way to hide a character
+	 * every slot of the event - the quick way to hide a character
 	 * from a whole event, or to give it the same cap everywhere.
 	 * "Reset" deletes the character's rules from every slot of
 	 * the event. Applying follows save_rule()'s rule: a rule can
@@ -734,7 +734,7 @@ class CEAM_Slot_Character_Rule_Admin {
 	 *
 	 * The two activity pickers on this screen printed the
 	 * raw stored slot_date (2027-08-29) while every other
-	 * admin screen shows DD-MM-YYYY — the leftover from
+	 * admin screen shows DD-MM-YYYY - the leftover from
 	 * 0.25.0. Storage is unchanged; this is display only,
 	 * in the same shape as the Events and Activities
 	 * screens' own helpers.

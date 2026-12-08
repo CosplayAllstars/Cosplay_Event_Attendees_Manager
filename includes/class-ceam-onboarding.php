@@ -4,19 +4,19 @@
  *
  * Two jobs live here, both admin-run:
  *
- * 1. Pending approvals — new WordPress accounts are flagged on registration
+ * 1. Pending approvals - new WordPress accounts are flagged on registration
  *    (user_register) and wait here until an administrator approves or
  *    declines them. Approving adds the CA Member role (um_ca-member);
  *    declining does not delete the user. This replaces the manual step in
  *    the MEMBERS plugin.
- * 2. Peepso port — a one-off migration of the existing Peepso members
+ * 2. Peepso port - a one-off migration of the existing Peepso members
  *    into CEAM profiles. Preview first (dry run, nothing written), then
  *    run. Re-running skips users already ported and users who already
  *    have a CEAM profile, so it is safe to run more than once.
  *
  * PeepSo storage, as verified against the PeepSo 1.8.2 open-source code
  * (classes/user.php, classes/fields/field.php) and the live admin
- * inspection of 2026-12-04 — NOT against the 7.0.6.1 source, so the
+ * inspection of 2026-12-04 - NOT against the 7.0.6.1 source, so the
  * tool checks everything at run time and reports what it cannot find
  * instead of failing:
  * - PeepSo status lives in {prefix}peepso_users.usr_role. Roles seen on
@@ -25,7 +25,7 @@
  *   register (awaiting email verification), ban (Banned).
  * - Profile field values live in wp_usermeta as peepso_user_field_{key}:
  *   core fields by slug (birthdate), custom fields by their field-post
- *   ID (City 3678, Character Info 2030 on this site — resolved by field
+ *   ID (City 3678, Character Info 2030 on this site - resolved by field
  *   title first, with those IDs as fallback). About Me is the WordPress
  *   user meta 'description'.
  * - Avatars are files, not attachments: {peepso uploads}/users/{id}/
@@ -76,7 +76,7 @@ class CEAM_Onboarding {
 	 * Flag a newly registered account as awaiting approval.
 	 *
 	 * Runs on user_register, which fires for self-registrations and for
-	 * accounts created in the admin alike — there is no reliable way to
+	 * accounts created in the admin alike - there is no reliable way to
 	 * tell them apart, so an administrator-created account is flagged
 	 * too and can be approved here in one click. Accounts that can
 	 * manage options (administrators) are never flagged.
@@ -94,7 +94,7 @@ class CEAM_Onboarding {
 	/**
 	 * Approve a member: add the CA Member role, keep every other role.
 	 *
-	 * Idempotent — approving someone who already holds the role only
+	 * Idempotent - approving someone who already holds the role only
 	 * records the approval.
 	 *
 	 * @param int $user_id User ID.
@@ -179,7 +179,7 @@ class CEAM_Onboarding {
 			$this->redirect( 'approve_failed' );
 		}
 		// 0.23.0 (Stage 6, Q4): tell the new member they were
-		// approved — after the role and meta updates above.
+		// approved - after the role and meta updates above.
 		CEAM_Mail::notify_membership_decision( $user_id, 'approved' );
 		$this->redirect( 'approved' );
 	}
@@ -191,7 +191,7 @@ class CEAM_Onboarding {
 			$this->redirect( 'decline_failed' );
 		}
 		// 0.23.0 (Stage 6, Q4): tell the new member they were
-		// declined — after the decision has been recorded.
+		// declined - after the decision has been recorded.
 		CEAM_Mail::notify_membership_decision( $user_id, 'declined' );
 		$this->redirect( 'declined' );
 	}
@@ -299,7 +299,7 @@ class CEAM_Onboarding {
 	/**
 	 * Whether the user already has any CEAM profile data.
 	 *
-	 * A user with CEAM data is never overwritten by the port — they are
+	 * A user with CEAM data is never overwritten by the port - they are
 	 * listed as skipped instead, so the two existing CEAM profiles
 	 * (Cosplay Allstars and Reginald Clawsworth) are safe even though
 	 * both hold the CA Member role.
@@ -366,17 +366,17 @@ class CEAM_Onboarding {
 		if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $raw ) ) {
 			$parts = explode( '-', $raw );
 			if ( ! checkdate( (int) $parts[1], (int) $parts[2], (int) $parts[0] ) ) {
-				return array( '', __( 'Birthdate unreadable — skipped', 'cosplay-event-attendees-manager' ) );
+				return array( '', __( 'Birthdate unreadable - skipped', 'cosplay-event-attendees-manager' ) );
 			}
 			if ( $raw > $today ) {
-				return array( '', __( 'Birthdate is in the future — skipped', 'cosplay-event-attendees-manager' ) );
+				return array( '', __( 'Birthdate is in the future - skipped', 'cosplay-event-attendees-manager' ) );
 			}
 			return array( $raw, '' );
 		}
 		if ( ctype_digit( $raw ) ) {
 			$date = gmdate( 'Y-m-d', (int) $raw );
 			if ( $date > $today ) {
-				return array( '', __( 'Birthdate is in the future — skipped', 'cosplay-event-attendees-manager' ) );
+				return array( '', __( 'Birthdate is in the future - skipped', 'cosplay-event-attendees-manager' ) );
 			}
 			return array( $date, '' );
 		}
@@ -384,11 +384,11 @@ class CEAM_Onboarding {
 		if ( false !== $timestamp ) {
 			$date = gmdate( 'Y-m-d', $timestamp );
 			if ( $date > $today ) {
-				return array( '', __( 'Birthdate is in the future — skipped', 'cosplay-event-attendees-manager' ) );
+				return array( '', __( 'Birthdate is in the future - skipped', 'cosplay-event-attendees-manager' ) );
 			}
 			return array( $date, '' );
 		}
-		return array( '', __( 'Birthdate unreadable — skipped', 'cosplay-event-attendees-manager' ) );
+		return array( '', __( 'Birthdate unreadable - skipped', 'cosplay-event-attendees-manager' ) );
 	}
 
 	/**
@@ -473,7 +473,7 @@ class CEAM_Onboarding {
 	/**
 	 * Collect every CA Member and work out what the port would do.
 	 *
-	 * Nothing is written here — this is used by both the dry-run preview
+	 * Nothing is written here - this is used by both the dry-run preview
 	 * and the real run, so the preview shows exactly what the run will do.
 	 *
 	 * Eligibility: the user holds the um_ca-member role AND their PeepSo
@@ -757,7 +757,7 @@ class CEAM_Onboarding {
 									<td>
 										<?php
 										if ( 'found' === $candidate['avatar']['status'] ) {
-											esc_html_e( 'Found — will be copied', 'cosplay-event-attendees-manager' );
+											esc_html_e( 'Found - will be copied', 'cosplay-event-attendees-manager' );
 										} elseif ( 'none' === $candidate['avatar']['status'] ) {
 											echo '&mdash;';
 										} else {
@@ -810,7 +810,7 @@ class CEAM_Onboarding {
 			<?php endif; ?>
 
 			<h2><?php esc_html_e( 'Email ported members', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'A one-off email to the members the port imported, telling them their profile is now on the website and inviting them to check it. The wording is the "Ported members one-off email" template on the Settings screen. This button is the only way the email is sent — it never fires automatically. Every send is recorded in the Mail log.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'A one-off email to the members the port imported, telling them their profile is now on the website and inviting them to check it. The wording is the "Ported members one-off email" template on the Settings screen. This button is the only way the email is sent - it never fires automatically. Every send is recorded in the Mail log.', 'cosplay-event-attendees-manager' ); ?></p>
 			<?php $ported_ids = CEAM_Mail::ported_member_ids(); ?>
 			<?php $ported_sent = get_option( CEAM_Mail::PORTED_SENT_OPTION ); ?>
 			<?php if ( $ported_sent && ! empty( $ported_sent['sent_at'] ) ) : ?>

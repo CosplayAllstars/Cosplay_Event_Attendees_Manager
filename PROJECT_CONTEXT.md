@@ -23,7 +23,7 @@
 **Repository:** https://github.com/CosplayAllstars/Cosplay_Event_Attendees_Manager  
 **Proposed plugin slug:** `cosplay-event-attendees-manager`  
 **Proposed PHP prefix:** `CEAM`  
-**Status:** Version 0.27.1 is on `main` (2026-12-08) — all ten roadmap stages are complete — and version 0.28.0 (final tidy & polish: Layout A registration page, Reserved characters, the admin history view and the three-level deletion tools) is in development on `release-0.28.0`. Stages 1–10 are complete: member profiles and directory, event registration, admin member management, the member finder, email notifications, the character catalogue, reporting/exports, the historical archive and the Stage 10 security/privacy/QA sweep (database schema 0.9.0, fourteen tables). Releases since 0.20.0 land on `main` by direct push of the tested branch files — every commit is a root commit, so PR merges fail once main moves. The php-lint workflow has not fired for any repo event since 4 Dec 2026 (a repo-side Actions issue, owner to check); live tests are the operative check. [Status updated 2026-12-08 for 0.28.0.]
+**Status:** Version 0.27.1 is on `main` (2026-12-08) - all ten roadmap stages are complete - and version 0.28.0 (final tidy & polish: Layout A registration page, Reserved characters, the admin history view and the three-level deletion tools) is in development on `release-0.28.0`. Stages 1–10 are complete: member profiles and directory, event registration, admin member management, the member finder, email notifications, the character catalogue, reporting/exports, the historical archive and the Stage 10 security/privacy/QA sweep (database schema 0.9.0, fourteen tables). Releases since 0.20.0 land on `main` by direct push of the tested branch files - every commit is a root commit, so PR merges fail once main moves. The php-lint workflow has not fired for any repo event since 4 Dec 2026 (a repo-side Actions issue, owner to check); live tests are the operative check. [Status updated 2026-12-08 for 0.28.0.]
 
 This document is the working handover for any developer or AI continuing this project. Read it before proposing changes or writing code. It records the current direction, established requirements and decisions that still need to be confirmed. Do not treat proposed names or architecture as final where they are explicitly marked as proposed.
 
@@ -72,7 +72,7 @@ The initial model treats each selectable attendance unit as an event slot. A slo
 - Members may view and amend only their own registrations, subject to event settings and deadlines
 - Administrators may view and manage all registrations
 
-Mandatory profile fields: minimum is name and email (Simon, 2026-12-01, answer 9). An admin setting to define which fields are mandatory was built in 0.18.3 (Event Attendees → Settings, `ceam_mandatory_profile_fields`: town/city, postcode area, biography, characters; nothing mandatory by default) and is enforced on profile save, which validates before saving and lists any missing required fields. Profile completeness as a percentage or an award/badge is still undecided (answer 10). [Corrected 2026-12-03; setting updated 2026-12-03 — the audit predated the 0.18.3 Settings screen.]
+Mandatory profile fields: minimum is name and email (Simon, 2026-12-01, answer 9). An admin setting to define which fields are mandatory was built in 0.18.3 (Event Attendees → Settings, `ceam_mandatory_profile_fields`: town/city, postcode area, biography, characters; nothing mandatory by default) and is enforced on profile save, which validates before saving and lists any missing required fields. Profile completeness as a percentage or an award/badge is still undecided (answer 10). [Corrected 2026-12-03; setting updated 2026-12-03 - the audit predated the 0.18.3 Settings screen.]
 
 ### 3.3 Character catalogue
 
@@ -93,7 +93,7 @@ Members should be able to select an existing catalogue character. If a character
 
 New character proposals require administrative review. Administrators should be able to approve, correct, amend, replace the image, merge duplicates or reject a proposal. A proposal awaiting review must have a clearly defined status and must not be represented to the member as an approved allocation.
 
-Pending proposals: a proposal awaiting review stays Pending, is not added to the catalogue and is not an allocation, and is not shown to the member as an approved allocation. Pending proposals do **not** reserve allocation capacity — capacity is counted only from confirmed daily allocations (`ceam_daily_character_allocations`). Duplicate proposals are blocked: submitting a character that already has a pending proposal with the same name and franchise (case-insensitive, trimmed) returns an error, as does submitting a character already in the active catalogue (0.18.3, `class-ceam-character-proposals.php` `submit()`). [Decided/implemented; corrected 2026-12-03.]
+Pending proposals: a proposal awaiting review stays Pending, is not added to the catalogue and is not an allocation, and is not shown to the member as an approved allocation. Pending proposals do **not** reserve allocation capacity - capacity is counted only from confirmed daily allocations (`ceam_daily_character_allocations`). Duplicate proposals are blocked: submitting a character that already has a pending proposal with the same name and franchise (case-insensitive, trimmed) returns an error, as does submitting a character already in the active catalogue (0.18.3, `class-ceam-character-proposals.php` `submit()`). [Decided/implemented; corrected 2026-12-03.]
 
 ### 3.4 Character allocation rules
 
@@ -130,7 +130,7 @@ Wanted characters should be visibly identified and filterable so members can see
 
 ### 3.6 Images and uploads
 
-Members may propose a character by name, franchise/universe and description/reference notes. Proposal image upload is **not yet implemented** (0.14.0/0.15.0): the proposal form collects no image, and an approved proposal creates its catalogue character with `image_attachment_id` 0; an administrator sets the catalogue image from the Media Library. A member's costume/character image reference is stored as `costume_image_id` on the registration slot (`ceam_registration_slots`), but no member-facing UI currently reads or writes it — the exact distinction between catalogue and costume images is still an open decision (see §10). [Corrected 2026-12-03.]
+Members may propose a character by name, franchise/universe and description/reference notes. Proposal image upload is **not yet implemented** (0.14.0/0.15.0): the proposal form collects no image, and an approved proposal creates its catalogue character with `image_attachment_id` 0; an administrator sets the catalogue image from the Media Library. A member's costume/character image reference is stored as `costume_image_id` on the registration slot (`ceam_registration_slots`), but no member-facing UI currently reads or writes it - the exact distinction between catalogue and costume images is still an open decision (see §10). [Corrected 2026-12-03.]
 
 Initial accepted formats proposed: JPG/JPEG, PNG and WebP. A default maximum file size of 5 MB has been suggested.
 
@@ -152,7 +152,7 @@ The WordPress administration interface should provide:
 - Manual registration creation and amendment
 - Character/slot changes and administrative overrides
 - Registration status management
-- CSV export of filtered registration data — **not yet implemented**. Catalogue CSV export/import exists (`CEAM_Catalogue_Tools`, `admin_post_ceam_catalogue_export`); there is no registration CSV export in the admin Registrations screen. [Corrected 2026-12-03.]
+- CSV export of filtered registration data - **not yet implemented**. Catalogue CSV export/import exists (`CEAM_Catalogue_Tools`, `admin_post_ceam_catalogue_export`); there is no registration CSV export in the admin Registrations screen. [Corrected 2026-12-03.]
 - Event and slot summary figures
 
 Potential dashboard figures include registration totals, attendance by slot, parade participation where applicable, character allocations and wanted characters. Figures must be calculated from actual records and clearly scoped to the selected event.
@@ -163,7 +163,7 @@ Member notes and private administrative notes should be stored separately.
 
 Registration statuses are **confirmed**, **pending_approval** and **withdrawn** (implemented: `ceam_registrations.status`, admin status select in `class-ceam-registration-admin.php`, member withdrawal in `class-ceam-registration-views.php` which retains history and marks slots withdrawn and daily allocations inactive). There is no separate 'awaiting character approval' registration status.
 
-Member confirmation emails, event-specific notifications and email notices about amendments are **not implemented** — no `wp_mail()` call exists in the plugin. They are Stage 6 work (roadmap), after the core registration and allocation workflows are stable. [Corrected 2026-12-03.]
+Member confirmation emails, event-specific notifications and email notices about amendments are **not implemented** - no `wp_mail()` call exists in the plugin. They are Stage 6 work (roadmap), after the core registration and allocation workflows are stable. [Corrected 2026-12-03.]
 
 ### 3.9 Configurable event questions
 
@@ -190,7 +190,7 @@ Shortcodes (all nine are registered in code; verified against `add_shortcode` ca
 - `[ceam_character_proposal]` for the character proposal form
 - `[ceam_event_characters event_id="123"]` for the event-specific allocation listing
 
-`[ceam_event_list]` does **not** exist — it was proposed here but never implemented; the dashboard lists open events instead. `[ceam_login]` exists since **0.18.4** (Stage 1, part 2): the dedicated login-page shortcode, reusing the shared `CEAM_Login_Box` login box; the seven member-only shortcodes show that same login box when logged out. [Corrected 2026-12-03; shortcode updated 2026-12-03.]
+`[ceam_event_list]` does **not** exist - it was proposed here but never implemented; the dashboard lists open events instead. `[ceam_login]` exists since **0.18.4** (Stage 1, part 2): the dedicated login-page shortcode, reusing the shared `CEAM_Login_Box` login box; the seven member-only shortcodes show that same login box when logged out. [Corrected 2026-12-03; shortcode updated 2026-12-03.]
 
 Shortcodes should be usable in ordinary WordPress pages. Front-end CSS and JavaScript should only load on pages where the plugin's functionality is present, where technically practical.
 
@@ -272,40 +272,40 @@ Do not make broad architectural changes without explaining the reason and the im
 
 ## 9. Development sequence
 
-1. Build member registration listing, amendment and withdrawal, including pre-populated selections and ownership checks — **done** (0.13.0/0.14.0/0.15.0; per-event forms in 0.18.3)
-2. Add administrator registration management, reporting and CSV export — **mostly done**: admin Registrations screen exists (0.14.0/0.15.0); filtered **registration** CSV export is still outstanding (catalogue CSV export exists)
-3. Add character proposals, moderation and secure image uploads — **mostly done**: proposals and moderation exist (0.14.0/0.15.0, admin table/bulk Hide/Revoke/Delete in 0.18.2/0.18.3); proposal **image upload is not yet implemented**
-4. Build the member character directory and availability filters — **done** (0.16.0)
-5. Add configurable event questions and response capture — **done** (0.17.0)
-6. Add email notifications — **not done**; Stage 6
-7. Complete security, privacy, accessibility, compatibility and regression testing — **ongoing** (Stage 10)
+1. Build member registration listing, amendment and withdrawal, including pre-populated selections and ownership checks - **done** (0.13.0/0.14.0/0.15.0; per-event forms in 0.18.3)
+2. Add administrator registration management, reporting and CSV export - **mostly done**: admin Registrations screen exists (0.14.0/0.15.0); filtered **registration** CSV export is still outstanding (catalogue CSV export exists)
+3. Add character proposals, moderation and secure image uploads - **mostly done**: proposals and moderation exist (0.14.0/0.15.0, admin table/bulk Hide/Revoke/Delete in 0.18.2/0.18.3); proposal **image upload is not yet implemented**
+4. Build the member character directory and availability filters - **done** (0.16.0)
+5. Add configurable event questions and response capture - **done** (0.17.0)
+6. Add email notifications - **not done**; Stage 6
+7. Complete security, privacy, accessibility, compatibility and regression testing - **ongoing** (Stage 10)
 
 [Status corrected 2026-12-03.]
 
 The initial registration submission and daily allocation foundation are now implemented. Continue from this baseline without replacing the agreed one-character-per-date data model.
 
-## 10. Decisions — decided and still outstanding
+## 10. Decisions - decided and still outstanding
 
-[Rewritten 2026-12-03 for 0.18.4. Most items below were decided by Simon's 16 answers on 2026-12-01 and the 0.18.2/0.18.3 decisions on 2026-12-02; the three items still marked OPEN have no decision recorded — do not invent one.]
+[Rewritten 2026-12-03 for 0.18.4. Most items below were decided by Simon's 16 answers on 2026-12-01 and the 0.18.2/0.18.3 decisions on 2026-12-02; the three items still marked OPEN have no decision recorded - do not invent one.]
 
 - **Decided:** a member can register for multiple activities within one calendar day.
 - **Decided:** one character per calendar date, shared across all selected attendance slots on that date (enforced by the unique key on `ceam_daily_character_allocations.registration_id, allocation_date`).
-- **Decided — proposed character awaiting approval:** it stays Pending, is not added to the catalogue, is not an allocation, and is not shown to the member as an approved allocation (implemented 0.14.0/0.15.0; duplicate pending proposals blocked in 0.18.3).
-- **Decided — pending proposals and capacity/duplicates:** pending proposals do **not** reserve capacity (capacity counts only confirmed daily allocations); duplicate proposals are blocked, against both the active catalogue and existing pending proposals (case-insensitive, trimmed — 0.18.3).
+- **Decided - proposed character awaiting approval:** it stays Pending, is not added to the catalogue, is not an allocation, and is not shown to the member as an approved allocation (implemented 0.14.0/0.15.0; duplicate pending proposals blocked in 0.18.3).
+- **Decided - pending proposals and capacity/duplicates:** pending proposals do **not** reserve capacity (capacity counts only confirmed daily allocations); duplicate proposals are blocked, against both the active catalogue and existing pending proposals (case-insensitive, trimmed - 0.18.3).
 - **Decided:** a member may select a different character on a different calendar date (daily allocations).
-- **Decided in principle — profile fields before registration:** minimum mandatory fields are name and email (Simon, 2026-12-01, answer 9); an admin setting to define which fields are mandatory was built in 0.18.3 (Event Attendees → Settings, `ceam_mandatory_profile_fields`; nothing mandatory by default) and is enforced on profile save. Profile completeness as a percentage or an award/badge is still undecided — Stage 2.
-- **OPEN — which member-facing fields can be edited, and the deadlines for editing:** no decision recorded. (Profile fields are editable in `[ceam_member_profile]`; registrations can be amended/withdrawn subject to event registration windows, which are enforced server-side — but no per-field edit deadlines have been agreed.)
-- **Decided — member names in the character directory:** never displayed. The directory shows character names, franchise, description and allocation counts only; no member names or contact details (`class-ceam-character-directory.php`, 0.16.0).
-- **Decided — registration statuses and transitions:** confirmed / pending_approval / withdrawn (implemented; admin status select, member withdrawal retaining history, daily allocations set inactive on withdrawal).
-- **OPEN — costume-reference images versus catalogue character images:** the distinction is not yet represented in the workflow. Catalogue images are Media Library attachments set by an administrator. Since 0.24.0 (Stage 7), members can attach an image to a character proposal and add a costume photo per activity on the registration form (both behind Settings toggles, on by default); what remains open is whether those member costume photos and the catalogue images should be linked or kept distinct. [Implementation facts corrected 2026-12-08; the decision itself is still open.]
-- **Decided — event question field types and validation:** short text, long text, yes/no, checkbox, dropdown (implemented 0.17.0; required answers and dropdown/yes-no values validated server-side).
-- **Decided — data retention, deletion and export:** member data is kept forever unless the member is given the option to close their account and delete all their data (Simon, 2026-12-01, answers 12–13). On deactivation, offer deletion of all personal information; do **not** erase the fact they appeared at an event, but remove their association to any characters they created, so someone else may be associated with the character. Export: catalogue CSV export exists; filtered registration CSV export is still outstanding.
+- **Decided in principle - profile fields before registration:** minimum mandatory fields are name and email (Simon, 2026-12-01, answer 9); an admin setting to define which fields are mandatory was built in 0.18.3 (Event Attendees → Settings, `ceam_mandatory_profile_fields`; nothing mandatory by default) and is enforced on profile save. Profile completeness as a percentage or an award/badge is still undecided - Stage 2.
+- **OPEN - which member-facing fields can be edited, and the deadlines for editing:** no decision recorded. (Profile fields are editable in `[ceam_member_profile]`; registrations can be amended/withdrawn subject to event registration windows, which are enforced server-side - but no per-field edit deadlines have been agreed.)
+- **Decided - member names in the character directory:** never displayed. The directory shows character names, franchise, description and allocation counts only; no member names or contact details (`class-ceam-character-directory.php`, 0.16.0).
+- **Decided - registration statuses and transitions:** confirmed / pending_approval / withdrawn (implemented; admin status select, member withdrawal retaining history, daily allocations set inactive on withdrawal).
+- **OPEN - costume-reference images versus catalogue character images:** the distinction is not yet represented in the workflow. Catalogue images are Media Library attachments set by an administrator. Since 0.24.0 (Stage 7), members can attach an image to a character proposal and add a costume photo per activity on the registration form (both behind Settings toggles, on by default); what remains open is whether those member costume photos and the catalogue images should be linked or kept distinct. [Implementation facts corrected 2026-12-08; the decision itself is still open.]
+- **Decided - event question field types and validation:** short text, long text, yes/no, checkbox, dropdown (implemented 0.17.0; required answers and dropdown/yes-no values validated server-side).
+- **Decided - data retention, deletion and export:** member data is kept forever unless the member is given the option to close their account and delete all their data (Simon, 2026-12-01, answers 12–13). On deactivation, offer deletion of all personal information; do **not** erase the fact they appeared at an event, but remove their association to any characters they created, so someone else may be associated with the character. Export: catalogue CSV export exists; filtered registration CSV export is still outstanding.
 
 Do not silently invent answers to the OPEN items above. Record agreed decisions here and in the relevant technical specification.
 
 ## 11. Current project state
 
-As of version 0.27.0 (2026-12-08; 0.26.0 is on `main`, 0.27.0 in testing on `release-0.27.0`): Stages 1–9 of the roadmap are complete and on `main` — member profiles and directory (0.19.0), event registration (0.20.0), admin member management (0.21.0), the member finder (0.22.0/0.22.1), email notifications (0.23.0, `includes/class-ceam-mail.php` and the `ceam_mail_log` table), the character catalogue (0.24.0), reporting and exports (0.25.0) and the historical archive (0.26.0). The database schema is 0.8.0 (`CEAM_DB_VERSION`), with fourteen tables, documented in `docs/database-design.md`. 0.27.0 is Stage 10, the security, privacy and QA sweep: a re-audit of the whole plugin against the current code; account closure deleting the member's profile image (a Settings toggle, on by default); accessibility fixes (`aria-sort` on the Event Characters table, a focus trap and focus return on the registration result modal, a label on the proposals "select all" checkbox); size and row ceilings on the two CSV importers; mail-subject hardening; and added automated checks (php-lint also runs on `release-*` branches, and PHPCS/ESLint configurations are included). Releases since 0.20.0 land on `main` by direct push of the tested branch files (every commit is a root commit, so PR merges fail once `main` moves). The php-lint workflow has not fired for any repo event since 4 Dec 2026 — a repo-side Actions issue for the owner to check (Settings → Actions) — so live tests plus local syntax checks are the operative verification. The version-by-version notes below are a historical record; the lines corrected since are marked. [Status updated 2026-12-08 for 0.27.0.]
+As of version 0.27.0 (2026-12-08; 0.26.0 is on `main`, 0.27.0 in testing on `release-0.27.0`): Stages 1–9 of the roadmap are complete and on `main` - member profiles and directory (0.19.0), event registration (0.20.0), admin member management (0.21.0), the member finder (0.22.0/0.22.1), email notifications (0.23.0, `includes/class-ceam-mail.php` and the `ceam_mail_log` table), the character catalogue (0.24.0), reporting and exports (0.25.0) and the historical archive (0.26.0). The database schema is 0.8.0 (`CEAM_DB_VERSION`), with fourteen tables, documented in `docs/database-design.md`. 0.27.0 is Stage 10, the security, privacy and QA sweep: a re-audit of the whole plugin against the current code; account closure deleting the member's profile image (a Settings toggle, on by default); accessibility fixes (`aria-sort` on the Event Characters table, a focus trap and focus return on the registration result modal, a label on the proposals "select all" checkbox); size and row ceilings on the two CSV importers; mail-subject hardening; and added automated checks (php-lint also runs on `release-*` branches, and PHPCS/ESLint configurations are included). Releases since 0.20.0 land on `main` by direct push of the tested branch files (every commit is a root commit, so PR merges fail once `main` moves). The php-lint workflow has not fired for any repo event since 4 Dec 2026 - a repo-side Actions issue for the owner to check (Settings → Actions) - so live tests plus local syntax checks are the operative verification. The version-by-version notes below are a historical record; the lines corrected since are marked. [Status updated 2026-12-08 for 0.27.0.]
 
 Historical notes as of version 0.12.0:
 
@@ -324,7 +324,7 @@ Historical notes as of version 0.12.0:
 - Attendance slots with dependent character rules are protected from deletion, preserving referential integrity
 - The dashboard now reads the release version from `CEAM_VERSION`, avoiding future hard-coded version mismatches
 - Slot rules support inherited/single/multiple/capped allocation modes, nullable wanted-status overrides, and active/hidden status
-- The schema installer verifies all twelve expected tables before updating the stored database version; existing event and attendance data are retained [Corrected 2026-12-03: twelve, not eleven — `ceam_member_characters` was added in schema 0.5.0.]
+- The schema installer verifies all twelve expected tables before updating the stored database version; existing event and attendance data are retained [Corrected 2026-12-03: twelve, not eleven - `ceam_member_characters` was added in schema 0.5.0.]
 - Slot-specific rule storage and administrator controls are implemented; v0.7.0 registration consumes slot-specific visibility and allocation limits
 - Character catalogue administration is implemented in v0.5.0 and corrected in v0.5.1. Member-submitted proposals **are implemented** (0.14.0/0.15.0; proposal form, moderation, approve/correct/merge/reject). The configured cap governs active catalogue-entry counts for matching name/franchise combinations and also supplies the default member allocation limit [Corrected 2026-12-03.]
 - Version 0.3.0 introduced attendance-slot administration, event date-range validation, attendee counts and protected slot deletion

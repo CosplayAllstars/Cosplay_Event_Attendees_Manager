@@ -402,7 +402,7 @@ class CEAM_Slot_Admin {
 			$this->redirect( $event_id, 'error' );
 		}
 		// 0.28.0: deleting an activity now deletes the
-		// activity itself — before this release the delete
+		// activity itself - before this release the delete
 		// was refused whenever attendance or legacy
 		// allocations existed, which is why the demo
 		// activities could never be cleared. The activity's
@@ -412,7 +412,7 @@ class CEAM_Slot_Admin {
 		// by slot_id as well as through attendance rows).
 		// Daily allocations belong to a registration and a
 		// date, not to an activity, so they are NOT touched
-		// here — deleting one activity of a day must not
+		// here - deleting one activity of a day must not
 		// strip the member's character for the day's other
 		// activities.
 		$ok = true;
@@ -472,7 +472,7 @@ class CEAM_Slot_Admin {
 	 * Accepts H:i, H:i:s and the single-digit-hour forms (G:i,
 	 * G:i:s), normalised to H:i:s for storage. The H:i:s form must
 	 * be accepted: it is the plugin's own storage format, and a
-	 * browser can submit the stored value back with its seconds —
+	 * browser can submit the stored value back with its seconds -
 	 * the old strict '!H:i' check rejected exactly that, which
 	 * made any activity with times impossible to edit (0.25.0 fix
 	 * round). The parsed time must round-trip in the format it was

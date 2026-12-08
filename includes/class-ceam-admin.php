@@ -111,7 +111,7 @@ class CEAM_Admin {
 		// and a dedicated sanitize callback. With a registered
 		// default, core's get_option() reports the logo URL as
 		// the option's value whenever no row is stored, and a
-		// cleared field did not survive the Settings save —
+		// cleared field did not survive the Settings save -
 		// emptying it left the logo URL in place (live test,
 		// Part D §4). The never-saved fallback to the logo URL
 		// lives in CEAM_Member_Portal::get_default_member_icon_url()
@@ -120,7 +120,7 @@ class CEAM_Admin {
 		register_setting( 'ceam_settings', 'ceam_default_member_icon_url', array( 'sanitize_callback' => array( $this, 'sanitize_default_member_icon_url' ) ) );
 		// 0.22.0 (Stage 5): the finder and map settings. Each is its
 		// own ceam_finder_* option holding 'yes' or 'no', defaulting
-		// to Simon's chosen answer — except the nearby-search radius,
+		// to Simon's chosen answer - except the nearby-search radius,
 		// which is a number of miles with its own option and
 		// sanitizer (see below). The labels and descriptions live
 		// in CEAM_Member_Portal::get_finder_setting_definitions().
@@ -131,7 +131,7 @@ class CEAM_Admin {
 		// number, not a yes/no toggle, so it is registered separately
 		// with its own sanitizer. Defaults to Simon's chosen 10.
 		register_setting( 'ceam_settings', 'ceam_finder_nearby_radius_miles', array( 'sanitize_callback' => array( $this, 'sanitize_nearby_radius' ) ) );
-		// 0.23.0 (Stage 6): the Notifications settings — the From
+		// 0.23.0 (Stage 6): the Notifications settings - the From
 		// address and name, the admin alert recipient, one yes/no
 		// toggle per email type, and the editable subject/body
 		// template for each member-facing email. Labels, defaults
@@ -151,7 +151,7 @@ class CEAM_Admin {
 			register_setting( 'ceam_settings', 'ceam_mail_tpl_' . $template_key . '_subject', array( 'sanitize_callback' => 'sanitize_text_field' ) );
 			register_setting( 'ceam_settings', 'ceam_mail_tpl_' . $template_key . '_body', array( 'sanitize_callback' => 'sanitize_textarea_field' ) );
 		}
-		// 0.24.0 (Stage 7): the Character catalogue settings —
+		// 0.24.0 (Stage 7): the Character catalogue settings -
 		// three yes/no toggles, each defaulting to Simon's chosen
 		// Stage 7 behaviour and applied where the value is read
 		// (CEAM_Character_Proposals and CEAM_Public), so no
@@ -162,7 +162,7 @@ class CEAM_Admin {
 		register_setting( 'ceam_settings', 'ceam_catalogue_proposals_members_only', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		register_setting( 'ceam_settings', 'ceam_catalogue_proposal_attachments', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		register_setting( 'ceam_settings', 'ceam_catalogue_costume_photos', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
-		// 0.25.0 (Stage 9): the Reports & exports setting —
+		// 0.25.0 (Stage 9): the Reports & exports setting -
 		// whether CSV exports include member email addresses.
 		// Simon's Q9 answer was No, and the fallback when the
 		// option has never been saved is 'no', applied in
@@ -170,7 +170,7 @@ class CEAM_Admin {
 		// value is read; no 'default' is registered here, as
 		// with the Stage 6 and Stage 7 settings.
 		register_setting( 'ceam_settings', CEAM_Reports::EMAILS_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
-		// 0.26.0 (Stage 8): the Archive setting — whether
+		// 0.26.0 (Stage 8): the Archive setting - whether
 		// archived events are frozen (Q10). Simon's answer was
 		// Yes, and the fallback when the option has never been
 		// saved is 'yes', applied in
@@ -178,7 +178,7 @@ class CEAM_Admin {
 		// read; no 'default' is registered here, as with the
 		// Stage 6, 7 and 9 settings.
 		register_setting( 'ceam_settings', CEAM_Archive::FREEZE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
-		// 0.27.0 (Stage 10): the account-closure setting —
+		// 0.27.0 (Stage 10): the account-closure setting -
 		// whether closing an account also deletes the member's
 		// profile image attachment (Q2). Simon's answer was Yes,
 		// and the fallback when the option has never been saved
@@ -234,7 +234,7 @@ class CEAM_Admin {
 	 * Keep the nearby-search radius to whole miles, 1–50.
 	 *
 	 * Distances are computed locally in PHP, so there is no
-	 * service-side cap on the radius — 50 miles is only a sane
+	 * service-side cap on the radius - 50 miles is only a sane
 	 * bound. Anything invalid becomes the 10-mile default.
 	 *
 	 * @param mixed $value Submitted value.
@@ -308,7 +308,7 @@ class CEAM_Admin {
 	 * Item 14 (live inspection): there was no Settings screen in the
 	 * Event Attendees menu at all. The screen shows the plugin and
 	 * database versions, the one configurable setting so far (which
-	 * profile fields are mandatory — nothing ticked by default, so
+	 * profile fields are mandatory - nothing ticked by default, so
 	 * current behaviour is unchanged), the shortcode reference (the
 	 * registration shortcode lives here, so it cannot be confused
 	 * with the event-characters shortcode again), and the
@@ -343,9 +343,9 @@ class CEAM_Admin {
 			<h1><?php esc_html_e( 'Event Attendees Settings', 'cosplay-event-attendees-manager' ); ?></h1>
 			<?php settings_errors(); ?>
 			<?php if ( isset( $_GET['ceam_test_mail'] ) && 'sent' === sanitize_key( wp_unslash( $_GET['ceam_test_mail'] ) ) ) : ?>
-				<div class="notice notice-success inline"><p><?php esc_html_e( 'Test email sent — check the admin recipient mailbox. wp_mail() reporting success means WordPress handed the message to the mail system; if it does not arrive, the problem is the site\'s mail transport, not the plugin. The send is recorded in the Mail log.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-success inline"><p><?php esc_html_e( 'Test email sent - check the admin recipient mailbox. wp_mail() reporting success means WordPress handed the message to the mail system; if it does not arrive, the problem is the site\'s mail transport, not the plugin. The send is recorded in the Mail log.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_test_mail'] ) ) : ?>
-				<div class="notice notice-error inline"><p><?php esc_html_e( 'The test email could not be sent — wp_mail() reported failure. Check the Mail log for the entry, and the site\'s mail setup.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error inline"><p><?php esc_html_e( 'The test email could not be sent - wp_mail() reported failure. Check the Mail log for the entry, and the site\'s mail setup.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php endif; ?>
 			<p><?php esc_html_e( 'Plugin version', 'cosplay-event-attendees-manager' ); ?>: <strong><?php echo esc_html( CEAM_VERSION ); ?></strong> &middot; <?php esc_html_e( 'Database version', 'cosplay-event-attendees-manager' ); ?>: <strong><?php echo esc_html( $db_ready ? get_option( 'ceam_db_version' ) : __( 'Not ready', 'cosplay-event-attendees-manager' ) ); ?></strong></p>
 			<h2><?php esc_html_e( 'Mandatory profile fields', 'cosplay-event-attendees-manager' ); ?></h2>
@@ -363,11 +363,11 @@ class CEAM_Admin {
 				<?php $default_icon_url = CEAM_Member_Portal::get_default_member_icon_url(); ?>
 				<p><label for="ceam_default_member_icon_url"><?php esc_html_e( 'Default member icon URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_default_member_icon_url" name="ceam_default_member_icon_url" type="url" value="<?php echo esc_attr( $default_icon_url ); ?>" size="80" placeholder="<?php echo esc_attr( CEAM_Member_Portal::DEFAULT_MEMBER_ICON_URL ); ?>"><br><small><?php esc_html_e( 'Shown in the member directory and on member detail pages when a member has no profile image. Leave empty to use the WordPress default avatar instead.', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( sprintf( __( 'The default icon is %s', 'cosplay-event-attendees-manager' ), CEAM_Member_Portal::DEFAULT_MEMBER_ICON_URL ) ); ?></small></p>
 				<input type="hidden" name="ceam_close_account_delete_image" value="no">
-				<p><label><input type="checkbox" name="ceam_close_account_delete_image" value="yes"<?php checked( CEAM_Member_Portal::delete_profile_image_on_closure() ); ?>> <?php esc_html_e( 'Delete a member\'s profile image when their account is closed', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, as agreed (Stage 10): closing an account — by the member or by an administrator — deletes the profile image file and its Media Library record as well, so no personal data survives the closure. Untick to keep the image in the Media Library after closure, as before Stage 10.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<p><label><input type="checkbox" name="ceam_close_account_delete_image" value="yes"<?php checked( CEAM_Member_Portal::delete_profile_image_on_closure() ); ?>> <?php esc_html_e( 'Delete a member\'s profile image when their account is closed', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, as agreed (Stage 10): closing an account - by the member or by an administrator - deletes the profile image file and its Media Library record as well, so no personal data survives the closure. Untick to keep the image in the Media Library after closure, as before Stage 10.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<h2><?php esc_html_e( 'Character catalogue', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'Stage 7 behaviours. Each defaults to the agreed behaviour; unticking one turns that behaviour off. The hidden field before each checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
 				<input type="hidden" name="ceam_catalogue_proposals_members_only" value="no">
-				<p><label><input type="checkbox" name="ceam_catalogue_proposals_members_only" value="yes"<?php checked( CEAM_Character_Proposals::proposals_members_only() ); ?>> <?php esc_html_e( 'Character proposals are limited to CA Members', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Only members holding the CA Member role (and administrators) can propose a character — the same gate as event registration. Untick to let any logged-in user propose, as before Stage 7.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<p><label><input type="checkbox" name="ceam_catalogue_proposals_members_only" value="yes"<?php checked( CEAM_Character_Proposals::proposals_members_only() ); ?>> <?php esc_html_e( 'Character proposals are limited to CA Members', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Only members holding the CA Member role (and administrators) can propose a character - the same gate as event registration. Untick to let any logged-in user propose, as before Stage 7.', 'cosplay-event-attendees-manager' ); ?></span></p>
 				<input type="hidden" name="ceam_catalogue_proposal_attachments" value="no">
 				<p><label><input type="checkbox" name="ceam_catalogue_proposal_attachments" value="yes"<?php checked( CEAM_Character_Proposals::proposal_attachments_enabled() ); ?>> <?php esc_html_e( 'Members can attach an image and reference links to a proposal', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'The proposal form offers one image upload and a reference-links box, shown to administrators during moderation. Untick to return to name/franchise/description-only proposals; images and links already submitted stay stored and visible.', 'cosplay-event-attendees-manager' ); ?></span></p>
 				<input type="hidden" name="ceam_catalogue_costume_photos" value="no">
@@ -375,20 +375,20 @@ class CEAM_Admin {
 			<h2><?php esc_html_e( 'Reports & exports', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'Stage 9 behaviour. The hidden field before the checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
 				<input type="hidden" name="ceam_reports_include_emails" value="no">
-				<p><label><input type="checkbox" name="ceam_reports_include_emails" value="yes"<?php checked( CEAM_Reports::include_emails_in_exports() ); ?>> <?php esc_html_e( 'Include email addresses in CSV exports', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Off by default, as agreed: the registrations and members CSV exports from the Reports screen list names but no email addresses. Tick to add an email column to those two exports. No other export carries email addresses either way — the catalogue export has none to include.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<p><label><input type="checkbox" name="ceam_reports_include_emails" value="yes"<?php checked( CEAM_Reports::include_emails_in_exports() ); ?>> <?php esc_html_e( 'Include email addresses in CSV exports', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Off by default, as agreed: the registrations and members CSV exports from the Reports screen list names but no email addresses. Tick to add an email column to those two exports. No other export carries email addresses either way - the catalogue export has none to include.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<h2><?php esc_html_e( 'Archive', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'Stage 8 behaviour. Events are archived automatically the day after they end, and appear on the Previous events list. The hidden field before the checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
 				<input type="hidden" name="ceam_archive_freeze" value="no">
-				<p><label><input type="checkbox" name="ceam_archive_freeze" value="yes"<?php checked( CEAM_Archive::freeze_enabled() ); ?>> <?php esc_html_e( 'Freeze archived events', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, as agreed: while an event is archived, the event, its activities and its registrations cannot be changed. To change one, un-archive it first — saving it on the Events screen with a different status. Untick to let archived events stay editable, as they were before Stage 8.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<p><label><input type="checkbox" name="ceam_archive_freeze" value="yes"<?php checked( CEAM_Archive::freeze_enabled() ); ?>> <?php esc_html_e( 'Freeze archived events', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, as agreed: while an event is archived, the event, its activities and its registrations cannot be changed. To change one, un-archive it first - saving it on the Events screen with a different status. Untick to let archived events stay editable, as they were before Stage 8.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<h2><?php esc_html_e( 'Finder & map', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'How the Member character finder and the member directory search behave. Each checkbox defaults to the agreed Stage 5 behaviour; unticking one turns that behaviour off. The hidden field before each checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
 				<?php foreach ( CEAM_Member_Portal::get_finder_setting_definitions() as $setting_key => $definition ) : ?>
 				<input type="hidden" name="ceam_finder_<?php echo esc_attr( $setting_key ); ?>" value="no">
 				<p><label><input type="checkbox" name="ceam_finder_<?php echo esc_attr( $setting_key ); ?>" value="yes"<?php checked( CEAM_Member_Portal::finder_setting_enabled( $setting_key ) ); ?>> <?php echo esc_html( $definition['label'] ); ?></label><br><span><?php echo esc_html( $definition['description'] ); ?></span></p>
 				<?php endforeach; ?>
-				<p><label><?php esc_html_e( 'Nearby search radius (miles)', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_finder_nearby_radius_miles" value="<?php echo esc_attr( CEAM_Member_Portal::get_nearby_radius_miles() ); ?>" step="1" style="width: 4em;"></label><br><span><?php esc_html_e( 'Location search finds members within this many miles of the searched place — members whose postcode area is within the radius, and town-only members whose town is within it. Defaults to 10 miles.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<p><label><?php esc_html_e( 'Nearby search radius (miles)', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_finder_nearby_radius_miles" value="<?php echo esc_attr( CEAM_Member_Portal::get_nearby_radius_miles() ); ?>" step="1" style="width: 4em;"></label><br><span><?php esc_html_e( 'Location search finds members within this many miles of the searched place - members whose postcode area is within the radius, and town-only members whose town is within it. Defaults to 10 miles.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<h2><?php esc_html_e( 'Notifications', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'Email notifications (Stage 6). Every email the plugin sends uses the From settings below and is recorded in the Mail log (Event Attendees → Mail log). Each email type can be switched off individually; the defaults are the agreed Stage 6 behaviour. Transactional emails — registration status, membership decisions and proposal outcomes — always go to the member concerned; the My Profile opt-out only covers announcements and the automatic new-event email.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'Email notifications (Stage 6). Every email the plugin sends uses the From settings below and is recorded in the Mail log (Event Attendees → Mail log). Each email type can be switched off individually; the defaults are the agreed Stage 6 behaviour. Transactional emails - registration status, membership decisions and proposal outcomes - always go to the member concerned; the My Profile opt-out only covers announcements and the automatic new-event email.', 'cosplay-event-attendees-manager' ); ?></p>
 				<p><label for="ceam_mail_from_email"><?php esc_html_e( 'From email address', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_mail_from_email" name="ceam_mail_from_email" type="email" class="regular-text" value="<?php echo esc_attr( get_option( 'ceam_mail_from_email', '' ) ); ?>" placeholder="<?php echo esc_attr( get_option( 'admin_email' ) ); ?>"><br><small><?php esc_html_e( 'The address plugin emails come from. Leave empty to use the site admin email.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><label for="ceam_mail_from_name"><?php esc_html_e( 'From name', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_mail_from_name" name="ceam_mail_from_name" type="text" class="regular-text" value="<?php echo esc_attr( get_option( 'ceam_mail_from_name', '' ) ); ?>" placeholder="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>"><br><small><?php esc_html_e( 'The name plugin emails come from. Leave empty to use the site name.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><label for="ceam_mail_admin_recipient"><?php esc_html_e( 'Admin notification recipient', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_mail_admin_recipient" name="ceam_mail_admin_recipient" type="email" class="regular-text" value="<?php echo esc_attr( get_option( 'ceam_mail_admin_recipient', '' ) ); ?>" placeholder="<?php echo esc_attr( get_option( 'admin_email' ) ); ?>"><br><small><?php esc_html_e( 'Where the admin alert emails (new registrations, new proposals) are sent. Leave empty to use the site admin email.', 'cosplay-event-attendees-manager' ); ?></small></p>
@@ -398,7 +398,7 @@ class CEAM_Admin {
 				<p><label><input type="checkbox" name="ceam_mail_notify_<?php echo esc_attr( $mail_type ); ?>" value="yes"<?php checked( CEAM_Mail::type_enabled( $mail_type ) ); ?>> <?php echo esc_html( $mail_type_definition['label'] ); ?></label></p>
 				<?php endforeach; ?>
 				<h3><?php esc_html_e( 'Email wording', 'cosplay-event-attendees-manager' ); ?></h3>
-				<p><?php esc_html_e( 'The subject and message for each member-facing email. The fields start with the default wording — edit and save to change them. Clearing a field restores the default wording. Only the placeholders listed under each template can be used in it; anything else is sent as typed.', 'cosplay-event-attendees-manager' ); ?></p>
+				<p><?php esc_html_e( 'The subject and message for each member-facing email. The fields start with the default wording - edit and save to change them. Clearing a field restores the default wording. Only the placeholders listed under each template can be used in it; anything else is sent as typed.', 'cosplay-event-attendees-manager' ); ?></p>
 				<?php foreach ( CEAM_Mail::get_template_definitions() as $template_key => $template_definition ) : $template_values = CEAM_Mail::get_template( $template_key ); ?>
 				<h4><?php echo esc_html( $template_definition['label'] ); ?></h4>
 				<p><label><?php esc_html_e( 'Subject', 'cosplay-event-attendees-manager' ); ?> <input type="text" class="large-text" name="ceam_mail_tpl_<?php echo esc_attr( $template_key ); ?>_subject" value="<?php echo esc_attr( $template_values['subject'] ); ?>"></label></p>
@@ -414,7 +414,7 @@ class CEAM_Admin {
 				<?php submit_button( __( 'Send test email', 'cosplay-event-attendees-manager' ), 'secondary', 'submit', false ); ?>
 			</form>
 			<h2><?php esc_html_e( 'Plugin updates', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'Since 0.27.1 the plugin can update itself from its GitHub repository: when a newer version is published on the repository\'s main branch, it is offered on the Plugins screen and under Dashboard → Updates like any other plugin update. Branch builds are never offered — only main.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'Since 0.27.1 the plugin can update itself from its GitHub repository: when a newer version is published on the repository\'s main branch, it is offered on the Plugins screen and under Dashboard → Updates like any other plugin update. Branch builds are never offered - only main.', 'cosplay-event-attendees-manager' ); ?></p>
 			<input type="hidden" name="ceam_github_updates_enabled" value="no">
 			<p><label><input type="checkbox" name="ceam_github_updates_enabled" value="yes"<?php checked( CEAM_Updater::updates_enabled() ); ?>> <?php esc_html_e( 'Check GitHub for plugin updates', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php echo esc_html( sprintf( __( 'On by default. The check reads the version from %s (cached for 12 hours) and never sends any site data. Untick to stop checking; manual ZIP installs keep working either way.', 'cosplay-event-attendees-manager' ), CEAM_Updater::repo_url() ) ); ?></span></p>
 			<h2><?php esc_html_e( 'Shortcodes', 'cosplay-event-attendees-manager' ); ?></h2>
@@ -460,7 +460,7 @@ class CEAM_Admin {
 		$activity_count     = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['slots']}" ) : 0;
 		$character_count    = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['characters']}" ) : 0;
 		// 0.25.0 (Stage 9, regardless-fix): the dashboard used to
-		// show one lumped Registrations total — confirmed,
+		// show one lumped Registrations total - confirmed,
 		// pending-approval and withdrawn registrations added
 		// together and presented as a single thing. It now counts
 		// each status separately, as the reports do (Q5).
@@ -497,7 +497,7 @@ class CEAM_Admin {
 			<div class="notice notice-info inline">
 				<p>
 					<strong><?php echo esc_html( sprintf( __( 'Plugin version %s', 'cosplay-event-attendees-manager' ), CEAM_VERSION ) ); ?></strong>
-					<?php esc_html_e( 'Event, activity, character catalogue, activity-specific rules, initial member registration, catalogue import/export and demo dataset tools are available. Administrator registration management and character proposal submission/moderation are available. The member character directory and member finder are available. Member onboarding (new-member approval and the Peepso member port) is available. Member management (Members screen, with profile editing, status indicators, the inactive status and account closure) is available. Email notifications, announcements and a sent-mail log are available. Reporting — per-event planning summaries, event comparisons, member, character and proposal reports — and CSV exports are available on the Reports screen. The historical archive is available: previous events, the MERGED-format historical import, automatic archiving of finished events, and members\' own participation history.', 'cosplay-event-attendees-manager' ); ?>
+					<?php esc_html_e( 'Event, activity, character catalogue, activity-specific rules, initial member registration, catalogue import/export and demo dataset tools are available. Administrator registration management and character proposal submission/moderation are available. The member character directory and member finder are available. Member onboarding (new-member approval and the Peepso member port) is available. Member management (Members screen, with profile editing, status indicators, the inactive status and account closure) is available. Email notifications, announcements and a sent-mail log are available. Reporting - per-event planning summaries, event comparisons, member, character and proposal reports - and CSV exports are available on the Reports screen. The historical archive is available: previous events, the MERGED-format historical import, automatic archiving of finished events, and members\' own participation history.', 'cosplay-event-attendees-manager' ); ?>
 				</p>
 			</div>
 
@@ -573,17 +573,17 @@ class CEAM_Admin {
 			<p><a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-events' ) ); ?>"><?php esc_html_e( 'Manage events', 'cosplay-event-attendees-manager' ); ?></a> <a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-reports' ) ); ?>"><?php esc_html_e( 'View reports', 'cosplay-event-attendees-manager' ); ?></a></p>
 
 			<?php if ( isset( $_GET['ceam_reset'] ) && 'done' === sanitize_key( wp_unslash( $_GET['ceam_reset'] ) ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- status flag only. ?>
-				<div class="notice notice-success inline"><p><?php echo esc_html( sprintf( __( 'Event data reset complete: %1$d event(s) deleted. %2$d protected event(s) were skipped — events with imported history entries, and frozen archived events, are never touched by the reset.', 'cosplay-event-attendees-manager' ), isset( $_GET['ceam_reset_deleted'] ) ? absint( $_GET['ceam_reset_deleted'] ) : 0, isset( $_GET['ceam_reset_skipped'] ) ? absint( $_GET['ceam_reset_skipped'] ) : 0 ) ); ?></p></div>
+				<div class="notice notice-success inline"><p><?php echo esc_html( sprintf( __( 'Event data reset complete: %1$d event(s) deleted. %2$d protected event(s) were skipped - events with imported history entries, and frozen archived events, are never touched by the reset.', 'cosplay-event-attendees-manager' ), isset( $_GET['ceam_reset_deleted'] ) ? absint( $_GET['ceam_reset_deleted'] ) : 0, isset( $_GET['ceam_reset_skipped'] ) ? absint( $_GET['ceam_reset_skipped'] ) : 0 ) ); ?></p></div>
 			<?php endif; ?>
 
 			<h2><?php esc_html_e( 'Reset event data', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'Delete ALL event data — every event, activity, registration and question — and start from new, for example after testing. The character catalogue, character proposals, members and their claimed characters, settings and the sent-mail log are NOT cleared. Events with imported history entries, and frozen archived events, are protected and skipped: the imported history is never deleted.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'Delete ALL event data - every event, activity, registration and question - and start from new, for example after testing. The character catalogue, character proposals, members and their claimed characters, settings and the sent-mail log are NOT cleared. Events with imported history entries, and frozen archived events, are protected and skipped: the imported history is never deleted.', 'cosplay-event-attendees-manager' ); ?></p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="ceam_reset_event_data">
 				<?php wp_nonce_field( 'ceam_reset_event_data' ); ?>
 				<button type="submit" class="button ceam-confirm-submit" data-confirm-label="<?php esc_attr_e( 'Click again to reset ALL event data', 'cosplay-event-attendees-manager' ); ?>"><?php esc_html_e( 'Reset all event data', 'cosplay-event-attendees-manager' ); ?></button>
 			</form>
-			<?php CEAM_Mail::confirm_submit_script(); ?>
+			<?php echo CEAM_Mail::confirm_submit_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed script, no user data. ?>
 		</div>
 		<?php
 	}
