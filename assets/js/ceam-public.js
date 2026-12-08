@@ -10,26 +10,9 @@
 })();
 
 
-(function () {
-	'use strict';
-
-	document.addEventListener('change', function (event) {
-		if (!event.target.matches('.ceam-registration .ceam-event-section input[type="checkbox"]')) {
-			return;
-		}
-
-		var section = event.target.closest('.ceam-event-section');
-		if (!section) {
-			return;
-		}
-
-		var eventToggle = section.querySelector('legend input[name="ceam_events[]"]');
-		if (eventToggle && event.target !== eventToggle && event.target.checked) {
-			eventToggle.checked = true;
-		}
-	});
-})();
-
+// 0.27.0 (Stage 10): the dead ceam_events[] checkbox handler that
+// used to sit here is removed — the field is a hidden input, so the
+// handler could never match anything.
 (function () {
 	'use strict';
 	document.addEventListener('submit', function (event) {
@@ -61,6 +44,12 @@
 			var summaryEl = modal.querySelector('.ceam-modal-summary');
 			if (summaryEl) { summaryEl.innerHTML = (response && response.data && response.data.summary) ? response.data.summary : ''; }
 			modal.dataset.refreshOnConfirm = response.success ? '1' : '0';
+			// 0.27.0 (Stage 10, accessibility): remember the
+			// button that opened the modal so focus can be
+			// returned to it when the modal closes (see
+			// closeModal below). On a successful save the page
+			// reloads instead, which is its own focus reset.
+			modal._ceamReturnFocus = button || null;
 			modal.classList.toggle('is-error', !response.success);
 			modal.hidden = false;
 			modal.setAttribute('tabindex', '-1');
@@ -71,28 +60,46 @@
 			if (button) { button.disabled = false; button.textContent = button.dataset.originalText || 'Save event registration'; }
 		});
 	});
+	// 0.27.0 (Stage 10, accessibility): one close path for every
+	// dismissal route (OK button, close button, backdrop,
+	// Escape), so they all behave the same: hide the modal,
+	// reload when the save succeeded, and otherwise return
+	// focus to the submit button that opened it.
+	function closeModal(modal) {
+		if (!modal) return;
+		var shouldRefresh = modal.dataset.refreshOnConfirm === '1';
+		var returnFocus = modal._ceamReturnFocus || null;
+		modal.hidden = true;
+		modal._ceamReturnFocus = null;
+		if (shouldRefresh) { window.location.reload(); return; }
+		if (returnFocus && document.contains(returnFocus)) { returnFocus.focus(); }
+	}
 	document.addEventListener('click', function (event) {
 		var confirmButton = event.target.closest('.ceam-modal-ok');
 		if (confirmButton) {
-			var confirmModal = confirmButton.closest('.ceam-result-modal');
-			if (confirmModal) {
-				var shouldRefresh = confirmModal.dataset.refreshOnConfirm === '1';
-				confirmModal.hidden = true;
-				if (shouldRefresh) window.location.reload();
-			}
+			closeModal(confirmButton.closest('.ceam-result-modal'));
 			return;
 		}
 		if (event.target.closest('.ceam-modal-close, .ceam-modal-backdrop')) {
-			var modal = event.target.closest('.ceam-result-modal') || document.querySelector('.ceam-result-modal');
-			if (modal) {
-				var dismissRefresh = modal.dataset.refreshOnConfirm === '1';
-				modal.hidden = true;
-				if (dismissRefresh) window.location.reload();
-			}
+			closeModal(event.target.closest('.ceam-result-modal') || document.querySelector('.ceam-result-modal'));
 		}
 	});
 	document.addEventListener('keydown', function (event) {
-		if (event.key === 'Escape') { var modal = document.querySelector('.ceam-result-modal:not([hidden])'); if (modal) { var escapeRefresh = modal.dataset.refreshOnConfirm === '1'; modal.hidden = true; if (escapeRefresh) window.location.reload(); } }
+		var modal = document.querySelector('.ceam-result-modal:not([hidden])');
+		if (!modal) return;
+		if (event.key === 'Escape') { closeModal(modal); return; }
+		// Focus trap: while the modal is open, Tab and
+		// Shift+Tab cycle through the dialog's focusable
+		// elements instead of leaving for the page behind it.
+		if (event.key !== 'Tab') return;
+		var dialog = modal.querySelector('.ceam-modal-dialog');
+		if (!dialog) return;
+		var focusable = Array.prototype.slice.call(dialog.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')).filter(function (el) { return !el.disabled && el.offsetParent !== null; });
+		if (!focusable.length) return;
+		var first = focusable[0];
+		var last = focusable[focusable.length - 1];
+		if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+		else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
 	});
 })();
 
@@ -125,6 +132,13 @@
 		var direction = button.dataset.direction === 'asc' ? 'desc' : 'asc';
 		table.querySelectorAll('.ceam-sort').forEach(function (b) { delete b.dataset.direction; });
 		button.dataset.direction = direction;
+		// 0.27.0 (Stage 10, accessibility): announce the sort
+		// state to assistive technology — aria-sort belongs on
+		// the column header (the button's <th>), set on the
+		// sorted column and removed from all the others.
+		table.querySelectorAll('thead th').forEach(function (th) { th.removeAttribute('aria-sort'); });
+		var header = button.closest('th');
+		if (header) { header.setAttribute('aria-sort', direction === 'asc' ? 'ascending' : 'descending'); }
 		rows.sort(function (a, b) {
 			var av = a.children[index].dataset.sortValue || a.children[index].textContent.trim();
 			var bv = b.children[index].dataset.sortValue || b.children[index].textContent.trim();

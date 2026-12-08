@@ -287,6 +287,22 @@ class CEAM_Member_Portal {
 	 */
 	const DEFAULT_MEMBER_ICON_URL = 'https://cosplay-allstars.co.uk/wp-content/uploads/2026/12/logo-100x100.png';
 
+	/** Option (0.27.0, Stage 10 Q2): 'yes' or 'no' — delete a member's profile image attachment when their account is closed. Default 'yes' (Simon's answer). */
+	const CLOSE_DELETE_IMAGE_OPTION = 'ceam_close_account_delete_image';
+
+	/**
+	 * Whether closing an account deletes the member's profile
+	 * image (0.27.0, Stage 10 Q2). Simon's answer was Yes; the
+	 * fallback when the option has never been saved is 'yes',
+	 * applied here where the value is read, as with the other
+	 * stages' settings.
+	 *
+	 * @return bool
+	 */
+	public static function delete_profile_image_on_closure() {
+		return 'no' !== get_option( self::CLOSE_DELETE_IMAGE_OPTION, 'yes' );
+	}
+
 	/**
 	 * The configured default member icon URL, or '' when cleared.
 	 *
@@ -544,7 +560,11 @@ class CEAM_Member_Portal {
 	 * The data rules are exactly the 0.19.0 self-closure rules, and
 	 * both the member's own closure and the admin-initiated closure
 	 * on the Members screen run through here, so they cannot drift
-	 * apart: the member_characters rows are deleted, then
+	 * apart: the member_characters rows are deleted, the profile
+	 * image attachment is deleted too when the Stage 10 setting
+	 * says so (0.27.0, Q2 — otherwise the file would stay in the
+	 * Media Library, publicly reachable by its URL, after the
+	 * member's data was meant to be gone), then
 	 * wp_delete_user() removes the user and all user meta. What
 	 * survives: registrations and daily allocations keep their
 	 * user_id (shown as "User N"), catalogue characters are
@@ -564,6 +584,12 @@ class CEAM_Member_Portal {
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		$wpdb->delete( $tables['member_characters'], array( 'user_id' => $user_id ), array( '%d' ) );
+		if ( self::delete_profile_image_on_closure() ) {
+			$image_id = (int) get_user_meta( $user_id, 'ceam_profile_image_id', true );
+			if ( $image_id > 0 ) {
+				wp_delete_attachment( $image_id, true );
+			}
+		}
 		$admins = get_users( array( 'role__in' => array( 'administrator' ), 'orderby' => 'registered', 'order' => 'ASC', 'number' => 1 ) );
 		$reassign = $admins ? (int) $admins[0]->ID : 0;
 		if ( ! function_exists( 'wp_delete_user' ) ) {

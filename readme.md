@@ -1,8 +1,19 @@
 # Cosplay Event Attendees Manager
 
 **Author:** K2Joom  
-**Version:** 0.26.0  
+**Version:** 0.27.0  
 **Database schema:** 0.8.0
+
+## Version 0.27.0 — 2026-12-08
+
+Stage 10: the security, privacy and QA sweep — the whole plugin re-audited against the code as it now stands, after stages 3–9 added email, reporting and the historical archive. Most of what the original Stage 10 audit raised had already been dealt with by those stages (the exports' formula guard, Leaflet bundled locally, the registration self-approval fix); this release closes what was left. No database change.
+
+- Account closure privacy: closing an account — by the member or by an administrator — now deletes the member's profile image from the Media Library as well, so no personal data survives the closure. A Settings switch ("Member profiles") can turn that off; it is on by default, as agreed
+- Accessibility: the Event Characters table now announces its sort order to screen readers; the registration result popup traps the keyboard focus while it is open and returns focus to the button that opened it when it closes; the proposals screen's "select all" checkbox has a proper label
+- Import ceilings: the catalogue and historical CSV imports refuse a file over 5 MB and cap the rows they will process (5,000 and 10,000), saying so in the import report — the real files are far smaller
+- Mail hardening: email subjects have any line breaks stripped just before sending, so a crafted name or event title can never split a mail header
+- Automated checks: the PHP syntax workflow now runs on the release branches as well as main, and PHPCS (WordPress coding standards) and ESLint configurations are included, with an informational CI workflow for both — the codebase predates the standards, so their first reports are there to work through
+- Housekeeping: the dead registration-form script handler is removed, and PROJECT_CONTEXT is brought up to date (it still described version 0.18.4)
 
 ## Version 0.26.0 — 2026-12-07
 

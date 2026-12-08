@@ -279,6 +279,14 @@ class CEAM_Mail {
 	 */
 	public static function send( $email_type, $to_email, $to_user_id, $subject, $body ) {
 		$to_email = trim( (string) $to_email );
+		// 0.27.0 (Stage 10, defence in depth): placeholders are
+		// substituted into subjects after the templates are
+		// sanitised, and some placeholder values are
+		// member-controlled (display name, event title). Strip
+		// line breaks from the final subject here so a crafted
+		// value can never split a mail header, without relying
+		// on wp_mail/PHPMailer to do it.
+		$subject = trim( preg_replace( '/[\r\n]+/', ' ', (string) $subject ) );
 		if ( '' === $to_email || ! is_email( $to_email ) ) {
 			self::write_log( $email_type, $to_email, $to_user_id, $subject, 'skipped', __( 'No valid recipient email address.', 'cosplay-event-attendees-manager' ) );
 			return false;
