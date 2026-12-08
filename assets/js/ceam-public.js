@@ -139,6 +139,12 @@
 		table.querySelectorAll('thead th').forEach(function (th) { th.removeAttribute('aria-sort'); });
 		var header = button.closest('th');
 		if (header) { header.setAttribute('aria-sort', direction === 'asc' ? 'ascending' : 'descending'); }
+		// 0.27.0 fix round (§6 accessibility): the buttons
+		// themselves also announce the state — reset every sort
+		// button to its plain "Sort by X" name, then mark the
+		// active one with the current direction.
+		table.querySelectorAll('.ceam-sort').forEach(function (b) { b.setAttribute('aria-label', 'Sort by ' + b.textContent.trim()); });
+		button.setAttribute('aria-label', 'Sort by ' + button.textContent.trim() + ' (currently sorted ' + (direction === 'asc' ? 'ascending' : 'descending') + ')');
 		rows.sort(function (a, b) {
 			var av = a.children[index].dataset.sortValue || a.children[index].textContent.trim();
 			var bv = b.children[index].dataset.sortValue || b.children[index].textContent.trim();

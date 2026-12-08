@@ -908,7 +908,7 @@ class CEAM_Archive {
 	}
 
 	/**
-	 * The member history block for My Registrations (Q6):
+	 * The member history block (Q6), rendered on My Profile since the 0.27.0 fix round (moved from My Registrations at Simon's request):
 	 * a clearly labelled section under the member's own
 	 * registration cards, or nothing when they have no past
 	 * participation recorded.
@@ -922,10 +922,10 @@ class CEAM_Archive {
 			return '';
 		}
 		$out = '<section class="ceam-my-history">';
-		$out .= '<h3>' . esc_html__( 'Your history', 'cosplay-event-attendees-manager' ) . '</h3>';
+		$out .= '<h2>' . esc_html__( 'Your history', 'cosplay-event-attendees-manager' ) . '</h2>';
 		$out .= '<p>' . esc_html__( 'Your past participation, grouped by year — your registrations for events that have finished, and imported records from before this website kept registrations, shown as they were recorded at the time.', 'cosplay-event-attendees-manager' ) . '</p>';
 		foreach ( $by_year as $year => $items ) {
-			$out .= '<h4>' . esc_html( (string) $year ) . '</h4><ul>';
+			$out .= '<h3>' . esc_html( (string) $year ) . '</h3><ul>';
 			foreach ( $items as $item ) {
 				$out .= '<li><strong>' . esc_html( $item['event'] ) . '</strong> — ' . esc_html( $item['character'] ) . '</li>';
 			}
