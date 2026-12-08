@@ -111,11 +111,7 @@ class CEAM_Slot_Admin {
 			<?php if ( isset( $_GET['ceam_message'] ) && 'saved' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Activity saved.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'deleted' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Activity deleted.', 'cosplay-event-attendees-manager' ); ?></p></div>
-			<?php elseif ( isset( $_GET['ceam_message'] ) && 'delete_blocked_attendance' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'This activity still has member attendance records. Remove or move those registrations before deleting it.', 'cosplay-event-attendees-manager' ); ?></p></div>
-			<?php elseif ( isset( $_GET['ceam_message'] ) && 'delete_blocked_allocations' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'This activity still has legacy character allocation records. These must be resolved before deletion.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Activity deleted, together with its attendance records, character rules and legacy allocations.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'date_conflict' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The date was not changed. At least one member already has a different character allocated on the new date. Resolve those registrations first, then retry.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'outside_event_dates' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
@@ -218,15 +214,14 @@ class CEAM_Slot_Admin {
 								<td>
 									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-slots', 'event_id' => $event_id, 'slot_id' => $listed_slot->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Edit', 'cosplay-event-attendees-manager' ); ?></a>
 									| <a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-slot-character-rules', 'event_id' => $event_id, 'slot_id' => $listed_slot->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Character rules', 'cosplay-event-attendees-manager' ); ?></a>
-									<?php if ( 0 === (int) $listed_slot->attendee_count && 0 === (int) $listed_slot->allocation_count ) : ?>
-										| <a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_delete_slot&event_id=' . $event_id . '&slot_id=' . absint( $listed_slot->id ) ), 'ceam_delete_slot_' . absint( $listed_slot->id ) ) ) ?>" onclick="return window.confirm('<?php echo esc_js( __( 'Delete this activity?', 'cosplay-event-attendees-manager' ) ); ?>');"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></a>
-									<?php endif; ?>
+									| <a class="ceam-confirm-link" data-ceam-confirm-label="<?php esc_attr_e( 'Confirm delete?', 'cosplay-event-attendees-manager' ); ?>" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_delete_slot&event_id=' . $event_id . '&slot_id=' . absint( $listed_slot->id ) ), 'ceam_delete_slot_' . absint( $listed_slot->id ) ) ) ?>"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></a>
 								</td>
 							</tr>
 						<?php endforeach; ?>
 					<?php endif; ?>
 				</tbody>
 			</table>
+			<script>document.addEventListener("click",function(e){var link=e.target.closest(".ceam-confirm-link");if(!link){return;}if(link.getAttribute("data-ceam-armed")==="1"){return;}e.preventDefault();link.setAttribute("data-ceam-armed","1");link.textContent=link.getAttribute("data-ceam-confirm-label")||"Confirm?";});</script>
 			<p><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-events' ) ); ?>"><?php esc_html_e( 'Back to events', 'cosplay-event-attendees-manager' ); ?></a></p>
 		</div>
 		<?php
@@ -406,15 +401,32 @@ class CEAM_Slot_Admin {
 			$wpdb->query( 'ROLLBACK' );
 			$this->redirect( $event_id, 'error' );
 		}
-		$attendees = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tables['registration_slots']} WHERE slot_id = %d", $slot_id ) );
-		$allocated = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tables['allocations']} WHERE slot_id = %d", $slot_id ) );
-		if ( $attendees || $allocated ) {
-			$wpdb->query( 'ROLLBACK' );
-			$this->redirect( $event_id, $attendees ? 'delete_blocked_attendance' : 'delete_blocked_allocations' );
+		// 0.28.0: deleting an activity now deletes the
+		// activity itself — before this release the delete
+		// was refused whenever attendance or legacy
+		// allocations existed, which is why the demo
+		// activities could never be cleared. The activity's
+		// own rows go with it: its attendance rows
+		// (registration_slots), its character rules and its
+		// legacy allocations (which reference the activity
+		// by slot_id as well as through attendance rows).
+		// Daily allocations belong to a registration and a
+		// date, not to an activity, so they are NOT touched
+		// here — deleting one activity of a day must not
+		// strip the member's character for the day's other
+		// activities.
+		$ok = true;
+		$registration_slot_ids = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$tables['registration_slots']} WHERE slot_id = %d", $slot_id ) ) );
+		if ( $registration_slot_ids ) {
+			$in = implode( ',', $registration_slot_ids );
+			$ok = false !== $wpdb->query( "DELETE FROM {$tables['allocations']} WHERE registration_slot_id IN ({$in})" ) && $ok; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- integer IDs from the database, imploded.
 		}
-		$rules_deleted = $wpdb->delete( $tables['slot_character_rules'], array( 'slot_id' => $slot_id ), array( '%d' ) );
+		$ok = false !== $wpdb->query( $wpdb->prepare( "DELETE FROM {$tables['allocations']} WHERE slot_id = %d", $slot_id ) ) && $ok;
+		$ok = false !== $wpdb->delete( $tables['registration_slots'], array( 'slot_id' => $slot_id ), array( '%d' ) ) && $ok;
+		$ok = false !== $wpdb->delete( $tables['slot_character_rules'], array( 'slot_id' => $slot_id ), array( '%d' ) ) && $ok;
 		$slot_deleted = $wpdb->delete( $tables['slots'], array( 'id' => $slot_id, 'event_id' => $event_id ), array( '%d', '%d' ) );
-		if ( false === $rules_deleted || 1 !== (int) $slot_deleted ) {
+		$ok = false !== $slot_deleted && 1 === (int) $slot_deleted && $ok;
+		if ( ! $ok ) {
 			$wpdb->query( 'ROLLBACK' );
 			$this->redirect( $event_id, 'error' );
 		}

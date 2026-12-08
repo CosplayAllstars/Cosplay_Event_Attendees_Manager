@@ -150,7 +150,7 @@ class CEAM_Registration_Views {
 		}
 		if ( ! self::withdrawal_open( $registration->start_date ) ) {
 			set_transient( 'ceam_withdraw_result_' . get_current_user_id(), 'too_late', 60 );
-			wp_safe_redirect( wp_get_referer() ? wp_get_referer() : home_url( '/' ) );
+			wp_safe_redirect( self::my_registrations_url() );
 			exit;
 		}
 		$wpdb->query( 'START TRANSACTION' );
@@ -169,8 +169,30 @@ class CEAM_Registration_Views {
 			// notification send.
 			CEAM_Mail::notify_admin_registration( get_current_user_id(), (int) $registration->event_id, 'withdrawn' );
 		}
-		wp_safe_redirect( wp_get_referer() ? wp_get_referer() : home_url( '/' ) );
+		wp_safe_redirect( self::my_registrations_url() );
 		exit;
+	}
+
+	/**
+	 * Where a member lands after withdrawing (0.28.0).
+	 *
+	 * The withdrawal form lives on My Event Registrations, and
+	 * the result notice is shown there — but the handler used
+	 * to redirect to the referer, and when no referer was sent
+	 * the member landed on the home page with no notice at all
+	 * (observed in the 0.20.0 retest). The My Registrations
+	 * page is now found by its shortcode, as the dashboard
+	 * links find it; the referer and then the home page remain
+	 * as fallbacks for a site without that page.
+	 *
+	 * @return string URL.
+	 */
+	private static function my_registrations_url() {
+		$url = CEAM_Login_Box::page_url_for_shortcode( 'ceam_my_registrations' );
+		if ( $url ) {
+			return $url;
+		}
+		return wp_get_referer() ? wp_get_referer() : home_url( '/' );
 	}
 
 	public function characters($atts){
