@@ -33,7 +33,7 @@ class CEAM_Event_Fields_Admin {
 		$next_order=1;foreach($fields as $existing_field){$next_order=max($next_order,(int)$existing_field->sort_order+1);}
 		// Item 18 (retest fix): questions still at order 0 are renumbered
 		// on save after the highest order, so a new question must default
-		// past them too — otherwise it takes order 1 and the older
+		// past them too - otherwise it takes order 1 and the older
 		// questions land after it (2-9).
 		foreach($fields as $existing_field){if((int)$existing_field->sort_order<=0)$next_order++;}
 		echo '<div class="wrap"><h1>'.esc_html__('Event registration questions','cosplay-event-attendees-manager').'</h1>';

@@ -28,7 +28,7 @@ class CEAM_Database {
 
 		// 0.26.0 (Stage 8): events gain event_type and location,
 		// shown on the Previous events list (name, type, location,
-		// date, notes — the notes are the existing description).
+		// date, notes - the notes are the existing description).
 		// dbDelta adds both columns to existing installs.
 		$sql[] = "CREATE TABLE {$tables['events']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -164,7 +164,7 @@ class CEAM_Database {
 		) $charset_collate;";
 
 		// 0.24.0 (Stage 7, Q4): proposals gain a reference_links
-		// column — the reference URLs a member can attach to a
+		// column - the reference URLs a member can attach to a
 		// character proposal, one per line. The image column
 		// (image_attachment_id) already existed and is finally
 		// written by the proposal form in this release. dbDelta
@@ -244,9 +244,9 @@ class CEAM_Database {
 		) $charset_collate;";
 
 		// 0.23.0 (Stage 6): the sent-mail log. Every email the
-		// plugin sends through CEAM_Mail is recorded here — what
+		// plugin sends through CEAM_Mail is recorded here - what
 		// was sent, to whom, when, and whether wp_mail() reported
-		// success — so delivery problems can be checked and old
+		// success - so delivery problems can be checked and old
 		// rows purged by hand from the Mail log screen. Nothing
 		// expires automatically.
 		$sql[] = "CREATE TABLE {$tables['mail_log']} (
@@ -269,7 +269,7 @@ class CEAM_Database {
 		// that year's archived historical event. A row may match
 		// a WordPress user (user_id set, matched by email at
 		// import) or be a text-only archive entry for someone
-		// with no account (user_id 0 — Simon's Q4). The email,
+		// with no account (user_id 0 - Simon's Q4). The email,
 		// phone and social handle columns are administrator-only
 		// record data: nothing member-facing or public ever reads
 		// them. dedupe_key makes re-running the import update

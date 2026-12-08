@@ -77,9 +77,9 @@ class CEAM_Event_Admin {
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'deleted' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Event deleted, together with its activities, registrations and question responses.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'delete_blocked' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be deleted because it has imported history entries attached. Imported history is never deleted by the event tools — individual entries can be removed on the History entries screen.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be deleted because it has imported history entries attached. Imported history is never deleted by the event tools - individual entries can be removed on the History entries screen.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'delete_failed' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be deleted. Nothing was changed — please check the error log and try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be deleted. Nothing was changed - please check the error log and try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'date_range_conflict' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The event dates were not changed because one or more activities would fall outside the new date range. Edit those activities first, then update the event dates.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
@@ -222,7 +222,7 @@ class CEAM_Event_Admin {
 		$event_id           = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
 
 		// 0.26.0 (Stage 8, Q10): a frozen archived event refuses
-		// every save except the one that un-archives it — a save
+		// every save except the one that un-archives it - a save
 		// whose submitted status is no longer 'archived'. That
 		// save is the un-archive, so it is allowed through.
 		if ( $event_id && 'archived' === $status && CEAM_Archive::event_is_frozen( $event_id ) ) {
@@ -286,8 +286,8 @@ class CEAM_Event_Admin {
 			$this->redirect( 'error' );
 		}
 
-		// 0.23.0 (Stage 6): a brand-new event — and only a new
-		// one — can email the members that a new event is live.
+		// 0.23.0 (Stage 6): a brand-new event - and only a new
+		// one - can email the members that a new event is live.
 		// This is the insert branch only ($event_id is 0), so
 		// editing an existing event never sends it. The email
 		// itself is behind its own Settings toggle, which
@@ -309,8 +309,8 @@ class CEAM_Event_Admin {
 	 * registrations simply could not be deleted, which is
 	 * why test events accumulated on the live site. The one
 	 * hard limit stands: an event with imported history
-	 * entries is refused — imported history is never deleted
-	 * by the event tools (Simon's constraint) — and a frozen
+	 * entries is refused - imported history is never deleted
+	 * by the event tools (Simon's constraint) - and a frozen
 	 * archived event must be un-archived first, as before.
 	 *
 	 * @return void
@@ -324,7 +324,7 @@ class CEAM_Event_Admin {
 		check_admin_referer( 'ceam_delete_event_' . $event_id );
 
 		// 0.26.0 (Stage 8, Q10): a frozen archived event cannot
-		// be deleted either — un-archive it first.
+		// be deleted either - un-archive it first.
 		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
 			$this->redirect( 'frozen' );
 		}
@@ -358,7 +358,7 @@ class CEAM_Event_Admin {
 	 * rows, the registrations, the activities' character
 	 * rules, the activities, the event's questions and
 	 * finally the event itself. Imported history entries are
-	 * never touched — callers refuse events that have any.
+	 * never touched - callers refuse events that have any.
 	 * The character catalogue, proposals, members' claimed
 	 * characters and the sent-mail log are not event data
 	 * and are never touched (Simon's Q6).
@@ -410,14 +410,14 @@ class CEAM_Event_Admin {
 	 * The full event-data reset (0.28.0).
 	 *
 	 * Simon's Q5/Q6: after testing, delete ALL event
-	 * information and start from new — event data only. The
+	 * information and start from new - event data only. The
 	 * character catalogue, proposals, members' claimed
 	 * characters, settings and the sent-mail log all stay.
 	 *
 	 * Two kinds of event are protected and skipped, and the
 	 * result message counts them: any event with imported
 	 * history entries (the archived 2024/2025/2026 carnival
-	 * events — Simon's hard constraint: the imported history
+	 * events - Simon's hard constraint: the imported history
 	 * is not touched), and any frozen archived event.
 	 * Everything else goes through the same cascade as the
 	 * whole-event delete.
@@ -471,7 +471,7 @@ class CEAM_Event_Admin {
 	 *
 	 * Accepts the storage format (Y-m-d, which is what the date
 	 * picker submits) and a typed DD-MM-YYYY or DD/MM/YYYY date,
-	 * which is converted to Y-m-d — the same tolerance as the
+	 * which is converted to Y-m-d - the same tolerance as the
 	 * activity form (0.25.0 fix round). The parsed date must
 	 * round-trip in the format it was submitted in, so impossible
 	 * dates such as 31-02-2027 are rejected rather than rolled
@@ -587,7 +587,7 @@ class CEAM_Event_Admin {
 	 */
 	private function format_event_dates( $start, $end ) {
 		if ( ! $start && ! $end ) {
-			return '—';
+			return '-';
 		}
 
 		if ( $start && $end && $start !== $end ) {
