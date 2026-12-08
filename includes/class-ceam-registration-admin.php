@@ -47,7 +47,7 @@ class CEAM_Registration_Admin {
 			echo '<div class="notice notice-error"><p>' . esc_html__( 'That registration belongs to an archived event, which is frozen. Un-archive the event before deleting its registrations.', 'cosplay-event-attendees-manager' ) . '</p></div>';
 		}
 		if ( isset( $_GET['ceam_deleted'] ) && 'failed' === $_GET['ceam_deleted'] ) {
-			echo '<div class="notice notice-error"><p>' . esc_html__( 'The registration could not be deleted. Nothing was changed — please check the error log and try again.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+			echo '<div class="notice notice-error"><p>' . esc_html__( 'The registration could not be deleted. Nothing was changed - please check the error log and try again.', 'cosplay-event-attendees-manager' ) . '</p></div>';
 		}
 		if($adding){
 			$events=$wpdb->get_results("SELECT id,title FROM {$t['events']} ORDER BY start_date DESC");
@@ -76,7 +76,7 @@ class CEAM_Registration_Admin {
 			// admin save below never writes costume_image_id, so
 			// saving here leaves the photos untouched.
 			$costume_images=array();foreach((array)$wpdb->get_results($wpdb->prepare("SELECT slot_id,costume_image_id FROM {$t['registration_slots']} WHERE registration_id=%d AND status=%s AND costume_image_id>0",$id,$history_status)) as $costume_row)$costume_images[(int)$costume_row->slot_id]=(int)$costume_row->costume_image_id;
-			// 0.20.0: read allocations of any status — a pending
+			// 0.20.0: read allocations of any status - a pending
 			// registration records its requested character as an
 			// inactive allocation. Only keep dates the member is
 			// still attending, so a stale choice for a dropped date
@@ -102,17 +102,17 @@ class CEAM_Registration_Admin {
 			foreach($bydate as $date=>$day){echo '<fieldset style="border:1px solid #ccd0d4;padding:12px;margin:12px 0"><legend><strong>'.esc_html(date_i18n(get_option('date_format'),strtotime($date.' 12:00:00'))).'</strong></legend>';
 				foreach($day as $s){$label='#'.absint($s->id).' '.$s->slot_name.($s->activity?' ('.$s->activity.')':'');echo '<label style="display:block;margin:6px 0"><input type="checkbox" name="slot_ids[]" value="'.absint($s->id).'" '.checked(in_array((int)$s->id,$selected,true),true,false).'> '.esc_html($label).' '.($s->status!=='active'?'['.esc_html($s->status).']':'').'</label>';if(isset($costume_images[(int)$s->id]))echo '<div style="margin:4px 0 8px 24px">'.wp_get_attachment_image($costume_images[(int)$s->id],'thumbnail',false,array('style'=>'max-width:150px;height:auto;')).'<br><small>'.esc_html__('Member’s costume photo','cosplay-event-attendees-manager').'</small></div>';}
 				echo '<label>'.esc_html__('Character for this date','cosplay-event-attendees-manager').' <select name="characters['.esc_attr($date).']"><option value="0">'.esc_html__('Choose character','cosplay-event-attendees-manager').'</option>';
-				$cs=$wpdb->get_results("SELECT id,character_name,franchise,is_reserved FROM {$t['characters']} WHERE status='active' ORDER BY franchise,character_name");foreach($cs as $c){echo '<option value="'.absint($c->id).'" '.selected(isset($chars[$date])?$chars[$date]:0,$c->id,false).'>'.esc_html('#'.absint($c->id).' '.$c->character_name.($c->franchise?' ('.$c->franchise.')':'').(!empty($c->is_reserved)?' — '.__('Reserved','cosplay-event-attendees-manager'):'' )).'</option>';}
+				$cs=$wpdb->get_results("SELECT id,character_name,franchise,is_reserved FROM {$t['characters']} WHERE status='active' ORDER BY franchise,character_name");foreach($cs as $c){echo '<option value="'.absint($c->id).'" '.selected(isset($chars[$date])?$chars[$date]:0,$c->id,false).'>'.esc_html('#'.absint($c->id).' '.$c->character_name.($c->franchise?' ('.$c->franchise.')':'').(!empty($c->is_reserved)?' - '.__('Reserved','cosplay-event-attendees-manager'):'' )).'</option>';}
 				echo '</select></label></fieldset>';
 			}
 			echo '<p><button type="submit" class="button button-primary">'.esc_html__('Save registration','cosplay-event-attendees-manager').'</button> <a class="button" href="'.esc_url(admin_url('admin.php?page=ceam-registrations')).'">'.esc_html__('Back to registrations','cosplay-event-attendees-manager').'</a>';
 			// 0.20.0: the orphan admin withdraw handler finally has a
-			// button. It is the same withdrawal the member can do —
+			// button. It is the same withdrawal the member can do -
 			// registration to withdrawn, slots withdrawn, allocations
-			// inactive — and administrators are not bound by the
+			// inactive - and administrators are not bound by the
 			// member withdrawal cut-off at the event start.
 			// 0.20.0 fix: the link no longer uses an inline
-			// window.confirm() — in automated browsers confirm()
+			// window.confirm() - in automated browsers confirm()
 			// is auto-dismissed (returns false), which cancelled
 			// the navigation and made the link look dead (the
 			// same failure the proposals bulk Apply fix already
@@ -128,7 +128,7 @@ class CEAM_Registration_Admin {
 			if ( in_array( $r->status, array( 'confirmed', 'pending_approval' ), true ) ) {
 				echo '<script>document.addEventListener("click",function(e){var link=e.target.closest(".ceam-confirm-link");if(!link){return;}if(link.getAttribute("data-ceam-armed")==="1"){return;}e.preventDefault();link.setAttribute("data-ceam-armed","1");link.textContent=link.getAttribute("data-ceam-confirm-label")||"Confirm?";});</script>';
 			}
-			// 0.28.0: permanent delete for one registration —
+			// 0.28.0: permanent delete for one registration -
 			// the tool that clears test data and the orphan
 			// registrations a deleted member leaves behind
 			// (which block the Single-character tidy-up).
@@ -137,7 +137,7 @@ class CEAM_Registration_Admin {
 			// registrations on frozen (archived) events.
 			echo '<h2>' . esc_html__( 'Delete this registration', 'cosplay-event-attendees-manager' ) . '</h2><p>' . esc_html__( 'Permanently delete this registration, together with its activity attendance, character allocations and question responses. The member and the event are not affected. This cannot be undone.', 'cosplay-event-attendees-manager' ) . '</p>';
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="ceam_admin_delete_registration"><input type="hidden" name="registration_id" value="' . absint( $id ) . '">';wp_nonce_field( 'ceam_admin_delete_registration_' . $id, 'ceam_admin_delete_nonce' );
-			echo '<button class="button ceam-confirm-submit" data-confirm-label="' . esc_attr__( 'Click again to delete permanently', 'cosplay-event-attendees-manager' ) . '">' . esc_html__( 'Delete registration permanently', 'cosplay-event-attendees-manager' ) . '</button></form>';CEAM_Mail::confirm_submit_script();
+			echo '<button class="button ceam-confirm-submit" data-confirm-label="' . esc_attr__( 'Click again to delete permanently', 'cosplay-event-attendees-manager' ) . '">' . esc_html__( 'Delete registration permanently', 'cosplay-event-attendees-manager' ) . '</button></form>';echo CEAM_Mail::confirm_submit_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed script, no user data.
 			echo '</div>';return;
 		}
 		// 0.20.0: event and status filters (Q7).
@@ -252,11 +252,11 @@ class CEAM_Registration_Admin {
 		$now=current_time('mysql');
 		$error='';
 		// Item 12 (live inspection): same ID-burning flaw as the
-		// member form — the row was inserted before the character
+		// member form - the row was inserted before the character
 		// checks, so a rejected admin save rolled back but consumed
 		// the AUTO_INCREMENT value. Validate first, insert after.
 		// 0.20.0: a pending registration also needs at least one
-		// activity — its slots are attending, and an empty pending
+		// activity - its slots are attending, and an empty pending
 		// registration would be an empty card. The character checks
 		// now live in check_character_allocations(), shared with
 		// the quick approve action.
@@ -273,7 +273,7 @@ class CEAM_Registration_Admin {
 			// 0.20.0: slots and allocations are rebuilt for both
 			// confirmed and pending. Pending slots are attending
 			// (the member can see what they asked for) but the
-			// allocations are inactive — they consume no capacity
+			// allocations are inactive - they consume no capacity
 			// and stay out of the event character list until an
 			// admin approves. The old code only rebuilt for
 			// confirmed, so saving a registration as pending
@@ -299,7 +299,7 @@ class CEAM_Registration_Admin {
 	 *
 	 * A pending registration is only approved when it has at least
 	 * one attending activity, a character for every date, and the
-	 * capacity to take those allocations — the same checks the edit
+	 * capacity to take those allocations - the same checks the edit
 	 * screen runs. Approving flips the registration to confirmed
 	 * and activates its inactive allocations for the attended
 	 * dates; allocations for dates no longer attended are deleted.
@@ -365,7 +365,7 @@ class CEAM_Registration_Admin {
 		}
 		$wpdb->query( 'COMMIT' );
 		// 0.23.0 (Stage 6, Q2): the approval is a status change,
-		// so the member is told — after the commit.
+		// so the member is told - after the commit.
 		CEAM_Mail::notify_registration_status( (int) $r->user_id, (int) $r->event_id, 'confirmed' );
 		wp_safe_redirect( add_query_arg( 'ceam_approve', 'done', $redirect ) );
 		exit;
@@ -386,9 +386,9 @@ class CEAM_Registration_Admin {
 	 * Permanently delete one registration (0.28.0).
 	 *
 	 * Removes the registration with everything that hangs off
-	 * it — question responses, legacy allocations (through
+	 * it - question responses, legacy allocations (through
 	 * their registration_slots rows), the attendance rows
-	 * themselves and the daily character allocations — in one
+	 * themselves and the daily character allocations - in one
 	 * transaction. This is the tool that clears test data and
 	 * the orphan registrations a deleted member leaves behind.
 	 * A registration on a frozen (archived) event is refused,

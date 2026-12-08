@@ -30,7 +30,7 @@ class CEAM_Registration_Views {
 	/**
 	 * Whether a member may still withdraw from an event (0.20.0).
 	 *
-	 * Withdrawal locks at the start of the event's first day — the
+	 * Withdrawal locks at the start of the event's first day - the
 	 * event starts at 00:00 on its start date. An event with no
 	 * start date has nothing to lock against. Administrators are
 	 * not bound by this; they can withdraw at any time.
@@ -67,7 +67,7 @@ class CEAM_Registration_Views {
 		// 0.20.0 fix: a withdrawn registration keeps its slot
 		// rows as history, marked 'withdrawn' rather than
 		// 'attending'. Reading only 'attending' rows made a
-		// withdrawn card list no days at all — the attendance
+		// withdrawn card list no days at all - the attendance
 		// looked wiped even though the rows were still there.
 		$slot_status = 'withdrawn' === $r->status ? 'withdrawn' : 'attending';
 		$slots=$wpdb->get_results($wpdb->prepare("SELECT s.slot_date,s.slot_name,s.activity,s.start_time,s.end_time,rs.costume_image_id,c.character_name,c.franchise FROM {$t['registration_slots']} rs JOIN {$t['slots']} s ON s.id=rs.slot_id LEFT JOIN {$t['daily_allocations']} da ON da.registration_id=rs.registration_id AND da.allocation_date=s.slot_date LEFT JOIN {$t['characters']} c ON c.id=da.character_id WHERE rs.registration_id=%d AND rs.status=%s ORDER BY s.slot_date,s.sort_order,s.id",$r->rid,$slot_status));
@@ -84,7 +84,7 @@ class CEAM_Registration_Views {
 		// 0.20.0: an Amend link on cards the member can still
 		// change (confirmed or pending, while the registration
 		// window is open), jumping to that event's form. Withdrawn
-		// cards get no link — re-registering is by re-submitting
+		// cards get no link - re-registering is by re-submitting
 		// the form, and nothing points at it (Q4).
 		$amendable = in_array( $r->status, array( 'confirmed', 'pending_approval' ), true );
 		if ( $amendable ) {
@@ -98,7 +98,7 @@ class CEAM_Registration_Views {
 				$out .= '<form method="post" class="ceam-withdraw-form">';
 				$out .= wp_nonce_field( 'ceam_withdraw_' . absint( $r->rid ), 'ceam_withdraw_nonce', true, false );
 				$out .= '<input type="hidden" name="ceam_withdraw_registration" value="' . absint( $r->rid ) . '">';
-				// 0.20.0 fix: no inline window.confirm() — in
+				// 0.20.0 fix: no inline window.confirm() - in
 				// automated browsers confirm() is auto-dismissed
 				// (returns false), which cancelled the submit and
 				// made the button look dead. ceam-public.js turns
@@ -116,7 +116,7 @@ class CEAM_Registration_Views {
 		$out .= '</article>';}
 		if(!$n)$out.='<p>'.esc_html__('No registrations found.','cosplay-event-attendees-manager').'</p>';
 		// 0.27.0 fix round: the member history section moved
-		// from here to My Profile (Simon's call, 2026-12-08) —
+		// from here to My Profile (Simon's call, 2026-12-08) -
 		// see CEAM_Member_Portal::render_profile().
 		return $out.'</div>';
 	}
@@ -165,7 +165,7 @@ class CEAM_Registration_Views {
 			$wpdb->query( 'COMMIT' );
 			set_transient( 'ceam_withdraw_result_' . get_current_user_id(), 'success', 60 );
 			// 0.23.0 (Stage 6, Q3): tell the admin recipient the
-			// member withdrew — after the commit, as with every
+			// member withdrew - after the commit, as with every
 			// notification send.
 			CEAM_Mail::notify_admin_registration( get_current_user_id(), (int) $registration->event_id, 'withdrawn' );
 		}
@@ -177,7 +177,7 @@ class CEAM_Registration_Views {
 	 * Where a member lands after withdrawing (0.28.0).
 	 *
 	 * The withdrawal form lives on My Event Registrations, and
-	 * the result notice is shown there — but the handler used
+	 * the result notice is shown there - but the handler used
 	 * to redirect to the referer, and when no referer was sent
 	 * the member landed on the home page with no notice at all
 	 * (observed in the 0.20.0 retest). The My Registrations
