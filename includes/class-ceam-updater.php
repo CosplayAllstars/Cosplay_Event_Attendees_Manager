@@ -185,12 +185,17 @@ class CEAM_Updater {
 			return $source;
 		}
 		$expected = trailingslashit( $remote_source ) . dirname( CEAM_BASENAME );
-		if ( $source === $expected ) {
-			return $source;
+		// The returned path must keep its trailing slash: core's
+		// check_package() runs after this filter on the same hook
+		// and globs "<path>*.php" — an unslashed path makes it look
+		// in the parent folder and the update fails with "No valid
+		// plugins were found." (fixed 0.28.1).
+		if ( trailingslashit( $source ) === trailingslashit( $expected ) ) {
+			return trailingslashit( $expected );
 		}
 		global $wp_filesystem;
 		if ( $wp_filesystem && $wp_filesystem->move( $source, $expected, true ) ) {
-			return $expected;
+			return trailingslashit( $expected );
 		}
 		return $source;
 	}

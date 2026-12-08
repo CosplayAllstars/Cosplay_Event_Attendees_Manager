@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.1 — 2026-12-08
+
+Point release: one bug fix in the GitHub self-updater. No database change — the schema stays 0.9.0 — and nothing else changes.
+
+- Updater folder rename (0.27.1's `CEAM_Updater::rename_source()`): the renamed source path was returned without a trailing slash. WordPress core's `Plugin_Upgrader::check_package()` is hooked on the same `upgrader_source_selection` filter and runs after this one; it looks for a plugin file by globbing `"<path>*.php"`, so the unslashed path made it search the parent folder, find no plugin file, and abort every self-update with "The package could not be installed. No valid plugins were found." — exactly what the live 0.27.1 → 0.28.0 update attempt did. The comparison and both returns now use `trailingslashit()`, so the renamed path reaches core in the form it expects. Because the faulty updater is the one performing updates, 0.28.1 itself is installed from a ZIP in the usual way; self-update works from the next release onward.
+
 ## 0.28.0 — 2026-12-08
 
 Final tidy & polish, built to Simon's eight checklist decisions (recovered from the checklist widget's stored state and recorded in `~/workspace/version-0.28.0/0.28.0-plan.md`). Database schema 0.9.0: `ceam_characters` gains `is_reserved` (tinyint, default 0) and `reserved_user_id` (bigint, default 0, indexed) through the usual dbDelta install; `CEAM_Plugin::run()` re-runs install when the stored DB version differs, so existing installs gain both columns on upgrade with no data change. Settings summary for this release: NONE of the eight decisions became a setting — all eight are structural or scope calls (what the tools may delete, what a reservation means, which confirmation style is used), baked in per the settings rule, with the reasoning in the build notes.
