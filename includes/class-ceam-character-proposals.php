@@ -59,7 +59,18 @@ class CEAM_Character_Proposals {
 		// is already in the catalogue). A name match is a duplicate
 		// whenever the submitted franchise is empty or matches; a
 		// different franchise is still a separate entry.
-		$dupe=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['characters']} WHERE LOWER(TRIM(character_name))=LOWER(TRIM(%s)) AND status='active' AND (%s='' OR LOWER(TRIM(franchise))=LOWER(TRIM(%s))) LIMIT 1",$name,$fr,$fr));if($dupe){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>__('This character already appears in the active catalogue. Contact an administrator if you believe a separate entry is required.','cosplay-event-attendees-manager')),60);return;}
+		// 0.28.4 (Simon's Q1 for 0.28.0, reconfirmed 2026-12-08):
+		// a match on a Reserved character does NOT block - the
+		// proposal is allowed through, and the proposals list
+		// and moderation card flag it to the admin, who decides
+		// (reserved_flag_for_matches(), computed at display
+		// time, so nothing extra is stored here). The ORDER BY
+		// examines a non-reserved match first when several
+		// same-name characters exist, so the block still applies
+		// whenever any matching character is not Reserved; only
+		// when every match is Reserved does the proposal
+		// proceed.
+		$dupe=$wpdb->get_row($wpdb->prepare("SELECT id,is_reserved FROM {$t['characters']} WHERE LOWER(TRIM(character_name))=LOWER(TRIM(%s)) AND status='active' AND (%s='' OR LOWER(TRIM(franchise))=LOWER(TRIM(%s))) ORDER BY is_reserved ASC LIMIT 1",$name,$fr,$fr));if($dupe&&empty($dupe->is_reserved)){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>__('This character already appears in the active catalogue. Contact an administrator if you believe a separate entry is required.','cosplay-event-attendees-manager')),60);return;}
 		$pending_dupe=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['proposals']} WHERE LOWER(TRIM(character_name))=LOWER(TRIM(%s)) AND status='pending' AND (%s='' OR LOWER(TRIM(franchise))=LOWER(TRIM(%s))) LIMIT 1",$name,$fr,$fr));if($pending_dupe){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>__('This character has already been proposed and is awaiting administrator review.','cosplay-event-attendees-manager')),60);return;}
 		// 0.24.0 (Stage 7, Q4): the optional image and reference
 		// links. The upload follows the profile-image pattern -
