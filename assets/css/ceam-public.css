@@ -753,6 +753,34 @@
 	background: var(--ceam-pink-tint);
 }
 
+/* 0.27.0 fix round (§6 accessibility): the modal's buttons took
+   keyboard focus without any visible indicator — the trap worked
+   but a keyboard user could not see where they were. A strong
+   focus-visible outline on both buttons, matching the profile
+   form's focus treatment. */
+.ceam-result-modal .ceam-modal-close:focus-visible,
+.ceam-result-modal .ceam-modal-ok:focus-visible {
+	outline: 3px solid var(--ceam-pink-deep);
+	outline-offset: 2px;
+}
+
+/* 0.27.0 fix round: the member history section (moved to My
+   Profile) styled like the other member sections — the h2 picks
+   up the .ceam-member-profile h2 treatment (yellow rule) when it
+   renders there; years sit under it as h3 with a plain list. */
+.ceam-my-history {
+	margin-top: 1.5rem;
+}
+
+.ceam-my-history h3 {
+	margin: 1em 0 0.35em;
+}
+
+.ceam-my-history ul {
+	margin: 0 0 0.5em;
+	padding-left: 1.25em;
+}
+
 .ceam-result-modal .ceam-modal-message {
 	padding: 0.85rem 1rem;
 	margin: 1rem 0;
