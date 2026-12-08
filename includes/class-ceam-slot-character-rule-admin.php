@@ -127,7 +127,7 @@ class CEAM_Slot_Character_Rule_Admin {
 									<strong><?php echo esc_html( $listed_slot->slot_name ); ?></strong>
 								</a>
 								<?php
-								echo ' | ' . esc_html( $listed_slot->slot_date );
+								echo ' | ' . esc_html( $this->format_display_date( $listed_slot->slot_date ) );
 								if ( $listed_slot->activity ) {
 									echo ' | ' . esc_html( $listed_slot->activity );
 								}
@@ -206,7 +206,7 @@ class CEAM_Slot_Character_Rule_Admin {
 				<h2><?php esc_html_e( 'Character settings for this slot', 'cosplay-event-attendees-manager' ); ?></h2>
 				<p>
 					<strong><?php echo esc_html( $slot->slot_name ); ?></strong>
-					<?php echo ' | ' . esc_html( $slot->slot_date ); ?>
+					<?php echo ' | ' . esc_html( $this->format_display_date( $slot->slot_date ) ); ?>
 					<?php if ( $slot->activity ) : ?>
 						<?php echo ' | ' . esc_html( $slot->activity ); ?>
 					<?php endif; ?>
@@ -729,6 +729,28 @@ class CEAM_Slot_Character_Rule_Admin {
 	 * @param int    $limit Allocation limit.
 	 * @return string
 	 */
+	/**
+	 * Format a stored Y-m-d date for display (0.28.0).
+	 *
+	 * The two activity pickers on this screen printed the
+	 * raw stored slot_date (2027-08-29) while every other
+	 * admin screen shows DD-MM-YYYY — the leftover from
+	 * 0.25.0. Storage is unchanged; this is display only,
+	 * in the same shape as the Events and Activities
+	 * screens' own helpers.
+	 *
+	 * @param string $value Stored date.
+	 * @return string Display date.
+	 */
+	private function format_display_date( $value ) {
+		$value = (string) $value;
+		if ( '' === $value || '0000-00-00' === $value ) {
+			return '';
+		}
+		$timestamp = strtotime( $value . ' 12:00:00' );
+		return false === $timestamp ? $value : date_i18n( 'd-m-Y', $timestamp );
+	}
+
 	private function format_allocation( $type, $limit ) {
 		if ( 'multiple' === $type ) {
 			return __( 'Multiple / no cap', 'cosplay-event-attendees-manager' );
