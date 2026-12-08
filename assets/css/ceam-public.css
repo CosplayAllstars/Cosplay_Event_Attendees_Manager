@@ -244,6 +244,64 @@
 	gap: 0.5em;
 }
 
+/* 0.28.0 (Layout A): the registration page's event rows —
+   the compact list that replaced the stacked full forms.
+   The row carries the old section styling; the head holds
+   the name, the dates/venue line, the member's status chip
+   and the Register now / Amend toggle. */
+.ceam-registration .ceam-event-row {
+	margin: 1.5em 0;
+	padding: 1.25em 1.25em 1em;
+	background: var(--ceam-cream-light);
+	border: 2px solid var(--ceam-ink);
+	border-top: 6px solid var(--ceam-pink);
+	border-radius: 0;
+}
+
+.ceam-registration .ceam-event-row-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.4em 1em;
+}
+
+.ceam-registration .ceam-event-row-title {
+	margin: 0;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+}
+
+.ceam-registration .ceam-event-row-meta {
+	margin: 0;
+	flex-basis: 100%;
+}
+
+.ceam-registration .ceam-event-row-status {
+	margin: 0;
+}
+
+.ceam-registration .ceam-status--none {
+	background: var(--ceam-cream);
+	color: var(--ceam-ink);
+}
+
+.ceam-registration .ceam-event-toggle {
+	margin-left: auto;
+}
+
+.ceam-registration .ceam-event-row-body {
+	margin-top: 1em;
+}
+
+/* 0.28.0: the "Reserved" tag beside a character a member
+   holds but cannot newly claim (My Profile picker). */
+.ceam-reserved-tag {
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+}
+
 .ceam-registration .ceam-day-section {
 	margin: 1em 0;
 	padding: 1em 1em 0.75em;
