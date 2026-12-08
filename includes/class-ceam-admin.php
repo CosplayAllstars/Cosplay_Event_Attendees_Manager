@@ -178,6 +178,15 @@ class CEAM_Admin {
 		// read; no 'default' is registered here, as with the
 		// Stage 6, 7 and 9 settings.
 		register_setting( 'ceam_settings', CEAM_Archive::FREEZE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		// 0.27.0 (Stage 10): the account-closure setting —
+		// whether closing an account also deletes the member's
+		// profile image attachment (Q2). Simon's answer was Yes,
+		// and the fallback when the option has never been saved
+		// is 'yes', applied in
+		// CEAM_Member_Portal::delete_profile_image_on_closure()
+		// where the value is read; no 'default' is registered
+		// here, as with the Stage 6, 7, 8 and 9 settings.
+		register_setting( 'ceam_settings', CEAM_Member_Portal::CLOSE_DELETE_IMAGE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 	}
 
 	/**
@@ -352,6 +361,8 @@ class CEAM_Admin {
 				<p><label for="ceam_default_profile_visibility"><?php esc_html_e( 'Default profile visibility', 'cosplay-event-attendees-manager' ); ?></label><br><select id="ceam_default_profile_visibility" name="ceam_default_profile_visibility"><option value="private" <?php selected( $default_visibility, 'private' ); ?>><?php esc_html_e( 'Private', 'cosplay-event-attendees-manager' ); ?></option><option value="members" <?php selected( $default_visibility, 'members' ); ?>><?php esc_html_e( 'Members only', 'cosplay-event-attendees-manager' ); ?></option><option value="public" <?php selected( $default_visibility, 'public' ); ?>><?php esc_html_e( 'Public', 'cosplay-event-attendees-manager' ); ?></option></select><br><small><?php esc_html_e( 'Visibility for a profile created without an explicit choice, including profiles imported by the Peepso port. Members can still change their own visibility on My Profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<?php $default_icon_url = CEAM_Member_Portal::get_default_member_icon_url(); ?>
 				<p><label for="ceam_default_member_icon_url"><?php esc_html_e( 'Default member icon URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_default_member_icon_url" name="ceam_default_member_icon_url" type="url" value="<?php echo esc_attr( $default_icon_url ); ?>" size="80" placeholder="<?php echo esc_attr( CEAM_Member_Portal::DEFAULT_MEMBER_ICON_URL ); ?>"><br><small><?php esc_html_e( 'Shown in the member directory and on member detail pages when a member has no profile image. Leave empty to use the WordPress default avatar instead.', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( sprintf( __( 'The default icon is %s', 'cosplay-event-attendees-manager' ), CEAM_Member_Portal::DEFAULT_MEMBER_ICON_URL ) ); ?></small></p>
+				<input type="hidden" name="ceam_close_account_delete_image" value="no">
+				<p><label><input type="checkbox" name="ceam_close_account_delete_image" value="yes"<?php checked( CEAM_Member_Portal::delete_profile_image_on_closure() ); ?>> <?php esc_html_e( 'Delete a member\'s profile image when their account is closed', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, as agreed (Stage 10): closing an account — by the member or by an administrator — deletes the profile image file and its Media Library record as well, so no personal data survives the closure. Untick to keep the image in the Media Library after closure, as before Stage 10.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<h2><?php esc_html_e( 'Character catalogue', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'Stage 7 behaviours. Each defaults to the agreed behaviour; unticking one turns that behaviour off. The hidden field before each checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
 				<input type="hidden" name="ceam_catalogue_proposals_members_only" value="no">
