@@ -61,11 +61,12 @@ class CEAM_Login_Box {
 	 * the member to that page - those pages use render() above, unchanged.
 	 *
 	 * Already logged in: the compact pop-out user menu (0.28.3,
-	 * Simon's decision on 2026-12-08) over the same minimal member
-	 * menu Simon chose on 2026-12-03 (dashboard / profile /
-	 * registrations / log out, using only what CEAM already has).
-	 * No Notifications, Blog, Followers, About or Preferences in
-	 * 0.18.4 (Notifications is Stage 6).
+	 * Simon's decision on 2026-12-08; the toggle became a small
+	 * avatar with a hover dropdown in 0.28.6) over the same
+	 * minimal member menu Simon chose on 2026-12-03 (dashboard /
+	 * profile / registrations / log out, using only what CEAM
+	 * already has). No Notifications, Blog, Followers, About or
+	 * Preferences in 0.18.4 (Notifications is Stage 6).
 	 *
 	 * @return string
 	 */
@@ -103,6 +104,21 @@ class CEAM_Login_Box {
 	 * .ceam-user-menu-js and turns the panel into a dropdown
 	 * (see the matching CSS in ceam-public.css).
 	 *
+	 * 0.28.6 (Simon's decision, 2026-12-08, after seeing 0.28.3
+	 * live): the toggle is a small round avatar instead of the
+	 * member's name in text - the name button rendered far too
+	 * big in the header. The avatar image is
+	 * CEAM_Member_Portal::get_member_image(), the same helper the
+	 * portal and directory use: the member's CEAM profile image,
+	 * else the configured default member icon, else the
+	 * WordPress avatar. The button's accessible name is
+	 * "Account menu for <display name>" and the panel gains a
+	 * visible "Logged in as <display name>" header line, so the
+	 * name is still available without taking header space.
+	 * On hover-capable devices the dropdown opens on hover (with
+	 * a short close delay); click/tap toggling, Esc-to-close and
+	 * outside-click-to-close are unchanged.
+	 *
 	 * A link is left out when its page does not exist yet (the
 	 * dashboard link falls back to the home page). Log out goes
 	 * to the home page, matching the portal link.
@@ -130,12 +146,13 @@ class CEAM_Login_Box {
 		);
 		$user = wp_get_current_user();
 		$out  = '<div class="ceam-user-menu">';
-		$out .= '<button type="button" class="ceam-user-menu-button" aria-expanded="false" aria-haspopup="true" hidden>';
-		$out .= '<span class="screen-reader-text">' . esc_html__( 'Logged in as', 'cosplay-event-attendees-manager' ) . ' </span>';
-		$out .= esc_html( $user->display_name );
+		$out .= '<button type="button" class="ceam-user-menu-button" aria-expanded="false" aria-haspopup="true" aria-label="' . esc_attr( sprintf( __( 'Account menu for %s', 'cosplay-event-attendees-manager' ), $user->display_name ) ) . '" hidden>';
+		$out .= '<span class="ceam-user-menu-avatar" aria-hidden="true">' . CEAM_Member_Portal::get_member_image( $user->ID, 'thumbnail', 40 ) . '</span>';
 		$out .= ' <span class="ceam-user-menu-caret" aria-hidden="true">&#9662;</span>';
 		$out .= '</button>';
-		$out .= '<div class="ceam-user-menu-panel"><ul>';
+		$out .= '<div class="ceam-user-menu-panel">';
+		$out .= '<p class="ceam-user-menu-who">' . esc_html( sprintf( __( 'Logged in as %s', 'cosplay-event-attendees-manager' ), $user->display_name ) ) . '</p>';
+		$out .= '<ul>';
 		foreach ( $items as $item ) {
 			if ( ! $item['url'] ) { continue; }
 			$out .= '<li><a href="' . esc_url( $item['url'] ) . '">' . esc_html( $item['label'] ) . '</a></li>';
