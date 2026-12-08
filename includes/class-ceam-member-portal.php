@@ -738,7 +738,7 @@ class CEAM_Member_Portal {
 		ob_start();
 		?>
 		<div class="ceam-member-profile">
-			<h2><?php esc_html_e( 'Close my account', 'cosplay-event-attendees-manager' ); ?></h2>
+			<h2 class="ceam-title"><?php esc_html_e( 'Close my account', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Closing your account cannot be undone. Your profile, your personal information and your character choices will be deleted.', 'cosplay-event-attendees-manager' ); ?></p>
 			<ul>
 				<li><?php esc_html_e( 'Your profile and personal information will be deleted.', 'cosplay-event-attendees-manager' ); ?></li>
@@ -944,7 +944,7 @@ class CEAM_Member_Portal {
 		$out  = '<div class="ceam-member-portal">';
 		$profile_image_id = absint( get_user_meta( $user_id, 'ceam_profile_image_id', true ) );
 		$profile_image = $profile_image_id ? wp_get_attachment_image( $profile_image_id, 'thumbnail', false, array( 'alt' => esc_attr( $user->display_name ) ) ) : get_avatar( $user_id, 96 );
-		$out .= '<section class="ceam-portal-profile">' . $profile_image . '<div><h2>' . esc_html( $user->display_name ) . '</h2>';
+		$out .= '<section class="ceam-portal-profile">' . $profile_image . '<div><h2 class="ceam-title">' . esc_html( $user->display_name ) . '</h2>';
 		$town = get_user_meta( $user_id, 'ceam_town_city', true );
 		if ( $town ) { $out .= '<p>' . esc_html( $town ) . '</p>'; }
 		$out .= '<p><a href="' . esc_url( add_query_arg( 'ceam_edit_profile', '1', get_permalink() ) ) . '">' . esc_html__( 'Edit member profile', 'cosplay-event-attendees-manager' ) . '</a></p></div></section>';
@@ -1019,7 +1019,7 @@ class CEAM_Member_Portal {
 			}
 			$out .= '</ul>';
 		} else { $out .= '<p>' . esc_html__( 'There are no upcoming events currently listed.', 'cosplay-event-attendees-manager' ) . '</p>'; }
-		$out .= '</section><section class="ceam-portal-characters"><h2>' . esc_html__( 'My Registered Characters', 'cosplay-event-attendees-manager' ) . '</h2>';
+		$out .= '</section><section class="ceam-portal-characters"><h2 class="ceam-title">' . esc_html__( 'My Registered Characters', 'cosplay-event-attendees-manager' ) . '</h2>';
 		if ( $character_rows ) {
 			$out .= '<ul>';
 			foreach ( $character_rows as $character ) { $out .= '<li>' . esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ) . '</li>'; }
@@ -1169,7 +1169,7 @@ class CEAM_Member_Portal {
 		$image = self::get_member_image( $member_id, 'medium', 128 );
 		$out  = '<article class="ceam-member-detail">';
 		$out .= '<p><a href="' . esc_url( self::get_directory_url() ) . '">' . esc_html__( 'Back to member directory', 'cosplay-event-attendees-manager' ) . '</a></p>';
-		$out .= '<div class="ceam-member-detail-header">' . $image . '<div><h2>' . esc_html( $member->display_name ) . '</h2></div></div>';
+		$out .= '<div class="ceam-member-detail-header">' . $image . '<div><h2 class="ceam-title">' . esc_html( $member->display_name ) . '</h2></div></div>';
 		$biography = get_user_meta( $member_id, 'ceam_biography', true );
 		if ( $biography ) {
 			$out .= '<section><h3>' . esc_html__( 'About', 'cosplay-event-attendees-manager' ) . '</h3><p>' . nl2br( esc_html( $biography ) ) . '</p></section>';
@@ -1779,7 +1779,7 @@ class CEAM_Member_Portal {
 		<label><?php esc_html_e( 'Member name or email', 'cosplay-event-attendees-manager' ); ?> <input type="search" name="member_search" value="<?php echo esc_attr( $member_search ); ?>"></label>
 		<button class="button"><?php esc_html_e( 'Filter', 'cosplay-event-attendees-manager' ); ?></button></form>
 		<?php if ( self::finder_setting_enabled( 'nearby_search' ) ) : ?><p><?php printf( esc_html__( 'Searching a town or postcode area also finds members within %d miles of it.', 'cosplay-event-attendees-manager' ), self::get_nearby_radius_miles() ); ?></p><?php endif; ?>
-		<h2><?php esc_html_e( 'Approximate member locations', 'cosplay-event-attendees-manager' ); ?></h2>
+		<h2 class="ceam-title"><?php esc_html_e( 'Approximate member locations', 'cosplay-event-attendees-manager' ); ?></h2>
 		<?php if ( $town_plotting ) : ?>
 		<p><?php esc_html_e( 'Markers represent postcode outward-code areas — or, for members with a town but no postcode, the town name — not home addresses. Town-based markers are labelled "(town)" and are less precise. Only outward codes and town names are sent to Postcodes.io to obtain approximate coordinates.', 'cosplay-event-attendees-manager' ); ?></p>
 		<?php else : ?>
