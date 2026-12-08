@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * flow is fed the version published on the repository's main
  * branch, so a landed release appears on the Plugins screen
  * and under Dashboard → Updates and installs with the normal
- * one click — no more download-and-upload for main releases.
+ * one click - no more download-and-upload for main releases.
  * Branch builds are never offered: only main is tracked.
  *
  * The repository is public, so the check needs no token: it
@@ -187,7 +187,7 @@ class CEAM_Updater {
 		$expected = trailingslashit( $remote_source ) . dirname( CEAM_BASENAME );
 		// The returned path must keep its trailing slash: core's
 		// check_package() runs after this filter on the same hook
-		// and globs "<path>*.php" — an unslashed path makes it look
+		// and globs "<path>*.php" - an unslashed path makes it look
 		// in the parent folder and the update fails with "No valid
 		// plugins were found." (fixed 0.28.1).
 		if ( trailingslashit( $source ) === trailingslashit( $expected ) ) {
