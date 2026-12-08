@@ -33,19 +33,35 @@ class CEAM_Updater {
 	const CACHE_KEY      = 'ceam_github_latest_version';
 
 	/**
-	 * Hook the updater into WordPress's update flow. Admin
-	 * only: the front end never needs it.
+	 * Hook the updater into WordPress's update flow.
+	 *
+	 * The update_plugins transient filter and the
+	 * process-complete action are registered in EVERY
+	 * context, not just admin (0.28.5): WordPress also
+	 * rebuilds the update_plugins transient from WP-Cron
+	 * (wp_update_plugins), and a rebuild that runs without
+	 * the filter strips this plugin's offer from the
+	 * transient - the offer then vanishes from the Plugins
+	 * screen and Dashboard → Updates, and clicking
+	 * "Update now" against a stripped transient fails with
+	 * "The plugin is at the latest version." The check
+	 * costs little outside admin: remote_version() is
+	 * transient-cached (12 hours after a successful read,
+	 * 1 hour after a failure), so a cron-context rebuild
+	 * costs at most one GitHub read per cache window. The
+	 * remaining hooks only serve admin screens, so they
+	 * stay admin-only.
 	 *
 	 * @return void
 	 */
 	public static function init() {
+		add_filter( 'pre_set_site_transient_update_plugins', array( __CLASS__, 'check_for_update' ) );
+		add_action( 'upgrader_process_complete', array( __CLASS__, 'clear_cache_after_update' ), 10, 2 );
 		if ( ! is_admin() ) {
 			return;
 		}
-		add_filter( 'pre_set_site_transient_update_plugins', array( __CLASS__, 'check_for_update' ) );
 		add_filter( 'plugins_api', array( __CLASS__, 'plugin_info' ), 20, 3 );
 		add_filter( 'upgrader_source_selection', array( __CLASS__, 'rename_source' ), 10, 4 );
-		add_action( 'upgrader_process_complete', array( __CLASS__, 'clear_cache_after_update' ), 10, 2 );
 	}
 
 	/**
