@@ -1,8 +1,12 @@
 # Cosplay Event Attendees Manager
 
 **Author:** K2Joom  
-**Version:** 0.27.0  
+**Version:** 0.27.1  
 **Database schema:** 0.8.0
+
+## Version 0.27.1 — 2026-12-08
+
+Point release: the plugin can now update itself from its GitHub repository. When a newer version is published on the repository's main branch, WordPress offers it on the Plugins screen and under Dashboard → Updates for a one-click install. A Settings toggle ("Check GitHub for plugin updates", on by default) controls the checks. Branch builds are never offered. The same build adds the ceam-title class to the plugin's front-end H2 headings so the theme can style them via Additional CSS.
 
 ## Version 0.27.0 — 2026-12-08
 
