@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.28.8 - 2026-12-08
+
+Point release: one fix - the header user menu's CSS is hardened against the site theme (the live check of 0.28.6 on 2026-12-08 showed the rules were correct on paper but the theme still won on the site). CSS only, all scoped inside `.ceam-user-menu`; markup and JavaScript unchanged. No database change - the schema stays 0.9.0.
+
+- Panel links: the four dropdown links rendered in the theme's pale header yellow on the white panel, despite the 0.28.6 rules setting a dark colour. The colour declarations now carry `!important` and the selectors are written at higher specificity (the base rule targets `.ceam-user-menu .ceam-user-menu-panel ul li a`; the dropdown and hover/focus rules are anchored on `.ceam-user-menu.ceam-user-menu-js`), in both the JavaScript dropdown and the no-JavaScript list. The pale hover/focus background is kept.
+- Avatar toggle: it rendered as a rounded-corner rectangle with a white strip under the picture instead of a clean 38px circle. The image helper (`CEAM_Member_Portal::get_member_image()`) returns a bare `<img>` whose width/height attributes come from the theme's thumbnail size, whose canvas is not guaranteed square, so the circle depends entirely on the CSS box winning. The toggle button is now fully reset (`background: transparent`, `border: 0`, `padding: 0`, `border-radius: 50%`, `box-shadow: none`, `line-height: 0`, appearance none - the theme's pink button styling can no longer show around or below the picture), the avatar wrapper is a block-level 38px circle with `overflow: hidden`, and the image itself is pinned to a 38px square (`width`/`height`/`max-width: none`, all `!important`, against the theme's global `img` rules such as `height: auto`) with `object-fit: cover`, so a non-square source canvas is cropped into the circle rather than stretching the box. The no-JavaScript fallback and all 0.28.6 behaviour are unchanged. No new settings.
+
 ## 0.28.7 - 2026-12-08
 
 Point release: one addition - a `[ceam_stat]` shortcode that prints real counts, so the stat panels stop showing typed-in placeholder numbers (Simon's request, 2026-12-08: the My Dashboard counters animate to a typed-in 100 while the same page lists 4 upcoming events, and the home page shows "0+" placeholders). No database change - the schema stays 0.9.0.
