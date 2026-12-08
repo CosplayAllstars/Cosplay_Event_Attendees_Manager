@@ -20,6 +20,7 @@ class CEAM_Slot_Character_Rule_Admin {
 		add_action( 'admin_menu', array( $this, 'add_menu_page' ) );
 		add_action( 'admin_post_ceam_save_slot_character_rule', array( $this, 'save_rule' ) );
 		add_action( 'admin_post_ceam_delete_slot_character_rule', array( $this, 'delete_rule' ) );
+		add_action( 'admin_post_ceam_bulk_slot_character_rules', array( $this, 'bulk_rules' ) );
 	}
 
 	/**
@@ -57,6 +58,9 @@ class CEAM_Slot_Character_Rule_Admin {
 		$tables   = CEAM_Database::get_table_names();
 		$event_id = isset( $_GET['event_id'] ) ? absint( $_GET['event_id'] ) : 0;
 		$slot_id  = isset( $_GET['slot_id'] ) ? absint( $_GET['slot_id'] ) : 0;
+		// 0.24.0 (Stage 7, Q8): filter text for the per-slot
+		// character table below.
+		$rule_search = isset( $_GET['ceam_rule_search'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_rule_search'] ) ) : '';
 		$events   = $wpdb->get_results( "SELECT id, title FROM {$tables['events']} ORDER BY start_date DESC, id DESC" );
 		$event    = null;
 		$slot     = null;
@@ -135,6 +139,68 @@ class CEAM_Slot_Character_Rule_Admin {
 				<?php endif; ?>
 			<?php endif; ?>
 
+			<?php if ( $event && ! empty( $slots ) ) : ?>
+				<?php
+				// 0.24.0 (Stage 7, Q8): event-wide actions — set the
+				// same rule for one character on every activity of
+				// this event at once (hiding a character from the
+				// whole event is the common case: Inherit allocation
+				// and wanted, visibility Hidden), or reset a
+				// character's rules across the whole event.
+				$bulk_characters = $wpdb->get_results( "SELECT id, character_name, franchise FROM {$tables['characters']} WHERE status = 'active' ORDER BY franchise ASC, character_name ASC, id ASC" );
+				?>
+				<hr>
+				<h3><?php esc_html_e( 'Apply to all activities in this event', 'cosplay-event-attendees-manager' ); ?></h3>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="ceam_bulk_slot_character_rules">
+					<input type="hidden" name="event_id" value="<?php echo esc_attr( $event_id ); ?>">
+					<input type="hidden" name="return_slot_id" value="<?php echo esc_attr( $slot_id ); ?>">
+					<?php wp_nonce_field( 'ceam_bulk_slot_character_rules_' . $event_id, 'ceam_bulk_rule_nonce' ); ?>
+					<p>
+						<label><?php esc_html_e( 'Character', 'cosplay-event-attendees-manager' ); ?>
+							<select name="character_id" required>
+								<option value=""><?php esc_html_e( 'Choose a character', 'cosplay-event-attendees-manager' ); ?></option>
+								<?php foreach ( $bulk_characters as $bulk_character ) : ?>
+									<option value="<?php echo esc_attr( $bulk_character->id ); ?>"><?php echo esc_html( $bulk_character->character_name . ( $bulk_character->franchise ? ' (' . $bulk_character->franchise . ')' : '' ) ); ?></option>
+								<?php endforeach; ?>
+							</select>
+						</label>
+						<label><?php esc_html_e( 'Action', 'cosplay-event-attendees-manager' ); ?>
+							<select name="bulk_action">
+								<option value="apply"><?php esc_html_e( 'Set this rule on every activity', 'cosplay-event-attendees-manager' ); ?></option>
+								<option value="reset"><?php esc_html_e( 'Reset to defaults on every activity', 'cosplay-event-attendees-manager' ); ?></option>
+							</select>
+						</label>
+					</p>
+					<p>
+						<label><?php esc_html_e( 'Slot allocation', 'cosplay-event-attendees-manager' ); ?>
+							<select name="allocation_type">
+								<option value="inherit"><?php esc_html_e( 'Inherit default', 'cosplay-event-attendees-manager' ); ?></option>
+								<option value="single"><?php esc_html_e( 'Single', 'cosplay-event-attendees-manager' ); ?></option>
+								<option value="multiple"><?php esc_html_e( 'Multiple / no cap', 'cosplay-event-attendees-manager' ); ?></option>
+								<option value="capped"><?php esc_html_e( 'Capped', 'cosplay-event-attendees-manager' ); ?></option>
+							</select>
+						</label>
+						<label><?php esc_html_e( 'Maximum', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="allocation_limit" min="1" step="1" value="1" style="width:80px;"></label>
+						<label><?php esc_html_e( 'Wanted status', 'cosplay-event-attendees-manager' ); ?>
+							<select name="is_wanted">
+								<option value="inherit"><?php esc_html_e( 'Inherit default', 'cosplay-event-attendees-manager' ); ?></option>
+								<option value="yes"><?php esc_html_e( 'Wanted', 'cosplay-event-attendees-manager' ); ?></option>
+								<option value="no"><?php esc_html_e( 'Not wanted', 'cosplay-event-attendees-manager' ); ?></option>
+							</select>
+						</label>
+						<label><?php esc_html_e( 'Slot visibility', 'cosplay-event-attendees-manager' ); ?>
+							<select name="status">
+								<option value="active"><?php esc_html_e( 'Visible', 'cosplay-event-attendees-manager' ); ?></option>
+								<option value="hidden"><?php esc_html_e( 'Hidden', 'cosplay-event-attendees-manager' ); ?></option>
+							</select>
+						</label>
+					</p>
+					<p class="description"><?php esc_html_e( 'The rule fields are used only by "Set this rule on every activity"; "Reset" removes the character\'s rule from every activity in the event, whatever the fields say.', 'cosplay-event-attendees-manager' ); ?></p>
+					<?php submit_button( __( 'Apply to all activities', 'cosplay-event-attendees-manager' ), 'secondary', 'submit', false ); ?>
+				</form>
+			<?php endif; ?>
+
 			<?php if ( $event && $slot ) : ?>
 				<hr>
 				<h2><?php esc_html_e( 'Character settings for this slot', 'cosplay-event-attendees-manager' ); ?></h2>
@@ -147,19 +213,75 @@ class CEAM_Slot_Character_Rule_Admin {
 				</p>
 				<p class="description"><?php esc_html_e( 'These controls configure this activity only. They override the character catalogue defaults for this activity, and the registration form enforces the resulting limit for each activity.', 'cosplay-event-attendees-manager' ); ?></p>
 
+				<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
+					<input type="hidden" name="page" value="ceam-slot-character-rules">
+					<input type="hidden" name="event_id" value="<?php echo esc_attr( $event_id ); ?>">
+					<input type="hidden" name="slot_id" value="<?php echo esc_attr( $slot_id ); ?>">
+					<p>
+						<label><?php esc_html_e( 'Filter characters', 'cosplay-event-attendees-manager' ); ?> <input type="search" name="ceam_rule_search" value="<?php echo esc_attr( $rule_search ); ?>" placeholder="<?php esc_attr_e( 'Character or franchise…', 'cosplay-event-attendees-manager' ); ?>"></label>
+						<?php submit_button( __( 'Filter', 'cosplay-event-attendees-manager' ), 'secondary', 'submit', false ); ?>
+						<?php if ( '' !== $rule_search ) : ?>
+							<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-slot-character-rules', 'event_id' => $event_id, 'slot_id' => $slot_id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Clear filter', 'cosplay-event-attendees-manager' ); ?></a>
+						<?php endif; ?>
+					</p>
+				</form>
+
 				<?php
-				$characters = $wpdb->get_results(
+				// 0.24.0 (Stage 7, Q8): the filter narrows the table
+				// by character name or franchise. The base condition
+				// is parenthesised so the AND cannot bind to only
+				// one side of the OR.
+				$characters_total = (int) $wpdb->get_var(
 					$wpdb->prepare(
-						"SELECT c.* FROM {$tables['characters']} c
-						WHERE c.status = 'active'
+						"SELECT COUNT(*) FROM {$tables['characters']} c
+						WHERE (c.status = 'active'
 						OR EXISTS (
 							SELECT 1 FROM {$tables['slot_character_rules']} r
 							WHERE r.slot_id = %d AND r.character_id = c.id
-						)
-						ORDER BY c.status ASC, c.franchise ASC, c.character_name ASC, c.id ASC",
+						))",
 						$slot_id
 					)
 				);
+				if ( '' !== $rule_search ) {
+					$rule_like   = '%' . $wpdb->esc_like( $rule_search ) . '%';
+					$characters  = $wpdb->get_results(
+						$wpdb->prepare(
+							"SELECT c.* FROM {$tables['characters']} c
+							WHERE (c.status = 'active'
+							OR EXISTS (
+								SELECT 1 FROM {$tables['slot_character_rules']} r
+								WHERE r.slot_id = %d AND r.character_id = c.id
+							))
+							AND (c.character_name LIKE %s OR c.franchise LIKE %s)
+							ORDER BY c.status ASC, c.franchise ASC, c.character_name ASC, c.id ASC",
+							$slot_id,
+							$rule_like,
+							$rule_like
+						)
+					);
+				} else {
+					$characters = $wpdb->get_results(
+						$wpdb->prepare(
+							"SELECT c.* FROM {$tables['characters']} c
+							WHERE c.status = 'active'
+							OR EXISTS (
+								SELECT 1 FROM {$tables['slot_character_rules']} r
+								WHERE r.slot_id = %d AND r.character_id = c.id
+							)
+							ORDER BY c.status ASC, c.franchise ASC, c.character_name ASC, c.id ASC",
+							$slot_id
+						)
+					);
+				}
+				?>
+				<p><?php echo esc_html( sprintf( __( 'Showing %1$d of %2$d characters.', 'cosplay-event-attendees-manager' ), count( $characters ), $characters_total ) ); ?></p>
+				<?php
+				// 0.24.0 fix round (§11): this block previously sat
+				// OUTSIDE the PHP tags, so the code printed as raw
+				// text above the table and $rule_map was never
+				// built — every row then fell back to the defaults
+				// (Inherit / Visible) further down, even when a
+				// rule hid the character for the slot.
 				$rules = $wpdb->get_results(
 					$wpdb->prepare(
 						"SELECT * FROM {$tables['slot_character_rules']} WHERE slot_id = %d",
@@ -185,7 +307,7 @@ class CEAM_Slot_Character_Rule_Admin {
 					</thead>
 					<tbody>
 						<?php if ( empty( $characters ) ) : ?>
-							<tr><td colspan="6"><?php esc_html_e( 'There are no active catalogue characters to configure.', 'cosplay-event-attendees-manager' ); ?></td></tr>
+							<tr><td colspan="6"><?php echo esc_html( '' !== $rule_search ? __( 'No characters match the current filter.', 'cosplay-event-attendees-manager' ) : __( 'There are no active catalogue characters to configure.', 'cosplay-event-attendees-manager' ) ); ?></td></tr>
 						<?php else : ?>
 							<?php foreach ( $characters as $character ) : ?>
 								<?php
@@ -193,6 +315,16 @@ class CEAM_Slot_Character_Rule_Admin {
 								$rule_type = $rule ? $rule->allocation_type : 'inherit';
 								$rule_limit = $rule && null !== $rule->allocation_limit ? (int) $rule->allocation_limit : max( 1, (int) $character->allocation_limit );
 								$wanted_value = ! $rule || null === $rule->is_wanted ? 'inherit' : ( (int) $rule->is_wanted ? 'yes' : 'no' );
+								// 0.24.0 fix round (§11): this status is
+								// the EFFECTIVE visibility for this
+								// slot — the registration form offers
+								// the character for a slot unless this
+								// slot's rule row says 'hidden', and
+								// an event-wide rule is stored as a
+								// rule row on every slot of the event,
+								// so a character hidden for the whole
+								// event shows Hidden here too, and the
+								// screen and the form agree.
 								$rule_status = $rule ? $rule->status : 'active';
 								$form_id = 'ceam-slot-rule-' . absint( $character->id );
 								$is_archived = 'archived' === $character->status;
@@ -281,6 +413,12 @@ class CEAM_Slot_Character_Rule_Admin {
 		$slot_id      = isset( $_POST['slot_id'] ) ? absint( $_POST['slot_id'] ) : 0;
 		$character_id = isset( $_POST['character_id'] ) ? absint( $_POST['character_id'] ) : 0;
 		check_admin_referer( 'ceam_save_slot_character_rule_' . $slot_id . '_' . $character_id, 'ceam_slot_rule_nonce' );
+
+		// 0.26.0 (Stage 8, Q10): a frozen archived event's
+		// activity rules cannot be changed.
+		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
+			$this->redirect( $event_id, $slot_id, 'frozen' );
+		}
 
 		$allocation_type = isset( $_POST['allocation_type'] ) ? sanitize_key( wp_unslash( $_POST['allocation_type'] ) ) : 'inherit';
 		$allocation_limit = isset( $_POST['allocation_limit'] ) ? absint( $_POST['allocation_limit'] ) : 0;
@@ -371,6 +509,12 @@ class CEAM_Slot_Character_Rule_Admin {
 		$character_id = isset( $_POST['character_id'] ) ? absint( $_POST['character_id'] ) : 0;
 		check_admin_referer( 'ceam_delete_slot_character_rule_' . $slot_id . '_' . $character_id, 'ceam_slot_rule_nonce' );
 
+		// 0.26.0 (Stage 8, Q10): a frozen archived event's
+		// activity rules cannot be removed either.
+		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
+			$this->redirect( $event_id, $slot_id, 'frozen' );
+		}
+
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		$result = $wpdb->delete(
@@ -383,6 +527,151 @@ class CEAM_Slot_Character_Rule_Admin {
 		);
 
 		$this->redirect( $event_id, $slot_id, false === $result ? 'error' : 'reset' );
+	}
+
+	/**
+	 * Apply or reset one character's rule across every activity
+	 * of an event (0.24.0, Stage 7, Q8).
+	 *
+	 * "Apply" upserts the submitted rule for the character on
+	 * every slot of the event — the quick way to hide a character
+	 * from a whole event, or to give it the same cap everywhere.
+	 * "Reset" deletes the character's rules from every slot of
+	 * the event. Applying follows save_rule()'s rule: a rule can
+	 * only be created for an active character.
+	 *
+	 * @return void
+	 */
+	public function bulk_rules() {
+		$this->check_access();
+
+		$event_id       = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
+		$return_slot_id = isset( $_POST['return_slot_id'] ) ? absint( $_POST['return_slot_id'] ) : 0;
+		$character_id   = isset( $_POST['character_id'] ) ? absint( $_POST['character_id'] ) : 0;
+		check_admin_referer( 'ceam_bulk_slot_character_rules_' . $event_id, 'ceam_bulk_rule_nonce' );
+
+		$bulk_action = isset( $_POST['bulk_action'] ) ? sanitize_key( wp_unslash( $_POST['bulk_action'] ) ) : 'apply';
+		if ( ! in_array( $bulk_action, array( 'apply', 'reset' ), true ) ) {
+			$this->redirect( $event_id, $return_slot_id, 'error' );
+		}
+
+		// 0.26.0 (Stage 8, Q10): a frozen archived event's
+		// activity rules cannot be changed in bulk either.
+		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
+			$this->redirect( $event_id, $return_slot_id, 'frozen' );
+		}
+
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+
+		$slot_ids = array_map( 'absint', $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT id FROM {$tables['slots']} WHERE event_id = %d",
+				$event_id
+			)
+		) );
+		$character_exists = $character_id ? $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT id FROM {$tables['characters']} WHERE id = %d" . ( 'apply' === $bulk_action ? " AND status = 'active'" : '' ),
+				$character_id
+			)
+		) : null;
+
+		if ( ! $event_id || empty( $slot_ids ) || ! $character_exists ) {
+			$this->redirect( $event_id, $return_slot_id, 'error' );
+		}
+
+		$changed = 0;
+		$now     = current_time( 'mysql' );
+
+		if ( 'reset' === $bulk_action ) {
+			foreach ( $slot_ids as $bulk_slot_id ) {
+				$deleted = $wpdb->delete(
+					$tables['slot_character_rules'],
+					array(
+						'slot_id'      => $bulk_slot_id,
+						'character_id' => $character_id,
+					),
+					array( '%d', '%d' )
+				);
+				if ( $deleted ) {
+					$changed++;
+				}
+			}
+		} else {
+			$allocation_type  = isset( $_POST['allocation_type'] ) ? sanitize_key( wp_unslash( $_POST['allocation_type'] ) ) : 'inherit';
+			$allocation_limit = isset( $_POST['allocation_limit'] ) ? absint( $_POST['allocation_limit'] ) : 0;
+			$wanted           = isset( $_POST['is_wanted'] ) ? sanitize_key( wp_unslash( $_POST['is_wanted'] ) ) : 'inherit';
+			$status           = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : 'active';
+
+			if ( ! in_array( $allocation_type, array( 'inherit', 'single', 'multiple', 'capped' ), true ) ||
+				! in_array( $wanted, array( 'inherit', 'yes', 'no' ), true ) ||
+				! in_array( $status, array( 'active', 'hidden' ), true ) ||
+				( 'capped' === $allocation_type && $allocation_limit < 1 )
+			) {
+				$this->redirect( $event_id, $return_slot_id, 'error' );
+			}
+
+			$data = array(
+				'allocation_type'  => $allocation_type,
+				'allocation_limit' => 'capped' === $allocation_type ? $allocation_limit : null,
+				'is_wanted'        => 'inherit' === $wanted ? null : ( 'yes' === $wanted ? 1 : 0 ),
+				'status'           => $status,
+				'updated_at'       => $now,
+			);
+
+			foreach ( $slot_ids as $bulk_slot_id ) {
+				$existing = $wpdb->get_var(
+					$wpdb->prepare(
+						"SELECT id FROM {$tables['slot_character_rules']} WHERE slot_id = %d AND character_id = %d",
+						$bulk_slot_id,
+						$character_id
+					)
+				);
+				if ( $existing ) {
+					$result = $wpdb->update(
+						$tables['slot_character_rules'],
+						$data,
+						array( 'id' => (int) $existing ),
+						array( '%s', '%d', '%d', '%s', '%s' ),
+						array( '%d' )
+					);
+				} else {
+					$row = array(
+						'allocation_type'  => $data['allocation_type'],
+						'allocation_limit' => $data['allocation_limit'],
+						'is_wanted'        => $data['is_wanted'],
+						'status'           => $data['status'],
+						'updated_at'       => $now,
+						'slot_id'          => $bulk_slot_id,
+						'character_id'     => $character_id,
+						'created_at'       => $now,
+					);
+					$result = $wpdb->insert(
+						$tables['slot_character_rules'],
+						$row,
+						array( '%s', '%d', '%d', '%s', '%s', '%d', '%d', '%s' )
+					);
+				}
+				if ( false !== $result ) {
+					$changed++;
+				}
+			}
+		}
+
+		wp_safe_redirect(
+			add_query_arg(
+				array(
+					'page'         => 'ceam-slot-character-rules',
+					'event_id'     => $event_id,
+					'slot_id'      => $return_slot_id,
+					'ceam_message' => 'bulk_saved',
+					'ceam_count'   => $changed,
+				),
+				admin_url( 'admin.php' )
+			)
+		);
+		exit;
 	}
 
 	/**
@@ -406,10 +695,21 @@ class CEAM_Slot_Character_Rule_Admin {
 	 */
 	private function render_notice() {
 		$message = isset( $_GET['ceam_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) : '';
+		// 0.24.0 (Stage 7, Q8): the bulk-action message carries
+		// the number of activities changed, so it is built here
+		// rather than listed with the fixed messages below.
+		if ( 'bulk_saved' === $message ) {
+			printf(
+				'<div class="notice notice-success is-dismissible"><p>%s</p></div>',
+				esc_html( sprintf( __( 'Event-wide rule action applied to %d activity slot(s).', 'cosplay-event-attendees-manager' ), isset( $_GET['ceam_count'] ) ? absint( $_GET['ceam_count'] ) : 0 ) )
+			);
+			return;
+		}
 		$messages = array(
 			'saved' => array( 'success', __( 'Activity character rule saved.', 'cosplay-event-attendees-manager' ) ),
 			'reset' => array( 'success', __( 'Activity character rule removed. Catalogue defaults now apply.', 'cosplay-event-attendees-manager' ) ),
 			'error' => array( 'error', __( 'The activity character rule could not be saved or reset. Check the selected event, slot and character.', 'cosplay-event-attendees-manager' ) ),
+			'frozen' => array( 'error', __( 'This event is archived and frozen, so its activity rules cannot be changed. Un-archive it first (Events screen), or turn off "Freeze archived events" in Settings.', 'cosplay-event-attendees-manager' ) ),
 		);
 
 		if ( isset( $messages[ $message ] ) ) {

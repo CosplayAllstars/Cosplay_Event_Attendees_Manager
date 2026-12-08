@@ -19,6 +19,11 @@ class CEAM_Deactivator {
 	 * @return void
 	 */
 	public static function deactivate() {
-		// No scheduled tasks or temporary resources exist in version 0.1.0.
+		// 0.26.0 (Stage 8): stop the daily auto-archive job.
+		// CEAM_Archive::init() schedules it again if the plugin
+		// is reactivated.
+		wp_clear_scheduled_hook( CEAM_Archive::CRON_HOOK );
+		// 0.19.0: drop the pretty member-URL rewrite rule again.
+		flush_rewrite_rules();
 	}
 }

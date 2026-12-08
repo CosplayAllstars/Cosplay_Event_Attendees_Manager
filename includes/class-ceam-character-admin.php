@@ -95,13 +95,45 @@ class CEAM_Character_Admin {
 			);
 		}
 
-		$characters = $wpdb->get_results(
-			"SELECT c.*,
+		// 0.24.0 (Stage 7, Q7): the list can be searched and
+		// filtered — by name or franchise text, by franchise and
+		// by status — so one character can be found in a large
+		// catalogue. The extra counts (legacy allocations, member
+		// claims, approved proposals) feed the Delete gating
+		// below and match delete_character()'s server-side checks.
+		$search           = isset( $_GET['ceam_search'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_search'] ) ) : '';
+		$franchise_filter = isset( $_GET['ceam_franchise'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_franchise'] ) ) : '';
+		$status_filter    = isset( $_GET['ceam_status'] ) ? sanitize_key( wp_unslash( $_GET['ceam_status'] ) ) : '';
+		if ( ! in_array( $status_filter, array( 'active', 'archived' ), true ) ) {
+			$status_filter = '';
+		}
+		$franchises = $wpdb->get_col( "SELECT DISTINCT franchise FROM {$tables['characters']} ORDER BY franchise ASC" );
+		$where      = array( '1=1' );
+		$params     = array();
+		if ( '' !== $search ) {
+			$like     = '%' . $wpdb->esc_like( $search ) . '%';
+			$where[]  = '(c.character_name LIKE %s OR c.franchise LIKE %s)';
+			$params[] = $like;
+			$params[] = $like;
+		}
+		if ( '' !== $franchise_filter ) {
+			$where[]  = 'c.franchise = %s';
+			$params[] = $franchise_filter;
+		}
+		if ( '' !== $status_filter ) {
+			$where[]  = 'c.status = %s';
+			$params[] = $status_filter;
+		}
+		$characters_sql = "SELECT c.*,
 				(SELECT COUNT(DISTINCT da.id) FROM {$tables['daily_allocations']} da WHERE da.character_id = c.id AND da.status = 'active') AS allocation_count,
-				(SELECT COUNT(*) FROM {$tables['slot_character_rules']} r WHERE r.character_id = c.id) AS rule_count
+				(SELECT COUNT(*) FROM {$tables['allocations']} a WHERE a.character_id = c.id) AS legacy_allocation_count,
+				(SELECT COUNT(*) FROM {$tables['slot_character_rules']} r WHERE r.character_id = c.id) AS rule_count,
+				(SELECT COUNT(*) FROM {$tables['member_characters']} mc WHERE mc.character_id = c.id) AS member_count,
+				(SELECT COUNT(*) FROM {$tables['proposals']} p WHERE p.approved_character_id = c.id) AS proposal_count
 			FROM {$tables['characters']} c
-			ORDER BY c.status ASC, c.franchise ASC, c.character_name ASC"
-		);
+			WHERE " . implode( ' AND ', $where ) . "
+			ORDER BY c.status ASC, c.franchise ASC, c.character_name ASC";
+		$characters = $params ? $wpdb->get_results( $wpdb->prepare( $characters_sql, $params ) ) : $wpdb->get_results( $characters_sql );
 
 		$image_url = '';
 		if ( $character && $character->image_attachment_id ) {
@@ -187,9 +219,39 @@ class CEAM_Character_Admin {
 
 			<hr>
 			<h2><?php esc_html_e( 'Existing characters', 'cosplay-event-attendees-manager' ); ?></h2>
+			<form method="get" action="<?php echo esc_url( admin_url( 'admin.php' ) ); ?>">
+				<input type="hidden" name="page" value="ceam-characters">
+				<?php if ( $character ) : ?>
+					<input type="hidden" name="character_id" value="<?php echo esc_attr( $character->id ); ?>">
+				<?php endif; ?>
+				<p>
+					<label><?php esc_html_e( 'Search', 'cosplay-event-attendees-manager' ); ?> <input type="search" name="ceam_search" value="<?php echo esc_attr( $search ); ?>" placeholder="<?php esc_attr_e( 'Character or franchise…', 'cosplay-event-attendees-manager' ); ?>"></label>
+					<label><?php esc_html_e( 'Franchise', 'cosplay-event-attendees-manager' ); ?>
+						<select name="ceam_franchise">
+							<option value=""><?php esc_html_e( 'All franchises', 'cosplay-event-attendees-manager' ); ?></option>
+							<?php foreach ( $franchises as $franchise_option ) : ?>
+								<option value="<?php echo esc_attr( $franchise_option ); ?>" <?php selected( $franchise_filter, $franchise_option ); ?>><?php echo esc_html( '' === $franchise_option ? __( '(none)', 'cosplay-event-attendees-manager' ) : $franchise_option ); ?></option>
+							<?php endforeach; ?>
+						</select>
+					</label>
+					<label><?php esc_html_e( 'Status', 'cosplay-event-attendees-manager' ); ?>
+						<select name="ceam_status">
+							<option value=""><?php esc_html_e( 'All statuses', 'cosplay-event-attendees-manager' ); ?></option>
+							<option value="active" <?php selected( $status_filter, 'active' ); ?>><?php esc_html_e( 'Active', 'cosplay-event-attendees-manager' ); ?></option>
+							<option value="archived" <?php selected( $status_filter, 'archived' ); ?>><?php esc_html_e( 'Archived', 'cosplay-event-attendees-manager' ); ?></option>
+						</select>
+					</label>
+					<?php submit_button( __( 'Filter', 'cosplay-event-attendees-manager' ), 'secondary', 'submit', false ); ?>
+					<?php if ( '' !== $search || '' !== $franchise_filter || '' !== $status_filter ) : ?>
+						<a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-characters' ) ); ?>"><?php esc_html_e( 'Clear filters', 'cosplay-event-attendees-manager' ); ?></a>
+					<?php endif; ?>
+				</p>
+			</form>
+			<p><?php echo esc_html( sprintf( __( 'Showing %d character(s).', 'cosplay-event-attendees-manager' ), count( $characters ) ) ); ?></p>
 			<table class="widefat striped">
 				<thead>
 					<tr>
+						<th><?php esc_html_e( 'Image', 'cosplay-event-attendees-manager' ); ?></th>
 						<th><?php esc_html_e( 'Character', 'cosplay-event-attendees-manager' ); ?></th>
 						<th><?php esc_html_e( 'Franchise / Theme', 'cosplay-event-attendees-manager' ); ?></th>
 						<th><?php esc_html_e( 'Default allocation', 'cosplay-event-attendees-manager' ); ?></th>
@@ -201,23 +263,24 @@ class CEAM_Character_Admin {
 				</thead>
 				<tbody>
 					<?php if ( empty( $characters ) ) : ?>
-						<tr><td colspan="7"><?php esc_html_e( 'No characters have been added yet.', 'cosplay-event-attendees-manager' ); ?></td></tr>
+						<tr><td colspan="8"><?php echo esc_html( ( '' !== $search || '' !== $franchise_filter || '' !== $status_filter ) ? __( 'No characters match the current filters.', 'cosplay-event-attendees-manager' ) : __( 'No characters have been added yet.', 'cosplay-event-attendees-manager' ) ); ?></td></tr>
 					<?php else : ?>
 						<?php foreach ( $characters as $listed ) : ?>
 							<tr>
+								<td><?php echo $listed->image_attachment_id ? wp_get_attachment_image( (int) $listed->image_attachment_id, array( 50, 50 ), false, array( 'alt' => '' ) ) : '&mdash;'; ?></td>
 								<td><strong><?php echo esc_html( $listed->character_name ); ?></strong></td>
 								<td><?php echo esc_html( $listed->franchise ); ?></td>
 								<td><?php echo esc_html( $this->format_allocation( $listed->allocation_type, $listed->allocation_limit ) ); ?></td>
 								<td><?php echo (int) $listed->is_wanted ? esc_html__( 'Wanted', 'cosplay-event-attendees-manager' ) : '—'; ?></td>
 								<td><?php echo esc_html( 'active' === $listed->status ? __( 'Active', 'cosplay-event-attendees-manager' ) : __( 'Archived', 'cosplay-event-attendees-manager' ) ); ?></td>
-								<td><?php echo esc_html( sprintf( __( '%1$d allocations, %2$d slot rules', 'cosplay-event-attendees-manager' ), (int) $listed->allocation_count, (int) $listed->rule_count ) ); ?></td>
+								<td><?php echo esc_html( sprintf( __( '%1$d allocations, %2$d slot rules, %3$d member claims', 'cosplay-event-attendees-manager' ), (int) $listed->allocation_count, (int) $listed->rule_count, (int) $listed->member_count ) ); ?></td>
 								<td>
 									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-characters', 'character_id' => $listed->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Edit', 'cosplay-event-attendees-manager' ); ?></a>
 									<?php if ( 'active' === $listed->status ) : ?>
-										| <a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_archive_character&character_id=' . absint( $listed->id ) ), 'ceam_archive_character_' . absint( $listed->id ) ) ); ?>"><?php esc_html_e( 'Archive', 'cosplay-event-attendees-manager' ); ?></a>
+										| <a class="ceam-confirm-link" data-ceam-confirm-label="<?php esc_attr_e( 'Confirm archive?', 'cosplay-event-attendees-manager' ); ?>" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_archive_character&character_id=' . absint( $listed->id ) ), 'ceam_archive_character_' . absint( $listed->id ) ) ); ?>"><?php esc_html_e( 'Archive', 'cosplay-event-attendees-manager' ); ?></a>
 									<?php endif; ?>
-									<?php if ( 0 === (int) $listed->allocation_count && 0 === (int) $listed->rule_count ) : ?>
-										| <a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_delete_character&character_id=' . absint( $listed->id ) ), 'ceam_delete_character_' . absint( $listed->id ) ) ); ?>" onclick="return window.confirm('<?php echo esc_js( __( 'Delete this character permanently?', 'cosplay-event-attendees-manager' ) ); ?>');"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></a>
+									<?php if ( 0 === (int) $listed->allocation_count && 0 === (int) $listed->legacy_allocation_count && 0 === (int) $listed->rule_count && 0 === (int) $listed->member_count && 0 === (int) $listed->proposal_count ) : ?>
+										| <a class="ceam-confirm-link" data-ceam-confirm-label="<?php esc_attr_e( 'Confirm delete?', 'cosplay-event-attendees-manager' ); ?>" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_delete_character&character_id=' . absint( $listed->id ) ), 'ceam_delete_character_' . absint( $listed->id ) ) ); ?>"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></a>
 									<?php endif; ?>
 								</td>
 							</tr>
@@ -241,7 +304,7 @@ class CEAM_Character_Admin {
 			'deleted'         => array( 'success', __( 'Character deleted.', 'cosplay-event-attendees-manager' ) ),
 			'archived'        => array( 'success', __( 'Character archived. Existing allocation history has been retained.', 'cosplay-event-attendees-manager' ) ),
 			'cap_reached'     => array( 'error', __( 'The active character-entry limit for this name and franchise has been reached. Increase the cap or archive an existing entry before adding another.', 'cosplay-event-attendees-manager' ) ),
-			'delete_blocked'  => array( 'error', __( 'This character cannot be deleted because allocations, slot rules or approved proposals refer to it. Archive it instead.', 'cosplay-event-attendees-manager' ) ),
+			'delete_blocked'  => array( 'error', __( 'This character cannot be deleted because allocations, slot rules, member claims or approved proposals refer to it. Archive it instead.', 'cosplay-event-attendees-manager' ) ),
 			'error'           => array( 'error', __( 'The character could not be saved or deleted. Check the details and try again.', 'cosplay-event-attendees-manager' ) ),
 		);
 
@@ -397,10 +460,19 @@ class CEAM_Character_Admin {
 		$tables = CEAM_Database::get_table_names();
 
 		$has_allocation = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['allocations']} WHERE character_id = %d LIMIT 1", $character_id ) );
+		// 0.24.0 (Stage 7, regardless-fix): the check used to cover
+		// only the legacy allocations table, slot rules and approved
+		// proposals — a direct admin-post URL could delete a
+		// character with live daily allocations or member claims,
+		// orphaning those rows (there are no foreign keys). It now
+		// covers every table that references a character, matching
+		// CEAM_Character_Proposals::remove_catalogue_character().
+		$has_daily_allocation = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['daily_allocations']} WHERE character_id = %d AND status = 'active' LIMIT 1", $character_id ) );
 		$has_rule       = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['slot_character_rules']} WHERE character_id = %d LIMIT 1", $character_id ) );
 		$has_proposal   = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['proposals']} WHERE approved_character_id = %d LIMIT 1", $character_id ) );
+		$has_member     = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['member_characters']} WHERE character_id = %d LIMIT 1", $character_id ) );
 
-		if ( $has_allocation || $has_rule || $has_proposal ) {
+		if ( $has_allocation || $has_daily_allocation || $has_rule || $has_proposal || $has_member ) {
 			$this->redirect( 'delete_blocked' );
 		}
 

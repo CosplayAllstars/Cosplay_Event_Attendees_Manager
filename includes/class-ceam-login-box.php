@@ -148,10 +148,13 @@ class CEAM_Login_Box {
 	 * Pages are found by their content, so the CA- pages keep working
 	 * if Simon renames them — no page slug is hard-coded here.
 	 *
+	 * Public since 0.20.0: the member dashboard and the My
+	 * Registrations view link to the registration pages through it.
+	 *
 	 * @param string $shortcode Shortcode tag without brackets.
 	 * @return string
 	 */
-	private static function page_url_for_shortcode( $shortcode ) {
+	public static function page_url_for_shortcode( $shortcode ) {
 		global $wpdb;
 		$like    = '%' . $wpdb->esc_like( '[' . $shortcode ) . '%';
 		$page_id = (int) $wpdb->get_var( $wpdb->prepare(
