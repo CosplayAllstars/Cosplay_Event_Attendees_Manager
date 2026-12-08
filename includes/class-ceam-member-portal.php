@@ -868,7 +868,7 @@ class CEAM_Member_Portal {
 			<form method="post" enctype="multipart/form-data">
 				<?php wp_nonce_field( 'ceam_save_member_profile', 'ceam_profile_nonce' ); ?>
 				<?php $profile_image_id = absint( get_user_meta( $user_id, 'ceam_profile_image_id', true ) ); ?>
-				<p><?php echo $profile_image_id ? wp_get_attachment_image( $profile_image_id, 'thumbnail' ) : get_avatar( $user_id, 96 ); ?></p>
+				<p><?php echo $profile_image_id ? wp_get_attachment_image( $profile_image_id, 'thumbnail', false, array( 'alt' => esc_attr__( 'Your current profile photo', 'cosplay-event-attendees-manager' ) ) ) : get_avatar( $user_id, 96 ); ?></p>
 				<p><label for="ceam_profile_image"><?php esc_html_e( 'Profile image (JPG, PNG or WebP)', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_profile_image" name="ceam_profile_image" type="file" accept="image/jpeg,image/png,image/webp"></p>
 				<p><label for="ceam_town_city"><?php esc_html_e( 'Town or city', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_town_city" name="ceam_town_city" type="text" value="<?php echo esc_attr( get_user_meta( $user_id, 'ceam_town_city', true ) ); ?>" maxlength="100"></p>
 				<p><label for="ceam_postcode_area"><?php esc_html_e( 'Postcode area (outward code only)', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_postcode_area" name="ceam_postcode_area" type="text" value="<?php echo esc_attr( get_user_meta( $user_id, 'ceam_postcode_area', true ) ); ?>" maxlength="4" placeholder="e.g. BN11"><br><small><?php echo esc_html( $help_optional ); ?><?php esc_html_e( 'Town/city and postcode area are used by administrators to identify members who may be suitable for local event enquiries. They are not displayed in the member directory. When an administrator uses the location map, the outward postcode code is sent to Postcodes.io to obtain an approximate area location.', 'cosplay-event-attendees-manager' ); ?></small></p>
@@ -887,6 +887,8 @@ class CEAM_Member_Portal {
 				<p><small><?php esc_html_e( 'Email address, telephone number and residential address are not published through this profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><button type="submit" class="button button-primary" name="ceam_profile_save" value="1"><?php esc_html_e( 'Save profile', 'cosplay-event-attendees-manager' ); ?></button></p>
 			</form>
+			<?php // 0.27.0 fix round: the member's past participation (Stage 8, Q6) lives on My Profile now, moved from My Event Registrations at Simon's request (2026-12-08); renders nothing when there is no history.
+			echo CEAM_Archive::render_member_history( $user_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- section HTML built with escaped values in CEAM_Archive. ?>
 			<?php if ( ! current_user_can( 'manage_options' ) ) : ?>
 				<hr>
 				<h3><?php esc_html_e( 'Close my account', 'cosplay-event-attendees-manager' ); ?></h3>
