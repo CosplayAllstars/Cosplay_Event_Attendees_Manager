@@ -187,6 +187,7 @@ class CEAM_Admin {
 		// where the value is read; no 'default' is registered
 		// here, as with the Stage 6, 7, 8 and 9 settings.
 		register_setting( 'ceam_settings', CEAM_Member_Portal::CLOSE_DELETE_IMAGE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings', CEAM_Updater::ENABLED_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 	}
 
 	/**
@@ -412,6 +413,10 @@ class CEAM_Admin {
 				<?php wp_nonce_field( 'ceam_send_test_email' ); ?>
 				<?php submit_button( __( 'Send test email', 'cosplay-event-attendees-manager' ), 'secondary', 'submit', false ); ?>
 			</form>
+			<h2><?php esc_html_e( 'Plugin updates', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Since 0.27.1 the plugin can update itself from its GitHub repository: when a newer version is published on the repository\'s main branch, it is offered on the Plugins screen and under Dashboard → Updates like any other plugin update. Branch builds are never offered — only main.', 'cosplay-event-attendees-manager' ); ?></p>
+			<input type="hidden" name="ceam_github_updates_enabled" value="no">
+			<p><label><input type="checkbox" name="ceam_github_updates_enabled" value="yes"<?php checked( CEAM_Updater::updates_enabled() ); ?>> <?php esc_html_e( 'Check GitHub for plugin updates', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php echo esc_html( sprintf( __( 'On by default. The check reads the version from %s (cached for 12 hours) and never sends any site data. Untick to stop checking; manual ZIP installs keep working either way.', 'cosplay-event-attendees-manager' ), CEAM_Updater::repo_url() ) ); ?></span></p>
 			<h2><?php esc_html_e( 'Shortcodes', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'One shortcode per member page. The registration form shortcode covers every open event; there is no per-event registration shortcode.', 'cosplay-event-attendees-manager' ); ?></p>
 			<table class="widefat striped" style="max-width: 900px;">
