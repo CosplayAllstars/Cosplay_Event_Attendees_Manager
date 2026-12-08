@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.12 - 2026-12-08
+
+Point release: one addition - the `[ceam_stat]` shortcode gains an optional `align` attribute, so a stat figure can be centred in its card (Simon's request, 2026-12-08: the dashboard stat numbers need centring, and because the shortcode's output element is generated at render time, the block editor cannot align it). One PHP file (`includes/class-ceam-stats.php`); all six counts and every other behaviour are exactly the 0.28.11 ones. No database change - the schema stays 0.9.0.
+
+- `align` accepts `left`, `center` or `right` (case-insensitive); a valid value adds `style="text-align:<value>"` to the output element, composing with the existing `type`, `tag` and `class` attributes - e.g. `[ceam_stat type="characters" tag="h2" align="center"]` prints the count as an `<h2 class="ceam-stat ceam-title" data-type="characters" style="text-align:center">`. Any other value, or no `align` attribute, adds no style attribute at all, so the output is byte-for-byte what 0.28.11 produced. An unknown or missing `type` still prints only the HTML comment naming the type, whatever the attributes say. No new settings.
+
 ## 0.28.11 - 2026-12-08
 
 Point release: one addition - the `[ceam_stat]` shortcode gains optional `tag` and `class` attributes, so the number itself can carry real block styling (Simon's finding, 2026-12-08: Spectra heading blocks do not run shortcodes, so a shortcode typed into a heading block never renders - the stat has to output the styled element itself). One PHP file (`includes/class-ceam-stats.php`); all six counts are exactly the 0.28.10 counts. No database change - the schema stays 0.9.0.

@@ -29,6 +29,12 @@
  * shortcodes, so a styled heading has to come out of the
  * shortcode. See render().
  *
+ * 0.28.12: the shortcode gained an optional align
+ * attribute, so the figure can be centred (or right-
+ * aligned) in its panel - the output element is
+ * generated at render time, so the block editor cannot
+ * align it. See render().
+ *
  * @package CosplayEventAttendeesManager
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
@@ -45,7 +51,7 @@ class CEAM_Stats {
 
 	/**
 	 * Render one real-value count:
-	 * [ceam_stat type="..." tag="..." class="..."].
+	 * [ceam_stat type="..." tag="..." class="..." align="..."].
 	 *
 	 * Types:
 	 * - upcoming_events: events in the member dashboard's
@@ -83,11 +89,24 @@ class CEAM_Stats {
 	 *   element's class attribute, each sanitised with
 	 *   sanitize_html_class(); anything that sanitises to
 	 *   nothing adds nothing.
+	 * - align (0.28.12): the element's text alignment -
+	 *   left, center or right (case-insensitive); a valid
+	 *   value adds style="text-align:<value>" to the
+	 *   element, so the figure can sit centred in its
+	 *   panel. Any other value, or no align attribute,
+	 *   adds no style attribute at all, and the output
+	 *   is byte-for-byte what 0.28.11 produced.
 	 *
 	 * Example: [ceam_stat type="characters" tag="h2"]
 	 * prints the characters count as
 	 * <h2 class="ceam-stat ceam-title"
 	 * data-type="characters">N</h2>.
+	 *
+	 * With align: [ceam_stat type="characters" tag="h2"
+	 * align="center"] prints it as
+	 * <h2 class="ceam-stat ceam-title"
+	 * data-type="characters"
+	 * style="text-align:center">N</h2>.
 	 *
 	 * @param array|string $atts Shortcode attributes.
 	 * @return string
@@ -98,6 +117,7 @@ class CEAM_Stats {
 				'type'  => '',
 				'tag'   => 'span',
 				'class' => '',
+				'align' => '',
 			),
 			is_array( $atts ) ? $atts : array(),
 			'ceam_stat'
@@ -139,7 +159,12 @@ class CEAM_Stats {
 				$classes[] = $extra_class;
 			}
 		}
-		return '<' . $tag . ' class="' . esc_attr( implode( ' ', $classes ) ) . '" data-type="' . esc_attr( $type ) . '">' . (int) $count . '</' . $tag . '>';
+		$style = '';
+		$align = sanitize_key( $atts['align'] );
+		if ( in_array( $align, array( 'left', 'center', 'right' ), true ) ) {
+			$style = ' style="text-align:' . esc_attr( $align ) . '"';
+		}
+		return '<' . $tag . ' class="' . esc_attr( implode( ' ', $classes ) ) . '" data-type="' . esc_attr( $type ) . '"' . $style . '>' . (int) $count . '</' . $tag . '>';
 	}
 
 	/**
