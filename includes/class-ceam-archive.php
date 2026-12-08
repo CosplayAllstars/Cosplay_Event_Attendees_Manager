@@ -78,6 +78,9 @@ class CEAM_Archive {
 	public function init() {
 		add_action( 'admin_menu', array( $this, 'add_menu' ) );
 		add_action( 'admin_post_ceam_history_import', array( $this, 'import_csv' ) );
+		add_action( 'admin_post_ceam_history_assign', array( $this, 'handle_history_assign' ) );
+		add_action( 'admin_post_ceam_history_create_account', array( $this, 'handle_history_create_account' ) );
+		add_action( 'admin_post_ceam_history_delete', array( $this, 'handle_history_delete' ) );
 		add_action( 'admin_post_ceam_history_sample', array( $this, 'download_sample' ) );
 		add_action( self::CRON_HOOK, array( __CLASS__, 'run_auto_archive' ) );
 		add_action( 'admin_init', array( $this, 'lazy_auto_archive' ) );
@@ -99,6 +102,7 @@ class CEAM_Archive {
 	public function add_menu() {
 		add_submenu_page( 'ceam-dashboard', __( 'Previous events', 'cosplay-event-attendees-manager' ), __( 'Previous events', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-previous-events', array( $this, 'render_previous_events' ) );
 		add_submenu_page( 'ceam-dashboard', __( 'Historical import', 'cosplay-event-attendees-manager' ), __( 'Historical import', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-history-import', array( $this, 'render_import' ) );
+		add_submenu_page( 'ceam-dashboard', __( 'History entries', 'cosplay-event-attendees-manager' ), __( 'History entries', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-history', array( $this, 'render_history' ) );
 	}
 
 	/**
@@ -297,6 +301,299 @@ class CEAM_Archive {
 		}
 		$parsed = DateTime::createFromFormat( '!Y-m-d', $date );
 		return $parsed ? $parsed->format( 'd-m-Y' ) : $date;
+	}
+
+	// ---------------------------------------------------------------
+	// History entries admin view (0.28.0)
+	// ---------------------------------------------------------------
+
+	/**
+	 * Render the History entries screen (0.28.0).
+	 *
+	 * Stage 8 stored the imported entries' admin-only details
+	 * (bio, picture link, phone, socials, notes) but no screen
+	 * ever listed an individual entry — admins saw counts
+	 * only. This screen lists them, with the details, and is
+	 * where an entry is assigned, reassigned or unassigned
+	 * between accounts: needed because an entry is matched to
+	 * an account by email alone, and a shared email can match
+	 * the wrong person (the hellothere@ case, 2026-12-08).
+	 * Simon's policy stands: families sharing one email are
+	 * expected — the primary account holder carries the
+	 * children's entries unless they register individually —
+	 * so nothing here bulk-cleans shared emails; each fix is
+	 * one deliberate entry at a time.
+	 *
+	 * Two further actions live here by Simon's decisions:
+	 * "Create account" for a text-only entry that supplied an
+	 * email (Q3), and deleting one individual entry (Q4) —
+	 * the deliberate exception to the rule that the event
+	 * delete tools never touch imported history.
+	 *
+	 * @return void
+	 */
+	public function render_history() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+		}
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		echo '<div class="wrap"><h1>' . esc_html__( 'History entries', 'cosplay-event-attendees-manager' ) . '</h1>';
+		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
+			echo '<div class="notice notice-error"><p>' . esc_html__( 'The database is not ready.', 'cosplay-event-attendees-manager' ) . '</p></div></div>';
+			return;
+		}
+
+		$messages = array(
+			'assigned'      => array( 'success', __( 'History entry assigned.', 'cosplay-event-attendees-manager' ) ),
+			'unassigned'    => array( 'success', __( 'History entry unassigned. It is now a text-only archive entry.', 'cosplay-event-attendees-manager' ) ),
+			'created'       => array( 'success', __( 'Account created and assigned to every text-only entry with that email address. No email was sent — the member sets their password with the Forgot password link on the login page.', 'cosplay-event-attendees-manager' ) ),
+			'exists'        => array( 'error', __( 'An account with that email address already exists. Use the assign control on the entry instead.', 'cosplay-event-attendees-manager' ) ),
+			'no_email'      => array( 'error', __( 'That entry has no usable email address, so no account can be created from it.', 'cosplay-event-attendees-manager' ) ),
+			'create_failed' => array( 'error', __( 'The account could not be created. The entry is unchanged — please check the error log and try again.', 'cosplay-event-attendees-manager' ) ),
+			'deleted'       => array( 'success', __( 'History entry deleted.', 'cosplay-event-attendees-manager' ) ),
+		);
+		$message_key = isset( $_GET['ceam_history_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_history_message'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- status flag only.
+		if ( isset( $messages[ $message_key ] ) ) {
+			echo '<div class="notice notice-' . esc_attr( $messages[ $message_key ][0] ) . ' is-dismissible"><p>' . esc_html( $messages[ $message_key ][1] ) . '</p></div>';
+		}
+
+		echo '<p>' . esc_html__( 'Every imported participation entry, one row each. An entry is matched to a member account by its email address; entries with no matching account are text-only archive entries. Use the controls on a row to assign it to a different account, unassign it, create an account for it, or delete just that entry.', 'cosplay-event-attendees-manager' ) . '</p>';
+
+		$filter_year = isset( $_GET['ceam_history_year'] ) ? absint( $_GET['ceam_history_year'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter.
+		$filter_link = isset( $_GET['ceam_history_link'] ) ? sanitize_key( wp_unslash( $_GET['ceam_history_link'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter.
+		if ( ! in_array( $filter_link, array( 'matched', 'text' ), true ) ) {
+			$filter_link = '';
+		}
+		$search = isset( $_GET['ceam_history_search'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_history_search'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter.
+		$paged    = max( 1, isset( $_GET['ceam_history_page'] ) ? absint( $_GET['ceam_history_page'] ) : 1 ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter.
+		$per_page = 20;
+
+		$where  = array( '1=1' );
+		$params = array();
+		if ( $filter_year ) {
+			$where[]  = 'h.history_year = %d';
+			$params[] = $filter_year;
+		}
+		if ( 'matched' === $filter_link ) {
+			$where[] = 'h.user_id > 0';
+		}
+		if ( 'text' === $filter_link ) {
+			$where[] = 'h.user_id = 0';
+		}
+		if ( '' !== $search ) {
+			$like     = '%' . $wpdb->esc_like( $search ) . '%';
+			$where[]  = '(h.person_name LIKE %s OR h.character_name LIKE %s OR h.email LIKE %s)';
+			$params[] = $like;
+			$params[] = $like;
+			$params[] = $like;
+		}
+		$where_sql = implode( ' AND ', $where );
+		$total     = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tables['history']} h WHERE {$where_sql}", $params ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where_sql is built from fixed fragments with placeholders.
+		$rows      = $wpdb->get_results( $wpdb->prepare( "SELECT h.*, e.title AS event_title, u.display_name AS account_name FROM {$tables['history']} h LEFT JOIN {$tables['events']} e ON e.id = h.event_id LEFT JOIN {$wpdb->users} u ON u.ID = h.user_id WHERE {$where_sql} ORDER BY h.history_year DESC, h.person_name ASC, h.id ASC LIMIT %d OFFSET %d", array_merge( $params, array( $per_page, ( $paged - 1 ) * $per_page ) ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $where_sql is built from fixed fragments with placeholders.
+		$years     = $wpdb->get_col( "SELECT DISTINCT history_year FROM {$tables['history']} ORDER BY history_year DESC" );
+		$users     = get_users( array( 'fields' => array( 'ID', 'display_name', 'user_email' ), 'orderby' => 'display_name' ) );
+		$pages     = max( 1, (int) ceil( $total / $per_page ) );
+		$base      = admin_url( 'admin.php?page=ceam-history' );
+
+		echo '<form method="get"><input type="hidden" name="page" value="ceam-history">';
+		echo '<label>' . esc_html__( 'Year', 'cosplay-event-attendees-manager' ) . ' <select name="ceam_history_year"><option value="0">' . esc_html__( 'All years', 'cosplay-event-attendees-manager' ) . '</option>';
+		foreach ( (array) $years as $year ) {
+			echo '<option value="' . absint( $year ) . '"' . selected( $filter_year, (int) $year, false ) . '>' . absint( $year ) . '</option>';
+		}
+		echo '</select></label> ';
+		echo '<label>' . esc_html__( 'Account', 'cosplay-event-attendees-manager' ) . ' <select name="ceam_history_link"><option value="">' . esc_html__( 'All entries', 'cosplay-event-attendees-manager' ) . '</option><option value="matched"' . selected( $filter_link, 'matched', false ) . '>' . esc_html__( 'Matched to an account', 'cosplay-event-attendees-manager' ) . '</option><option value="text"' . selected( $filter_link, 'text', false ) . '>' . esc_html__( 'Text-only', 'cosplay-event-attendees-manager' ) . '</option></select></label> ';
+		echo '<label>' . esc_html__( 'Search', 'cosplay-event-attendees-manager' ) . ' <input type="search" name="ceam_history_search" value="' . esc_attr( $search ) . '"></label> ';
+		echo '<button class="button">' . esc_html__( 'Filter', 'cosplay-event-attendees-manager' ) . '</button></form>';
+
+		echo '<p>' . esc_html( sprintf( __( '%d entries', 'cosplay-event-attendees-manager' ), $total ) ) . '</p>';
+
+		if ( ! $rows ) {
+			echo '<p>' . esc_html__( 'No history entries match.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+			return;
+		}
+
+		echo '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Year', 'cosplay-event-attendees-manager' ) . '</th><th>' . esc_html__( 'Event', 'cosplay-event-attendees-manager' ) . '</th><th>' . esc_html__( 'Person', 'cosplay-event-attendees-manager' ) . '</th><th>' . esc_html__( 'Character', 'cosplay-event-attendees-manager' ) . '</th><th>' . esc_html__( 'Account', 'cosplay-event-attendees-manager' ) . '</th><th>' . esc_html__( 'Stored details', 'cosplay-event-attendees-manager' ) . '</th><th>' . esc_html__( 'Actions', 'cosplay-event-attendees-manager' ) . '</th></tr></thead><tbody>';
+		foreach ( $rows as $entry ) {
+			$details = array();
+			if ( '' !== trim( (string) $entry->email ) ) {
+				$details[] = __( 'Email', 'cosplay-event-attendees-manager' ) . ': ' . $entry->email;
+			}
+			if ( '' !== trim( (string) $entry->phone ) ) {
+				$details[] = __( 'Phone', 'cosplay-event-attendees-manager' ) . ': ' . $entry->phone;
+			}
+			if ( '' !== trim( (string) $entry->picture_url ) ) {
+				$details[] = __( 'Picture', 'cosplay-event-attendees-manager' ) . ': <a href="' . esc_url( $entry->picture_url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $entry->picture_url ) . '</a>';
+			}
+			if ( '' !== trim( (string) $entry->facebook ) ) {
+				$details[] = __( 'Facebook', 'cosplay-event-attendees-manager' ) . ': ' . $entry->facebook;
+			}
+			if ( '' !== trim( (string) $entry->instagram ) ) {
+				$details[] = __( 'Instagram', 'cosplay-event-attendees-manager' ) . ': ' . $entry->instagram;
+			}
+			if ( '' !== trim( (string) $entry->tiktok ) ) {
+				$details[] = __( 'TikTok', 'cosplay-event-attendees-manager' ) . ': ' . $entry->tiktok;
+			}
+			if ( '' !== trim( (string) $entry->character_bio ) ) {
+				$details[] = __( 'Bio', 'cosplay-event-attendees-manager' ) . ': ' . $entry->character_bio;
+			}
+			if ( '' !== trim( (string) $entry->notes ) ) {
+				$details[] = __( 'Notes', 'cosplay-event-attendees-manager' ) . ': ' . $entry->notes;
+			}
+			$details_html = array();
+			foreach ( $details as $detail ) {
+				// The picture detail carries its own link markup;
+				// everything else is plain stored text.
+				$details_html[] = ( 0 === strpos( $detail, __( 'Picture', 'cosplay-event-attendees-manager' ) . ': <a ' ) ) ? $detail : esc_html( $detail );
+			}
+
+			echo '<tr>';
+			echo '<td>' . absint( $entry->history_year ) . '</td>';
+			echo '<td>' . esc_html( $entry->event_title ? $entry->event_title : '—' ) . '</td>';
+			echo '<td><strong>' . esc_html( $entry->person_name ) . '</strong></td>';
+			echo '<td>' . esc_html( $entry->character_name ) . ( '' !== trim( (string) $entry->franchise ) ? '<br><span class="description">' . esc_html( $entry->franchise ) . '</span>' : '' ) . '</td>';
+			echo '<td>' . ( (int) $entry->user_id > 0 ? esc_html( $entry->account_name ? $entry->account_name : sprintf( __( 'User %d', 'cosplay-event-attendees-manager' ), (int) $entry->user_id ) ) : '<em>' . esc_html__( 'Text only', 'cosplay-event-attendees-manager' ) . '</em>' ) . '</td>';
+			echo '<td>' . ( $details_html ? implode( '<br>', $details_html ) : '—' ) . '</td>';
+			echo '<td>';
+			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="ceam_history_assign"><input type="hidden" name="entry_id" value="' . absint( $entry->id ) . '">';
+			wp_nonce_field( 'ceam_history_assign_' . (int) $entry->id );
+			echo '<label class="screen-reader-text" for="ceam-history-user-' . absint( $entry->id ) . '">' . esc_html__( 'Assign to account', 'cosplay-event-attendees-manager' ) . '</label><select id="ceam-history-user-' . absint( $entry->id ) . '" name="user_id"><option value="0">' . esc_html__( '— Text only (no account) —', 'cosplay-event-attendees-manager' ) . '</option>';
+			foreach ( (array) $users as $user ) {
+				echo '<option value="' . absint( $user->ID ) . '"' . selected( (int) $entry->user_id, (int) $user->ID, false ) . '>' . esc_html( $user->display_name . ' (' . $user->user_email . ')' ) . '</option>';
+			}
+			echo '</select> <button class="button">' . esc_html__( 'Assign', 'cosplay-event-attendees-manager' ) . '</button></form>';
+			if ( 0 === (int) $entry->user_id && '' !== trim( (string) $entry->email ) && is_email( trim( (string) $entry->email ) ) && ! email_exists( trim( (string) $entry->email ) ) ) {
+				echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin-top:6px"><input type="hidden" name="action" value="ceam_history_create_account"><input type="hidden" name="entry_id" value="' . absint( $entry->id ) . '">';
+				wp_nonce_field( 'ceam_history_create_account_' . (int) $entry->id );
+				echo '<button class="button">' . esc_html__( 'Create account from email', 'cosplay-event-attendees-manager' ) . '</button></form>';
+			}
+			$delete_url = wp_nonce_url( admin_url( 'admin-post.php?action=ceam_history_delete&entry_id=' . absint( $entry->id ) ), 'ceam_history_delete_' . (int) $entry->id );
+			echo '<p style="margin:6px 0 0"><a class="ceam-confirm-link" data-ceam-confirm-label="' . esc_attr__( 'Confirm delete entry?', 'cosplay-event-attendees-manager' ) . '" href="' . esc_url( $delete_url ) . '">' . esc_html__( 'Delete entry', 'cosplay-event-attendees-manager' ) . '</a></p>';
+			echo '</td></tr>';
+		}
+		echo '</tbody></table>';
+
+		if ( $pages > 1 ) {
+			$filter_args = array();
+			if ( $filter_year ) {
+				$filter_args['ceam_history_year'] = $filter_year;
+			}
+			if ( '' !== $filter_link ) {
+				$filter_args['ceam_history_link'] = $filter_link;
+			}
+			if ( '' !== $search ) {
+				$filter_args['ceam_history_search'] = $search;
+			}
+			echo '<p class="ceam-history-pagination">';
+			if ( $paged > 1 ) {
+				echo '<a class="button" href="' . esc_url( add_query_arg( array_merge( $filter_args, array( 'ceam_history_page' => $paged - 1 ) ), $base ) ) . '">' . esc_html__( 'Previous page', 'cosplay-event-attendees-manager' ) . '</a> ';
+			}
+			echo esc_html( sprintf( __( 'Page %1$d of %2$d', 'cosplay-event-attendees-manager' ), $paged, $pages ) );
+			if ( $paged < $pages ) {
+				echo ' <a class="button" href="' . esc_url( add_query_arg( array_merge( $filter_args, array( 'ceam_history_page' => $paged + 1 ) ), $base ) ) . '">' . esc_html__( 'Next page', 'cosplay-event-attendees-manager' ) . '</a>';
+			}
+			echo '</p>';
+		}
+		echo '<script>document.addEventListener("click",function(e){var link=e.target.closest(".ceam-confirm-link");if(!link){return;}if(link.getAttribute("data-ceam-armed")==="1"){return;}e.preventDefault();link.setAttribute("data-ceam-armed","1");link.textContent=link.getAttribute("data-ceam-confirm-label")||"Confirm?";});</script>';
+		echo '</div>';
+	}
+
+	/**
+	 * Assign, reassign or unassign one history entry (0.28.0).
+	 *
+	 * @return void
+	 */
+	public function handle_history_assign() {
+		$entry_id = isset( $_POST['entry_id'] ) ? absint( $_POST['entry_id'] ) : 0;
+		$this->access( 'ceam_history_assign_' . $entry_id );
+		global $wpdb;
+		$tables  = CEAM_Database::get_table_names();
+		$user_id = isset( $_POST['user_id'] ) ? absint( $_POST['user_id'] ) : 0;
+		if ( $user_id > 0 && ! get_userdata( $user_id ) ) {
+			// Assigning to an account that no longer exists
+			// unassigns instead of pointing at a ghost.
+			$user_id = 0;
+		}
+		$wpdb->update( $tables['history'], array( 'user_id' => $user_id, 'updated_at' => current_time( 'mysql' ) ), array( 'id' => $entry_id ), array( '%d', '%s' ), array( '%d' ) );
+		wp_safe_redirect( add_query_arg( 'ceam_history_message', $user_id ? 'assigned' : 'unassigned', admin_url( 'admin.php?page=ceam-history' ) ) );
+		exit;
+	}
+
+	/**
+	 * Create a member account for a text-only history entry
+	 * (0.28.0, Simon's Q3).
+	 *
+	 * The account is created silently: wp_insert_user() sends
+	 * no mail itself and no notification is sent from here —
+	 * the member sets their own password with the Forgot
+	 * password link, exactly as the plan describes. The role
+	 * is the site's default role for a new user. Every
+	 * text-only entry carrying the same email is assigned to
+	 * the new account, mirroring the import's email identity
+	 * rule — a returning person picks up all their past
+	 * entries at once.
+	 *
+	 * @return void
+	 */
+	public function handle_history_create_account() {
+		$entry_id = isset( $_POST['entry_id'] ) ? absint( $_POST['entry_id'] ) : 0;
+		$this->access( 'ceam_history_create_account_' . $entry_id );
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$base   = admin_url( 'admin.php?page=ceam-history' );
+		$entry  = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['history']} WHERE id = %d", $entry_id ) );
+		$email  = $entry ? sanitize_email( (string) $entry->email ) : '';
+		if ( ! $entry || '' === $email || ! is_email( $email ) ) {
+			wp_safe_redirect( add_query_arg( 'ceam_history_message', 'no_email', $base ) );
+			exit;
+		}
+		if ( email_exists( $email ) ) {
+			wp_safe_redirect( add_query_arg( 'ceam_history_message', 'exists', $base ) );
+			exit;
+		}
+		$username_base = sanitize_user( strstr( $email, '@', true ), true );
+		if ( '' === $username_base ) {
+			$username_base = 'member';
+		}
+		$username = $username_base;
+		$suffix   = 2;
+		while ( username_exists( $username ) ) {
+			$username = $username_base . $suffix;
+			$suffix++;
+		}
+		$user_id = wp_insert_user( array(
+			'user_login'   => $username,
+			'user_email'   => $email,
+			'user_pass'    => wp_generate_password( 24, true, true ),
+			'display_name' => '' !== trim( (string) $entry->person_name ) ? $entry->person_name : $username,
+			'role'         => get_option( 'default_role' ),
+		) );
+		if ( is_wp_error( $user_id ) ) {
+			wp_safe_redirect( add_query_arg( 'ceam_history_message', 'create_failed', $base ) );
+			exit;
+		}
+		$wpdb->query( $wpdb->prepare( "UPDATE {$tables['history']} SET user_id = %d, updated_at = %s WHERE user_id = 0 AND LOWER(TRIM(email)) = LOWER(TRIM(%s))", (int) $user_id, current_time( 'mysql' ), $email ) );
+		wp_safe_redirect( add_query_arg( 'ceam_history_message', 'created', $base ) );
+		exit;
+	}
+
+	/**
+	 * Delete one individual history entry (0.28.0, Simon's
+	 * Q4) — the deliberate exception to the rule that the
+	 * event delete and reset tools never touch imported
+	 * history: here the admin deletes one named entry, on
+	 * purpose, from this screen only.
+	 *
+	 * @return void
+	 */
+	public function handle_history_delete() {
+		$entry_id = isset( $_GET['entry_id'] ) ? absint( $_GET['entry_id'] ) : 0;
+		$this->access( 'ceam_history_delete_' . $entry_id );
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$wpdb->delete( $tables['history'], array( 'id' => $entry_id ), array( '%d' ) );
+		wp_safe_redirect( add_query_arg( 'ceam_history_message', 'deleted', admin_url( 'admin.php?page=ceam-history' ) ) );
+		exit;
 	}
 
 	/**
