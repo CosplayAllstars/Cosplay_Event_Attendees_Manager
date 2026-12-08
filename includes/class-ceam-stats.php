@@ -18,6 +18,11 @@
  * member counts so the figure matches the admin screens by
  * construction (see count_members()).
  *
+ * 0.28.10: the "characters" type was redefined at Simon's
+ * request - it counts the different characters members have
+ * registered (distinct claimed characters, each once), not
+ * active catalogue rows. See count_characters().
+ *
  * @package CosplayEventAttendeesManager
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
@@ -38,7 +43,10 @@ class CEAM_Stats {
 	 * Types:
 	 * - upcoming_events: events in the member dashboard's
 	 *   Upcoming events list (see count_upcoming_events()).
-	 * - characters: catalogue characters with status active.
+	 * - characters: the different characters members have
+	 *   registered - distinct characters in members' claims,
+	 *   each counted once however many members have it
+	 *   (see count_characters()).
 	 * - registrations: site-wide registrations in an active
 	 *   status (confirmed or pending approval).
 	 * - my_registrations: the viewing member's own active
@@ -119,15 +127,30 @@ class CEAM_Stats {
 	}
 
 	/**
-	 * Catalogue characters with status active - the same status
-	 * the public character directory lists.
+	 * The different characters members have registered: the
+	 * distinct characters in the member_characters claims
+	 * table (the profile "My Registered Characters" ticks),
+	 * each counted once however many members have it -
+	 * Simon's definition (2026-12-08), replacing the 0.28.7
+	 * count of active catalogue rows. The join to the
+	 * characters table only excludes claims pointing at a
+	 * character that has since been deleted; there is
+	 * deliberately no status filter, so a registered
+	 * character still counts if its catalogue entry was
+	 * later archived - the criterion is "members have it".
+	 * This is the site-wide counterpart of
+	 * count_my_characters(), without that method's per-user
+	 * and active-status conditions.
 	 *
 	 * @return int
 	 */
 	private static function count_characters() {
 		global $wpdb;
 		$t = CEAM_Database::get_table_names();
-		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$t['characters']} WHERE status = 'active'" );
+		return (int) $wpdb->get_var(
+			"SELECT COUNT(DISTINCT mc.character_id) FROM {$t['member_characters']} mc
+			INNER JOIN {$t['characters']} c ON c.id = mc.character_id"
+		);
 	}
 
 	/**

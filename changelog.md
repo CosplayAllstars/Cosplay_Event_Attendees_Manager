@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.10 - 2026-12-08
+
+Point release: one definition change - the `[ceam_stat type="characters"]` figure now counts the different characters members have registered, as Simon specified (2026-12-08): the distinct characters in members' character claims (the profile "My Registered Characters" ticks), each counted once however many members have it. One PHP file (`includes/class-ceam-stats.php`); every other `[ceam_stat]` type is unchanged. No database change - the schema stays 0.9.0.
+
+- `count_characters()` no longer counts catalogue rows with status active (the 0.28.7 definition, which read 21 on the live site against a 230-row catalogue). It now counts `COUNT(DISTINCT character_id)` over the `member_characters` claims table, joined to the characters table so claims pointing at a since-deleted character do not count. There is deliberately no status filter: a registered character still counts if its catalogue entry was later archived, because Simon's criterion is "members have it". The class docblock's type list states the new definition. No new settings.
+
 ## 0.28.9 - 2026-12-08
 
 Point release: one fix - on hover-capable devices the header user menu's hover and click no longer fight over the open state (the live check of 0.28.8 found that a click would not reliably close a hover-opened menu, and the first click just after the pointer left did nothing). JavaScript only (`assets/js/ceam-public.js`); markup, CSS and PHP unchanged. No database change - the schema stays 0.9.0.
