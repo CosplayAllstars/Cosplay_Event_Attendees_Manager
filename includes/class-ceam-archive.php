@@ -403,6 +403,8 @@ class CEAM_Archive {
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Historical import completed. Review the import report below.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( 'bad_file' === $message ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The CSV file could not be read, or its headers do not match the expected format. No records were imported.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( 'file_too_large' === $message ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The CSV file is larger than the 5 MB import limit. No records were imported.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php endif; ?>
 			<?php $report = get_option( self::REPORT_OPTION ); if ( $report ) : ?>
 				<div class="notice notice-info"><p><?php echo nl2br( esc_html( $report ) ); ?></p></div>
@@ -642,6 +644,14 @@ class CEAM_Archive {
 		if ( empty( $_FILES['ceam_history_csv']['tmp_name'] ) || ! is_uploaded_file( $_FILES['ceam_history_csv']['tmp_name'] ) ) {
 			$this->redirect_import( 'bad_file' );
 		}
+		// 0.27.0 (Stage 10): import ceilings, matching the
+		// catalogue import — a file over 5 MB is refused up
+		// front, and at most 10,000 data rows are read (the
+		// MERGED sheet is under 1,000). Rows past the cap are
+		// counted as skipped and the report says so.
+		if ( isset( $_FILES['ceam_history_csv']['size'] ) && (int) $_FILES['ceam_history_csv']['size'] > 5 * MB_IN_BYTES ) {
+			$this->redirect_import( 'file_too_large' );
+		}
 		$file = fopen( $_FILES['ceam_history_csv']['tmp_name'], 'r' );
 		if ( ! $file ) {
 			$this->redirect_import( 'bad_file' );
@@ -683,10 +693,19 @@ class CEAM_Archive {
 		};
 
 		$row_number = 1;
+		$cap_noted  = false;
 		while ( ( $data = fgetcsv( $file ) ) !== false ) {
 			++$row_number;
 			$trimmed = array_map( function( $cell ) { return trim( (string) $cell ); }, $data );
 			if ( '' === implode( '', $trimmed ) ) {
+				continue;
+			}
+			if ( $row_number > 10001 ) {
+				++$skipped;
+				if ( ! $cap_noted ) {
+					$cap_noted = true;
+					$add_reason( 'Import limit: only the first 10,000 rows were read; the rest of the file was counted as skipped.' );
+				}
 				continue;
 			}
 			if ( count( $data ) !== count( $headers ) ) {
@@ -889,7 +908,7 @@ class CEAM_Archive {
 	}
 
 	/**
-	 * The member history block for My Registrations (Q6):
+	 * The member history block (Q6), rendered on My Profile since the 0.27.0 fix round (moved from My Registrations at Simon's request):
 	 * a clearly labelled section under the member's own
 	 * registration cards, or nothing when they have no past
 	 * participation recorded.
@@ -903,10 +922,10 @@ class CEAM_Archive {
 			return '';
 		}
 		$out = '<section class="ceam-my-history">';
-		$out .= '<h3>' . esc_html__( 'Your history', 'cosplay-event-attendees-manager' ) . '</h3>';
+		$out .= '<h2>' . esc_html__( 'Your history', 'cosplay-event-attendees-manager' ) . '</h2>';
 		$out .= '<p>' . esc_html__( 'Your past participation, grouped by year — your registrations for events that have finished, and imported records from before this website kept registrations, shown as they were recorded at the time.', 'cosplay-event-attendees-manager' ) . '</p>';
 		foreach ( $by_year as $year => $items ) {
-			$out .= '<h4>' . esc_html( (string) $year ) . '</h4><ul>';
+			$out .= '<h3>' . esc_html( (string) $year ) . '</h3><ul>';
 			foreach ( $items as $item ) {
 				$out .= '<li><strong>' . esc_html( $item['event'] ) . '</strong> — ' . esc_html( $item['character'] ) . '</li>';
 			}
