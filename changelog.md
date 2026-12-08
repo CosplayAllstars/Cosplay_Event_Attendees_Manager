@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.5 - 2026-12-08
+
+Point release: one fix in the GitHub self-updater. No database change - the schema stays 0.9.0.
+
+- Updater survives cron rebuilds of the update transient: `CEAM_Updater::init()` returned early whenever `is_admin()` was false, so the `pre_set_site_transient_update_plugins` filter was never registered in WP-Cron requests. Whenever a cron-driven `wp_update_plugins()` check rebuilt the `update_plugins` transient, this plugin's offer was stripped from it - live, the offer appeared and vanished unpredictably, Dashboard → Updates never listed the plugin, and clicking "Update now" against a stripped transient failed with "Update failed: The plugin is at the latest version." (the live 0.28.4 install failed exactly this way). The transient filter and the `upgrader_process_complete` action are now registered in every context; `plugins_api` and `upgrader_source_selection` stay admin-only, as they only serve admin screens. The check costs nothing extra in practice: `remote_version()` is transient-cached (12 hours after a successful read, 1 hour after a failure), so a cron-context rebuild costs at most one GitHub read per cache window. No new settings.
+
 ## 0.28.4 - 2026-12-08
 
 Point release: one fix, completing Simon's Q1 decision for 0.28.0 (a proposal matching a Reserved character is allowed, but flagged to the admin), reconfirmed 2026-12-08 after the 0.28.0 live test (§5) showed it failing. No database change - the schema stays 0.9.0.
