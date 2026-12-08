@@ -261,3 +261,10 @@ Frontend refresh, tested. No database changes (schema stays 0.5.0) and no logic,
 - Registration changes validate activity, character visibility and allocation limits
 - Transactional changes retain withdrawn history
 - No database schema changes
+
+### 0.27.0 fix round (§6 accessibility findings + history move)
+- Registration result modal: its close and OK buttons now show a strong focus-visible outline (3px deep pink) — keyboard focus was working but invisible.
+- Registration character picker: the per-date character dropdown now has an accessible name ("Character for <date>") and each search box is labelled per date ("Search characters for <date>") instead of six identical names.
+- Event Characters sort buttons: named "Sort by <column>", and the active button announces the current direction; aria-sort on the header (0.27.0) unchanged.
+- My Profile: the current profile photo gets the alt text "Your current profile photo".
+- Your history: MOVED from My Event Registrations to My Profile (Simon's request) and restyled to match the other member sections (h2 with the section treatment, styled year lists). The data shown is unchanged.
