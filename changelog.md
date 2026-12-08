@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.4 - 2026-12-08
+
+Point release: one fix, completing Simon's Q1 decision for 0.28.0 (a proposal matching a Reserved character is allowed, but flagged to the admin), reconfirmed 2026-12-08 after the 0.28.0 live test (§5) showed it failing. No database change - the schema stays 0.9.0.
+
+- Reserved proposals allowed at submission: the proposal form's catalogue duplicate check (`CEAM_Character_Proposals::submit()`) blocked any proposal whose name matched an active catalogue character, so a proposal naming a Reserved character was refused with "This character already appears in the active catalogue." and never reached the admin list to be flagged. The check now reads the match's `is_reserved` flag and blocks only when the matching character is not Reserved (when several same-name characters exist, a non-reserved match is examined first, so the block still applies whenever any match is not Reserved). A proposal matching a Reserved character is saved as a normal pending proposal; the "Reserved - assigned to X" flag on the proposals list and moderation card is computed at display time from the live catalogue (`find_catalogue_matches()` / `reserved_flag_for_matches()`), so it shows with no stored state. Approval needed no change and is safe: `moderate()` already defaults to linking the proposal to the existing catalogue character when a match exists, so no second catalogue row is created (and its exact-duplicate guard still refuses a deliberate "create new anyway" against an exact match), and the automatic proposer claim is still skipped when the character is Reserved for someone other than the proposer. All other duplicate matches are blocked exactly as before. No new settings.
+
 ## 0.28.3 - 2026-12-08
 
 Point release: three fixes found by the 0.28.0 live test, the pop-out header user menu, and a text sweep. No database change - the schema stays 0.9.0.
