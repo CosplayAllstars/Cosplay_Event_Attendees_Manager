@@ -535,6 +535,15 @@ class CEAM_Member_Portal {
 				if ( isset( $existing_ids[ $character_id ] ) ) {
 					continue;
 				}
+				// 0.28.0: a Reserved character can only be newly
+				// claimed by its assigned member. A claim the
+				// member already holds is in $existing_ids and
+				// never reaches this loop, so existing claims
+				// survive a character becoming Reserved (Simon's
+				// Q2) — only the new insert is refused.
+				if ( CEAM_Character_Admin::reserved_blocked_for_id( $character_id, $user_id ) ) {
+					continue;
+				}
 				$inserted = $wpdb->insert(
 					$tables['member_characters'],
 					array( 'user_id' => $user_id, 'character_id' => $character_id, 'created_at' => current_time( 'mysql' ) ),
@@ -816,7 +825,7 @@ class CEAM_Member_Portal {
 		$user_id = get_current_user_id();
 		$tables = CEAM_Database::get_table_names();
 		$selected = $wpdb->get_col( $wpdb->prepare( "SELECT character_id FROM {$tables['member_characters']} WHERE user_id = %d", $user_id ) );
-		$characters = $wpdb->get_results( "SELECT id, character_name, franchise, image_attachment_id FROM {$tables['characters']} WHERE status = 'active' ORDER BY character_name ASC" );
+		$characters = $wpdb->get_results( "SELECT id, character_name, franchise, image_attachment_id, is_reserved, reserved_user_id FROM {$tables['characters']} WHERE status = 'active' ORDER BY character_name ASC" );
 		$visibility = get_user_meta( $user_id, 'ceam_profile_visibility', true );
 		if ( ! $visibility ) { $visibility = self::get_default_profile_visibility(); }
 		$missing_labels = array();
@@ -880,7 +889,18 @@ class CEAM_Member_Portal {
 					<?php // 0.24.0 (Stage 7, Q1): a search box filters the checkbox list client-side (ceam-public.js matches on the name and franchise in each row's data-search), and each row shows the catalogue thumbnail, so a member can find one character in a large catalogue without scrolling the whole list. The checkboxes themselves are unchanged, so saving works exactly as before. ?>
 					<p><label for="ceam_character_search"><?php esc_html_e( 'Search characters', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_character_search" class="ceam-character-search" type="search" placeholder="<?php esc_attr_e( 'Type a character or franchise name…', 'cosplay-event-attendees-manager' ); ?>"></p>
 					<div class="ceam-character-picker-list">
-					<?php foreach ( $characters as $character ) : ?><label class="ceam-character-option" data-search="<?php echo esc_attr( strtolower( $character->character_name . ' ' . $character->franchise ) ); ?>"><input type="checkbox" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>" <?php checked( in_array( $character->id, $selected, false ) ); ?>> <?php if ( $character->image_attachment_id ) : ?><?php echo wp_get_attachment_image( (int) $character->image_attachment_id, array( 40, 40 ), false, array( 'class' => 'ceam-character-thumb', 'alt' => '' ) ); ?> <?php endif; ?><?php echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ); ?></label><?php endforeach; ?>
+					<?php foreach ( $characters as $character ) : ?><?php
+					// 0.28.0: a Reserved character shows in the list
+					// labelled Reserved, but only its assigned member
+					// gets a working checkbox. A member who already
+					// holds it (a claim from before it was reserved)
+					// keeps it: the ticked, disabled checkbox is
+					// paired with a hidden input so the claim is
+					// still submitted with the form and survives
+					// the save (Simon's Q2).
+					$reserved_blocked = CEAM_Character_Admin::reserved_blocked_for( $character, $user_id );
+					$is_held = in_array( $character->id, $selected, false );
+					?><label class="ceam-character-option" data-search="<?php echo esc_attr( strtolower( $character->character_name . ' ' . $character->franchise ) ); ?>"><?php if ( $reserved_blocked && ! $is_held ) : ?><input type="checkbox" disabled> <?php elseif ( $reserved_blocked && $is_held ) : ?><input type="checkbox" checked disabled><input type="hidden" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>"> <?php else : ?><input type="checkbox" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>" <?php checked( $is_held ); ?>> <?php endif; ?><?php if ( $character->image_attachment_id ) : ?><?php echo wp_get_attachment_image( (int) $character->image_attachment_id, array( 40, 40 ), false, array( 'class' => 'ceam-character-thumb', 'alt' => '' ) ); ?> <?php endif; ?><?php echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ); ?><?php if ( $reserved_blocked ) : ?> <span class="ceam-reserved-tag"><?php esc_html_e( 'Reserved', 'cosplay-event-attendees-manager' ); ?></span><?php endif; ?></label><?php endforeach; ?>
 					</div>
 					<p class="ceam-character-picker-empty" hidden><?php esc_html_e( 'No characters match your search.', 'cosplay-event-attendees-manager' ); ?></p>
 				</fieldset>
@@ -960,6 +980,10 @@ class CEAM_Member_Portal {
 			$out .= '<p class="ceam-notice">' . esc_html__( 'Welcome! Your member profile is not complete yet — please take a moment to finish it so other members and event organisers can find you.', 'cosplay-event-attendees-manager' ) . ' <a href="' . esc_url( add_query_arg( 'ceam_edit_profile', '1', get_permalink() ) ) . '">' . esc_html__( 'Complete your profile', 'cosplay-event-attendees-manager' ) . '</a> <a href="' . esc_url( $dismiss_url ) . '">' . esc_html__( 'Dismiss', 'cosplay-event-attendees-manager' ) . '</a></p>';
 		}
 		$out .= '<section class="ceam-portal-events">';
+		// 0.28.0: the events section gains its "Upcoming events"
+		// heading (Simon's Yes, 2026-12-08), matching the
+		// "My Registered Characters" heading below.
+		$out .= '<h2 class="ceam-title">' . esc_html__( 'Upcoming events', 'cosplay-event-attendees-manager' ) . '</h2>';
 		if ( $events ) {
 			$out .= '<ul>';
 			foreach ( $events as $event ) {
