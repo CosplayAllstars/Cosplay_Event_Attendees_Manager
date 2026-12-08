@@ -59,7 +59,7 @@ class CEAM_Character_Admin {
 
 	/**
 	 * Whether a character is reserved for someone other than the
-	 * given user (0.28.0) — the test every member-facing claim
+	 * given user (0.28.0) - the test every member-facing claim
 	 * path applies. A character reserved with nobody assigned
 	 * (reserved_user_id 0) is blocked for everyone.
 	 *
@@ -151,8 +151,8 @@ class CEAM_Character_Admin {
 		}
 
 		// 0.24.0 (Stage 7, Q7): the list can be searched and
-		// filtered — by name or franchise text, by franchise and
-		// by status — so one character can be found in a large
+		// filtered - by name or franchise text, by franchise and
+		// by status - so one character can be found in a large
 		// catalogue. The extra counts (legacy allocations, member
 		// claims, approved proposals) feed the Delete gating
 		// below and match delete_character()'s server-side checks.
@@ -263,13 +263,13 @@ class CEAM_Character_Admin {
 							<p>
 								<label for="ceam-reserved-user"><?php esc_html_e( 'Assigned member', 'cosplay-event-attendees-manager' ); ?></label>
 								<select id="ceam-reserved-user" name="reserved_user_id">
-									<option value="0"><?php esc_html_e( '— Nobody assigned —', 'cosplay-event-attendees-manager' ); ?></option>
+									<option value="0"><?php esc_html_e( '- Nobody assigned -', 'cosplay-event-attendees-manager' ); ?></option>
 									<?php foreach ( get_users( array( 'orderby' => 'display_name', 'fields' => array( 'ID', 'display_name', 'user_email' ) ) ) as $reserved_user ) : ?>
 										<option value="<?php echo esc_attr( $reserved_user->ID ); ?>" <?php selected( $character ? (int) $character->reserved_user_id : 0, (int) $reserved_user->ID ); ?>><?php echo esc_html( $reserved_user->display_name . ' (' . $reserved_user->user_email . ')' ); ?></option>
 									<?php endforeach; ?>
 								</select>
 							</p>
-							<p class="description"><?php esc_html_e( 'A reserved character can only be added as a character capability, or registered with, by its assigned member. Other members see it labelled "Reserved" and cannot select it. Claims and allocations members already hold are left in place — reserving a character only blocks new claims by anyone else. Administrators can still allocate the character manually.', 'cosplay-event-attendees-manager' ); ?></p>
+							<p class="description"><?php esc_html_e( 'A reserved character can only be added as a character capability, or registered with, by its assigned member. Other members see it labelled "Reserved" and cannot select it. Claims and allocations members already hold are left in place - reserving a character only blocks new claims by anyone else. Administrators can still allocate the character manually.', 'cosplay-event-attendees-manager' ); ?></p>
 						</td>
 					</tr>
 					<tr>
@@ -291,7 +291,7 @@ class CEAM_Character_Admin {
 			<?php if ( $character ) : ?>
 				<?php
 				// 0.28.0: who actually holds this character's
-				// allocations — the list behind the counts in the
+				// allocations - the list behind the counts in the
 				// table below (Simon's live-use request, 2026-12-07).
 				// Daily allocations are the live system; the legacy
 				// allocations table is included so older records are
@@ -347,7 +347,7 @@ class CEAM_Character_Admin {
 									<td><?php echo $holder->display_name ? '<a href="' . esc_url( admin_url( 'admin.php?page=ceam-members&member_id=' . absint( $holder->user_id ) ) ) . '">' . esc_html( $holder->display_name ) . '</a>' : esc_html( 'User ' . (int) $holder->user_id ); ?></td>
 									<td><?php echo esc_html( $holder->event_title ); ?></td>
 									<td><?php echo esc_html( $this->format_display_date( $holder->hold_date ) ); ?></td>
-									<td><?php echo esc_html( $holder_activities ? implode( ', ', $holder_activities ) : '—' ); ?></td>
+									<td><?php echo esc_html( $holder_activities ? implode( ', ', $holder_activities ) : '-' ); ?></td>
 									<td><a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-registrations&registration_id=' . absint( $holder->registration_id ) ) ); ?>">#<?php echo absint( $holder->registration_id ); ?></a></td>
 									<td><?php echo esc_html( $holder->status ); ?></td>
 								</tr>
@@ -422,14 +422,14 @@ class CEAM_Character_Admin {
 								<td><strong><?php echo esc_html( $listed->character_name ); ?></strong></td>
 								<td><?php echo esc_html( $listed->franchise ); ?></td>
 								<td><?php echo esc_html( $this->format_allocation( $listed->allocation_type, $listed->allocation_limit ) ); ?></td>
-								<td><?php echo (int) $listed->is_wanted ? esc_html__( 'Wanted', 'cosplay-event-attendees-manager' ) : '—'; ?></td>
+								<td><?php echo (int) $listed->is_wanted ? esc_html__( 'Wanted', 'cosplay-event-attendees-manager' ) : '-'; ?></td>
 								<td><?php echo esc_html( 'active' === $listed->status ? __( 'Active', 'cosplay-event-attendees-manager' ) : __( 'Archived', 'cosplay-event-attendees-manager' ) ); ?></td>
 								<td><?php
 								if ( (int) $listed->is_reserved ) {
 									$assignee = (int) $listed->reserved_user_id ? get_userdata( (int) $listed->reserved_user_id ) : null;
-									echo esc_html( $assignee ? sprintf( __( 'Reserved — %s', 'cosplay-event-attendees-manager' ), $assignee->display_name ) : __( 'Reserved — nobody assigned', 'cosplay-event-attendees-manager' ) );
+									echo esc_html( $assignee ? sprintf( __( 'Reserved - %s', 'cosplay-event-attendees-manager' ), $assignee->display_name ) : __( 'Reserved - nobody assigned', 'cosplay-event-attendees-manager' ) );
 								} else {
-									echo '—';
+									echo '-';
 								}
 								?></td>
 								<td><?php echo esc_html( sprintf( __( '%1$d allocations, %2$d slot rules, %3$d member claims', 'cosplay-event-attendees-manager' ), (int) $listed->allocation_count, (int) $listed->rule_count, (int) $listed->member_count ) ); ?></td>
@@ -632,7 +632,7 @@ class CEAM_Character_Admin {
 		$has_allocation = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['allocations']} WHERE character_id = %d LIMIT 1", $character_id ) );
 		// 0.24.0 (Stage 7, regardless-fix): the check used to cover
 		// only the legacy allocations table, slot rules and approved
-		// proposals — a direct admin-post URL could delete a
+		// proposals - a direct admin-post URL could delete a
 		// character with live daily allocations or member claims,
 		// orphaning those rows (there are no foreign keys). It now
 		// covers every table that references a character, matching

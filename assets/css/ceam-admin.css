@@ -99,8 +99,8 @@
 }
 
 /* Character proposals (0.24.0): the possible-duplicate choice on
-   a moderation card (the R7 fix) — a warning-tinted box so the
-   admin cannot miss that approving needs a decision — and the
+   a moderation card (the R7 fix) - a warning-tinted box so the
+   admin cannot miss that approving needs a decision - and the
    moderation image picker field. Plain WordPress admin styling
    otherwise. */
 .ceam-proposal-matches {
@@ -124,7 +124,7 @@
 }
 
 /* 0.28.0: the Reserved flag shown to the admin on a
-   proposal whose name matches a Reserved character —
+   proposal whose name matches a Reserved character -
    the proposal is allowed (Simon's Q1) but must not be
    approved blind. Plain admin styling only. */
 .ceam-reserved-flag {
