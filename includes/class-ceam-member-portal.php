@@ -15,7 +15,7 @@ class CEAM_Member_Portal {
 		add_shortcode( 'ceam_member_directory', array( $this, 'render_directory' ) );
 		add_action( 'init', array( $this, 'handle_profile_save' ) );
 		add_action( 'init', array( $this, 'handle_prompt_dismissal' ) );
-		// 0.19.0: pretty member URLs — /members-directory/<name>/.
+		// 0.19.0: pretty member URLs - /members-directory/<name>/.
 		add_action( 'init', array( $this, 'register_member_rewrite_rules' ) );
 		add_filter( 'query_vars', array( $this, 'add_member_query_var' ) );
 		add_action( 'admin_post_ceam_close_account', array( $this, 'handle_account_closure' ) );
@@ -30,7 +30,7 @@ class CEAM_Member_Portal {
 	 * Item 7 (live inspection): the map rendered blank grey with a pin
 	 * but no base map tiles. Leaflet was enqueued inside the page
 	 * callback, after the admin head had already been printed, so the
-	 * Leaflet stylesheet in particular could not load in time — the
+	 * Leaflet stylesheet in particular could not load in time - the
 	 * classic cause of a grey map with markers but no tiles. Loading
 	 * it on admin_enqueue_scripts puts the stylesheet in the head and
 	 * the script in the footer, as WordPress expects. The hook for a
@@ -103,7 +103,7 @@ class CEAM_Member_Portal {
 	 * behind an admin setting on the Settings screen, grouped under
 	 * "Finder & map" (see CEAM_Admin::register_settings()). Each
 	 * setting is stored as its own ceam_finder_* option with the
-	 * value 'yes' or 'no' — except the nearby-search radius, which
+	 * value 'yes' or 'no' - except the nearby-search radius, which
 	 * is a number of miles with its own option, sanitizer and
 	 * Settings field (see get_nearby_radius_miles()). Each defaults
 	 * to Simon's chosen answer, so a fresh install behaves exactly
@@ -169,10 +169,10 @@ class CEAM_Member_Portal {
 	 * this many miles of the searched place, default 20. It is a
 	 * number setting, not a yes/no toggle, so it has its own option
 	 * (ceam_finder_nearby_radius_miles), sanitizer and Settings
-	 * field — it does not go through get_finder_setting_definitions()
+	 * field - it does not go through get_finder_setting_definitions()
 	 * or finder_setting_enabled(). Clamped to 1–50 miles: distances
 	 * are computed locally in PHP (see the radius search in
-	 * render_finder()), so there is no service-side cap — the clamp
+	 * render_finder()), so there is no service-side cap - the clamp
 	 * is only a sane bound, not a limit imposed by Postcodes.io.
 	 *
 	 * @return int Miles, 1–50.
@@ -280,14 +280,14 @@ class CEAM_Member_Portal {
 	/**
 	 * Default member icon URL (0.19.0).
 	 *
-	 * Shown wherever a member has no profile image — directory cards
+	 * Shown wherever a member has no profile image - directory cards
 	 * and member detail pages. The URL is a Settings-screen field so
 	 * the admin can change it; this is the fallback when the setting
 	 * has never been saved.
 	 */
 	const DEFAULT_MEMBER_ICON_URL = 'https://cosplay-allstars.co.uk/wp-content/uploads/2026/12/logo-100x100.png';
 
-	/** Option (0.27.0, Stage 10 Q2): 'yes' or 'no' — delete a member's profile image attachment when their account is closed. Default 'yes' (Simon's answer). */
+	/** Option (0.27.0, Stage 10 Q2): 'yes' or 'no' - delete a member's profile image attachment when their account is closed. Default 'yes' (Simon's answer). */
 	const CLOSE_DELETE_IMAGE_OPTION = 'ceam_close_account_delete_image';
 
 	/**
@@ -485,7 +485,7 @@ class CEAM_Member_Portal {
 	 * are deleted, and only newly ticked characters are inserted.
 	 * A row that is re-saved unchanged keeps its original
 	 * created_at, so the claim date is real instead of the last
-	 * save date. Rows for archived characters are left alone —
+	 * save date. Rows for archived characters are left alone -
 	 * neither the member form nor the admin edit form lists them,
 	 * so nobody unticked them; deleting them would silently drop
 	 * a character from the profile on the next save.
@@ -540,7 +540,7 @@ class CEAM_Member_Portal {
 				// member already holds is in $existing_ids and
 				// never reaches this loop, so existing claims
 				// survive a character becoming Reserved (Simon's
-				// Q2) — only the new insert is refused.
+				// Q2) - only the new insert is refused.
 				if ( CEAM_Character_Admin::reserved_blocked_for_id( $character_id, $user_id ) ) {
 					continue;
 				}
@@ -571,7 +571,7 @@ class CEAM_Member_Portal {
 	 * on the Members screen run through here, so they cannot drift
 	 * apart: the member_characters rows are deleted, the profile
 	 * image attachment is deleted too when the Stage 10 setting
-	 * says so (0.27.0, Q2 — otherwise the file would stay in the
+	 * says so (0.27.0, Q2 - otherwise the file would stay in the
 	 * Media Library, publicly reachable by its URL, after the
 	 * member's data was meant to be gone), then
 	 * wp_delete_user() removes the user and all user meta. What
@@ -579,7 +579,7 @@ class CEAM_Member_Portal {
 	 * user_id (shown as "User N"), catalogue characters are
 	 * untouched, and posts are reassigned to the first
 	 * administrator. (The characters table has no creator column,
-	 * so there is no creator association to remove in code — the
+	 * so there is no creator association to remove in code - the
 	 * characters themselves simply stay.)
 	 *
 	 * @param int $user_id User ID to close.
@@ -645,7 +645,7 @@ class CEAM_Member_Portal {
 			exit;
 		}
 		// Item 8 (retest fix): an invalid postcode is a validation failure,
-		// checked before anything is written — nothing is saved at all.
+		// checked before anything is written - nothing is saved at all.
 		// Previously the stored postcode was wiped to blank and the form
 		// still reported success alongside the error.
 		$postcode_check_input = isset( $_POST['ceam_postcode_area'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_POST['ceam_postcode_area'] ) ) ) : '';
@@ -688,7 +688,7 @@ class CEAM_Member_Portal {
 		update_user_meta( $user_id, 'ceam_biography', isset( $_POST['ceam_biography'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ceam_biography'] ) ) : '' );
 		// 0.19.0: birthdate. The value was validated above, so by here
 		// it is either blank or a real past date. It is never shown in
-		// the directory or on another member's detail page — it is
+		// the directory or on another member's detail page - it is
 		// visible only to the member in their own profile editor.
 		update_user_meta( $user_id, 'ceam_birthdate', $birthdate_check );
 		// 0.19.0: a profile saved without a visibility choice (or with
@@ -733,7 +733,7 @@ class CEAM_Member_Portal {
 	 * - Registrations and daily allocations keep their user_id, so
 	 *   the fact they attended an event is kept, but it is no longer
 	 *   linked to a person and is shown as "User N".
-	 * - Catalogue characters they created are NOT deleted — only the
+	 * - Catalogue characters they created are NOT deleted - only the
 	 *   creator association is removed, so someone else may be
 	 *   associated with the character later.
 	 * - Character proposals are left as they are (admin moderation
@@ -814,10 +814,10 @@ class CEAM_Member_Portal {
 		// 0.19.0: account closure. The confirmation screen lives here,
 		// on the member's own profile page. The confirm itself posts
 		// to admin-post.php (handled by handle_account_closure()),
-		// because a redirect cannot run from inside a shortcode — the
+		// because a redirect cannot run from inside a shortcode - the
 		// page headers are already sent by then. Administrators cannot
-		// close their own account this way — the site would lose its
-		// admin — they use Users in the admin.
+		// close their own account this way - the site would lose its
+		// admin - they use Users in the admin.
 		if ( ! current_user_can( 'manage_options' ) && isset( $_GET['ceam_close_confirm'] ) && '1' === $_GET['ceam_close_confirm'] ) {
 			return $this->render_close_confirmation();
 		}
@@ -852,7 +852,7 @@ class CEAM_Member_Portal {
 		}
 		// 0.19.0: profile completeness. A member with no CEAM profile
 		// yet is at 50% (name + email only), which is exactly the
-		// first-time flow — the form below creates the profile on save.
+		// first-time flow - the form below creates the profile on save.
 		$completeness        = self::get_profile_completeness( $user_id );
 		$completeness_labels = self::get_completeness_labels();
 		$missing_completeness = array();
@@ -969,7 +969,7 @@ class CEAM_Member_Portal {
 		if ( $town ) { $out .= '<p>' . esc_html( $town ) . '</p>'; }
 		$out .= '<p><a href="' . esc_url( add_query_arg( 'ceam_edit_profile', '1', get_permalink() ) ) . '">' . esc_html__( 'Edit member profile', 'cosplay-event-attendees-manager' ) . '</a></p></div></section>';
 		// 0.19.0: first-login prompt. "Incomplete" means the profile
-		// completeness is below 100% — any of name, email, town,
+		// completeness is below 100% - any of name, email, town,
 		// postcode, biography, characters, profile image or birthdate
 		// is missing. A brand-new member is at 50% (name + email),
 		// so the prompt shows on their first login. It shows until
@@ -977,7 +977,7 @@ class CEAM_Member_Portal {
 		$completeness = self::get_profile_completeness( $user_id );
 		if ( $completeness['percent'] < 100 && ! get_user_meta( $user_id, 'ceam_profile_prompt_dismissed', true ) ) {
 			$dismiss_url = wp_nonce_url( add_query_arg( 'ceam_dismiss_profile_prompt', '1', get_permalink() ), 'ceam_dismiss_profile_prompt' );
-			$out .= '<p class="ceam-notice">' . esc_html__( 'Welcome! Your member profile is not complete yet — please take a moment to finish it so other members and event organisers can find you.', 'cosplay-event-attendees-manager' ) . ' <a href="' . esc_url( add_query_arg( 'ceam_edit_profile', '1', get_permalink() ) ) . '">' . esc_html__( 'Complete your profile', 'cosplay-event-attendees-manager' ) . '</a> <a href="' . esc_url( $dismiss_url ) . '">' . esc_html__( 'Dismiss', 'cosplay-event-attendees-manager' ) . '</a></p>';
+			$out .= '<p class="ceam-notice">' . esc_html__( 'Welcome! Your member profile is not complete yet - please take a moment to finish it so other members and event organisers can find you.', 'cosplay-event-attendees-manager' ) . ' <a href="' . esc_url( add_query_arg( 'ceam_edit_profile', '1', get_permalink() ) ) . '">' . esc_html__( 'Complete your profile', 'cosplay-event-attendees-manager' ) . '</a> <a href="' . esc_url( $dismiss_url ) . '">' . esc_html__( 'Dismiss', 'cosplay-event-attendees-manager' ) . '</a></p>';
 		}
 		$out .= '<section class="ceam-portal-events">';
 		// 0.28.0: the events section gains its "Upcoming events"
@@ -991,7 +991,7 @@ class CEAM_Member_Portal {
 				if ( $event->start_date ) { $out .= ' <span>' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $event->start_date . ' 12:00:00' ) ) ); if ( $event->end_date && $event->end_date !== $event->start_date ) { $out .= ' to ' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $event->end_date . ' 12:00:00' ) ) ); } $out .= '</span>'; }
 				// 0.20.0: confirmed and pending registrations both show
 				// their attendance. A pending registration shows what
-				// the member asked for — its allocations are inactive
+				// the member asked for - its allocations are inactive
 				// until approved, so the allocation join below has no
 				// status filter. The character is shown once per day,
 				// with the day's activities under it (Q5).
@@ -1052,7 +1052,7 @@ class CEAM_Member_Portal {
 		$out .= '</section><nav class="ceam-portal-links"><ul>';
 		// 0.20.0: dashboard links to the registration pages (roadmap
 		// scope). The page is found by its shortcode, the same way
-		// the login box finds the dashboard — no URL is hard-coded,
+		// the login box finds the dashboard - no URL is hard-coded,
 		// and a link is simply omitted if the page does not exist.
 		$registration_url = CEAM_Login_Box::page_url_for_shortcode( 'ceam_event_registration' );
 		if ( $registration_url ) { $out .= '<li><a href="' . esc_url( $registration_url ) . '">' . esc_html__( 'Register for events', 'cosplay-event-attendees-manager' ) . '</a></li>'; }
@@ -1069,7 +1069,7 @@ class CEAM_Member_Portal {
 	 * Published page carrying the member directory shortcode.
 	 *
 	 * Pages are found by their content, so the directory keeps working
-	 * if Simon renames the page — no page slug is hard-coded here.
+	 * if Simon renames the page - no page slug is hard-coded here.
 	 * (Same lookup as CEAM_Login_Box::page_url_for_shortcode(), which
 	 * is private in 0.19.0, so this class carries its own copy.)
 	 *
@@ -1225,7 +1225,7 @@ class CEAM_Member_Portal {
 		if ( isset( $_GET['ceam_member_id'] ) ) {
 			return $this->render_member_detail( absint( $_GET['ceam_member_id'] ) );
 		}
-		// 0.19.0: pretty member URLs — /members-directory/<name>/,
+		// 0.19.0: pretty member URLs - /members-directory/<name>/,
 		// where <name> is the member's user_nicename slug. The
 		// query-arg form above keeps working for old links.
 		$member_slug = get_query_var( 'ceam_member_slug' );
@@ -1252,7 +1252,7 @@ class CEAM_Member_Portal {
 		if ( '' !== $search ) {
 			// 0.22.0 (Q10): directory search also matches town when the
 			// setting is on. The town itself is never shown on the
-			// directory cards — it only decides whether a member
+			// directory cards - it only decides whether a member
 			// matches the search.
 			$search_town = self::finder_setting_enabled( 'directory_search_town' );
 			$town_match  = $search_town ? ' OR town.meta_value LIKE %s' : '';
@@ -1349,7 +1349,7 @@ class CEAM_Member_Portal {
 			return false;
 		}
 		$body = json_decode( wp_remote_retrieve_body( $response ), true );
-		// 0.22.0: isset() + is_numeric(), not empty() — a coordinate on
+		// 0.22.0: isset() + is_numeric(), not empty() - a coordinate on
 		// the prime meridian is legitimately 0.0, and empty( 0.0 ) is true.
 		if ( ! isset( $body['result']['latitude'], $body['result']['longitude'] ) || ! is_numeric( $body['result']['latitude'] ) || ! is_numeric( $body['result']['longitude'] ) ) {
 			set_transient( $cache_key, array( 'failure' => 'no_result' ), DAY_IN_SECONDS );
@@ -1372,7 +1372,7 @@ class CEAM_Member_Portal {
 	 * town name is sent, and the best-matching place record (OS
 	 * Open Names data) supplies the coordinates and its outward
 	 * code. The coordinates are the town's approximate centre and
-	 * are less precise than a postcode-area centroid — the map
+	 * are less precise than a postcode-area centroid - the map
 	 * says so, and town-based markers are labelled as such. Place
 	 * data is not available for Northern Ireland (a limitation of
 	 * the OS Open Names dataset), so a Northern Ireland town
@@ -1380,13 +1380,13 @@ class CEAM_Member_Portal {
 	 *
 	 * Choosing the record (0.22.1): the places service returns
 	 * every place that matches the query, and its first record is
-	 * not always the place meant — "Worthing" returned the
+	 * not always the place meant - "Worthing" returned the
 	 * Norfolk hamlet ahead of the West Sussex town, so the finder
 	 * plotted Worthing members in Norfolk and centred searches
 	 * there. The lookup now asks for the full result set,
 	 * prefers records whose name matches the town exactly, and
-	 * ranks those by place type — City, then Town, Village,
-	 * Hamlet, Suburban Area, Other — keeping the service's order
+	 * ranks those by place type - City, then Town, Village,
+	 * Hamlet, Suburban Area, Other - keeping the service's order
 	 * within a type. A name shared by two places of the same type
 	 * still resolves to the first-ranked of that type; places of
 	 * the same name and type cannot be told apart from the name
@@ -1397,14 +1397,14 @@ class CEAM_Member_Portal {
 	 * Refinement (0.26.0, Simon's live find): OS Open Names calls
 	 * the Sussex Brighton an "Other Settlement", a type the
 	 * ranking did not know, so it scored worst of all and the
-	 * Cornish hamlet of Brighton (TR2) won on its Hamlet rank —
+	 * Cornish hamlet of Brighton (TR2) won on its Hamlet rank -
 	 * the finder plotted a Brighton member in Cornwall. "Other
 	 * Settlement" now ranks with Town: in the OS data it labels
 	 * substantial settlements that are not classified as a city
 	 * or town. Checked against every member town on the live
 	 * site when the rank was added: the change moves Brighton
-	 * only, and leaves all other resolutions — Worthing
-	 * included — exactly as they were. The cache key changed
+	 * only, and leaves all other resolutions - Worthing
+	 * included - exactly as they were. The cache key changed
 	 * again (ceam_place3_) so the wrongly cached Cornish
 	 * coordinates are ignored at once.
 	 *
@@ -1510,7 +1510,7 @@ class CEAM_Member_Portal {
 		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ); }
 		// 0.22.0: the "not plotted" note in the table uses a class from
 		// ceam-admin.css. Enqueued here, in the page callback, like the
-		// dashboard does — the stylesheet is registered on
+		// dashboard does - the stylesheet is registered on
 		// admin_enqueue_scripts and prints late-enqueued styles in
 		// the footer.
 		wp_enqueue_style( 'ceam-admin' );
@@ -1529,13 +1529,13 @@ class CEAM_Member_Portal {
 		// 0.22.0 (Q3): a location search also finds members within
 		// the nearby-search radius (default 10 miles, set on the
 		// Settings screen) of the searched place. The search term is
-		// resolved to an anchor — coordinates only. A postcode term
+		// resolved to an anchor - coordinates only. A postcode term
 		// gives the anchor directly (coordinates from the outcode
 		// lookup); a place name goes through the town lookup, which
 		// supplies the coordinates. Every member is then checked in
 		// PHP (see below): text matches are always kept, and any
-		// other member matches when their coordinates — postcode
-		// area centroid, or town centroid for town-only members —
+		// other member matches when their coordinates - postcode
+		// area centroid, or town centroid for town-only members -
 		// are within the radius. Distances are computed locally with
 		// haversine_miles(), so there is no service-side radius cap
 		// (the Postcodes.io nearest-outcodes endpoint used before
@@ -1580,7 +1580,7 @@ class CEAM_Member_Portal {
 		$results = $args ? $wpdb->get_results( $wpdb->prepare( $sql, $args ) ) : $wpdb->get_results( $sql );
 		// 0.22.0 (Q3): the per-member distance check for the radius
 		// search. A row that matched the search text is always kept
-		// — the radius only adds members, never removes them. Any
+		// - the radius only adds members, never removes them. Any
 		// other row is kept only when the member's coordinates are
 		// within the radius of the anchor: postcode-area centroid
 		// for members with a postcode (falling back to the town
@@ -1633,7 +1633,7 @@ class CEAM_Member_Portal {
 		// finder can say so instead of silently skipping them. A
 		// member with a postcode area that cannot be located falls
 		// back to their town when one is set. Members with neither a
-		// town nor a postcode are counted separately — that is missing
+		// town nor a postcode are counted separately - that is missing
 		// data, not a lookup failure.
 		$map_groups     = array();
 		$failures       = array( 'api' => 0, 'outcode' => 0, 'town' => 0 );
@@ -1655,7 +1655,7 @@ class CEAM_Member_Portal {
 					$label  = $outcode;
 				} elseif ( 'api' !== $failure && '' !== $town && $town_plotting ) {
 					// The postcode area could not be located; try the
-					// town. An 'api' failure is not retried — the
+					// town. An 'api' failure is not retried - the
 					// same service is down for the town lookup too.
 					$place = $this->get_place( $town, $failure );
 					if ( $place ) {
@@ -1715,7 +1715,7 @@ class CEAM_Member_Portal {
 			// "Show all" link when the setting is on. 0.22.0 (Q9): the
 			// load-failure message names the library source in use.
 			// Markers use the inline SVG data URIs below, not
-			// Leaflet's PNGs — those are not in the plugin.
+			// Leaflet's PNGs - those are not in the plugin.
 			$leaflet_error = self::finder_setting_enabled( 'leaflet_bundled' )
 				? __( 'The map could not be loaded. Check the plugin files are complete and that this site can reach tile.openstreetmap.org.', 'cosplay-event-attendees-manager' )
 				: __( 'The map could not be loaded. Check that this site can reach unpkg.com and tile.openstreetmap.org.', 'cosplay-event-attendees-manager' );
@@ -1745,7 +1745,7 @@ class CEAM_Member_Portal {
 		// shown when any lookup failed, or when the map is empty and
 		// some members have no town or postcode at all. Members with a
 		// town but no postcode are not failures when town plotting is
-		// switched off — that is the admin's own choice.
+		// switched off - that is the admin's own choice.
 		$failure_notice = '';
 		if ( self::finder_setting_enabled( 'show_geocoding_failures' ) ) {
 			$failure_total = $failures['api'] + $failures['outcode'] + $failures['town'];
@@ -1805,7 +1805,7 @@ class CEAM_Member_Portal {
 		<?php if ( self::finder_setting_enabled( 'nearby_search' ) ) : ?><p><?php printf( esc_html__( 'Searching a town or postcode area also finds members within %d miles of it.', 'cosplay-event-attendees-manager' ), self::get_nearby_radius_miles() ); ?></p><?php endif; ?>
 		<h2 class="ceam-title"><?php esc_html_e( 'Approximate member locations', 'cosplay-event-attendees-manager' ); ?></h2>
 		<?php if ( $town_plotting ) : ?>
-		<p><?php esc_html_e( 'Markers represent postcode outward-code areas — or, for members with a town but no postcode, the town name — not home addresses. Town-based markers are labelled "(town)" and are less precise. Only outward codes and town names are sent to Postcodes.io to obtain approximate coordinates.', 'cosplay-event-attendees-manager' ); ?></p>
+		<p><?php esc_html_e( 'Markers represent postcode outward-code areas - or, for members with a town but no postcode, the town name - not home addresses. Town-based markers are labelled "(town)" and are less precise. Only outward codes and town names are sent to Postcodes.io to obtain approximate coordinates.', 'cosplay-event-attendees-manager' ); ?></p>
 		<?php else : ?>
 		<p><?php esc_html_e( 'Markers represent postcode outward-code areas, not home addresses. Members who have not supplied an outward code cannot be plotted. Only outward codes are sent to Postcodes.io to obtain approximate area coordinates.', 'cosplay-event-attendees-manager' ); ?></p>
 		<?php endif; ?>
