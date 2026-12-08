@@ -287,6 +287,22 @@ class CEAM_Member_Portal {
 	 */
 	const DEFAULT_MEMBER_ICON_URL = 'https://cosplay-allstars.co.uk/wp-content/uploads/2026/12/logo-100x100.png';
 
+	/** Option (0.27.0, Stage 10 Q2): 'yes' or 'no' — delete a member's profile image attachment when their account is closed. Default 'yes' (Simon's answer). */
+	const CLOSE_DELETE_IMAGE_OPTION = 'ceam_close_account_delete_image';
+
+	/**
+	 * Whether closing an account deletes the member's profile
+	 * image (0.27.0, Stage 10 Q2). Simon's answer was Yes; the
+	 * fallback when the option has never been saved is 'yes',
+	 * applied here where the value is read, as with the other
+	 * stages' settings.
+	 *
+	 * @return bool
+	 */
+	public static function delete_profile_image_on_closure() {
+		return 'no' !== get_option( self::CLOSE_DELETE_IMAGE_OPTION, 'yes' );
+	}
+
 	/**
 	 * The configured default member icon URL, or '' when cleared.
 	 *
@@ -544,7 +560,11 @@ class CEAM_Member_Portal {
 	 * The data rules are exactly the 0.19.0 self-closure rules, and
 	 * both the member's own closure and the admin-initiated closure
 	 * on the Members screen run through here, so they cannot drift
-	 * apart: the member_characters rows are deleted, then
+	 * apart: the member_characters rows are deleted, the profile
+	 * image attachment is deleted too when the Stage 10 setting
+	 * says so (0.27.0, Q2 — otherwise the file would stay in the
+	 * Media Library, publicly reachable by its URL, after the
+	 * member's data was meant to be gone), then
 	 * wp_delete_user() removes the user and all user meta. What
 	 * survives: registrations and daily allocations keep their
 	 * user_id (shown as "User N"), catalogue characters are
@@ -564,6 +584,12 @@ class CEAM_Member_Portal {
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		$wpdb->delete( $tables['member_characters'], array( 'user_id' => $user_id ), array( '%d' ) );
+		if ( self::delete_profile_image_on_closure() ) {
+			$image_id = (int) get_user_meta( $user_id, 'ceam_profile_image_id', true );
+			if ( $image_id > 0 ) {
+				wp_delete_attachment( $image_id, true );
+			}
+		}
 		$admins = get_users( array( 'role__in' => array( 'administrator' ), 'orderby' => 'registered', 'order' => 'ASC', 'number' => 1 ) );
 		$reassign = $admins ? (int) $admins[0]->ID : 0;
 		if ( ! function_exists( 'wp_delete_user' ) ) {
@@ -842,7 +868,7 @@ class CEAM_Member_Portal {
 			<form method="post" enctype="multipart/form-data">
 				<?php wp_nonce_field( 'ceam_save_member_profile', 'ceam_profile_nonce' ); ?>
 				<?php $profile_image_id = absint( get_user_meta( $user_id, 'ceam_profile_image_id', true ) ); ?>
-				<p><?php echo $profile_image_id ? wp_get_attachment_image( $profile_image_id, 'thumbnail' ) : get_avatar( $user_id, 96 ); ?></p>
+				<p><?php echo $profile_image_id ? wp_get_attachment_image( $profile_image_id, 'thumbnail', false, array( 'alt' => esc_attr__( 'Your current profile photo', 'cosplay-event-attendees-manager' ) ) ) : get_avatar( $user_id, 96 ); ?></p>
 				<p><label for="ceam_profile_image"><?php esc_html_e( 'Profile image (JPG, PNG or WebP)', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_profile_image" name="ceam_profile_image" type="file" accept="image/jpeg,image/png,image/webp"></p>
 				<p><label for="ceam_town_city"><?php esc_html_e( 'Town or city', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_town_city" name="ceam_town_city" type="text" value="<?php echo esc_attr( get_user_meta( $user_id, 'ceam_town_city', true ) ); ?>" maxlength="100"></p>
 				<p><label for="ceam_postcode_area"><?php esc_html_e( 'Postcode area (outward code only)', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_postcode_area" name="ceam_postcode_area" type="text" value="<?php echo esc_attr( get_user_meta( $user_id, 'ceam_postcode_area', true ) ); ?>" maxlength="4" placeholder="e.g. BN11"><br><small><?php echo esc_html( $help_optional ); ?><?php esc_html_e( 'Town/city and postcode area are used by administrators to identify members who may be suitable for local event enquiries. They are not displayed in the member directory. When an administrator uses the location map, the outward postcode code is sent to Postcodes.io to obtain an approximate area location.', 'cosplay-event-attendees-manager' ); ?></small></p>
@@ -861,6 +887,8 @@ class CEAM_Member_Portal {
 				<p><small><?php esc_html_e( 'Email address, telephone number and residential address are not published through this profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><button type="submit" class="button button-primary" name="ceam_profile_save" value="1"><?php esc_html_e( 'Save profile', 'cosplay-event-attendees-manager' ); ?></button></p>
 			</form>
+			<?php // 0.27.0 fix round: the member's past participation (Stage 8, Q6) lives on My Profile now, moved from My Event Registrations at Simon's request (2026-12-08); renders nothing when there is no history.
+			echo CEAM_Archive::render_member_history( $user_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- section HTML built with escaped values in CEAM_Archive. ?>
 			<?php if ( ! current_user_can( 'manage_options' ) ) : ?>
 				<hr>
 				<h3><?php esc_html_e( 'Close my account', 'cosplay-event-attendees-manager' ); ?></h3>
