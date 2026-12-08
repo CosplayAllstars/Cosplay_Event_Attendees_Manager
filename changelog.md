@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.28.2 — 2026-12-08
+
+Version-only release: no code changes, no database change — the schema stays 0.9.0. Published to prove the GitHub self-updater fixed in 0.28.1: this is the first release offered to a site already running the fixed updater, and it should arrive and install through Dashboard → Updates with the normal one click.
+
 ## 0.28.1 — 2026-12-08
 
 Point release: one bug fix in the GitHub self-updater. No database change — the schema stays 0.9.0 — and nothing else changes.
