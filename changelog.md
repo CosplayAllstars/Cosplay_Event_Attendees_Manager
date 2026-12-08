@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.28.11 - 2026-12-08
+
+Point release: one addition - the `[ceam_stat]` shortcode gains optional `tag` and `class` attributes, so the number itself can carry real block styling (Simon's finding, 2026-12-08: Spectra heading blocks do not run shortcodes, so a shortcode typed into a heading block never renders - the stat has to output the styled element itself). One PHP file (`includes/class-ceam-stats.php`); all six counts are exactly the 0.28.10 counts. No database change - the schema stays 0.9.0.
+
+- `tag` chooses the element wrapping the number: `span` (the default, byte-for-byte the output every earlier version produced), `div`, `p`, `h1`, `h2`, `h3`, `h4`, `h5` or `h6`; any other value falls back to `span`. Every element keeps class `ceam-stat` and its `data-type` attribute, and a heading tag also carries class `ceam-title` - the convention the plugin's own front-end headings follow, so the theme styles the number like them. Example: `[ceam_stat type="characters" tag="h2"]` prints the count as an `<h2 class="ceam-stat ceam-title" data-type="characters">`.
+- `class` appends extra class name(s) to the element's class attribute, each sanitised with `sanitize_html_class()`; a value that sanitises to nothing adds nothing. An unknown or missing `type` still prints only the HTML comment naming the type - no element at all, whatever `tag` says - and the logged-out `my_*` types still print 0, now inside the chosen tag. No new settings.
+
 ## 0.28.10 - 2026-12-08
 
 Point release: one definition change - the `[ceam_stat type="characters"]` figure now counts the different characters members have registered, as Simon specified (2026-12-08): the distinct characters in members' character claims (the profile "My Registered Characters" ticks), each counted once however many members have it. One PHP file (`includes/class-ceam-stats.php`); every other `[ceam_stat]` type is unchanged. No database change - the schema stays 0.9.0.

@@ -23,6 +23,12 @@
  * registered (distinct claimed characters, each once), not
  * active catalogue rows. See count_characters().
  *
+ * 0.28.11: the shortcode gained optional tag and class
+ * attributes, so the number itself can carry real block
+ * styling - Spectra heading and counter blocks never run
+ * shortcodes, so a styled heading has to come out of the
+ * shortcode. See render().
+ *
  * @package CosplayEventAttendeesManager
  */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
@@ -38,7 +44,8 @@ class CEAM_Stats {
 	}
 
 	/**
-	 * Render one real-value count: [ceam_stat type="..."].
+	 * Render one real-value count:
+	 * [ceam_stat type="..." tag="..." class="..."].
 	 *
 	 * Types:
 	 * - upcoming_events: events in the member dashboard's
@@ -56,17 +63,45 @@ class CEAM_Stats {
 	 *   0 when logged out.
 	 * - members: CA Members with a CEAM profile.
 	 *
-	 * A known type prints a plain integer inside
-	 * <span class="ceam-stat" data-type="..."> so the theme can
-	 * style it like the counters it replaces. An unknown or
-	 * missing type prints only an HTML comment naming the type -
-	 * never an error, never a guessed number.
+	 * A known type prints its integer inside an element
+	 * carrying class "ceam-stat" and a data-type attribute,
+	 * so the theme can style it like the counters it
+	 * replaces. An unknown or missing type prints only an
+	 * HTML comment naming the type - never an error, never
+	 * a guessed number, and never an element, whatever the
+	 * tag attribute says.
+	 *
+	 * Attributes (0.28.11):
+	 * - tag: the element wrapping the number - span (the
+	 *   default, and exactly the pre-0.28.11 output), div,
+	 *   p, h1, h2, h3, h4, h5 or h6; any other value falls
+	 *   back to span. A heading tag (h1-h6) also carries
+	 *   the class "ceam-title", the convention the plugin's
+	 *   own front-end headings follow, so the theme styles
+	 *   it like them.
+	 * - class: extra class name(s) appended to the
+	 *   element's class attribute, each sanitised with
+	 *   sanitize_html_class(); anything that sanitises to
+	 *   nothing adds nothing.
+	 *
+	 * Example: [ceam_stat type="characters" tag="h2"]
+	 * prints the characters count as
+	 * <h2 class="ceam-stat ceam-title"
+	 * data-type="characters">N</h2>.
 	 *
 	 * @param array|string $atts Shortcode attributes.
 	 * @return string
 	 */
 	public static function render( $atts ) {
-		$atts = shortcode_atts( array( 'type' => '' ), is_array( $atts ) ? $atts : array(), 'ceam_stat' );
+		$atts = shortcode_atts(
+			array(
+				'type'  => '',
+				'tag'   => 'span',
+				'class' => '',
+			),
+			is_array( $atts ) ? $atts : array(),
+			'ceam_stat'
+		);
 		$type = sanitize_key( $atts['type'] );
 		switch ( $type ) {
 			case 'upcoming_events':
@@ -90,7 +125,21 @@ class CEAM_Stats {
 			default:
 				return '<!-- ceam_stat: unknown type "' . $type . '" -->';
 		}
-		return '<span class="ceam-stat" data-type="' . esc_attr( $type ) . '">' . (int) $count . '</span>';
+		$tag = sanitize_key( $atts['tag'] );
+		if ( ! in_array( $tag, array( 'span', 'div', 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6' ), true ) ) {
+			$tag = 'span';
+		}
+		$classes = array( 'ceam-stat' );
+		if ( in_array( $tag, array( 'h1', 'h2', 'h3', 'h4', 'h5', 'h6' ), true ) ) {
+			$classes[] = 'ceam-title';
+		}
+		foreach ( preg_split( '/\s+/', trim( (string) $atts['class'] ) ) as $extra_class ) {
+			$extra_class = sanitize_html_class( $extra_class );
+			if ( '' !== $extra_class ) {
+				$classes[] = $extra_class;
+			}
+		}
+		return '<' . $tag . ' class="' . esc_attr( implode( ' ', $classes ) ) . '" data-type="' . esc_attr( $type ) . '">' . (int) $count . '</' . $tag . '>';
 	}
 
 	/**
