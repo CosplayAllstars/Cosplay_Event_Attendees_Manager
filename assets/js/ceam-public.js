@@ -369,6 +369,17 @@
 	// shut. Click/tap still toggles on every device (touch has
 	// no hover), and the keyboard path is the click path, so
 	// Enter/Space on the focused button keeps working.
+	//
+	// 0.28.9: on hover-capable devices, hover owns the open
+	// state while the pointer is over the wrapper, and a
+	// click landing in that state is ignored - the live
+	// check of 0.28.8 found hover and click fighting (a
+	// click would not reliably close a hover-opened menu,
+	// and the first click just after the pointer left did
+	// nothing). A click with the pointer elsewhere is the
+	// keyboard path (Enter/Space fires a click on the
+	// focused button) and still toggles, and on devices
+	// without hover the click toggles exactly as before.
 	var hoverCapable = window.matchMedia && window.matchMedia('(hover: hover)').matches;
 
 	document.querySelectorAll('.ceam-user-menu').forEach(function (wrapper) {
@@ -378,6 +389,7 @@
 			return;
 		}
 		var closeTimer = null;
+		var pointerOver = false;
 
 		function cancelClose() {
 			if (null !== closeTimer) {
@@ -406,6 +418,9 @@
 		button.hidden = false;
 		wrapper.classList.add('ceam-user-menu-js');
 		button.addEventListener('click', function () {
+			if (hoverCapable && pointerOver) {
+				return;
+			}
 			if (wrapper.classList.contains('open')) {
 				closeMenu();
 			} else {
@@ -413,8 +428,14 @@
 			}
 		});
 		if (hoverCapable) {
-			wrapper.addEventListener('mouseenter', openMenu);
-			wrapper.addEventListener('mouseleave', scheduleClose);
+			wrapper.addEventListener('mouseenter', function () {
+				pointerOver = true;
+				openMenu();
+			});
+			wrapper.addEventListener('mouseleave', function () {
+				pointerOver = false;
+				scheduleClose();
+			});
 		}
 		document.addEventListener('keydown', function (event) {
 			if ('Escape' === event.key && wrapper.classList.contains('open')) {
