@@ -1,0 +1,31 @@
+<?xml version="1.0"?>
+<!--
+  PHPCS configuration (0.27.0, Stage 10 Q5).
+
+  Runs the WordPress coding standards over the plugin's PHP.
+  The codebase predates the standard, so the first runs are
+  expected to report pre-existing findings; the CI job is
+  informational until they are worked through. Two exclusions
+  are deliberate: the plugin's established file naming
+  (class-ceam-*.php) and its class naming are load-bearing
+  conventions of this codebase, not oversights.
+-->
+<ruleset name="Cosplay Event Attendees Manager">
+  <description>WordPress coding standards for the CEAM plugin.</description>
+
+  <file>includes</file>
+  <file>cosplay-event-attendees-manager.php</file>
+  <exclude-pattern>assets/*</exclude-pattern>
+
+  <arg name="extensions" value="php"/>
+  <arg name="report" value="summary"/>
+
+  <config name="minimum_supported_wp_version" value="6.0"/>
+  <config name="testVersion" value="7.4-"/>
+
+  <rule ref="WordPress">
+    <exclude name="WordPress.Files.FileName"/>
+    <exclude name="WordPress.NamingConventions.ValidClassName"/>
+  </rule>
+  <rule ref="PHPCompatibilityWP"/>
+</ruleset>
