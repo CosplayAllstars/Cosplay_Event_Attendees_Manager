@@ -67,6 +67,75 @@ class CEAM_Public {
 	}
 
 	/**
+	 * The dates-and-venue line for one event row (0.28.0,
+	 * Layout A): "29 August 2027 to 30 August 2027 · Steyne
+	 * Gardens, Worthing", with either part omitted when the
+	 * event does not carry it.
+	 *
+	 * @param object $event Event row.
+	 * @return string Plain text (escaped by the caller).
+	 */
+	private function event_row_meta( $event ) {
+		$parts = array();
+		if ( ! empty( $event->start_date ) ) {
+			$dates = date_i18n( get_option( 'date_format' ), strtotime( $event->start_date . ' 12:00:00' ) );
+			if ( ! empty( $event->end_date ) && $event->end_date !== $event->start_date ) {
+				$dates .= ' ' . __( 'to', 'cosplay-event-attendees-manager' ) . ' ' . date_i18n( get_option( 'date_format' ), strtotime( $event->end_date . ' 12:00:00' ) );
+			}
+			$parts[] = $dates;
+		}
+		if ( ! empty( $event->location ) ) {
+			$parts[] = $event->location;
+		}
+		return implode( ' · ', $parts );
+	}
+
+	/**
+	 * The head of one event's Layout A row (0.28.0): the event
+	 * name, its dates and venue, the member's status chip, and
+	 * — when the event has a form to show — the Register now /
+	 * Amend button that expands it. The button is progressive
+	 * enhancement: without JavaScript every form starts
+	 * visible, and ceam-public.js collapses the rows on load.
+	 *
+	 * @param object $event                 Event row.
+	 * @param object $existing_registration The member's live
+	 *                                      registration row, or
+	 *                                      null.
+	 * @param bool   $expandable            Whether the row has
+	 *                                      a form to expand.
+	 * @param bool   $is_open_row           Whether this row
+	 *                                      starts expanded
+	 *                                      (deep link / just
+	 *                                      saved).
+	 * @return string HTML.
+	 */
+	private function event_row_head( $event, $existing_registration, $expandable, $is_open_row ) {
+		$html  = '<div class="ceam-event-row-head">';
+		$html .= '<h3 class="ceam-event-row-title">' . esc_html( $event->title ) . '</h3>';
+		$meta  = $this->event_row_meta( $event );
+		if ( '' !== $meta ) {
+			$html .= '<p class="ceam-event-row-meta">' . esc_html( $meta ) . '</p>';
+		}
+		if ( $existing_registration && 'confirmed' === $existing_registration->status ) {
+			$chip_class = 'confirmed';
+			$chip_label = sprintf( __( 'Registered — %s', 'cosplay-event-attendees-manager' ), CEAM_Registration_Views::status_label( 'confirmed' ) );
+		} elseif ( $existing_registration && 'pending_approval' === $existing_registration->status ) {
+			$chip_class = 'pending_approval';
+			$chip_label = sprintf( __( 'Registered — %s', 'cosplay-event-attendees-manager' ), CEAM_Registration_Views::status_label( 'pending_approval' ) );
+		} else {
+			$chip_class = 'none';
+			$chip_label = __( 'Not registered', 'cosplay-event-attendees-manager' );
+		}
+		$html .= '<p class="ceam-event-row-status"><span class="ceam-status ceam-status--' . esc_attr( $chip_class ) . '">' . esc_html( $chip_label ) . '</span></p>';
+		if ( $expandable ) {
+			$html .= '<button type="button" class="ceam-event-toggle" data-ceam-event-toggle aria-expanded="' . ( $is_open_row ? 'true' : 'false' ) . '">' . esc_html( $existing_registration ? __( 'Amend', 'cosplay-event-attendees-manager' ) : __( 'Register now', 'cosplay-event-attendees-manager' ) ) . '</button>';
+		}
+		$html .= '</div>';
+		return $html;
+	}
+
+	/**
 	 * Render the member registration form.
 	 *
 	 * @return string
@@ -112,13 +181,32 @@ class CEAM_Public {
 			)
 		);
 
-		$output  = '<div class="ceam-registration">' . $this->get_result_markup();
+		// 0.28.0 (Layout A): the page is a compact list of event
+		// rows; each row's form expands in place under its head.
+		// The result of a save belongs to one event's row, so
+		// the stored result is taken here and placed inside that
+		// row below; a result with no event (an early refusal)
+		// still prints at the top, as before. A row also starts
+		// expanded when it is deep-linked (?event=<id>, or the
+		// #ceam-event-<id> anchor the Amend links use).
+		$result          = $this->take_result();
+		$result_event_id = $result && ! empty( $result['event_id'] ) ? (int) $result['event_id'] : 0;
+		$result_html     = $result ? $this->result_markup( $result ) : '';
+		$focus_event_id  = isset( $_GET['event'] ) ? absint( $_GET['event'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only deep link that only chooses which row starts expanded.
+		if ( $result_event_id ) {
+			$focus_event_id = $result_event_id;
+		}
+
+		$output  = '<div class="ceam-registration">';
+		if ( $result_html && ! $result_event_id ) {
+			$output .= $result_html;
+		}
 
 		$any_open = $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['events']} WHERE status = 'open'" );
 		if ( empty( $events ) && ! $any_open ) {
 			return $output . '<p>' . esc_html__( 'There are no events currently open for registration.', 'cosplay-event-attendees-manager' ) . '</div>';
 		}
-		$output .= '<p class="ceam-registration-guidance">' . esc_html__( 'Each event has its own form — save each event separately. Existing selections are pre-filled so you can amend them. Choose one character for each date; it applies to every activity selected on that date. You do not need to attend every event listed.', 'cosplay-event-attendees-manager' ) . '</p>';
+		$output .= '<p class="ceam-registration-guidance">' . esc_html__( 'Each event is saved separately, and existing selections are pre-filled so you can amend them. Choose one character for each date you attend — it applies to every activity selected on that date.', 'cosplay-event-attendees-manager' ) . '</p>';
 
 		foreach ( $events as $event ) {
 			$slots = $wpdb->get_results(
@@ -130,15 +218,33 @@ class CEAM_Public {
 				)
 			);
 
+			// 0.28.0: the member's live registration is read
+			// before the row head, which shows its status chip.
+			// (The pre-fill comment stays with the reads below.)
+			$existing_registration = $wpdb->get_row( $wpdb->prepare(
+				"SELECT id, status, member_notes FROM {$tables['registrations']} WHERE event_id = %d AND user_id = %d AND status IN ('confirmed','pending_approval')",
+				$event->id,
+				get_current_user_id()
+			) );
+
+			$is_open_row = ( $focus_event_id === (int) $event->id );
+			$output .= '<div class="ceam-event-row' . ( $is_open_row ? ' is-open' : '' ) . '" id="ceam-event-' . absint( $event->id ) . '">';
+			$output .= $this->event_row_head( $event, $existing_registration, ! empty( $slots ), $is_open_row );
+
 			if ( empty( $slots ) ) {
 				// Item 3 (live inspection): an event with no activities
 				// used to vanish from this page without a word, while
 				// the dashboard still called its registration open.
-				// Show the event with the reason instead.
-				$output .= '<fieldset class="ceam-event-section"><legend><strong>' . esc_html( $event->title ) . '</strong></legend><p>' . esc_html__( 'No activities have been published for this event yet, so registration is not available.', 'cosplay-event-attendees-manager' ) . '</p></fieldset>';
+				// Show the event with the reason instead — in
+				// Layout A, the explanatory row with no button.
+				$output .= '<div class="ceam-event-row-body"><p>' . esc_html__( 'No activities have been published for this event yet, so registration is not available.', 'cosplay-event-attendees-manager' ) . '</p></div></div>';
 				continue;
 			}
 
+			$output .= '<div class="ceam-event-row-body">';
+			if ( $result_html && $result_event_id === (int) $event->id ) {
+				$output .= $result_html;
+			}
 			$output .= '<form method="post" class="ceam-registration-form" enctype="multipart/form-data">';
 			$output .= wp_nonce_field( 'ceam_member_registration', 'ceam_registration_nonce', true, false );
 			$output .= '<input type="hidden" name="ceam_events[]" value="' . absint( $event->id ) . '">';
@@ -147,12 +253,8 @@ class CEAM_Public {
 			// registrations, so a member can see and amend what they
 			// asked for while it awaits approval. A withdrawn
 			// registration is not pre-filled — re-registering starts
-			// fresh.
-			$existing_registration = $wpdb->get_row( $wpdb->prepare(
-				"SELECT id, status, member_notes FROM {$tables['registrations']} WHERE event_id = %d AND user_id = %d AND status IN ('confirmed','pending_approval')",
-				$event->id,
-				get_current_user_id()
-			) );
+			// fresh. (0.28.0: the query itself moved above the
+			// Layout A row head; these reads build on it.)
 			$existing_registration_id = $existing_registration ? (int) $existing_registration->id : 0;
 			$existing_member_notes    = $existing_registration ? (string) $existing_registration->member_notes : '';
 			$existing_slot_ids = array();
@@ -194,9 +296,12 @@ class CEAM_Public {
 			}
 
 			// 0.20.0: an anchor per event, so the "Amend" link on
-			// My Registrations can jump straight to this event's form.
-			$output .= '<fieldset class="ceam-event-section" id="ceam-event-' . absint( $event->id ) . '">';
-			$output .= '<legend><strong>' . esc_html( $event->title ) . '</strong></legend>';
+			// My Registrations can jump straight to this event's
+			// form. 0.28.0 (Layout A): the anchor — the
+			// ceam-event-<id> id — now sits on the row wrapper
+			// above, and the event's name is the row head's
+			// title, so the form no longer repeats it in a
+			// fieldset legend.
 
 			$field_rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tables['event_fields']} WHERE event_id = %d AND is_active = 1 ORDER BY sort_order,id", $event->id ) );
 			$saved_responses = array();
@@ -281,7 +386,16 @@ class CEAM_Public {
 						$current_franchise = $franchise_label;
 						$output .= '<optgroup label="' . esc_attr( $franchise_label ) . '">';
 					}
-					$output .= '<option value="' . absint( $character->id ) . '" ' . selected( isset( $existing_characters[ $date ] ) ? $existing_characters[ $date ] : 0, (int) $character->id, false ) . '>' . esc_html( $character->character_name ) . '</option>';
+					// 0.28.0: a character Reserved for another
+					// member is listed, labelled Reserved, but
+					// cannot be selected. The one exception is
+					// the character this registration already
+					// holds for this date — an existing claim
+					// stays (Simon's Q2), so its option stays
+					// enabled and selected.
+					$reserved_other     = CEAM_Character_Admin::reserved_blocked_for( $character, get_current_user_id() );
+					$is_existing_choice = isset( $existing_characters[ $date ] ) && $existing_characters[ $date ] === (int) $character->id;
+					$output .= '<option value="' . absint( $character->id ) . '" ' . selected( isset( $existing_characters[ $date ] ) ? $existing_characters[ $date ] : 0, (int) $character->id, false ) . ( $reserved_other && ! $is_existing_choice ? ' disabled' : '' ) . '>' . esc_html( $character->character_name . ( $reserved_other ? ' (' . __( 'Reserved', 'cosplay-event-attendees-manager' ) . ')' : '' ) ) . '</option>';
 				}
 				if ( null !== $current_franchise ) {
 					$output .= '</optgroup>';
@@ -293,9 +407,8 @@ class CEAM_Public {
 			// registrations.member_notes column and shown to admins
 			// on the registration edit screen.
 			$output .= '<p class="ceam-event-notes"><label>' . esc_html__( 'Notes for the organiser', 'cosplay-event-attendees-manager' ) . '<br><small>' . esc_html__( 'Optional — anything the event organisers should know about this registration. Only administrators see this.', 'cosplay-event-attendees-manager' ) . '</small><br><textarea name="ceam_member_notes[' . absint( $event->id ) . ']" rows="3">' . esc_textarea( $existing_member_notes ) . '</textarea></label></p>';
-			$output .= '</fieldset>';
 			$output .= '<p><button type="submit" name="ceam_submit_registration" value="1">' . esc_html( sprintf( __( 'Save registration for %s', 'cosplay-event-attendees-manager' ), $event->title ) ) . '</button></p>';
-			$output .= '</form>';
+			$output .= '</form></div></div>';
 		}
 
 		// Item 3 (live inspection): an event whose registration window has not opened yet (or has already closed) used to vanish from this page without a word. Show it with the reason, so members can see when registration opens instead of wondering why the event is missing.
@@ -312,7 +425,13 @@ class CEAM_Public {
 			} else {
 				$reason = __( 'Registration is not currently open for this event.', 'cosplay-event-attendees-manager' );
 			}
-			$output .= '<fieldset class="ceam-event-section" id="ceam-event-' . absint( $open_event->id ) . '"><legend><strong>' . esc_html( $open_event->title ) . '</strong></legend><p>' . esc_html( $reason ) . '</p></fieldset>';
+			// 0.28.0 (Layout A): the same row shape as the
+			// registrable events — head with the name and the
+			// dates/venue line, then the reason — with no
+			// button and no status chip (registration is not
+			// open, so a chip would mislead).
+			$open_meta = $this->event_row_meta( $open_event );
+			$output .= '<div class="ceam-event-row" id="ceam-event-' . absint( $open_event->id ) . '"><div class="ceam-event-row-head"><h3 class="ceam-event-row-title">' . esc_html( $open_event->title ) . '</h3>' . ( '' !== $open_meta ? '<p class="ceam-event-row-meta">' . esc_html( $open_meta ) . '</p>' : '' ) . '</div><div class="ceam-event-row-body"><p>' . esc_html( $reason ) . '</p></div></div>';
 		}
 
 		$output .= '</div>';
@@ -585,8 +704,13 @@ class CEAM_Public {
 		// a live one. The alerts themselves are sent after the
 		// commit below, never inside the transaction.
 		$mail_events = array();
+		// 0.28.0 (Layout A): the event a save was attempted for,
+		// so the result message can be delivered back at that
+		// event's row (see set_result()).
+		$attempted_event_id = 0;
 
 		foreach ( $event_ids as $event_id ) {
+			$attempted_event_id = $event_id;
 			$event = $wpdb->get_row(
 				$wpdb->prepare( "SELECT * FROM {$tables['events']} WHERE id = %d", $event_id )
 			);
@@ -684,6 +808,23 @@ class CEAM_Public {
 				if ( ! $character ) {
 					$error = __( 'One of the selected characters is no longer available. No changes have been saved.', 'cosplay-event-attendees-manager' );
 					break 2;
+				}
+				// 0.28.0: a Reserved character can only be newly
+				// claimed by its assigned member. An allocation
+				// this registration already holds for this date
+				// may stay (Simon's Q2) — that exact case is
+				// looked for before refusing.
+				if ( CEAM_Character_Admin::reserved_blocked_for( $character, $user_id ) ) {
+					$already_held = $registration_id ? (int) $wpdb->get_var( $wpdb->prepare(
+						"SELECT id FROM {$tables['daily_allocations']} WHERE registration_id = %d AND allocation_date = %s AND character_id = %d LIMIT 1",
+						$registration_id,
+						$date,
+						$character_id
+					) ) : 0;
+					if ( ! $already_held ) {
+						$error = __( 'One of the selected characters is reserved for another member. Choose another character. No changes have been saved.', 'cosplay-event-attendees-manager' );
+						break 2;
+					}
 				}
 				// Kept from the validation loop; the confirmation
 				// summary now reads the saved rows back (see
@@ -859,7 +1000,7 @@ class CEAM_Public {
 
 		if ( $error ) {
 			$wpdb->query( 'ROLLBACK' );
-			$this->set_result( 'error', $error );
+			$this->set_result( 'error', $error, '', $attempted_event_id );
 			return;
 		}
 
@@ -894,7 +1035,7 @@ class CEAM_Public {
 		// just-saved event(s) come first. The same HTML goes to
 		// the AJAX modal and the non-AJAX fallback notice, which
 		// both read it from set_result().
-		$this->set_result( 'success', $message, $this->build_combined_summary( $user_id, $event_ids ) );
+		$this->set_result( 'success', $message, $this->build_combined_summary( $user_id, $event_ids ), $event_ids[0] );
 	}
 
 	/**
@@ -1039,16 +1180,57 @@ class CEAM_Public {
 	 * @param string $summary Registration summary HTML, success only.
 	 * @return void
 	 */
-	private function set_result( $type, $message, $summary = '' ) {
+	private function set_result( $type, $message, $summary = '', $event_id = 0 ) {
 		if ( wp_doing_ajax() ) {
 			if ( 'success' === $type ) {
-				wp_send_json_success( array( 'message' => $message, 'summary' => $summary ) );
+				wp_send_json_success( array( 'message' => $message, 'summary' => $summary, 'event_id' => (int) $event_id ) );
 			}
-			wp_send_json_error( array( 'message' => $message ) );
+			wp_send_json_error( array( 'message' => $message, 'event_id' => (int) $event_id ) );
 		}
-		set_transient( 'ceam_registration_result_' . get_current_user_id(), array( 'type' => $type, 'message' => $message, 'summary' => $summary ), 60 );
-		wp_safe_redirect( wp_get_referer() ? wp_get_referer() : home_url( '/' ) );
+		set_transient( 'ceam_registration_result_' . get_current_user_id(), array( 'type' => $type, 'message' => $message, 'summary' => $summary, 'event_id' => (int) $event_id ), 60 );
+		// 0.28.0 (Layout A): the non-JavaScript return lands on
+		// the saved event's row, not just the top of the page.
+		$redirect = wp_get_referer() ? wp_get_referer() : home_url( '/' );
+		if ( $event_id ) {
+			$redirect = strtok( $redirect, '#' ) . '#ceam-event-' . (int) $event_id;
+		}
+		wp_safe_redirect( $redirect );
 		exit;
+	}
+
+	/**
+	 * Take the stored one-request result, if any (0.28.0).
+	 *
+	 * Split out of get_result_markup() so render_registration()
+	 * can place the notice inside the saved event's row
+	 * (Layout A) instead of always at the top of the page.
+	 *
+	 * @return array|null Result array (type, message, summary,
+	 *                    event_id), or null when there is none.
+	 */
+	private function take_result() {
+		$result = get_transient( 'ceam_registration_result_' . get_current_user_id() );
+		if ( empty( $result ) || ! is_array( $result ) ) {
+			return null;
+		}
+		delete_transient( 'ceam_registration_result_' . get_current_user_id() );
+		return $result;
+	}
+
+	/**
+	 * The notice HTML for a stored result (0.28.0).
+	 *
+	 * @param array $result Result from take_result().
+	 * @return string
+	 */
+	private function result_markup( $result ) {
+		$class = 'success' === $result['type'] ? 'ceam-notice-success' : 'ceam-notice-error';
+		$html  = '<div class="ceam-notice ' . esc_attr( $class ) . '" role="alert"><p>' . esc_html( $result['message'] ) . '</p>';
+		if ( ! empty( $result['summary'] ) ) {
+			$html .= wp_kses_post( $result['summary'] );
+		}
+		$html .= '</div>';
+		return $html;
 	}
 
 	/**
@@ -1057,17 +1239,7 @@ class CEAM_Public {
 	 * @return string
 	 */
 	private function get_result_markup() {
-		$result = get_transient( 'ceam_registration_result_' . get_current_user_id() );
-		if ( empty( $result ) ) {
-			return '';
-		}
-		delete_transient( 'ceam_registration_result_' . get_current_user_id() );
-		$class = 'success' === $result['type'] ? 'ceam-notice-success' : 'ceam-notice-error';
-		$html  = '<div class="ceam-notice ' . esc_attr( $class ) . '" role="alert"><p>' . esc_html( $result['message'] ) . '</p>';
-		if ( ! empty( $result['summary'] ) ) {
-			$html .= wp_kses_post( $result['summary'] );
-		}
-		$html .= '</div>';
-		return $html;
+		$result = $this->take_result();
+		return $result ? $this->result_markup( $result ) : '';
 	}
 }

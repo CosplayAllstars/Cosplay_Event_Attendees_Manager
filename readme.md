@@ -1,8 +1,19 @@
 # Cosplay Event Attendees Manager
 
 **Author:** K2Joom  
-**Version:** 0.27.1  
-**Database schema:** 0.8.0
+**Version:** 0.28.0  
+**Database schema:** 0.9.0
+
+## Version 0.28.0 — 2026-12-08
+
+The final tidy & polish release, built to Simon's eight checklist decisions of 2026-12-08. Database schema rises to 0.9.0: the characters table gains a Reserved flag and an assigned-member column, added automatically on upgrade with no other data change.
+
+- Registration page (Layout A): the registration page is now a compact list of events — name, dates, venue and your registration status — with a Register now / Amend button that expands that event's form in place, one at a time. Saving returns you to that event's row with the result message, and each row can be linked to directly. An event with no activities yet still shows, with the reason and no button. The forms work in full without JavaScript
+- Reserved characters: an administrator can mark a character Reserved and assign it to one member. Only that member can newly claim the character or register with it; everyone else sees it labelled Reserved and cannot select it. Claims and allocations that already exist stay in place. A member proposal that matches a Reserved character is allowed, but flagged to the admin on the proposals screen; administrators can still allocate a Reserved character by hand
+- History entries: a new admin screen lists every imported history entry individually — year, event, person, character, the matched account or text-only state, and the stored contact details — and lets the admin assign, reassign or unassign an entry, create a member account for a text-only entry that supplied an email (created silently; the member sets their password with Forgot password), or delete one individual entry
+- Deletion tools, at all three levels: delete a single registration (Registrations screen) or a single activity (Activities screen), each with everything that hangs off it; delete a whole event together with its activities, registrations and questions (Events screen); and a full event-data reset on the plugin dashboard that clears event data only — the character catalogue, proposals, members and settings stay. Imported history entries are never touched by any of these: an event with history entries cannot be deleted, and the reset skips such events (and frozen archived events) and reports what it skipped
+- Confirmations: every remaining browser window.confirm() popup is replaced by the plugin's two-step in-page confirmation (click once to arm, again to confirm) — proposals Revoke and Hide, "Clear all actioned", and the Events and Activities Delete links
+- Fixes: withdrawing a registration now returns you to My Event Registrations instead of the home page; the Registrations admin list shows each registration's character(s), per day where they differ; the character edit screen lists who holds that character's allocations; the Slot Character Rules screen shows activity dates as DD-MM-YYYY like the other admin screens; My Dashboard's events section gains its "Upcoming events" heading
 
 ## Version 0.27.1 — 2026-12-08
 
