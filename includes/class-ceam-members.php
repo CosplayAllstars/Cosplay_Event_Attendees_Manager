@@ -30,7 +30,7 @@ class CEAM_Members {
 	/**
 	 * CEAM profile fields stored as user meta.
 	 *
-	 * Same list as CEAM_Onboarding::has_ceam_profile() — the two
+	 * Same list as CEAM_Onboarding::has_ceam_profile() - the two
 	 * definitions must stay in sync. A member "has a CEAM profile"
 	 * when any of these is set, or when they have member_characters
 	 * rows (a proposer linked on approval has characters but may
@@ -376,7 +376,7 @@ class CEAM_Members {
 		);
 		$filters_active = '' !== $search || 'all' !== $filter_profile || 'all' !== $filter_visibility || 'all' !== $filter_completeness || 'all' !== $filter_status;
 		?>
-		<p><?php esc_html_e( 'Established CA Members — everyone holding the CA Member role. New accounts waiting for an approval decision are not here; they are on', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-onboarding' ) ); ?>"><?php esc_html_e( 'Member onboarding', 'cosplay-event-attendees-manager' ); ?></a>.</p>
+		<p><?php esc_html_e( 'Established CA Members - everyone holding the CA Member role. New accounts waiting for an approval decision are not here; they are on', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-onboarding' ) ); ?>"><?php esc_html_e( 'Member onboarding', 'cosplay-event-attendees-manager' ); ?></a>.</p>
 		<form method="get" class="ceam-admin-filters">
 			<input type="hidden" name="page" value="ceam-members">
 			<label><?php esc_html_e( 'Search name or email', 'cosplay-event-attendees-manager' ); ?> <input type="search" name="ceam_member_search" value="<?php echo esc_attr( $search ); ?>"></label>
@@ -483,11 +483,11 @@ class CEAM_Members {
 				<tr><th scope="row"><?php esc_html_e( 'Email', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( $user->user_email ); ?></td></tr>
 				<tr><th scope="row"><?php esc_html_e( 'Roles', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( implode( ', ', $user->roles ) ); ?></td></tr>
 				<tr><th scope="row"><?php esc_html_e( 'Registered', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( date_i18n( get_option( 'date_format' ), strtotime( $user->user_registered ) ) ); ?></td></tr>
-				<tr><th scope="row"><?php esc_html_e( 'Member status', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( self::member_status_label( $member_id ) ); ?><?php if ( $is_inactive ) : ?> — <?php esc_html_e( 'Hidden from the member directory and finder, and blocked from new event registrations.', 'cosplay-event-attendees-manager' ); ?><?php endif; ?></td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'Member status', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( self::member_status_label( $member_id ) ); ?><?php if ( $is_inactive ) : ?> - <?php esc_html_e( 'Hidden from the member directory and finder, and blocked from new event registrations.', 'cosplay-event-attendees-manager' ); ?><?php endif; ?></td></tr>
 				<tr><th scope="row"><?php esc_html_e( 'Approval status', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo $approval ? esc_html( ucfirst( $approval ) ) : '&mdash;'; ?></td></tr>
 				<tr><th scope="row"><?php esc_html_e( 'CEAM profile', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( $has_profile ? __( 'Yes', 'cosplay-event-attendees-manager' ) : __( 'No', 'cosplay-event-attendees-manager' ) ); ?></td></tr>
-				<tr><th scope="row"><?php esc_html_e( 'Profile completeness', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( $completeness['percent'] . '%' ); ?><?php if ( $missing_labels ) : ?> — <?php esc_html_e( 'Still to add:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $missing_labels ) ); ?><?php endif; ?></td></tr>
-				<tr><th scope="row"><?php esc_html_e( 'Last profile update', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo $last_updated ? esc_html( date_i18n( get_option( 'date_format' ), strtotime( $last_updated ) ) ) : esc_html__( 'Never — no profile save has been recorded since this release.', 'cosplay-event-attendees-manager' ); ?></td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'Profile completeness', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( $completeness['percent'] . '%' ); ?><?php if ( $missing_labels ) : ?> - <?php esc_html_e( 'Still to add:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $missing_labels ) ); ?><?php endif; ?></td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'Last profile update', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo $last_updated ? esc_html( date_i18n( get_option( 'date_format' ), strtotime( $last_updated ) ) ) : esc_html__( 'Never - no profile save has been recorded since this release.', 'cosplay-event-attendees-manager' ); ?></td></tr>
 				<tr><th scope="row"><?php esc_html_e( 'Ever registered', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( $ever_registered ? __( 'Yes', 'cosplay-event-attendees-manager' ) : __( 'No', 'cosplay-event-attendees-manager' ) ); ?></td></tr>
 			</tbody>
 		</table>
@@ -514,7 +514,7 @@ class CEAM_Members {
 					<?php if ( $characters ) : ?>
 						<ul style="margin: 0;">
 						<?php foreach ( $characters as $character ) : ?>
-							<li><?php echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ); ?><?php if ( 'active' !== $character->status ) : ?> — <?php esc_html_e( 'archived', 'cosplay-event-attendees-manager' ); ?><?php endif; ?> <small>(<?php
+							<li><?php echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ); ?><?php if ( 'active' !== $character->status ) : ?> - <?php esc_html_e( 'archived', 'cosplay-event-attendees-manager' ); ?><?php endif; ?> <small>(<?php
 							// translators: %s: date the member first claimed the character.
 							echo esc_html( sprintf( __( 'claimed %s', 'cosplay-event-attendees-manager' ), date_i18n( get_option( 'date_format' ), strtotime( $character->created_at ) ) ) ); ?>)</small></li>
 						<?php endforeach; ?>
@@ -573,7 +573,7 @@ class CEAM_Members {
 	 *
 	 * The same fields the member edits on My Profile, plus the
 	 * member's archived characters listed read-only (they are kept
-	 * on the profile — the admin cannot untick what the form does
+	 * on the profile - the admin cannot untick what the form does
 	 * not show). Name and email belong to the WordPress account and
 	 * are shown read-only; they change in Users, not here.
 	 *
@@ -603,7 +603,7 @@ class CEAM_Members {
 		$image_id = absint( get_user_meta( $member_id, 'ceam_profile_image_id', true ) );
 		?>
 		<h2><?php esc_html_e( 'Edit profile', 'cosplay-event-attendees-manager' ); ?></h2>
-		<p><?php esc_html_e( 'Name and email belong to the WordPress account — change them in Users, not here. The mandatory-profile-fields setting on the Settings screen is not enforced on admin edits; it is a gate for members saving their own profile.', 'cosplay-event-attendees-manager' ); ?></p>
+		<p><?php esc_html_e( 'Name and email belong to the WordPress account - change them in Users, not here. The mandatory-profile-fields setting on the Settings screen is not enforced on admin edits; it is a gate for members saving their own profile.', 'cosplay-event-attendees-manager' ); ?></p>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" enctype="multipart/form-data">
 			<input type="hidden" name="action" value="ceam_members_save_profile">
 			<input type="hidden" name="ceam_member_id" value="<?php echo absint( $member_id ); ?>">
@@ -668,7 +668,7 @@ class CEAM_Members {
 	 * Save an admin edit of a member's profile (Q3, Q4).
 	 *
 	 * Same validation as the member's own save for postcode and
-	 * birthdate — an invalid value saves nothing at all. The
+	 * birthdate - an invalid value saves nothing at all. The
 	 * mandatory-profile-fields setting is NOT enforced here: it is
 	 * a gate for members saving their own profile, and an admin
 	 * fixing a profile should not be blocked by it. The last-update

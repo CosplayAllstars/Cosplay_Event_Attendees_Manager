@@ -22,14 +22,14 @@ class CEAM_Character_Proposals {
 		wp_enqueue_style('ceam-public');
 		if(!is_user_logged_in())return CEAM_Login_Box::render(__('Please log in to propose a character.','cosplay-event-attendees-manager'));
 		if(CEAM_DB_VERSION!==get_option('ceam_db_version'))return '<p>'.esc_html__('Character proposals are unavailable.','cosplay-event-attendees-manager').'</p>';
-		// 0.24.0 (Stage 7, Q10): proposing is for CA Members —
-		// the same gate as event registration — unless the
+		// 0.24.0 (Stage 7, Q10): proposing is for CA Members -
+		// the same gate as event registration - unless the
 		// Settings toggle turns members-only off.
-		if(!self::user_can_propose(get_current_user_id()))return '<div class="ceam-character-proposal"><p>'.esc_html__('Character proposals are for Cosplay Allstars members. Your account does not hold the CA Member role yet — once an administrator has approved your membership you will be able to propose characters here.','cosplay-event-attendees-manager').'</p></div>';
+		if(!self::user_can_propose(get_current_user_id()))return '<div class="ceam-character-proposal"><p>'.esc_html__('Character proposals are for Cosplay Allstars members. Your account does not hold the CA Member role yet - once an administrator has approved your membership you will be able to propose characters here.','cosplay-event-attendees-manager').'</p></div>';
 		$msg=get_transient('ceam_proposal_result_'.get_current_user_id());if($msg)delete_transient('ceam_proposal_result_'.get_current_user_id());
 		$out='<div class="ceam-character-proposal">';
 		if($msg){$type=is_array($msg)&&isset($msg['type'])?$msg['type']:'info';$text=is_array($msg)&&isset($msg['message'])?$msg['message']:$msg;$class='error'===$type?'ceam-notice-error':'ceam-notice-success';$role='error'===$type?'alert':'status';$out.='<div class="ceam-notice '.$class.'" role="'.$role.'"><p>'.esc_html($text).'</p></div>';}
-		$out.='<p class="ceam-proposal-intro">'.esc_html__('Can\'t find the character you want to portray in the character directory? Propose it here. Tell us the character name, the franchise or theme, and anything that helps identify it. An administrator will review your proposal — if it is approved, the character will be added to the catalogue so you and other members can choose it when registering for events.','cosplay-event-attendees-manager').'</p>';
+		$out.='<p class="ceam-proposal-intro">'.esc_html__('Can\'t find the character you want to portray in the character directory? Propose it here. Tell us the character name, the franchise or theme, and anything that helps identify it. An administrator will review your proposal - if it is approved, the character will be added to the catalogue so you and other members can choose it when registering for events.','cosplay-event-attendees-manager').'</p>';
 		$out.='<form method="post" enctype="multipart/form-data">'.wp_nonce_field('ceam_submit_proposal','ceam_proposal_nonce',true,false).'<p><label>'.esc_html__('Character name','cosplay-event-attendees-manager').'<br><input type="text" name="ceam_proposal_name" maxlength="200" required></label></p><p><label>'.esc_html__('Franchise / Theme','cosplay-event-attendees-manager').'<br><input type="text" name="ceam_proposal_franchise" maxlength="200"></label></p><p><label>'.esc_html__('Description or reference notes','cosplay-event-attendees-manager').'<br><textarea name="ceam_proposal_description" rows="4"></textarea></label></p>';
 		// 0.24.0 (Stage 7, Q4): one optional image and optional
 		// reference links, so the administrator moderating the
@@ -62,9 +62,9 @@ class CEAM_Character_Proposals {
 		$dupe=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['characters']} WHERE LOWER(TRIM(character_name))=LOWER(TRIM(%s)) AND status='active' AND (%s='' OR LOWER(TRIM(franchise))=LOWER(TRIM(%s))) LIMIT 1",$name,$fr,$fr));if($dupe){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>__('This character already appears in the active catalogue. Contact an administrator if you believe a separate entry is required.','cosplay-event-attendees-manager')),60);return;}
 		$pending_dupe=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['proposals']} WHERE LOWER(TRIM(character_name))=LOWER(TRIM(%s)) AND status='pending' AND (%s='' OR LOWER(TRIM(franchise))=LOWER(TRIM(%s))) LIMIT 1",$name,$fr,$fr));if($pending_dupe){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>__('This character has already been proposed and is awaiting administrator review.','cosplay-event-attendees-manager')),60);return;}
 		// 0.24.0 (Stage 7, Q4): the optional image and reference
-		// links. The upload follows the profile-image pattern —
+		// links. The upload follows the profile-image pattern -
 		// 5 MB limit, JPG/PNG/WebP only, a rejected type deletes
-		// the attachment again — and a failed upload fails the
+		// the attachment again - and a failed upload fails the
 		// whole proposal with a clear message, rather than
 		// quietly dropping the image the member chose.
 		$image_id=0;$links='';
@@ -82,7 +82,7 @@ class CEAM_Character_Proposals {
 		}
 		$now=current_time('mysql');$ok=$wpdb->insert($t['proposals'],array('proposed_by'=>get_current_user_id(),'character_name'=>$name,'franchise'=>$fr,'description'=>$desc,'image_attachment_id'=>$image_id,'reference_links'=>$links,'status'=>'pending','created_at'=>$now,'updated_at'=>$now),array('%d','%s','%s','%s','%d','%s','%s','%s','%s'));
 		// 0.23.0 (Stage 6, Q6): tell the admin recipient a new
-		// proposal has arrived — after the proposal has saved.
+		// proposal has arrived - after the proposal has saved.
 		if($ok){CEAM_Mail::notify_admin_proposal(get_current_user_id(),$name,$fr);}
 		set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>$ok?'success':'error','message'=>$ok?__('Your proposal has been submitted for administrator review.','cosplay-event-attendees-manager'):__('The proposal could not be saved. Please try again.','cosplay-event-attendees-manager')),60);
 	}
@@ -103,7 +103,7 @@ class CEAM_Character_Proposals {
 	 * (0.24.0, Stage 7, Q10).
 	 *
 	 * A Settings toggle (ceam_catalogue_proposals_members_only),
-	 * default 'yes' — Simon's Stage 7 answer. Untick it and any
+	 * default 'yes' - Simon's Stage 7 answer. Untick it and any
 	 * logged-in user can propose again, as before Stage 7.
 	 *
 	 * @return bool
@@ -140,7 +140,7 @@ class CEAM_Character_Proposals {
 	/**
 	 * Normalise a character name for comparison (0.24.0, R7 fix).
 	 *
-	 * Lowercase, punctuation removed, whitespace collapsed — so
+	 * Lowercase, punctuation removed, whitespace collapsed - so
 	 * "Spider-Man", "Spider Man" and "SPIDER-MAN" all compare
 	 * equal when looking for a catalogue character a proposal
 	 * might duplicate.
@@ -181,9 +181,9 @@ class CEAM_Character_Proposals {
 	 * differed from the catalogue entry ("Batman (DC)" proposed
 	 * while "Batman" sat in franchise DC): the duplicate check
 	 * was an exact name+franchise match. Candidates here match
-	 * on the normalised name — case- and punctuation-insensitive,
+	 * on the normalised name - case- and punctuation-insensitive,
 	 * ignoring a trailing parenthetical that duplicates the
-	 * franchise — with a compatible franchise: equal after
+	 * franchise - with a compatible franchise: equal after
 	 * normalising, either side empty, or one side's franchise
 	 * appearing as the other name's parenthetical. Active
 	 * characters only: an archived entry is not a merge target.
@@ -219,7 +219,7 @@ class CEAM_Character_Proposals {
 	 * The Reserved flag markup shown to the admin (0.28.0).
 	 *
 	 * Simon's Q1: a proposal whose name matches a Reserved
-	 * character is allowed — it is not blocked at submission —
+	 * character is allowed - it is not blocked at submission -
 	 * but it must be flagged to the admin, who then decides.
 	 * The flag is computed at display time from the live
 	 * catalogue matches, so it is always current and needs no
@@ -233,7 +233,7 @@ class CEAM_Character_Proposals {
 			if(!empty($match->is_reserved)){
 				$assignee=(int)$match->reserved_user_id>0?get_userdata((int)$match->reserved_user_id):false;
 				$who=$assignee?$assignee->display_name:__('nobody assigned','cosplay-event-attendees-manager');
-				return '<span class="ceam-reserved-flag">'.esc_html(sprintf(__('Reserved — assigned to %s','cosplay-event-attendees-manager'),$who)).'</span>';
+				return '<span class="ceam-reserved-flag">'.esc_html(sprintf(__('Reserved - assigned to %s','cosplay-event-attendees-manager'),$who)).'</span>';
 			}
 		}
 		return '';
@@ -242,7 +242,7 @@ class CEAM_Character_Proposals {
 	 * Whether one reference-link line is a genuine web address
 	 * (0.24.0 fix round, §5): an http or https scheme and a
 	 * host that is shaped like a hostname. esc_url_raw() alone
-	 * is not a test — it "rescues" text like "not a url" by
+	 * is not a test - it "rescues" text like "not a url" by
 	 * prepending http:// and encoding the spaces, producing
 	 * http://not%20a%20url, which the 0.24.0 live test then
 	 * showed rendered as a link in the admin list and
@@ -262,7 +262,7 @@ class CEAM_Character_Proposals {
 	 * Clean a submitted reference-links value (0.24.0, Q4): one
 	 * URL per line, invalid lines dropped, stored as plain text.
 	 * 0.24.0 fix round (§5): "invalid" is tested with
-	 * is_valid_reference_link() — esc_url_raw() on its own kept
+	 * is_valid_reference_link() - esc_url_raw() on its own kept
 	 * non-URLs, as described there.
 	 *
 	 * @param string $raw Submitted textarea value.
@@ -301,7 +301,7 @@ class CEAM_Character_Proposals {
 		if(!empty($p->reference_links)){
 			// 0.24.0 fix round (§5): render only lines that are
 			// genuine web addresses, and omit the block entirely
-			// when none are — values stored before the save-side
+			// when none are - values stored before the save-side
 			// validation existed must not surface as links.
 			$valid_links=array();
 			foreach(preg_split('/\r\n|\r|\n/',(string)$p->reference_links) as $link){$link=trim($link);if(''===$link)continue;if(self::is_valid_reference_link($link))$valid_links[]=esc_url_raw($link);}
@@ -327,13 +327,14 @@ class CEAM_Character_Proposals {
 		if(isset($_GET['ceam_revoked']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Decision revoked. The proposal is pending again.','cosplay-event-attendees-manager').(isset($_GET['ceam_character_archived'])?' '.esc_html__('The catalogue character was in use, so it was archived instead of removed.','cosplay-event-attendees-manager'):'').'</p></div>';
 		if(isset($_GET['ceam_deleted']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Proposal permanently deleted.','cosplay-event-attendees-manager').(isset($_GET['ceam_character_archived'])?' '.esc_html__('The catalogue character was in use, so it was archived instead of removed.','cosplay-event-attendees-manager'):'').(isset($_GET['ceam_character_kept'])?' '.esc_html__('Its catalogue character was kept because it is in use.','cosplay-event-attendees-manager'):'').'</p></div>';
 		if(isset($_GET['ceam_bulk']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html(sprintf(__('Bulk action applied: %1$d hidden, %2$d revoked, %3$d deleted, %4$d skipped.','cosplay-event-attendees-manager'),isset($_GET['hidden'])?absint($_GET['hidden']):0,isset($_GET['revoked'])?absint($_GET['revoked']):0,isset($_GET['deleted'])?absint($_GET['deleted']):0,isset($_GET['skipped'])?absint($_GET['skipped']):0)).(isset($_GET['ceam_character_kept'])?' '.esc_html__('A catalogue character was kept because it is in use.','cosplay-event-attendees-manager'):'').'</p></div>';
-		if(isset($_GET['ceam_error']))echo '<div class="notice notice-error is-dismissible"><p>'.esc_html('revoke'===sanitize_key(wp_unslash($_GET['ceam_error']))?__('The decision could not be revoked because the catalogue character could not be removed. The proposal is unchanged — please check the error log and try again.','cosplay-event-attendees-manager'):__('The proposal could not be deleted because the catalogue character could not be removed. The proposal is unchanged — please check the error log and try again.','cosplay-event-attendees-manager')).'</p></div>';
-		if(isset($_GET['ceam_bulk_errors'])&&absint($_GET['ceam_bulk_errors'])>0)echo '<div class="notice notice-error is-dismissible"><p>'.esc_html(sprintf(__('The bulk action could not be completed for %d proposal(s) because their catalogue characters could not be removed. Those proposals are unchanged — please check the error log and try again.','cosplay-event-attendees-manager'),absint($_GET['ceam_bulk_errors']))).'</p></div>';
+		if(isset($_GET['ceam_error']))echo '<div class="notice notice-error is-dismissible"><p>'.esc_html('revoke'===sanitize_key(wp_unslash($_GET['ceam_error']))?__('The decision could not be revoked because the catalogue character could not be removed. The proposal is unchanged - please check the error log and try again.','cosplay-event-attendees-manager'):__('The proposal could not be deleted because the catalogue character could not be removed. The proposal is unchanged - please check the error log and try again.','cosplay-event-attendees-manager')).'</p></div>';
+		if(isset($_GET['ceam_bulk_errors'])&&absint($_GET['ceam_bulk_errors'])>0)echo '<div class="notice notice-error is-dismissible"><p>'.esc_html(sprintf(__('The bulk action could not be completed for %d proposal(s) because their catalogue characters could not be removed. Those proposals are unchanged - please check the error log and try again.','cosplay-event-attendees-manager'),absint($_GET['ceam_bulk_errors']))).'</p></div>';
 		$base=admin_url('admin.php?page=ceam-proposals');
 		echo '<h2 class="nav-tab-wrapper">';
 		foreach(array('all'=>__('Visible','cosplay-event-attendees-manager'),'pending'=>__('Pending','cosplay-event-attendees-manager'),'approved'=>__('Approved','cosplay-event-attendees-manager'),'rejected'=>__('Rejected','cosplay-event-attendees-manager'),'hidden'=>__('Hidden','cosplay-event-attendees-manager')) as $key=>$label){$n='all'===$key?count($rows)-$counts['hidden']:$counts[$key];echo '<a href="'.esc_url(add_query_arg('ceam_filter',$key,$base)).'" class="nav-tab'.($filter===$key?' nav-tab-active':'').'">'.esc_html($label).' ('.absint($n).')</a>';}
 		echo '</h2>';
-		if($actioned_visible){echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'" style="margin:12px 0"><input type="hidden" name="action" value="ceam_clear_actioned_proposals">';wp_nonce_field('ceam_clear_actioned_proposals','ceam_clear_actioned_nonce');echo '<button class="button ceam-confirm-submit" data-confirm-label="'.esc_attr__('Click again to hide all actioned','cosplay-event-attendees-manager').'">'.esc_html__('Clear all actioned','cosplay-event-attendees-manager').'</button></form>';CEAM_Mail::confirm_submit_script();}
+		if($actioned_visible){echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'" style="margin:12px 0"><input type="hidden" name="action" value="ceam_clear_actioned_proposals">';wp_nonce_field('ceam_clear_actioned_proposals','ceam_clear_actioned_nonce');echo '<button class="button ceam-confirm-submit" data-confirm-label="'.esc_attr__('Click again to hide all actioned','cosplay-event-attendees-manager').'">'.esc_html__('Clear all actioned','cosplay-event-attendees-manager').'</button></form>';echo CEAM_Mail::confirm_submit_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed script, no user data.
+}
 		$visible=array();
 		foreach($rows as $p){$is_hidden=in_array((int)$p->id,$hidden,true);if('hidden'===$filter){if(!$is_hidden)continue;}else{if($is_hidden)continue;if('all'!==$filter&&$p->status!==$filter)continue;}$visible[]=$p;}
 		if(!$rows)echo '<p>'.esc_html__('No character proposals have been submitted.','cosplay-event-attendees-manager').'</p>';
@@ -346,7 +347,7 @@ class CEAM_Character_Proposals {
 			// submit, which made Apply look inert. Bulk actions already
 			// need proposals ticked and an action chosen, as in WordPress
 			// core lists. (0.28.0: the single Revoke/Hide links now
-			// use the same two-step in-page confirmation as Delete —
+			// use the same two-step in-page confirmation as Delete -
 			// no window.confirm() remains on this screen.)
 			echo '<table class="widefat striped ceam-proposals-table"><thead><tr><th class="check-column"><input type="checkbox" id="ceam-select-all" aria-label="'.esc_attr__('Select all proposals','cosplay-event-attendees-manager').'"></th><th>'.esc_html__('Character','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Franchise / Theme','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Submitted by','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Submitted','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Status','cosplay-event-attendees-manager').'</th><th>'.esc_html__('Actions','cosplay-event-attendees-manager').'</th></tr></thead><tbody>';
 			foreach($visible as $p){
@@ -376,7 +377,7 @@ class CEAM_Character_Proposals {
 				}
 				if($is_hidden)echo '<a class="button button-small" href="'.esc_url(wp_nonce_url(admin_url('admin-post.php?action=ceam_hide_proposal&proposal_id='.absint($p->id).'&ceam_unhide=1'),'ceam_hide_proposal_'.absint($p->id),'ceam_proposal_admin_nonce')).'">'.esc_html__('Show again','cosplay-event-attendees-manager').'</a> ';
 				// 0.20.0 fix: the Delete link no longer uses an
-				// inline window.confirm() — in automated browsers
+				// inline window.confirm() - in automated browsers
 				// confirm() is auto-dismissed (returns false),
 				// which cancelled the navigation and made the
 				// link look dead (the same failure the bulk Apply
@@ -411,11 +412,11 @@ class CEAM_Character_Proposals {
 					echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ceam_moderate_proposal"><input type="hidden" name="proposal_id" value="'.absint($p->id).'">';wp_nonce_field('ceam_moderate_proposal_'.$p->id,'ceam_proposal_admin_nonce');
 					echo '<div class="ceam-proposal-form-grid"><p><label>'.esc_html__('Approved character name','cosplay-event-attendees-manager').'<input name="character_name" value="'.esc_attr($p->character_name).'" required></label></p><p><label>'.esc_html__('Franchise / Theme','cosplay-event-attendees-manager').'<input name="franchise" value="'.esc_attr($p->franchise).'"></label></p><p><label>'.esc_html__('Moderation notes','cosplay-event-attendees-manager').'<input name="admin_notes" class="regular-text"></label></p><p><label>'.esc_html__('Action','cosplay-event-attendees-manager').'<select name="decision"><option value="approve">Approve into catalogue</option><option value="merge">Merge with existing character</option><option value="reject">Reject</option></select></label></p>';
 					echo '<p><label>'.esc_html__('Existing character for merge','cosplay-event-attendees-manager').'<select name="merge_character_id"><option value="0">'.esc_html__('Choose a character…','cosplay-event-attendees-manager').'</option>';
-					foreach((array)$all_characters as $mc){echo '<option value="'.absint($mc->id).'"'.selected($matches?(int)$matches[0]->id:0,(int)$mc->id,false).'>'.esc_html($mc->character_name.($mc->franchise?' ('.$mc->franchise.')':'').' — #'.absint($mc->id).('archived'===$mc->status?' ('.__('Archived','cosplay-event-attendees-manager').')':'')).'</option>';}
+					foreach((array)$all_characters as $mc){echo '<option value="'.absint($mc->id).'"'.selected($matches?(int)$matches[0]->id:0,(int)$mc->id,false).'>'.esc_html($mc->character_name.($mc->franchise?' ('.$mc->franchise.')':'').' - #'.absint($mc->id).('archived'===$mc->status?' ('.__('Archived','cosplay-event-attendees-manager').')':'')).'</option>';}
 					echo '</select></label></p>';
 					// 0.24.0 (Stage 7, Q9): the image and allocation
 					// rule for the new character are set here, in
-					// the approval step — the image starts as the
+					// the approval step - the image starts as the
 					// one the member attached to the proposal, if
 					// any, and can be changed or removed.
 					$proposal_image_id=!empty($p->image_attachment_id)?(int)$p->image_attachment_id:0;
@@ -425,7 +426,7 @@ class CEAM_Character_Proposals {
 					echo '<p><label>'.esc_html__('Allocation rule (for approval)','cosplay-event-attendees-manager').'<select name="allocation_type"><option value="single">'.esc_html__('Single: one allocation per attendance slot','cosplay-event-attendees-manager').'</option><option value="multiple">'.esc_html__('Multiple: no allocation cap','cosplay-event-attendees-manager').'</option><option value="capped">'.esc_html__('Capped: set a maximum per attendance slot','cosplay-event-attendees-manager').'</option></select></label></p><p><label>'.esc_html__('Maximum allocations (Capped only)','cosplay-event-attendees-manager').'<input type="number" min="1" step="1" name="allocation_limit" value="1"></label></p></div>';
 					// 0.24.0 (R7 fix): when the proposal looks like
 					// a character already in the catalogue, Approve
-					// must not silently create a duplicate — the
+					// must not silently create a duplicate - the
 					// admin chooses here, in the page, which one
 					// happens. "Use existing" is pre-chosen because
 					// it is the choice that cannot duplicate.
@@ -475,10 +476,10 @@ class CEAM_Character_Proposals {
 	 * now claims it) would remove that character. Here the
 	 * character is deleted with the proposal ONLY when it
 	 * passes exactly the reference checks
-	 * CEAM_Character_Admin::delete_character() applies —
+	 * CEAM_Character_Admin::delete_character() applies -
 	 * any allocations row, any active daily_allocations row,
 	 * any slot_character_rules row, any member_characters row,
-	 * and any proposals row — with the proposals check
+	 * and any proposals row - with the proposals check
 	 * excluding the proposal being deleted. Otherwise the
 	 * character is left completely untouched (not archived)
 	 * and only the proposal is deleted. Revoke keeps using
@@ -516,7 +517,7 @@ class CEAM_Character_Proposals {
 		$id=isset($_REQUEST['proposal_id'])?absint($_REQUEST['proposal_id']):0;check_admin_referer('ceam_delete_proposal_'.$id,'ceam_proposal_admin_nonce');
 		global $wpdb;$t=CEAM_Database::get_table_names();$p=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['proposals']} WHERE id=%d",$id));if(!$p)wp_die(esc_html__('Proposal not found.','cosplay-event-attendees-manager'));
 		// 0.24.0 fix round (Fix E): the Delete path uses the
-		// stricter helper — the linked character is deleted
+		// stricter helper - the linked character is deleted
 		// with the proposal only when nothing else refers to
 		// it; otherwise it is kept, untouched, and the notice
 		// says so. (Revoke above still archives via
@@ -565,7 +566,7 @@ class CEAM_Character_Proposals {
 		if($decision==='approve'){if(!$name)wp_die(esc_html__('Character name is required.','cosplay-event-attendees-manager'));
 			// 0.24.0 (R7 fix): if the (possibly corrected) name
 			// looks like a character already in the catalogue,
-			// the admin's in-page choice decides — use the
+			// the admin's in-page choice decides - use the
 			// existing character, or create a new one anyway.
 			// No explicit choice (the form always offers one
 			// when matches exist) falls back to the existing
@@ -595,18 +596,18 @@ class CEAM_Character_Proposals {
 		$updated=$wpdb->update($t['proposals'],array('character_name'=>$name,'franchise'=>$fr,'status'=>$status,'approved_character_id'=>$approved,'admin_notes'=>$notes,'updated_at'=>$now),array('id'=>$id));if(false===$updated)wp_die(esc_html__('Moderation update failed.','cosplay-event-attendees-manager'));
 		// 0.21.0 (regardless-fix): an approved proposal also links
 		// the proposer to the new (or merged) catalogue character
-		// in member_characters — they proposed it because they can
+		// in member_characters - they proposed it because they can
 		// portray it. This is the proposer's own claim, not admin
 		// verification, so it does not depend on Q5. A rejected
 		// proposal links nobody. The link is skipped if the proposer
 		// already claims the character. 0.28.0: the link is also
 		// skipped when the character is Reserved for a different
-		// member — the approval stands (the admin saw the Reserved
+		// member - the approval stands (the admin saw the Reserved
 		// flag and decided), but a reservation is never overridden
 		// by an automatic claim.
 		if('approved'===$status&&$approved>0&&(int)$p->proposed_by>0&&get_userdata((int)$p->proposed_by)&&!CEAM_Character_Admin::reserved_blocked_for_id($approved,(int)$p->proposed_by)){$already=(int)$wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$t['member_characters']} WHERE user_id=%d AND character_id=%d",$p->proposed_by,$approved));if(!$already){$wpdb->insert($t['member_characters'],array('user_id'=>(int)$p->proposed_by,'character_id'=>$approved,'created_at'=>$now),array('%d','%d','%s'));}}
 		// 0.23.0 (Stage 6, Q5): tell the proposer the outcome,
-		// with the moderation notes — after the decision has
+		// with the moderation notes - after the decision has
 		// saved. Kept inside moderate() itself, so it survives
 		// any later rework of the moderation flow around it.
 		// For a merge, the email names the character the proposal
