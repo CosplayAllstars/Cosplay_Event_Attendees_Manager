@@ -88,3 +88,48 @@
 .ceam-proposals-table .button-small {
 	margin-right: 4px;
 }
+
+/* Member character finder (0.22.0): a member the map could not plot
+   is marked in the table, so the admin can see at a glance why a
+   row has no marker. Shown only when the "Show geocoding failures"
+   setting is on. */
+.ceam-finder-not-plotted {
+	color: #646970;
+	font-style: italic;
+}
+
+/* Character proposals (0.24.0): the possible-duplicate choice on
+   a moderation card (the R7 fix) — a warning-tinted box so the
+   admin cannot miss that approving needs a decision — and the
+   moderation image picker field. Plain WordPress admin styling
+   otherwise. */
+.ceam-proposal-matches {
+	background: #fcf9e8;
+	border: 1px solid #dba617;
+	padding: 12px 16px;
+	margin: 12px 0;
+}
+
+.ceam-proposal-matches p {
+	margin: 6px 0;
+}
+
+.ceam-proposal-image-field .ceam-proposal-image-preview {
+	display: block;
+	margin: 4px 0 8px;
+}
+
+.ceam-proposal-card-attachments {
+	margin-bottom: 8px;
+}
+
+/* 0.28.0: the Reserved flag shown to the admin on a
+   proposal whose name matches a Reserved character —
+   the proposal is allowed (Simon's Q1) but must not be
+   approved blind. Plain admin styling only. */
+.ceam-reserved-flag {
+	background: #fcf9e8;
+	border: 1px solid #dba617;
+	padding: 2px 8px;
+	font-weight: 600;
+}

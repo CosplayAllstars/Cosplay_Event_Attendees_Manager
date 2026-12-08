@@ -52,4 +52,22 @@ jQuery(function ($) {
 
 	$('#ceam-allocation-type').on('change', updateAllocationLimit);
 	updateAllocationLimit();
+
+	// 0.24.0: two-step in-page confirmation for the Archive and
+	// Delete links, replacing the old window.confirm() on Delete
+	// (and giving Archive the confirmation it never had). The
+	// first click arms the link and re-labels it with its
+	// data-ceam-confirm-label; the second click follows it to the
+	// same nonce-protected handler. This is the plugin's standard
+	// pattern (see the proposals screen). Without this script the
+	// links simply work on the first click.
+	$(document).on('click', '.ceam-confirm-link', function (event) {
+		var link = $(this);
+		if ('1' === link.attr('data-ceam-armed')) {
+			return;
+		}
+		event.preventDefault();
+		link.attr('data-ceam-armed', '1');
+		link.text(link.attr('data-ceam-confirm-label') || 'Confirm?');
+	});
 });

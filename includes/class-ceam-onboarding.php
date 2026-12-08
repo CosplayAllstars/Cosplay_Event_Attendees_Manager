@@ -65,6 +65,7 @@ class CEAM_Onboarding {
 		add_action( 'admin_post_ceam_onboarding_decline', array( $this, 'handle_decline' ) );
 		add_action( 'admin_post_ceam_onboarding_reopen', array( $this, 'handle_reopen' ) );
 		add_action( 'admin_post_ceam_peepso_import', array( $this, 'handle_import' ) );
+		add_action( 'admin_post_ceam_email_ported_members', array( $this, 'handle_email_ported_members' ) );
 	}
 
 	public function add_menu() {
@@ -177,6 +178,9 @@ class CEAM_Onboarding {
 		if ( ! $user_id || 'pending' !== get_user_meta( $user_id, 'ceam_approval_status', true ) || ! self::approve_member( $user_id ) ) {
 			$this->redirect( 'approve_failed' );
 		}
+		// 0.23.0 (Stage 6, Q4): tell the new member they were
+		// approved — after the role and meta updates above.
+		CEAM_Mail::notify_membership_decision( $user_id, 'approved' );
 		$this->redirect( 'approved' );
 	}
 
@@ -186,7 +190,31 @@ class CEAM_Onboarding {
 		if ( ! $user_id || 'pending' !== get_user_meta( $user_id, 'ceam_approval_status', true ) || ! self::decline_member( $user_id ) ) {
 			$this->redirect( 'decline_failed' );
 		}
+		// 0.23.0 (Stage 6, Q4): tell the new member they were
+		// declined — after the decision has been recorded.
+		CEAM_Mail::notify_membership_decision( $user_id, 'declined' );
 		$this->redirect( 'declined' );
+	}
+
+	/**
+	 * Send the ported-members one-off email (0.23.0, Stage 6).
+	 *
+	 * Manual firing only: this handler is the one place the email
+	 * can be sent from, behind the button on this screen, a nonce
+	 * and manage_options. The send itself (recipients, template,
+	 * logging, recording the send) lives in CEAM_Mail. Simon's
+	 * standing intention (2026-12-07): once he has used the
+	 * button, he may instruct an update that removes it.
+	 *
+	 * @return void
+	 */
+	public function handle_email_ported_members() {
+		$this->access( 'ceam_email_ported_members' );
+		if ( ! CEAM_Mail::ported_member_ids() ) {
+			$this->redirect( 'ported_email_none' );
+		}
+		CEAM_Mail::send_ported_members_email();
+		$this->redirect( 'ported_email_sent' );
 	}
 
 	public function handle_reopen() {
@@ -209,6 +237,8 @@ class CEAM_Onboarding {
 			'reopen_failed'  => __( 'That member could not be moved back to pending.', 'cosplay-event-attendees-manager' ),
 			'imported'       => __( 'Peepso port run finished. Review the results below.', 'cosplay-event-attendees-manager' ),
 			'no_peepso'      => __( 'The Peepso member table was not found, so there is nothing to import.', 'cosplay-event-attendees-manager' ),
+			'ported_email_sent' => __( 'The email to ported members has been sent. Every send is recorded in the Mail log.', 'cosplay-event-attendees-manager' ),
+			'ported_email_none' => __( 'There are no ported members to email.', 'cosplay-event-attendees-manager' ),
 		);
 		return isset( $messages[ $key ] ) ? $messages[ $key ] : '';
 	}
@@ -536,8 +566,8 @@ class CEAM_Onboarding {
 	 * Import one eligible candidate.
 	 *
 	 * Writes only fields that have a value. The profile visibility is
-	 * set to private: a ported member has never opted into the CEAM
-	 * directory, so they choose that themselves afterwards.
+	 * set to the default profile visibility from the Settings screen
+	 * (Public unless the admin changed it).
 	 *
 	 * @param array $candidate Candidate from collect_port_candidates().
 	 * @return array array( status, notes ). Status: imported, skipped, failed.
@@ -573,7 +603,7 @@ class CEAM_Onboarding {
 		} elseif ( 'not_found' === $candidate['avatar']['status'] || 'invalid' === $candidate['avatar']['status'] ) {
 			$notes[] = $candidate['avatar']['note'];
 		}
-		update_user_meta( $user_id, 'ceam_profile_visibility', 'private' );
+		update_user_meta( $user_id, 'ceam_profile_visibility', CEAM_Member_Portal::get_default_profile_visibility() );
 		update_user_meta( $user_id, 'ceam_ported_from_peepso', current_time( 'mysql' ) );
 		return array( 'status' => 'imported', 'notes' => $notes );
 	}
@@ -684,7 +714,7 @@ class CEAM_Onboarding {
 			<?php endif; ?>
 
 			<h2><?php esc_html_e( 'Peepso member port', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'Imports the existing Peepso members into CEAM profiles. Only members holding the CA Member role whose Peepso status is Community Member or Community Administrator are imported. City becomes town, About Me becomes biography with their Character Info text appended, birthdate is imported, and a PeepSo avatar is copied into the Media Library as their profile image. Imported profiles start private. Members already ported, and members who already have a CEAM profile, are skipped, so the port is safe to run more than once.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'Imports the existing Peepso members into CEAM profiles. Only members holding the CA Member role whose Peepso status is Community Member or Community Administrator are imported. City becomes town, About Me becomes biography with their Character Info text appended, birthdate is imported, and a PeepSo avatar is copied into the Media Library as their profile image. Imported profiles start with the default profile visibility chosen on the Settings screen. Members already ported, and members who already have a CEAM profile, are skipped, so the port is safe to run more than once.', 'cosplay-event-attendees-manager' ); ?></p>
 			<?php if ( null === $collected ) : ?>
 				<p><a class="button button-secondary" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-onboarding&ceam_peepso_preview=1' ) ); ?>"><?php esc_html_e( 'Preview import', 'cosplay-event-attendees-manager' ); ?></a></p>
 			<?php elseif ( ! $collected['available'] ) : ?>
@@ -777,6 +807,41 @@ class CEAM_Onboarding {
 						<?php endforeach; ?>
 					</tbody>
 				</table>
+			<?php endif; ?>
+
+			<h2><?php esc_html_e( 'Email ported members', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'A one-off email to the members the port imported, telling them their profile is now on the website and inviting them to check it. The wording is the "Ported members one-off email" template on the Settings screen. This button is the only way the email is sent — it never fires automatically. Every send is recorded in the Mail log.', 'cosplay-event-attendees-manager' ); ?></p>
+			<?php $ported_ids = CEAM_Mail::ported_member_ids(); ?>
+			<?php $ported_sent = get_option( CEAM_Mail::PORTED_SENT_OPTION ); ?>
+			<?php if ( $ported_sent && ! empty( $ported_sent['sent_at'] ) ) : ?>
+				<p>
+					<?php
+					echo esc_html( sprintf(
+						/* translators: 1: date the email was sent, 2: number of emails accepted. */
+						__( 'This email was sent on %1$s (%2$d email(s) accepted by wp_mail()). Sending again will email every ported member again.', 'cosplay-event-attendees-manager' ),
+						$ported_sent['sent_at'],
+						isset( $ported_sent['count'] ) ? (int) $ported_sent['count'] : 0
+					) );
+					?>
+				</p>
+			<?php endif; ?>
+			<?php if ( $ported_ids ) : ?>
+				<p>
+					<?php
+					echo esc_html( sprintf(
+						/* translators: %d: number of ported members. */
+						__( '%d ported member(s) would receive it.', 'cosplay-event-attendees-manager' ),
+						count( $ported_ids )
+					) );
+					?>
+				</p>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="ceam_email_ported_members"><?php wp_nonce_field( 'ceam_email_ported_members' ); ?>
+					<p><button type="submit" class="button button-primary ceam-confirm-submit" data-ceam-confirm-label="<?php esc_attr_e( 'Click again to send the email', 'cosplay-event-attendees-manager' ); ?>"><?php esc_html_e( 'Email ported members about their profile', 'cosplay-event-attendees-manager' ); ?></button></p>
+				</form>
+				<?php echo CEAM_Mail::confirm_submit_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed script, no user data. ?>
+			<?php else : ?>
+				<p><?php esc_html_e( 'No members have been ported yet, so there is nobody to email.', 'cosplay-event-attendees-manager' ); ?></p>
 			<?php endif; ?>
 		</div>
 		<?php

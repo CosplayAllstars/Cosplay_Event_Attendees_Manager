@@ -66,7 +66,7 @@ class CEAM_Slot_Admin {
 			if ( $all_events ) {
 				echo '<ul>';
 				foreach ( $all_events as $listed_event ) {
-					echo '<li><a href="' . esc_url( admin_url( 'admin.php?page=ceam-slots&event_id=' . absint( $listed_event->id ) ) ) . '">' . esc_html( $listed_event->title ) . '</a>' . ( $listed_event->start_date ? ' &mdash; ' . esc_html( $listed_event->start_date ) : '' ) . '</li>';
+					echo '<li><a href="' . esc_url( admin_url( 'admin.php?page=ceam-slots&event_id=' . absint( $listed_event->id ) ) ) . '">' . esc_html( $listed_event->title ) . '</a>' . ( $listed_event->start_date ? ' &mdash; ' . esc_html( $this->format_display_date( $listed_event->start_date ) ) : '' ) . '</li>';
 				}
 				echo '</ul>';
 			} else {
@@ -111,19 +111,23 @@ class CEAM_Slot_Admin {
 			<?php if ( isset( $_GET['ceam_message'] ) && 'saved' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Activity saved.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'deleted' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Activity deleted.', 'cosplay-event-attendees-manager' ); ?></p></div>
-			<?php elseif ( isset( $_GET['ceam_message'] ) && 'delete_blocked_attendance' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'This activity still has member attendance records. Remove or move those registrations before deleting it.', 'cosplay-event-attendees-manager' ); ?></p></div>
-			<?php elseif ( isset( $_GET['ceam_message'] ) && 'delete_blocked_allocations' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'This activity still has legacy character allocation records. These must be resolved before deletion.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Activity deleted, together with its attendance records, character rules and legacy allocations.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'date_conflict' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The date was not changed. At least one member already has a different character allocated on the new date. Resolve those registrations first, then retry.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'outside_event_dates' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The activity date must fall within the event start and end dates.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'invalid_time' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The activity end time must be later than its start time.', 'cosplay-event-attendees-manager' ); ?></p></div>
-			<?php elseif ( isset( $_GET['ceam_message'] ) && 'invalid_details' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'Check the activity name, date, time and status fields.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'invalid_name' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'Enter an activity name.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'invalid_date' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'Enter a valid activity date. Use the date picker, or type the date as day-month-year, for example 29-08-2027.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'invalid_time_format' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'Check the activity start and end times. Use the 24-hour clock, for example 09:00, or leave both blank.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'invalid_status' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'Choose a valid activity status.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'frozen' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Archive::frozen_message() ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The activity could not be saved or deleted because of a database or record error.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php endif; ?>
@@ -199,7 +203,7 @@ class CEAM_Slot_Admin {
 					<?php else : ?>
 						<?php foreach ( $slots as $listed_slot ) : ?>
 							<tr>
-								<td><?php echo esc_html( $listed_slot->slot_date ); ?></td>
+								<td><?php echo esc_html( $this->format_display_date( $listed_slot->slot_date ) ); ?></td>
 								<td><strong><?php echo esc_html( $listed_slot->slot_name ); ?></strong></td>
 								<td><?php echo esc_html( $listed_slot->activity ); ?></td>
 								<td><?php echo esc_html( $this->format_time_range( $listed_slot->start_time, $listed_slot->end_time ) ); ?></td>
@@ -210,15 +214,14 @@ class CEAM_Slot_Admin {
 								<td>
 									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-slots', 'event_id' => $event_id, 'slot_id' => $listed_slot->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Edit', 'cosplay-event-attendees-manager' ); ?></a>
 									| <a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-slot-character-rules', 'event_id' => $event_id, 'slot_id' => $listed_slot->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Character rules', 'cosplay-event-attendees-manager' ); ?></a>
-									<?php if ( 0 === (int) $listed_slot->attendee_count && 0 === (int) $listed_slot->allocation_count ) : ?>
-										| <a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_delete_slot&event_id=' . $event_id . '&slot_id=' . absint( $listed_slot->id ) ), 'ceam_delete_slot_' . absint( $listed_slot->id ) ) ) ?>" onclick="return window.confirm('<?php echo esc_js( __( 'Delete this activity?', 'cosplay-event-attendees-manager' ) ); ?>');"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></a>
-									<?php endif; ?>
+									| <a class="ceam-confirm-link" data-ceam-confirm-label="<?php esc_attr_e( 'Confirm delete?', 'cosplay-event-attendees-manager' ); ?>" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_delete_slot&event_id=' . $event_id . '&slot_id=' . absint( $listed_slot->id ) ), 'ceam_delete_slot_' . absint( $listed_slot->id ) ) ) ?>"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></a>
 								</td>
 							</tr>
 						<?php endforeach; ?>
 					<?php endif; ?>
 				</tbody>
 			</table>
+			<script>document.addEventListener("click",function(e){var link=e.target.closest(".ceam-confirm-link");if(!link){return;}if(link.getAttribute("data-ceam-armed")==="1"){return;}e.preventDefault();link.setAttribute("data-ceam-armed","1");link.textContent=link.getAttribute("data-ceam-confirm-label")||"Confirm?";});</script>
 			<p><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-events' ) ); ?>"><?php esc_html_e( 'Back to events', 'cosplay-event-attendees-manager' ); ?></a></p>
 		</div>
 		<?php
@@ -238,6 +241,10 @@ class CEAM_Slot_Admin {
 		$event = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['events']} WHERE id = %d", $event_id ) );
 		if ( ! $event ) $this->redirect( $event_id, 'error' );
 
+		// 0.26.0 (Stage 8, Q10): a frozen archived event's
+		// activities cannot be changed.
+		if ( CEAM_Archive::event_is_frozen( $event_id ) ) $this->redirect( $event_id, 'frozen' );
+
 		$name = isset( $_POST['slot_name'] ) ? sanitize_text_field( wp_unslash( $_POST['slot_name'] ) ) : '';
 		$date = $this->sanitize_date( $_POST['slot_date'] ?? '' );
 		$activity = isset( $_POST['activity'] ) ? sanitize_text_field( wp_unslash( $_POST['activity'] ) ) : '';
@@ -247,7 +254,12 @@ class CEAM_Slot_Admin {
 		$order = isset( $_POST['sort_order'] ) ? absint( $_POST['sort_order'] ) : 0;
 		$slot_id = isset( $_POST['slot_id'] ) ? absint( $_POST['slot_id'] ) : 0;
 
-		if ( '' === $name || ! $date || false === $start_time || false === $end_time || ! in_array( $status, array( 'active', 'cancelled' ), true ) ) $this->redirect( $event_id, 'invalid_details' );
+		// 0.25.0 fix round: one redirect per field, so the notice can
+		// say exactly what is wrong instead of the old catch-all.
+		if ( '' === $name ) $this->redirect( $event_id, 'invalid_name' );
+		if ( ! $date ) $this->redirect( $event_id, 'invalid_date' );
+		if ( false === $start_time || false === $end_time ) $this->redirect( $event_id, 'invalid_time_format' );
+		if ( ! in_array( $status, array( 'active', 'cancelled' ), true ) ) $this->redirect( $event_id, 'invalid_status' );
 		if ( ( $event->start_date && $date < $event->start_date ) || ( $event->end_date && $date > $event->end_date ) ) $this->redirect( $event_id, 'outside_event_dates' );
 		if ( $start_time && $end_time && $end_time < $start_time ) $this->redirect( $event_id, 'invalid_time' );
 
@@ -378,6 +390,9 @@ class CEAM_Slot_Admin {
 		$event_id = isset( $_GET['event_id'] ) ? absint( $_GET['event_id'] ) : 0;
 		$slot_id = isset( $_GET['slot_id'] ) ? absint( $_GET['slot_id'] ) : 0;
 		check_admin_referer( 'ceam_delete_slot_' . $slot_id );
+		// 0.26.0 (Stage 8, Q10): a frozen archived event's
+		// activities cannot be deleted either.
+		if ( CEAM_Archive::event_is_frozen( $event_id ) ) $this->redirect( $event_id, 'frozen' );
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		$wpdb->query( 'START TRANSACTION' );
@@ -386,15 +401,32 @@ class CEAM_Slot_Admin {
 			$wpdb->query( 'ROLLBACK' );
 			$this->redirect( $event_id, 'error' );
 		}
-		$attendees = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tables['registration_slots']} WHERE slot_id = %d", $slot_id ) );
-		$allocated = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tables['allocations']} WHERE slot_id = %d", $slot_id ) );
-		if ( $attendees || $allocated ) {
-			$wpdb->query( 'ROLLBACK' );
-			$this->redirect( $event_id, $attendees ? 'delete_blocked_attendance' : 'delete_blocked_allocations' );
+		// 0.28.0: deleting an activity now deletes the
+		// activity itself — before this release the delete
+		// was refused whenever attendance or legacy
+		// allocations existed, which is why the demo
+		// activities could never be cleared. The activity's
+		// own rows go with it: its attendance rows
+		// (registration_slots), its character rules and its
+		// legacy allocations (which reference the activity
+		// by slot_id as well as through attendance rows).
+		// Daily allocations belong to a registration and a
+		// date, not to an activity, so they are NOT touched
+		// here — deleting one activity of a day must not
+		// strip the member's character for the day's other
+		// activities.
+		$ok = true;
+		$registration_slot_ids = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$tables['registration_slots']} WHERE slot_id = %d", $slot_id ) ) );
+		if ( $registration_slot_ids ) {
+			$in = implode( ',', $registration_slot_ids );
+			$ok = false !== $wpdb->query( "DELETE FROM {$tables['allocations']} WHERE registration_slot_id IN ({$in})" ) && $ok; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- integer IDs from the database, imploded.
 		}
-		$rules_deleted = $wpdb->delete( $tables['slot_character_rules'], array( 'slot_id' => $slot_id ), array( '%d' ) );
+		$ok = false !== $wpdb->query( $wpdb->prepare( "DELETE FROM {$tables['allocations']} WHERE slot_id = %d", $slot_id ) ) && $ok;
+		$ok = false !== $wpdb->delete( $tables['registration_slots'], array( 'slot_id' => $slot_id ), array( '%d' ) ) && $ok;
+		$ok = false !== $wpdb->delete( $tables['slot_character_rules'], array( 'slot_id' => $slot_id ), array( '%d' ) ) && $ok;
 		$slot_deleted = $wpdb->delete( $tables['slots'], array( 'id' => $slot_id, 'event_id' => $event_id ), array( '%d', '%d' ) );
-		if ( false === $rules_deleted || 1 !== (int) $slot_deleted ) {
+		$ok = false !== $slot_deleted && 1 === (int) $slot_deleted && $ok;
+		if ( ! $ok ) {
 			$wpdb->query( 'ROLLBACK' );
 			$this->redirect( $event_id, 'error' );
 		}
@@ -405,31 +437,85 @@ class CEAM_Slot_Admin {
 	/**
 	 * Validate a date.
 	 *
+	 * Accepts the storage format (Y-m-d, which is what the date
+	 * picker submits) and a typed DD-MM-YYYY or DD/MM/YYYY date,
+	 * which is converted to Y-m-d. The parsed date must round-trip
+	 * in the format it was submitted in, so impossible dates such
+	 * as 31-02-2027 are rejected rather than rolled over.
+	 * (0.25.0 fix round.)
+	 *
 	 * @param string $value Submitted date.
-	 * @return string|null
+	 * @return string|null Y-m-d date, or null when empty/invalid.
 	 */
 	private function sanitize_date( $value ) {
 		$value = sanitize_text_field( wp_unslash( $value ) );
 		if ( '' === $value ) {
 			return null;
 		}
-		$date = DateTime::createFromFormat( '!Y-m-d', $value );
-		return $date && $date->format( 'Y-m-d' ) === $value ? $value : null;
+		$formats = array(
+			'!Y-m-d' => 'Y-m-d',
+			'!d-m-Y' => 'd-m-Y',
+			'!d/m/Y' => 'd/m/Y',
+		);
+		foreach ( $formats as $parse_format => $check_format ) {
+			$date = DateTime::createFromFormat( $parse_format, $value );
+			if ( $date && $date->format( $check_format ) === $value ) {
+				return $date->format( 'Y-m-d' );
+			}
+		}
+		return null;
 	}
 
 	/**
 	 * Validate an optional time.
 	 *
+	 * Accepts H:i, H:i:s and the single-digit-hour forms (G:i,
+	 * G:i:s), normalised to H:i:s for storage. The H:i:s form must
+	 * be accepted: it is the plugin's own storage format, and a
+	 * browser can submit the stored value back with its seconds —
+	 * the old strict '!H:i' check rejected exactly that, which
+	 * made any activity with times impossible to edit (0.25.0 fix
+	 * round). The parsed time must round-trip in the format it was
+	 * submitted in, so impossible times are still rejected.
+	 *
 	 * @param string $value Submitted time.
-	 * @return string|null|false
+	 * @return string|null|false H:i:s time, null when empty, false when invalid.
 	 */
 	private function sanitize_time( $value ) {
 		$value = sanitize_text_field( wp_unslash( $value ) );
 		if ( '' === $value ) {
 			return null;
 		}
-		$date = DateTime::createFromFormat( '!H:i', $value );
-		return $date && $date->format( 'H:i' ) === $value ? $date->format( 'H:i:s' ) : false;
+		$formats = array(
+			'!H:i:s' => 'H:i:s',
+			'!H:i'   => 'H:i',
+			'!G:i:s' => 'G:i:s',
+			'!G:i'   => 'G:i',
+		);
+		foreach ( $formats as $parse_format => $check_format ) {
+			$date = DateTime::createFromFormat( $parse_format, $value );
+			if ( $date && $date->format( $check_format ) === $value ) {
+				return $date->format( 'H:i:s' );
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Format a stored date for display as DD-MM-YYYY.
+	 *
+	 * Storage stays Y-m-d; only the admin display changes
+	 * (0.25.0 fix round). An unparseable value is returned as-is.
+	 *
+	 * @param string|null $value Stored date (Y-m-d).
+	 * @return string
+	 */
+	private function format_display_date( $value ) {
+		if ( ! $value ) {
+			return '';
+		}
+		$date = DateTime::createFromFormat( '!Y-m-d', $value );
+		return $date ? $date->format( 'd-m-Y' ) : $value;
 	}
 
 	/**

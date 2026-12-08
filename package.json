@@ -1,0 +1,12 @@
+{
+  "name": "cosplay-event-attendees-manager",
+  "private": true,
+  "version": "0.27.0",
+  "description": "Lint tooling for the plugin's JavaScript (0.27.0, Stage 10 Q5). Not part of the shipped plugin.",
+  "scripts": {
+    "lint:js": "eslint assets/js/"
+  },
+  "devDependencies": {
+    "eslint": "^9.0.0"
+  }
+}

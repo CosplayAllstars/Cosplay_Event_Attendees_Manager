@@ -244,6 +244,64 @@
 	gap: 0.5em;
 }
 
+/* 0.28.0 (Layout A): the registration page's event rows —
+   the compact list that replaced the stacked full forms.
+   The row carries the old section styling; the head holds
+   the name, the dates/venue line, the member's status chip
+   and the Register now / Amend toggle. */
+.ceam-registration .ceam-event-row {
+	margin: 1.5em 0;
+	padding: 1.25em 1.25em 1em;
+	background: var(--ceam-cream-light);
+	border: 2px solid var(--ceam-ink);
+	border-top: 6px solid var(--ceam-pink);
+	border-radius: 0;
+}
+
+.ceam-registration .ceam-event-row-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.4em 1em;
+}
+
+.ceam-registration .ceam-event-row-title {
+	margin: 0;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+}
+
+.ceam-registration .ceam-event-row-meta {
+	margin: 0;
+	flex-basis: 100%;
+}
+
+.ceam-registration .ceam-event-row-status {
+	margin: 0;
+}
+
+.ceam-registration .ceam-status--none {
+	background: var(--ceam-cream);
+	color: var(--ceam-ink);
+}
+
+.ceam-registration .ceam-event-toggle {
+	margin-left: auto;
+}
+
+.ceam-registration .ceam-event-row-body {
+	margin-top: 1em;
+}
+
+/* 0.28.0: the "Reserved" tag beside a character a member
+   holds but cannot newly claim (My Profile picker). */
+.ceam-reserved-tag {
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+}
+
 .ceam-registration .ceam-day-section {
 	margin: 1em 0;
 	padding: 1em 1em 0.75em;
@@ -320,6 +378,82 @@
 	background: #ffffff;
 	padding: 0.6em 0.65em;
 	margin-top: 0.35em;
+}
+
+/* 0.24.0 (Stage 7): the registration character search box gets
+   the same treatment as the select it filters. */
+.ceam-registration .ceam-character-choice .ceam-character-search-select {
+	display: block;
+	max-width: 100%;
+	width: 100%;
+	border: 2px solid var(--ceam-ink);
+	border-radius: 0;
+	background: #ffffff;
+	padding: 0.6em 0.65em;
+	margin-top: 0.35em;
+	font-weight: 400;
+	text-transform: none;
+	letter-spacing: normal;
+}
+
+/* 0.24.0 (Stage 7, Q5): each attendance activity is now an
+   entry — the option pill, with its costume photo controls
+   underneath when it has any. */
+.ceam-registration .ceam-slot-entry {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35em;
+}
+
+.ceam-registration .ceam-costume-photo {
+	font-size: 0.9em;
+}
+
+.ceam-registration .ceam-costume-photo .ceam-costume-thumb {
+	display: block;
+	max-width: 150px;
+	height: auto;
+	margin-bottom: 0.35em;
+}
+
+.ceam-registration .ceam-costume-remove {
+	display: block;
+	margin-bottom: 0.35em;
+}
+
+.ceam-my-registrations .ceam-costume-thumb {
+	display: block;
+	max-width: 150px;
+	height: auto;
+	margin-top: 0.35em;
+}
+
+/* 0.24.0 (Stage 7, Q1): the My Profile character picker rows —
+   checkbox, catalogue thumbnail and name on one line. */
+.ceam-member-profile .ceam-character-option {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	padding: 0.25em 0;
+	cursor: pointer;
+}
+
+/* The !important is required: the older layout rule
+   ".ceam-member-profile fieldset label { display: flex
+   !important; }" (section 3) also matches these labels, and
+   without !important here it won over this rule, so rows the
+   picker search marked hidden stayed visible (0.24.0 live
+   test, §2). This selector is more specific, so with
+   !important on both sides this rule wins. */
+.ceam-member-profile .ceam-character-picker .ceam-character-option[hidden] {
+	display: none !important;
+}
+
+.ceam-member-profile .ceam-character-thumb {
+	flex: 0 0 auto;
+	width: 40px;
+	height: 40px;
+	object-fit: cover;
 }
 
 .ceam-registration .ceam-event-question {
@@ -677,6 +811,34 @@
 	background: var(--ceam-pink-tint);
 }
 
+/* 0.27.0 fix round (§6 accessibility): the modal's buttons took
+   keyboard focus without any visible indicator — the trap worked
+   but a keyboard user could not see where they were. A strong
+   focus-visible outline on both buttons, matching the profile
+   form's focus treatment. */
+.ceam-result-modal .ceam-modal-close:focus-visible,
+.ceam-result-modal .ceam-modal-ok:focus-visible {
+	outline: 3px solid var(--ceam-pink-deep);
+	outline-offset: 2px;
+}
+
+/* 0.27.0 fix round: the member history section (moved to My
+   Profile) styled like the other member sections — the h2 picks
+   up the .ceam-member-profile h2 treatment (yellow rule) when it
+   renders there; years sit under it as h3 with a plain list. */
+.ceam-my-history {
+	margin-top: 1.5rem;
+}
+
+.ceam-my-history h3 {
+	margin: 1em 0 0.35em;
+}
+
+.ceam-my-history ul {
+	margin: 0 0 0.5em;
+	padding-left: 1.25em;
+}
+
 .ceam-result-modal .ceam-modal-message {
 	padding: 0.85rem 1rem;
 	margin: 1rem 0;
@@ -690,6 +852,48 @@
 .ceam-result-modal.is-error .ceam-modal-message {
 	background: var(--ceam-pink-tint);
 	border-left-color: var(--ceam-pink-deep);
+}
+
+/* 0.20.0: the confirmation summary shown under the message in the
+   result modal, and in the non-AJAX fallback notice. One block per
+   event, with the day's activities as plain list items. */
+.ceam-result-modal .ceam-modal-summary {
+	margin: 0 0 1rem;
+}
+
+.ceam-registration-summary {
+	margin: 0.75em 0;
+	padding: 0.75em 0.9em;
+	background: var(--ceam-cream-light);
+	border: 2px solid var(--ceam-ink);
+	border-left: 6px solid var(--ceam-blue-deep);
+	color: var(--ceam-body);
+	line-height: 1.55;
+}
+
+.ceam-registration-summary h3 {
+	margin: 0 0 0.35em;
+	color: var(--ceam-ink);
+}
+
+.ceam-registration-summary p {
+	margin: 0.25em 0;
+}
+
+.ceam-registration-summary ul {
+	list-style: none;
+	padding-left: 0;
+	margin: 0.35em 0 0;
+}
+
+.ceam-registration-summary ul li {
+	padding: 0.1em 0;
+}
+
+.ceam-registration-summary ul ul {
+	padding-left: 1.25em;
+	list-style: disc;
+	margin-top: 0.2em;
 }
 
 @media (max-width: 600px) {
@@ -930,21 +1134,6 @@
 
 .ceam-member-directory-card p {
 	margin: 0.35rem 0;
-}
-
-.ceam-member-image-placeholder {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	width: 64px;
-	min-height: 64px;
-	border-radius: 50%;
-	background: var(--ceam-cream);
-	border: 3px solid var(--ceam-blue);
-	color: var(--ceam-ink);
-	font-size: 0.75rem;
-	font-weight: 800;
-	text-transform: uppercase;
 }
 
 /* ---- Member profile editor ---- */
@@ -1190,6 +1379,53 @@
 	color: var(--ceam-ink);
 }
 
+/* 0.20.0: the grouped day view nests the day's activities under the
+   character line. The nested activity lines are plain list items,
+   not tinted blocks like the day card itself. */
+.ceam-my-registrations .ceam-view-card .ceam-registration-days ul {
+	padding-left: 1.25em;
+	margin-top: 0.4em;
+}
+
+.ceam-my-registrations .ceam-view-card .ceam-registration-days ul li {
+	padding: 0.1em 0;
+	margin: 0;
+	background: none;
+	border-left: none;
+	list-style: disc;
+}
+
+/* 0.20.0: the same nested-activity treatment on the dashboard, where
+   the day's activities sit under the character line. */
+.ceam-portal-attendance li ul {
+	padding-left: 1.25em;
+	margin-top: 0.4em;
+	list-style: disc;
+}
+
+.ceam-portal-attendance li ul li {
+	padding: 0.1em 0;
+	margin: 0;
+	background: none;
+	border-left: none;
+}
+
+/* 0.20.0: the "notes for the organiser" field on the registration
+   form, and the Amend link on a registration card. */
+.ceam-event-notes textarea {
+	width: 100%;
+	max-width: 640px;
+}
+
+.ceam-registration-amend {
+	margin-top: 0.75em;
+}
+
+.ceam-withdraw-closed {
+	margin-top: 0.75em;
+	color: var(--ceam-body);
+}
+
 .ceam-my-registrations .ceam-withdraw-form {
 	margin-top: 1em;
 }
@@ -1425,9 +1661,21 @@
    Horizontal scroll on mobile is kept (table min-width
    inside the scrolling wrap). Cell spacing is increased,
    Registered / Places Remaining do not wrap awkwardly, and
-   the empty state is a clear centred tinted row. */
+   the empty state is a clear centred tinted row.
+   0.23.0: column sizing. The table used automatic layout
+   with no widths, so the long Activities lists took whatever
+   width they wanted and the other columns were starved —
+   header text truncated ("Places remaining" was the worst).
+   The table now uses fixed layout with deliberate widths:
+   Activities gets the most room, and headers wrap cleanly
+   onto two lines instead of being cut off. 0.23.0 retest:
+   Registered at 9% still split its one word mid-word, so
+   the count columns were widened (Registered 13%, Places
+   remaining 16%) at Activities' expense, and headers now
+   wrap only at spaces — a word never splits. */
 .ceam-event-characters .ceam-character-table {
 	min-width: 44rem;
+	table-layout: fixed;
 }
 
 .ceam-event-characters .ceam-character-table th,
@@ -1435,11 +1683,67 @@
 	padding: 0.75em 0.9em;
 }
 
+.ceam-event-characters .ceam-character-table th:nth-child(1),
+.ceam-event-characters .ceam-character-table td:nth-child(1) {
+	width: 19%;
+}
+
+.ceam-event-characters .ceam-character-table th:nth-child(2),
+.ceam-event-characters .ceam-character-table td:nth-child(2) {
+	width: 14%;
+}
+
+.ceam-event-characters .ceam-character-table th:nth-child(3),
+.ceam-event-characters .ceam-character-table td:nth-child(3) {
+	width: 12%;
+}
+
+.ceam-event-characters .ceam-character-table th:nth-child(4),
+.ceam-event-characters .ceam-character-table td:nth-child(4) {
+	width: 26%;
+}
+
 .ceam-event-characters .ceam-character-table th:nth-child(5),
+.ceam-event-characters .ceam-character-table td:nth-child(5) {
+	width: 13%;
+}
+
 .ceam-event-characters .ceam-character-table th:nth-child(6),
+.ceam-event-characters .ceam-character-table td:nth-child(6) {
+	width: 16%;
+}
+
+/* Headers wrap at spaces rather than truncate, and a word
+   never splits mid-word (break-word split "Registered" at
+   9% in the 0.23.0 test). Slightly smaller, so most fit on
+   one line at desktop widths. The sort buttons inside three
+   of the headers wrap with them. */
+.ceam-event-characters .ceam-character-table th {
+	font-size: 0.82em;
+	white-space: normal;
+	overflow-wrap: normal;
+	word-break: normal;
+}
+
+.ceam-event-characters .ceam-sort {
+	white-space: normal;
+	text-align: left;
+}
+
+/* Long character or franchise names wrap inside their fixed
+   column instead of forcing it wider. */
+.ceam-event-characters .ceam-character-table td {
+	overflow-wrap: break-word;
+}
+
 .ceam-event-characters .ceam-character-table td:nth-child(5),
 .ceam-event-characters .ceam-character-table td:nth-child(6) {
 	white-space: nowrap;
+	text-align: center;
+}
+
+.ceam-event-characters .ceam-character-table th:nth-child(5),
+.ceam-event-characters .ceam-character-table th:nth-child(6) {
 	text-align: center;
 }
 
@@ -1587,4 +1891,20 @@
 	display: block;
 	height: 100%;
 	background: var(--ceam-pink-deep);
+}
+
+/* 0.26.0 (Stage 8, Q6): the member's own past participation,
+   appended under the My Registrations cards. */
+.ceam-my-history {
+	margin-top: 2em;
+	border-top: 2px solid var(--ceam-ink);
+	padding-top: 1em;
+}
+
+.ceam-my-history h4 {
+	margin-bottom: 0.25em;
+}
+
+.ceam-my-history ul {
+	margin-top: 0.25em;
 }

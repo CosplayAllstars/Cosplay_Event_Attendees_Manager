@@ -67,6 +67,7 @@ class CEAM_Catalogue_Tools {
 			'exported' => __( 'CSV export started.', 'cosplay-event-attendees-manager' ),
 			'imported' => __( 'CSV import completed. Review the import report.', 'cosplay-event-attendees-manager' ),
 			'bad_file' => __( 'CSV file could not be read or its headers were invalid.', 'cosplay-event-attendees-manager' ),
+			'file_too_large' => __( 'The CSV file is larger than the 5 MB import limit. No records were imported.', 'cosplay-event-attendees-manager' ),
 			'demo_created' => __( 'Demo event, three attendance slots and sample characters have been created or checked.', 'cosplay-event-attendees-manager' ),
 			'demo_exists' => __( 'The demo event already exists. No duplicate event was created.', 'cosplay-event-attendees-manager' ),
 		);
@@ -95,7 +96,12 @@ class CEAM_Catalogue_Tools {
 		fputs( $out, "\xEF\xBB\xBF" );
 		fputcsv( $out, array( 'character_name','franchise','description','allocation_type','allocation_limit','is_wanted','status','image_attachment_id' ) );
 		foreach ( $rows as $row ) {
-			fputcsv( $out, $row );
+			// 0.25.0: every cell passes the shared formula-
+			// injection guard, as in the Stage 9 exports — a
+			// character name starting with =, +, -, @, a tab or
+			// a carriage return must not be read as a formula
+			// when the file is opened in a spreadsheet.
+			fputcsv( $out, array_map( array( 'CEAM_Reports', 'csv_cell' ), $row ) );
 		}
 		fclose( $out );
 		exit;
@@ -105,6 +111,15 @@ class CEAM_Catalogue_Tools {
 		$this->access( 'ceam_catalogue_import' );
 		if ( empty( $_FILES['ceam_csv']['tmp_name'] ) || ! is_uploaded_file( $_FILES['ceam_csv']['tmp_name'] ) ) {
 			$this->redirect( 'bad_file' );
+		}
+		// 0.27.0 (Stage 10): import ceilings — a file over 5 MB is
+		// refused up front, and at most 5,000 data rows are
+		// processed (rows past the cap are counted as skipped and
+		// the report says so). Both importers carry the same
+		// limits; they are robustness guards on an admin-only
+		// tool, not security boundaries.
+		if ( isset( $_FILES['ceam_csv']['size'] ) && (int) $_FILES['ceam_csv']['size'] > 5 * MB_IN_BYTES ) {
+			$this->redirect( 'file_too_large' );
 		}
 		$file = fopen( $_FILES['ceam_csv']['tmp_name'], 'r' );
 		if ( ! $file ) {
@@ -127,7 +142,10 @@ class CEAM_Catalogue_Tools {
 		$t = CEAM_Database::get_table_names();
 		$now = current_time( 'mysql' );
 		$added = 0; $changed = 0; $skipped = 0;
+		$rows = 0; $capped = false;
 		while ( ( $data = fgetcsv( $file ) ) !== false ) {
+			++$rows;
+			if ( $rows > 5000 ) { $capped = true; ++$skipped; continue; }
 			if ( count( $data ) !== count( $headers ) ) { ++$skipped; continue; }
 			$row = array_combine( $headers, $data );
 			$name = sanitize_text_field( $row['character_name'] );
@@ -161,7 +179,9 @@ class CEAM_Catalogue_Tools {
 			}
 		}
 		fclose( $file );
-		update_option( 'ceam_import_report', sprintf( 'Import results: %d added, %d updated, %d skipped.', $added, $changed, $skipped ), false );
+		$report = sprintf( 'Import results: %d added, %d updated, %d skipped.', $added, $changed, $skipped );
+		if ( $capped ) { $report .= ' ' . __( 'The file had more than 5,000 rows; rows past the limit were counted as skipped and not imported.', 'cosplay-event-attendees-manager' ); }
+		update_option( 'ceam_import_report', $report, false );
 		$this->redirect( 'imported' );
 	}
 

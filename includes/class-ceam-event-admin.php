@@ -20,6 +20,7 @@ class CEAM_Event_Admin {
 		add_action( 'admin_menu', array( $this, 'add_menu_page' ) );
 		add_action( 'admin_post_ceam_save_event', array( $this, 'save_event' ) );
 		add_action( 'admin_post_ceam_delete_event', array( $this, 'delete_event' ) );
+		add_action( 'admin_post_ceam_reset_event_data', array( $this, 'reset_event_data' ) );
 	}
 
 	/**
@@ -74,13 +75,21 @@ class CEAM_Event_Admin {
 			<?php if ( isset( $_GET['ceam_message'] ) && 'saved' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Event saved.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'deleted' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Event deleted.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Event deleted, together with its activities, registrations and question responses.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'delete_blocked' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be deleted because it has activities or registrations attached. Remove its dependent records first, then try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be deleted because it has imported history entries attached. Imported history is never deleted by the event tools — individual entries can be removed on the History entries screen.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'delete_failed' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be deleted. Nothing was changed — please check the error log and try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'date_range_conflict' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The event dates were not changed because one or more activities would fall outside the new date range. Edit those activities first, then update the event dates.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be saved. Check the details and try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'frozen' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Archive::frozen_message() ); ?></p></div>
+			<?php endif; ?>
+
+			<?php if ( $event && CEAM_Archive::event_is_frozen( (int) $event->id ) ) : ?>
+				<div class="notice notice-warning inline"><p><?php esc_html_e( 'This event is archived and frozen. The only change that can be saved is a different status, which un-archives it and unfreezes it.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php endif; ?>
 
 			<h2><?php echo $event ? esc_html__( 'Edit event', 'cosplay-event-attendees-manager' ) : esc_html__( 'Add an event', 'cosplay-event-attendees-manager' ); ?></h2>
@@ -95,7 +104,18 @@ class CEAM_Event_Admin {
 					</tr>
 					<tr>
 						<th scope="row"><label for="ceam-description"><?php esc_html_e( 'Description', 'cosplay-event-attendees-manager' ); ?></label></th>
-						<td><textarea name="description" id="ceam-description" class="large-text" rows="4"><?php echo esc_textarea( $event ? $event->description : '' ); ?></textarea></td>
+						<td><textarea name="description" id="ceam-description" class="large-text" rows="4"><?php echo esc_textarea( $event ? $event->description : '' ); ?></textarea>
+						<p class="description"><?php esc_html_e( 'Shown as the notes on the Previous events list once the event is archived.', 'cosplay-event-attendees-manager' ); ?></p></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ceam-event-type"><?php esc_html_e( 'Event type', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td><input name="event_type" id="ceam-event-type" type="text" class="regular-text" maxlength="100" value="<?php echo esc_attr( $event ? $event->event_type : '' ); ?>">
+						<p class="description"><?php esc_html_e( 'Optional, for example Carnival, Parade or Fayre. Shown on the Previous events list.', 'cosplay-event-attendees-manager' ); ?></p></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ceam-location"><?php esc_html_e( 'Location', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td><input name="location" id="ceam-location" type="text" class="regular-text" maxlength="200" value="<?php echo esc_attr( $event ? $event->location : '' ); ?>">
+						<p class="description"><?php esc_html_e( 'Optional, for example Steyne Gardens, Worthing. Shown on the Previous events list.', 'cosplay-event-attendees-manager' ); ?></p></td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="ceam-start-date"><?php esc_html_e( 'Start date', 'cosplay-event-attendees-manager' ); ?></label></th>
@@ -166,13 +186,14 @@ class CEAM_Event_Admin {
 									|
 									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-slots', 'event_id' => $listed_event->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Manage activities', 'cosplay-event-attendees-manager' ); ?></a>
 									|
-									<a href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_delete_event&event_id=' . absint( $listed_event->id ) ), 'ceam_delete_event_' . absint( $listed_event->id ) ) ); ?>" onclick="return window.confirm('<?php echo esc_js( __( 'Delete this event? This action cannot be undone.', 'cosplay-event-attendees-manager' ) ); ?>');"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></a>
+									<a class="ceam-confirm-link" data-ceam-confirm-label="<?php esc_attr_e( 'Confirm delete event & records?', 'cosplay-event-attendees-manager' ); ?>" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_delete_event&event_id=' . absint( $listed_event->id ) ), 'ceam_delete_event_' . absint( $listed_event->id ) ) ); ?>"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></a>
 								</td>
 							</tr>
 						<?php endforeach; ?>
 					<?php endif; ?>
 				</tbody>
 			</table>
+			<script>document.addEventListener("click",function(e){var link=e.target.closest(".ceam-confirm-link");if(!link){return;}if(link.getAttribute("data-ceam-armed")==="1"){return;}e.preventDefault();link.setAttribute("data-ceam-armed","1");link.textContent=link.getAttribute("data-ceam-confirm-label")||"Confirm?";});</script>
 		</div>
 		<?php
 	}
@@ -191,12 +212,22 @@ class CEAM_Event_Admin {
 
 		$title              = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
 		$description        = isset( $_POST['description'] ) ? wp_kses_post( wp_unslash( $_POST['description'] ) ) : '';
+		$event_type         = isset( $_POST['event_type'] ) ? sanitize_text_field( wp_unslash( $_POST['event_type'] ) ) : '';
+		$location           = isset( $_POST['location'] ) ? sanitize_text_field( wp_unslash( $_POST['location'] ) ) : '';
 		$start_date         = $this->sanitize_date( $_POST['start_date'] ?? '' );
 		$end_date           = $this->sanitize_date( $_POST['end_date'] ?? '' );
 		$registration_open  = $this->sanitize_datetime_local( $_POST['registration_open'] ?? '' );
 		$registration_close = $this->sanitize_datetime_local( $_POST['registration_close'] ?? '' );
 		$status             = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : 'draft';
 		$event_id           = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
+
+		// 0.26.0 (Stage 8, Q10): a frozen archived event refuses
+		// every save except the one that un-archives it — a save
+		// whose submitted status is no longer 'archived'. That
+		// save is the un-archive, so it is allowed through.
+		if ( $event_id && 'archived' === $status && CEAM_Archive::event_is_frozen( $event_id ) ) {
+			$this->redirect( 'frozen' );
+		}
 
 		if ( '' === $title || false === $start_date || false === $end_date || false === $registration_open || false === $registration_close || ! isset( $this->get_statuses()[ $status ] ) ) {
 			$this->redirect( 'error' );
@@ -233,6 +264,8 @@ class CEAM_Event_Admin {
 			'title'              => $title,
 			'slug'               => $this->unique_slug( $title, $event_id ),
 			'description'        => $description,
+			'event_type'         => $event_type,
+			'location'           => $location,
 			'start_date'         => $start_date,
 			'end_date'           => $end_date,
 			'registration_open'  => $registration_open,
@@ -253,11 +286,32 @@ class CEAM_Event_Admin {
 			$this->redirect( 'error' );
 		}
 
+		// 0.23.0 (Stage 6): a brand-new event — and only a new
+		// one — can email the members that a new event is live.
+		// This is the insert branch only ($event_id is 0), so
+		// editing an existing event never sends it. The email
+		// itself is behind its own Settings toggle, which
+		// defaults OFF (Simon's decision, 2026-12-07), and
+		// CEAM_Mail checks it before sending anything.
+		if ( ! $event_id ) {
+			CEAM_Mail::notify_new_event( (int) $wpdb->insert_id );
+		}
+
 		$this->redirect( 'saved' );
 	}
 
 	/**
-	 * Delete an event that has no dependent records.
+	 * Delete an event together with its attached records
+	 * (0.28.0).
+	 *
+	 * Simon's Q5: the whole-event level of the deletion
+	 * tools. Before 0.28.0 any event with activities or
+	 * registrations simply could not be deleted, which is
+	 * why test events accumulated on the live site. The one
+	 * hard limit stands: an event with imported history
+	 * entries is refused — imported history is never deleted
+	 * by the event tools (Simon's constraint) — and a frozen
+	 * archived event must be un-archived first, as before.
 	 *
 	 * @return void
 	 */
@@ -269,24 +323,133 @@ class CEAM_Event_Admin {
 		$event_id = isset( $_GET['event_id'] ) ? absint( $_GET['event_id'] ) : 0;
 		check_admin_referer( 'ceam_delete_event_' . $event_id );
 
+		// 0.26.0 (Stage 8, Q10): a frozen archived event cannot
+		// be deleted either — un-archive it first.
+		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
+			$this->redirect( 'frozen' );
+		}
+
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 
-		$has_registrations = $wpdb->get_var(
-			$wpdb->prepare( "SELECT id FROM {$tables['registrations']} WHERE event_id = %d LIMIT 1", $event_id )
+		// Imported history entries are the one dependent
+		// record that still blocks deletion outright: deleting
+		// their event would silently orphan the archive.
+		$has_history = $wpdb->get_var(
+			$wpdb->prepare( "SELECT id FROM {$tables['history']} WHERE event_id = %d LIMIT 1", $event_id )
 		);
-		$has_slots = $wpdb->get_var(
-			$wpdb->prepare( "SELECT id FROM {$tables['slots']} WHERE event_id = %d LIMIT 1", $event_id )
-		);
-
-		if ( $has_registrations || $has_slots ) {
+		if ( $has_history ) {
 			$this->redirect( 'delete_blocked' );
 		}
 
-		$wpdb->delete( $tables['event_fields'], array( 'event_id' => $event_id ), array( '%d' ) );
-		$wpdb->delete( $tables['events'], array( 'id' => $event_id ), array( '%d' ) );
+		if ( $this->delete_event_with_records( $event_id ) ) {
+			$this->redirect( 'deleted' );
+		}
+		$this->redirect( 'delete_failed' );
+	}
 
-		$this->redirect( 'deleted' );
+	/**
+	 * Delete one event and every record that hangs off it,
+	 * in a single transaction (0.28.0).
+	 *
+	 * The cascade: question responses and daily allocations
+	 * of the event's registrations, legacy allocations
+	 * (through their registration_slots rows), the attendance
+	 * rows, the registrations, the activities' character
+	 * rules, the activities, the event's questions and
+	 * finally the event itself. Imported history entries are
+	 * never touched — callers refuse events that have any.
+	 * The character catalogue, proposals, members' claimed
+	 * characters and the sent-mail log are not event data
+	 * and are never touched (Simon's Q6).
+	 *
+	 * @param int $event_id Event ID.
+	 * @return bool True when the cascade committed.
+	 */
+	private function delete_event_with_records( $event_id ) {
+		global $wpdb;
+		$tables   = CEAM_Database::get_table_names();
+		$event_id = (int) $event_id;
+
+		$wpdb->query( 'START TRANSACTION' );
+		$ok = true;
+
+		$registration_ids = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$tables['registrations']} WHERE event_id = %d", $event_id ) ) );
+		if ( $registration_ids ) {
+			// The IDs are ints read back from the database.
+			$in               = implode( ',', $registration_ids );
+			$registration_slot_ids = array_map( 'intval', (array) $wpdb->get_col( "SELECT id FROM {$tables['registration_slots']} WHERE registration_id IN ({$in})" ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- integer IDs from the database, imploded.
+			$ok = false !== $wpdb->query( "DELETE FROM {$tables['field_responses']} WHERE registration_id IN ({$in})" ) && $ok; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- integer IDs from the database, imploded.
+			$ok = false !== $wpdb->query( "DELETE FROM {$tables['daily_allocations']} WHERE registration_id IN ({$in})" ) && $ok; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- integer IDs from the database, imploded.
+			if ( $registration_slot_ids ) {
+				$slot_in = implode( ',', $registration_slot_ids );
+				$ok = false !== $wpdb->query( "DELETE FROM {$tables['allocations']} WHERE registration_slot_id IN ({$slot_in})" ) && $ok; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- integer IDs from the database, imploded.
+			}
+			$ok = false !== $wpdb->query( "DELETE FROM {$tables['registration_slots']} WHERE registration_id IN ({$in})" ) && $ok; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- integer IDs from the database, imploded.
+		}
+		$ok = false !== $wpdb->delete( $tables['registrations'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
+
+		$slot_ids = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$tables['slots']} WHERE event_id = %d", $event_id ) ) );
+		if ( $slot_ids ) {
+			$in = implode( ',', $slot_ids );
+			$ok = false !== $wpdb->query( "DELETE FROM {$tables['slot_character_rules']} WHERE slot_id IN ({$in})" ) && $ok; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- integer IDs from the database, imploded.
+		}
+		$ok = false !== $wpdb->delete( $tables['slots'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
+		$ok = false !== $wpdb->delete( $tables['event_fields'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
+		$ok = false !== $wpdb->delete( $tables['events'], array( 'id' => $event_id ), array( '%d' ) ) && $ok;
+
+		if ( $ok ) {
+			$wpdb->query( 'COMMIT' );
+		} else {
+			$wpdb->query( 'ROLLBACK' );
+		}
+		return $ok;
+	}
+
+	/**
+	 * The full event-data reset (0.28.0).
+	 *
+	 * Simon's Q5/Q6: after testing, delete ALL event
+	 * information and start from new — event data only. The
+	 * character catalogue, proposals, members' claimed
+	 * characters, settings and the sent-mail log all stay.
+	 *
+	 * Two kinds of event are protected and skipped, and the
+	 * result message counts them: any event with imported
+	 * history entries (the archived 2024/2025/2026 carnival
+	 * events — Simon's hard constraint: the imported history
+	 * is not touched), and any frozen archived event.
+	 * Everything else goes through the same cascade as the
+	 * whole-event delete.
+	 *
+	 * @return void
+	 */
+	public function reset_event_data() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+		}
+		check_admin_referer( 'ceam_reset_event_data' );
+
+		global $wpdb;
+		$tables    = CEAM_Database::get_table_names();
+		$event_ids = array_map( 'intval', (array) $wpdb->get_col( "SELECT id FROM {$tables['events']} ORDER BY id ASC" ) );
+		$deleted   = 0;
+		$skipped   = 0;
+		foreach ( $event_ids as $event_id ) {
+			$has_history = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['history']} WHERE event_id = %d LIMIT 1", $event_id ) );
+			if ( $has_history || CEAM_Archive::event_is_frozen( $event_id ) ) {
+				$skipped++;
+				continue;
+			}
+			if ( $this->delete_event_with_records( $event_id ) ) {
+				$deleted++;
+			} else {
+				$skipped++;
+			}
+		}
+
+		wp_safe_redirect( add_query_arg( array( 'ceam_reset' => 'done', 'ceam_reset_deleted' => $deleted, 'ceam_reset_skipped' => $skipped ), admin_url( 'admin.php?page=ceam-dashboard' ) ) );
+		exit;
 	}
 
 	/**
@@ -306,8 +469,16 @@ class CEAM_Event_Admin {
 	/**
 	 * Validate a date input.
 	 *
+	 * Accepts the storage format (Y-m-d, which is what the date
+	 * picker submits) and a typed DD-MM-YYYY or DD/MM/YYYY date,
+	 * which is converted to Y-m-d — the same tolerance as the
+	 * activity form (0.25.0 fix round). The parsed date must
+	 * round-trip in the format it was submitted in, so impossible
+	 * dates such as 31-02-2027 are rejected rather than rolled
+	 * over.
+	 *
 	 * @param string $value Submitted value.
-	 * @return string|null
+	 * @return string|null|false Y-m-d date, null when empty, false when invalid.
 	 */
 	private function sanitize_date( $value ) {
 		$value = sanitize_text_field( wp_unslash( $value ) );
@@ -316,8 +487,36 @@ class CEAM_Event_Admin {
 			return null;
 		}
 
+		$formats = array(
+			'!Y-m-d' => 'Y-m-d',
+			'!d-m-Y' => 'd-m-Y',
+			'!d/m/Y' => 'd/m/Y',
+		);
+		foreach ( $formats as $parse_format => $check_format ) {
+			$date = DateTime::createFromFormat( $parse_format, $value );
+			if ( $date && $date->format( $check_format ) === $value ) {
+				return $date->format( 'Y-m-d' );
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Format a stored date for display as DD-MM-YYYY.
+	 *
+	 * Storage stays Y-m-d; only the admin display changes
+	 * (0.25.0 fix round). An unparseable value is returned as-is.
+	 *
+	 * @param string|null $value Stored date (Y-m-d).
+	 * @return string
+	 */
+	private function format_display_date( $value ) {
+		if ( ! $value ) {
+			return '';
+		}
+
 		$date = DateTime::createFromFormat( '!Y-m-d', $value );
-		return $date && $date->format( 'Y-m-d' ) === $value ? $value : false;
+		return $date ? $date->format( 'd-m-Y' ) : $value;
 	}
 
 	/**
@@ -392,10 +591,10 @@ class CEAM_Event_Admin {
 		}
 
 		if ( $start && $end && $start !== $end ) {
-			return $start . ' to ' . $end;
+			return $this->format_display_date( $start ) . ' to ' . $this->format_display_date( $end );
 		}
 
-		return $start ? $start : $end;
+		return $this->format_display_date( $start ? $start : $end );
 	}
 
 	/**

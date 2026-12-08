@@ -1,0 +1,1044 @@
+<?php
+/**
+ * Email notifications: one shared sender, templates, triggers,
+ * announcements and the sent-mail log (0.23.0, Stage 6).
+ *
+ * Every email the plugin sends goes through this class. No other
+ * class calls wp_mail() — that keeps the sender (From address and
+ * name from the Settings screen), the skip-if-nobody-to-email
+ * guard and the sent-mail log in exactly one place. Transport is
+ * plain wp_mail(); there is no SMTP configuration in the plugin.
+ *
+ * Sends are always called AFTER the change that caused them has
+ * been saved (after the transaction commits, after the role/meta
+ * update), so a mail problem can never roll back a save, and a
+ * failed save never sends an email.
+ *
+ * Each email type is a toggleable setting on the Settings screen
+ * (grouped under Notifications), defaulting to Simon's Stage 6
+ * answers. The one exception is the automatic new-event email,
+ * which defaults OFF (Simon's explicit decision, 2026-12-07).
+ * The ported-members email has no toggle: it only ever sends when
+ * an administrator presses its button on the Member onboarding
+ * screen, so the button is the control.
+ *
+ * @package CosplayEventAttendeesManager
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class CEAM_Mail {
+
+	/** User meta key: '1' means the member opted out of announcement and new-event emails. */
+	const OPT_OUT_META = 'ceam_announcements_optout';
+
+	/** Option recording the ported-members one-off send (array: sent_at, count, by). */
+	const PORTED_SENT_OPTION = 'ceam_ported_email_sent';
+
+	/**
+	 * Register mail hooks: the Announcements and Mail log screens
+	 * and their handlers.
+	 *
+	 * @return void
+	 */
+	public function init() {
+		add_action( 'admin_menu', array( $this, 'add_menu_pages' ) );
+		add_action( 'admin_post_ceam_send_test_email', array( $this, 'handle_test_send' ) );
+		add_action( 'admin_post_ceam_send_announcement', array( $this, 'handle_announcement_send' ) );
+		add_action( 'admin_post_ceam_mail_log_purge', array( $this, 'handle_log_purge' ) );
+	}
+
+	/**
+	 * Add the Announcements and Mail log submenus.
+	 *
+	 * @return void
+	 */
+	public function add_menu_pages() {
+		add_submenu_page(
+			'ceam-dashboard',
+			__( 'Announcements', 'cosplay-event-attendees-manager' ),
+			__( 'Announcements', 'cosplay-event-attendees-manager' ),
+			'manage_options',
+			'ceam-announcements',
+			array( $this, 'render_announcements' )
+		);
+		add_submenu_page(
+			'ceam-dashboard',
+			__( 'Mail log', 'cosplay-event-attendees-manager' ),
+			__( 'Mail log', 'cosplay-event-attendees-manager' ),
+			'manage_options',
+			'ceam-mail-log',
+			array( $this, 'render_log' )
+		);
+	}
+
+	// ---------------------------------------------------------------
+	// Settings: toggles, templates, sender
+	// ---------------------------------------------------------------
+
+	/**
+	 * The toggleable email types, with the Settings-screen label
+	 * and the default each starts from (Simon's Stage 6 answers).
+	 *
+	 * 'new_event' is the only default-off type (Simon's explicit
+	 * decision, 2026-12-07). The ported-members email is not in
+	 * this list: it is fired by hand from its onboarding button,
+	 * so it needs no toggle.
+	 *
+	 * @return array Type key => array( label, default ).
+	 */
+	public static function get_email_types() {
+		return array(
+			'registration_status' => array(
+				'label'   => __( 'Registration status emails to members — sent when an administrator approves, withdraws or otherwise changes a member\'s registration status (Q2).', 'cosplay-event-attendees-manager' ),
+				'default' => true,
+			),
+			'registration_admin'  => array(
+				'label'   => __( 'Registration alerts to the admin recipient — sent when a member registers, amends a registration or withdraws (Q3).', 'cosplay-event-attendees-manager' ),
+				'default' => true,
+			),
+			'membership_decision' => array(
+				'label'   => __( 'Membership decision emails — sent to a new member when their account is approved or declined (Q4).', 'cosplay-event-attendees-manager' ),
+				'default' => true,
+			),
+			'proposal_outcome'    => array(
+				'label'   => __( 'Proposal outcome emails to proposers — sent when a character proposal is approved, merged or rejected, including the administrator\'s notes (Q5).', 'cosplay-event-attendees-manager' ),
+				'default' => true,
+			),
+			'proposal_admin'      => array(
+				'label'   => __( 'New proposal alerts to the admin recipient — sent when a member submits a character proposal (Q6).', 'cosplay-event-attendees-manager' ),
+				'default' => true,
+			),
+			'announcement'        => array(
+				'label'   => __( 'Event announcements — the Announcements screen can email all CA Members (Q7, Q8). Members who opted out on My Profile never receive them (Q10).', 'cosplay-event-attendees-manager' ),
+				'default' => true,
+			),
+			'new_event'           => array(
+				'label'   => __( 'Automatic new-event email — when a new event is created in the admin, email all CA Members (minus opt-outs) that a new event is live. Defaults OFF (Simon\'s decision, 2026-12-07).', 'cosplay-event-attendees-manager' ),
+				'default' => false,
+			),
+		);
+	}
+
+	/**
+	 * Whether an email type is switched on.
+	 *
+	 * @param string $type Type key from get_email_types().
+	 * @return bool
+	 */
+	public static function type_enabled( $type ) {
+		$types = self::get_email_types();
+		if ( ! isset( $types[ $type ] ) ) {
+			return true;
+		}
+		$value = get_option( 'ceam_mail_notify_' . $type, '' );
+		if ( '' === $value ) {
+			return ! empty( $types[ $type ]['default'] );
+		}
+		return 'yes' === $value;
+	}
+
+	/**
+	 * The editable templates (Q9): label, the placeholders each
+	 * template can use, and the default subject and body.
+	 *
+	 * Only member-facing emails are templated. The two admin
+	 * alerts are factual notices and keep fixed wording in the
+	 * trigger methods below. A stored template replaces the
+	 * default; clearing a stored field falls back to the default
+	 * here, so a template can never be saved empty by accident.
+	 *
+	 * @return array Template key => array( label, placeholders, subject, body ).
+	 */
+	public static function get_template_definitions() {
+		return array(
+			'registration_status' => array(
+				'label'        => __( 'Registration status changed (to the member)', 'cosplay-event-attendees-manager' ),
+				'placeholders' => '{member_name}, {event_name}, {event_dates}, {registration_status}, {my_registrations_link}, {site_name}, {site_url}',
+				'subject'      => 'Your registration for {event_name} is now {registration_status}',
+				'body'         => "Hello {member_name},\n\nThe status of your registration for {event_name} ({event_dates}) has changed. It is now: {registration_status}.\n\nYou can see your registrations here: {my_registrations_link}\n\n{site_name}\n{site_url}",
+			),
+			'membership_approved' => array(
+				'label'        => __( 'Membership approved (to the new member)', 'cosplay-event-attendees-manager' ),
+				'placeholders' => '{member_name}, {login_link}, {profile_link}, {site_name}, {site_url}',
+				'subject'      => 'Your {site_name} membership has been approved',
+				'body'         => "Hello {member_name},\n\nGood news — your membership of {site_name} has been approved. You can now log in and use the member pages, including registering for events.\n\nLog in: {login_link}\nComplete your profile: {profile_link}\n\nWelcome aboard.\n\n{site_name}\n{site_url}",
+			),
+			'membership_declined' => array(
+				'label'        => __( 'Membership declined (to the new member)', 'cosplay-event-attendees-manager' ),
+				'placeholders' => '{member_name}, {site_name}, {site_url}',
+				'subject'      => 'Your {site_name} membership application',
+				'body'         => "Hello {member_name},\n\nThank you for applying to join {site_name}. We are sorry, but your membership has not been approved on this occasion.\n\nIf you think this is a mistake, please reply to this email and an administrator will look into it.\n\n{site_name}\n{site_url}",
+			),
+			'proposal_outcome'    => array(
+				'label'        => __( 'Character proposal outcome (to the proposer)', 'cosplay-event-attendees-manager' ),
+				'placeholders' => '{member_name}, {character_name}, {proposal_outcome}, {admin_notes}, {site_name}, {site_url}',
+				'subject'      => 'Your character proposal for {character_name} has been {proposal_outcome}',
+				'body'         => "Hello {member_name},\n\nYour character proposal for {character_name} has been {proposal_outcome}.\n\nAdministrator notes: {admin_notes}\n\n{site_name}\n{site_url}",
+			),
+			'new_event'           => array(
+				'label'        => __( 'New event created (automatic, to all CA Members)', 'cosplay-event-attendees-manager' ),
+				'placeholders' => '{member_name}, {event_name}, {event_dates}, {registration_link}, {site_name}, {site_url}',
+				'subject'      => 'New event: {event_name}',
+				'body'         => "Hello {member_name},\n\nA new event has been added: {event_name} ({event_dates}).\n\nYou can register for events here: {registration_link}\n\n{site_name}\n{site_url}",
+			),
+			'ported_members'      => array(
+				'label'        => __( 'Ported members one-off email (Member onboarding button)', 'cosplay-event-attendees-manager' ),
+				'placeholders' => '{member_name}, {login_link}, {profile_link}, {site_name}, {site_url}',
+				'subject'      => 'Your {site_name} member profile has moved',
+				'body'         => "Hello {member_name},\n\nYour Cosplay Allstars member profile is now on our website. We have moved it over from the old system, so you may find some details already filled in.\n\nPlease log in and check your profile — you can update anything that has changed: {profile_link}\n\nLog in: {login_link}\n\n{site_name}\n{site_url}",
+			),
+		);
+	}
+
+	/**
+	 * The effective template for a key: the admin's stored wording,
+	 * or the default where a field was never saved or was cleared.
+	 *
+	 * @param string $key Template key.
+	 * @return array array( subject, body ).
+	 */
+	public static function get_template( $key ) {
+		$definitions = self::get_template_definitions();
+		if ( ! isset( $definitions[ $key ] ) ) {
+			return array( 'subject' => '', 'body' => '' );
+		}
+		$subject = trim( (string) get_option( 'ceam_mail_tpl_' . $key . '_subject', '' ) );
+		$body    = trim( (string) get_option( 'ceam_mail_tpl_' . $key . '_body', '' ) );
+		return array(
+			'subject' => '' !== $subject ? $subject : $definitions[ $key ]['subject'],
+			'body'    => '' !== $body ? $body : $definitions[ $key ]['body'],
+		);
+	}
+
+	/**
+	 * The From address for plugin email: the Settings value when
+	 * one is set and valid, otherwise the site admin email
+	 * (Simon's answer, 2026-12-04).
+	 *
+	 * @return string
+	 */
+	public static function get_from_email() {
+		$value = trim( (string) get_option( 'ceam_mail_from_email', '' ) );
+		return '' !== $value && is_email( $value ) ? $value : (string) get_option( 'admin_email' );
+	}
+
+	/**
+	 * The From name for plugin email: the Settings value when set,
+	 * otherwise the site name.
+	 *
+	 * @return string
+	 */
+	public static function get_from_name() {
+		$value = trim( (string) get_option( 'ceam_mail_from_name', '' ) );
+		return '' !== $value ? $value : (string) get_bloginfo( 'name' );
+	}
+
+	/**
+	 * Where admin alerts go: the Settings value when set and
+	 * valid, otherwise the site admin email (assumption recorded
+	 * in the 0.23.0 plan, flagged to Simon 2026-12-04).
+	 *
+	 * @return string
+	 */
+	public static function get_admin_recipient() {
+		$value = trim( (string) get_option( 'ceam_mail_admin_recipient', '' ) );
+		return '' !== $value && is_email( $value ) ? $value : (string) get_option( 'admin_email' );
+	}
+
+	/** wp_mail_from filter: apply the plugin's From address for one send. */
+	public static function filter_from_email() {
+		return self::get_from_email();
+	}
+
+	/** wp_mail_from_name filter: apply the plugin's From name for one send. */
+	public static function filter_from_name() {
+		return self::get_from_name();
+	}
+
+	// ---------------------------------------------------------------
+	// Sending and logging
+	// ---------------------------------------------------------------
+
+	/**
+	 * Send one email and record it in the sent-mail log.
+	 *
+	 * The From filters are added only around this send and removed
+	 * straight afterwards, so WordPress core mail and other plugins
+	 * keep their own sender. A recipient with no valid address is
+	 * logged as skipped, never an error.
+	 *
+	 * @param string $email_type     Log type key (e.g. registration_status).
+	 * @param string $to_email       Recipient address.
+	 * @param int    $to_user_id     Recipient user ID, or 0 for a bare address.
+	 * @param string $subject        Subject line.
+	 * @param string $body           Plain-text body.
+	 * @return bool True when wp_mail() accepted the message.
+	 */
+	public static function send( $email_type, $to_email, $to_user_id, $subject, $body ) {
+		$to_email = trim( (string) $to_email );
+		// 0.27.0 (Stage 10, defence in depth): placeholders are
+		// substituted into subjects after the templates are
+		// sanitised, and some placeholder values are
+		// member-controlled (display name, event title). Strip
+		// line breaks from the final subject here so a crafted
+		// value can never split a mail header, without relying
+		// on wp_mail/PHPMailer to do it.
+		$subject = trim( preg_replace( '/[\r\n]+/', ' ', (string) $subject ) );
+		if ( '' === $to_email || ! is_email( $to_email ) ) {
+			self::write_log( $email_type, $to_email, $to_user_id, $subject, 'skipped', __( 'No valid recipient email address.', 'cosplay-event-attendees-manager' ) );
+			return false;
+		}
+		add_filter( 'wp_mail_from', array( __CLASS__, 'filter_from_email' ) );
+		add_filter( 'wp_mail_from_name', array( __CLASS__, 'filter_from_name' ) );
+		$sent = wp_mail( $to_email, $subject, $body );
+		remove_filter( 'wp_mail_from', array( __CLASS__, 'filter_from_email' ) );
+		remove_filter( 'wp_mail_from_name', array( __CLASS__, 'filter_from_name' ) );
+		self::write_log(
+			$email_type,
+			$to_email,
+			$to_user_id,
+			$subject,
+			$sent ? 'sent' : 'failed',
+			$sent ? '' : __( 'wp_mail() returned false — WordPress could not hand the message to the mail system.', 'cosplay-event-attendees-manager' )
+		);
+		return (bool) $sent;
+	}
+
+	/**
+	 * Send one email to a WordPress user, guarding the deleted-user
+	 * case (registrations can outlive their member — see the
+	 * "User N" rows on the Registrations screen).
+	 *
+	 * @param string $email_type Log type key.
+	 * @param int    $user_id    Recipient user ID.
+	 * @param string $subject    Subject line.
+	 * @param string $body       Plain-text body.
+	 * @return bool
+	 */
+	public static function send_to_user( $email_type, $user_id, $subject, $body ) {
+		$user = get_userdata( $user_id );
+		if ( ! $user ) {
+			self::write_log( $email_type, '', $user_id, $subject, 'skipped', __( 'Recipient account no longer exists.', 'cosplay-event-attendees-manager' ) );
+			return false;
+		}
+		return self::send( $email_type, $user->user_email, (int) $user_id, $subject, $body );
+	}
+
+	/**
+	 * Write one row to the sent-mail log.
+	 *
+	 * @param string $email_type     Log type key.
+	 * @param string $recipient_email Recipient address ('' when unknown).
+	 * @param int    $recipient_user_id Recipient user ID (0 stores NULL).
+	 * @param string $subject        Subject line.
+	 * @param string $status         sent, failed or skipped.
+	 * @param string $details        Extra detail (failure/skip reason).
+	 * @return void
+	 */
+	private static function write_log( $email_type, $recipient_email, $recipient_user_id, $subject, $status, $details = '' ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$data = array(
+			'sent_at'         => current_time( 'mysql' ),
+			'email_type'      => $email_type,
+			'recipient_email' => (string) $recipient_email,
+			'subject'         => (string) $subject,
+			'status'          => $status,
+			'details'         => (string) $details,
+		);
+		$formats = array( '%s', '%s', '%s', '%s', '%s', '%s' );
+		if ( $recipient_user_id ) {
+			$data['recipient_user_id'] = (int) $recipient_user_id;
+			$formats[] = '%d';
+		}
+		$wpdb->insert( $tables['mail_log'], $data, $formats );
+	}
+
+	/**
+	 * Friendly labels for the log's type filter and table.
+	 *
+	 * @return array Type key => label.
+	 */
+	public static function get_log_type_labels() {
+		return array(
+			'registration_status' => __( 'Registration status (member)', 'cosplay-event-attendees-manager' ),
+			'registration_admin'  => __( 'Registration alert (admin)', 'cosplay-event-attendees-manager' ),
+			'membership_approved' => __( 'Membership approved', 'cosplay-event-attendees-manager' ),
+			'membership_declined' => __( 'Membership declined', 'cosplay-event-attendees-manager' ),
+			'proposal_outcome'    => __( 'Proposal outcome (proposer)', 'cosplay-event-attendees-manager' ),
+			'proposal_admin'      => __( 'New proposal alert (admin)', 'cosplay-event-attendees-manager' ),
+			'announcement'        => __( 'Announcement', 'cosplay-event-attendees-manager' ),
+			'new_event'           => __( 'New event (automatic)', 'cosplay-event-attendees-manager' ),
+			'ported_members'      => __( 'Ported members one-off', 'cosplay-event-attendees-manager' ),
+			'test'                => __( 'Test email', 'cosplay-event-attendees-manager' ),
+		);
+	}
+
+	// ---------------------------------------------------------------
+	// Placeholders and shared lookups
+	// ---------------------------------------------------------------
+
+	/**
+	 * Placeholders every email can fill.
+	 *
+	 * @param WP_User|false $user Recipient (false when unknown).
+	 * @return array Placeholder => value.
+	 */
+	private static function common_placeholders( $user ) {
+		return array(
+			'{member_name}' => $user ? $user->display_name : '',
+			'{site_name}'   => (string) get_bloginfo( 'name' ),
+			'{site_url}'    => home_url( '/' ),
+		);
+	}
+
+	/**
+	 * URL of the member page carrying a shortcode, falling back to
+	 * the home page when the page cannot be found.
+	 *
+	 * @param string $shortcode Shortcode tag (without brackets).
+	 * @return string
+	 */
+	private static function page_link( $shortcode ) {
+		$url = CEAM_Login_Box::page_url_for_shortcode( $shortcode );
+		return $url ? $url : home_url( '/' );
+	}
+
+	/**
+	 * Load an event row.
+	 *
+	 * @param int $event_id Event ID.
+	 * @return object|null
+	 */
+	private static function get_event( $event_id ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['events']} WHERE id = %d", $event_id ) );
+	}
+
+	/**
+	 * An event's dates as plain text for an email body: one date,
+	 * or "start to end" when the event runs over several days.
+	 *
+	 * @param object|null $event Event row.
+	 * @return string
+	 */
+	private static function event_dates_text( $event ) {
+		if ( ! $event || empty( $event->start_date ) ) {
+			return '';
+		}
+		$format = get_option( 'date_format' );
+		$start  = date_i18n( $format, strtotime( $event->start_date . ' 12:00:00' ) );
+		if ( ! empty( $event->end_date ) && $event->end_date !== $event->start_date ) {
+			return $start . ' to ' . date_i18n( $format, strtotime( $event->end_date . ' 12:00:00' ) );
+		}
+		return $start;
+	}
+
+	/**
+	 * Render a template with its placeholders replaced.
+	 *
+	 * @param string $key          Template key.
+	 * @param array  $placeholders Placeholder => value.
+	 * @return array array( subject, body ).
+	 */
+	private static function render_template( $key, $placeholders ) {
+		$template = self::get_template( $key );
+		return array(
+			strtr( $template['subject'], $placeholders ),
+			strtr( $template['body'], $placeholders ),
+		);
+	}
+
+	// ---------------------------------------------------------------
+	// Trigger notifications (called from the flow that changed)
+	// ---------------------------------------------------------------
+
+	/**
+	 * Q2: an administrator changed a registration's status.
+	 *
+	 * Called from CEAM_Registration_Admin::save() (status changed
+	 * on the edit screen), approve() and withdraw(), always after
+	 * the change has committed.
+	 *
+	 * @param int    $user_id    Member's user ID.
+	 * @param int    $event_id   Event ID.
+	 * @param string $new_status New registration status.
+	 * @return void
+	 */
+	public static function notify_registration_status( $user_id, $event_id, $new_status ) {
+		if ( ! self::type_enabled( 'registration_status' ) ) {
+			return;
+		}
+		$event        = self::get_event( $event_id );
+		$placeholders = self::common_placeholders( get_userdata( $user_id ) ) + array(
+			'{event_name}'          => $event ? $event->title : '',
+			'{event_dates}'         => self::event_dates_text( $event ),
+			'{registration_status}' => CEAM_Registration_Views::status_label( $new_status ),
+			'{my_registrations_link}' => self::page_link( 'ceam_my_registrations' ),
+		);
+		list( $subject, $body ) = self::render_template( 'registration_status', $placeholders );
+		self::send_to_user( 'registration_status', $user_id, $subject, $body );
+	}
+
+	/**
+	 * Q3: a member registered, amended or withdrew.
+	 *
+	 * Called from CEAM_Public::handle_registration() after the
+	 * save commits (actions 'registered' and 'amended'), and from
+	 * CEAM_Registration_Views::handle_withdrawal() after the
+	 * withdrawal commits (action 'withdrawn').
+	 *
+	 * @param int    $user_id  Member's user ID.
+	 * @param int    $event_id Event ID.
+	 * @param string $action   registered, amended or withdrawn.
+	 * @return void
+	 */
+	public static function notify_admin_registration( $user_id, $event_id, $action ) {
+		if ( ! self::type_enabled( 'registration_admin' ) ) {
+			return;
+		}
+		$user  = get_userdata( $user_id );
+		$event = self::get_event( $event_id );
+		$verbs = array(
+			'registered' => __( 'registered for', 'cosplay-event-attendees-manager' ),
+			'amended'    => __( 'amended their registration for', 'cosplay-event-attendees-manager' ),
+			'withdrawn'  => __( 'withdrew from', 'cosplay-event-attendees-manager' ),
+		);
+		$verb        = isset( $verbs[ $action ] ) ? $verbs[ $action ] : $verbs['registered'];
+		$member_name = $user ? $user->display_name : sprintf( __( 'User %d', 'cosplay-event-attendees-manager' ), $user_id );
+		$event_name  = $event ? $event->title : sprintf( __( 'Event %d', 'cosplay-event-attendees-manager' ), $event_id );
+		$subject     = sprintf(
+			/* translators: 1: site name, 2: member name, 3: what they did, 4: event name. */
+			__( '[%1$s] %2$s %3$s %4$s', 'cosplay-event-attendees-manager' ),
+			(string) get_bloginfo( 'name' ),
+			$member_name,
+			$verb,
+			$event_name
+		);
+		$lines = array(
+			sprintf( __( '%s (%s) %s %s.', 'cosplay-event-attendees-manager' ), $member_name, $user ? $user->user_email : '', $verb, $event_name ),
+			'',
+			sprintf( __( 'Event dates: %s', 'cosplay-event-attendees-manager' ), self::event_dates_text( $event ) ),
+			sprintf( __( 'Review registrations: %s', 'cosplay-event-attendees-manager' ), admin_url( 'admin.php?page=ceam-registrations' ) ),
+		);
+		self::send( 'registration_admin', self::get_admin_recipient(), 0, $subject, implode( "\n", $lines ) );
+	}
+
+	/**
+	 * Q4: a new member's account was approved or declined.
+	 *
+	 * Called from CEAM_Onboarding::handle_approve() and
+	 * handle_decline() after the decision has been recorded.
+	 *
+	 * @param int    $user_id  New member's user ID.
+	 * @param string $decision approved or declined.
+	 * @return void
+	 */
+	public static function notify_membership_decision( $user_id, $decision ) {
+		if ( ! self::type_enabled( 'membership_decision' ) ) {
+			return;
+		}
+		$key          = 'approved' === $decision ? 'membership_approved' : 'membership_declined';
+		$placeholders = self::common_placeholders( get_userdata( $user_id ) ) + array(
+			'{login_link}'   => self::page_link( 'ceam_login' ),
+			'{profile_link}' => self::page_link( 'ceam_member_profile' ),
+		);
+		list( $subject, $body ) = self::render_template( $key, $placeholders );
+		self::send_to_user( $key, $user_id, $subject, $body );
+	}
+
+	/**
+	 * Q5: a character proposal was decided.
+	 *
+	 * Called from CEAM_Character_Proposals::moderate() after the
+	 * decision has been saved.
+	 *
+	 * @param int    $user_id       Proposer's user ID.
+	 * @param string $character_name Character the decision is about.
+	 * @param string $outcome       Outcome wording for {proposal_outcome}.
+	 * @param string $admin_notes   The moderation notes (may be '').
+	 * @return void
+	 */
+	public static function notify_proposal_outcome( $user_id, $character_name, $outcome, $admin_notes ) {
+		if ( ! self::type_enabled( 'proposal_outcome' ) ) {
+			return;
+		}
+		$placeholders = self::common_placeholders( get_userdata( $user_id ) ) + array(
+			'{character_name}'  => $character_name,
+			'{proposal_outcome}' => $outcome,
+			'{admin_notes}'     => '' !== trim( (string) $admin_notes ) ? (string) $admin_notes : __( 'No notes were added.', 'cosplay-event-attendees-manager' ),
+		);
+		list( $subject, $body ) = self::render_template( 'proposal_outcome', $placeholders );
+		self::send_to_user( 'proposal_outcome', $user_id, $subject, $body );
+	}
+
+	/**
+	 * Q6: a member submitted a new character proposal.
+	 *
+	 * Called from CEAM_Character_Proposals::submit() after the
+	 * proposal has been saved.
+	 *
+	 * @param int    $user_id       Proposer's user ID.
+	 * @param string $character_name Proposed character name.
+	 * @param string $franchise     Proposed franchise/theme (may be '').
+	 * @return void
+	 */
+	public static function notify_admin_proposal( $user_id, $character_name, $franchise ) {
+		if ( ! self::type_enabled( 'proposal_admin' ) ) {
+			return;
+		}
+		$user    = get_userdata( $user_id );
+		$subject = sprintf(
+			/* translators: 1: site name, 2: character name. */
+			__( '[%1$s] New character proposal: %2$s', 'cosplay-event-attendees-manager' ),
+			(string) get_bloginfo( 'name' ),
+			$character_name
+		);
+		$lines = array(
+			sprintf(
+				/* translators: 1: member name, 2: member email. */
+				__( '%1$s (%2$s) has proposed a new character for the catalogue.', 'cosplay-event-attendees-manager' ),
+				$user ? $user->display_name : sprintf( __( 'User %d', 'cosplay-event-attendees-manager' ), $user_id ),
+				$user ? $user->user_email : ''
+			),
+			'',
+			sprintf( __( 'Character: %s', 'cosplay-event-attendees-manager' ), $character_name ),
+			sprintf( __( 'Franchise / theme: %s', 'cosplay-event-attendees-manager' ), '' !== $franchise ? $franchise : __( 'Not given', 'cosplay-event-attendees-manager' ) ),
+			'',
+			sprintf( __( 'Review proposals: %s', 'cosplay-event-attendees-manager' ), admin_url( 'admin.php?page=ceam-proposals' ) ),
+		);
+		self::send( 'proposal_admin', self::get_admin_recipient(), 0, $subject, implode( "\n", $lines ) );
+	}
+
+	/**
+	 * Automatic new-event email (Simon's addition, 2026-12-07).
+	 *
+	 * Called from CEAM_Event_Admin::save_event() after — and only
+	 * after — a brand-new event has been inserted. Edits to an
+	 * existing event never reach this. Behind its own toggle,
+	 * which defaults OFF.
+	 *
+	 * @param int $event_id New event ID.
+	 * @return void
+	 */
+	public static function notify_new_event( $event_id ) {
+		if ( ! self::type_enabled( 'new_event' ) ) {
+			return;
+		}
+		$event = self::get_event( $event_id );
+		if ( ! $event ) {
+			return;
+		}
+		self::broadcast( 'new_event', 'new_event', array(
+			'{event_name}'       => $event->title,
+			'{event_dates}'      => self::event_dates_text( $event ),
+			'{registration_link}' => self::page_link( 'ceam_event_registration' ),
+		) );
+	}
+
+	// ---------------------------------------------------------------
+	// Broadcasts: announcements and the new-event email
+	// ---------------------------------------------------------------
+
+	/**
+	 * Whether a member has opted out of announcement emails
+	 * (Q10 — the checkbox on My Profile). Transactional emails
+	 * (registration status, decisions, proposal outcomes) are
+	 * not affected by the opt-out and always send.
+	 *
+	 * @param int $user_id Member's user ID.
+	 * @return bool
+	 */
+	public static function announcements_opted_out( $user_id ) {
+		return '1' === (string) get_user_meta( $user_id, self::OPT_OUT_META, true );
+	}
+
+	/**
+	 * All CA Members who would receive a broadcast: every holder
+	 * of the CA Member role, minus the opt-outs.
+	 *
+	 * @return WP_User[]
+	 */
+	public static function broadcast_recipients() {
+		$members    = get_users( array(
+			'role'    => CEAM_Onboarding::MEMBER_ROLE,
+			'orderby' => 'display_name',
+			'order'   => 'ASC',
+		) );
+		$recipients = array();
+		foreach ( (array) $members as $member ) {
+			if ( ! self::announcements_opted_out( $member->ID ) ) {
+				$recipients[] = $member;
+			}
+		}
+		return $recipients;
+	}
+
+	/**
+	 * Send a templated broadcast to every broadcast recipient,
+	 * one email (and one log row) per member, with {member_name}
+	 * filled per recipient.
+	 *
+	 * @param string $log_type          Log type key.
+	 * @param string $template_key      Template key.
+	 * @param array  $extra_placeholders Placeholders beyond the common set.
+	 * @return int Number of emails wp_mail() accepted.
+	 */
+	public static function broadcast( $log_type, $template_key, $extra_placeholders = array() ) {
+		$sent = 0;
+		foreach ( self::broadcast_recipients() as $user ) {
+			$placeholders = self::common_placeholders( $user ) + $extra_placeholders;
+			list( $subject, $body ) = self::render_template( $template_key, $placeholders );
+			if ( self::send_to_user( $log_type, $user->ID, $subject, $body ) ) {
+				++$sent;
+			}
+		}
+		return $sent;
+	}
+
+	/**
+	 * Send an admin-composed announcement (subject/body as typed
+	 * on the Announcements screen) to every broadcast recipient.
+	 * {member_name}, {site_name} and {site_url} are replaced per
+	 * recipient.
+	 *
+	 * @param string $subject Subject as typed.
+	 * @param string $body    Body as typed.
+	 * @return int Number of emails wp_mail() accepted.
+	 */
+	public static function send_announcement( $subject, $body ) {
+		$sent = 0;
+		foreach ( self::broadcast_recipients() as $user ) {
+			$placeholders = self::common_placeholders( $user );
+			if ( self::send_to_user( 'announcement', $user->ID, strtr( $subject, $placeholders ), strtr( $body, $placeholders ) ) ) {
+				++$sent;
+			}
+		}
+		return $sent;
+	}
+
+	// ---------------------------------------------------------------
+	// Ported members one-off email (Member onboarding button)
+	// ---------------------------------------------------------------
+
+	/**
+	 * The users the Peepso port imported.
+	 *
+	 * The port records each import two ways: a row in the
+	 * ceam_peepso_port_log option (which only ever holds the LAST
+	 * run) and the ceam_ported_from_peepso user meta, which it
+	 * sets on every imported user and itself uses to skip people
+	 * already ported. The meta is the durable record across runs,
+	 * so the recipient list is built from it: exactly the users
+	 * the port imported.
+	 *
+	 * @return int[] User IDs.
+	 */
+	public static function ported_member_ids() {
+		return array_map( 'intval', (array) get_users( array(
+			'meta_key' => 'ceam_ported_from_peepso',
+			'fields'   => 'ID',
+			'number'   => 0,
+			'orderby'  => 'display_name',
+			'order'    => 'ASC',
+		) ) );
+	}
+
+	/**
+	 * Send the ported-members email to every ported member and
+	 * record the send (option timestamp + the log rows written by
+	 * send()). Called only from the onboarding button handler —
+	 * never automatically.
+	 *
+	 * @return int Number of emails wp_mail() accepted.
+	 */
+	public static function send_ported_members_email() {
+		$sent = 0;
+		foreach ( self::ported_member_ids() as $user_id ) {
+			$placeholders = self::common_placeholders( get_userdata( $user_id ) ) + array(
+				'{login_link}'   => self::page_link( 'ceam_login' ),
+				'{profile_link}' => self::page_link( 'ceam_member_profile' ),
+			);
+			list( $subject, $body ) = self::render_template( 'ported_members', $placeholders );
+			if ( self::send_to_user( 'ported_members', $user_id, $subject, $body ) ) {
+				++$sent;
+			}
+		}
+		update_option( self::PORTED_SENT_OPTION, array(
+			'sent_at' => current_time( 'mysql' ),
+			'count'   => $sent,
+			'by'      => get_current_user_id(),
+		) );
+		return $sent;
+	}
+
+	/**
+	 * The small two-step confirm script for admin submit buttons
+	 * with the ceam-confirm-submit class: the first click arms the
+	 * button and re-labels it ("Click again to confirm"), the
+	 * second submits. The plugin's answer to window.confirm(),
+	 * which automated browsers auto-dismiss — the same pattern the
+	 * proposals screen uses for its Delete link.
+	 *
+	 * @return string Script tag.
+	 */
+	public static function confirm_submit_script() {
+		return '<script>document.addEventListener("submit",function(e){var btn=e.target.querySelector(".ceam-confirm-submit");if(!btn){return;}if(btn.getAttribute("data-ceam-armed")==="1"){return;}e.preventDefault();btn.setAttribute("data-ceam-armed","1");btn.textContent=btn.getAttribute("data-ceam-confirm-label")||"Click again to confirm";});</script>';
+	}
+
+	// ---------------------------------------------------------------
+	// Admin handlers: test send, announcement send, log purge
+	// ---------------------------------------------------------------
+
+	private function access() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+		}
+	}
+
+	/**
+	 * Send the test email from the Settings screen and report the
+	 * result back there. The test send is logged like any other.
+	 *
+	 * @return void
+	 */
+	public function handle_test_send() {
+		$this->access();
+		check_admin_referer( 'ceam_send_test_email' );
+		$recipient = self::get_admin_recipient();
+		$subject   = sprintf(
+			/* translators: %s: site name. */
+			__( '[%s] CEAM test email', 'cosplay-event-attendees-manager' ),
+			(string) get_bloginfo( 'name' )
+		);
+		$body = implode( "\n", array(
+			__( 'This is a test email from the Cosplay Event Attendees Manager plugin on your WordPress site.', 'cosplay-event-attendees-manager' ),
+			'',
+			sprintf( __( 'Sent at: %s', 'cosplay-event-attendees-manager' ), current_time( 'mysql' ) ),
+			sprintf( __( 'From: %1$s <%2$s>', 'cosplay-event-attendees-manager' ), self::get_from_name(), self::get_from_email() ),
+			'',
+			__( 'If this email arrived, WordPress mail from the plugin is working, and the notification emails will use these same From settings. wp_mail() reporting success only means WordPress handed the message to the mail system — if a test email does not arrive, the problem is the site\'s mail transport, not the plugin.', 'cosplay-event-attendees-manager' ),
+		) );
+		$sent = self::send( 'test', $recipient, 0, $subject, $body );
+		wp_safe_redirect( add_query_arg( array( 'page' => 'ceam-settings', 'ceam_test_mail' => $sent ? 'sent' : 'failed' ), admin_url( 'admin.php' ) ) );
+		exit;
+	}
+
+	/**
+	 * Send the composed announcement from the Announcements screen.
+	 *
+	 * @return void
+	 */
+	public function handle_announcement_send() {
+		$this->access();
+		check_admin_referer( 'ceam_send_announcement' );
+		$subject = isset( $_POST['ceam_announcement_subject'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_announcement_subject'] ) ) : '';
+		$body    = isset( $_POST['ceam_announcement_body'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ceam_announcement_body'] ) ) : '';
+		if ( '' === $subject || '' === $body || ! self::type_enabled( 'announcement' ) ) {
+			wp_safe_redirect( add_query_arg( array( 'page' => 'ceam-announcements', 'ceam_announcement' => 'error' ), admin_url( 'admin.php' ) ) );
+			exit;
+		}
+		$sent = self::send_announcement( $subject, $body );
+		wp_safe_redirect( add_query_arg( array( 'page' => 'ceam-announcements', 'ceam_announcement' => 'sent', 'ceam_sent_count' => $sent ), admin_url( 'admin.php' ) ) );
+		exit;
+	}
+
+	/**
+	 * Purge the log rows ticked on the Mail log screen. Manual
+	 * housekeeping only — nothing is ever deleted automatically.
+	 *
+	 * @return void
+	 */
+	public function handle_log_purge() {
+		$this->access();
+		check_admin_referer( 'ceam_mail_log_purge' );
+		$ids = isset( $_POST['ceam_log_ids'] ) ? array_values( array_filter( array_map( 'absint', (array) wp_unslash( $_POST['ceam_log_ids'] ) ) ) ) : array();
+		$deleted = 0;
+		if ( $ids ) {
+			global $wpdb;
+			$tables       = CEAM_Database::get_table_names();
+			$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+			$deleted      = (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$tables['mail_log']} WHERE id IN ({$placeholders})", $ids ) );
+		}
+		wp_safe_redirect( add_query_arg( array( 'page' => 'ceam-mail-log', 'ceam_purged' => $deleted ), admin_url( 'admin.php' ) ) );
+		exit;
+	}
+
+	// ---------------------------------------------------------------
+	// Admin screens: Announcements and Mail log
+	// ---------------------------------------------------------------
+
+	/**
+	 * Render the Announcements screen (Q7, Q8): compose a subject
+	 * and body and send them to all CA Members, minus opt-outs.
+	 * The recipient count is shown before sending.
+	 *
+	 * @return void
+	 */
+	public function render_announcements() {
+		$this->access();
+		wp_enqueue_style( 'ceam-admin' );
+		$enabled    = self::type_enabled( 'announcement' );
+		$recipients = self::broadcast_recipients();
+		$total      = count( (array) get_users( array( 'role' => CEAM_Onboarding::MEMBER_ROLE, 'fields' => 'ID' ) ) );
+		$result     = isset( $_GET['ceam_announcement'] ) ? sanitize_key( wp_unslash( $_GET['ceam_announcement'] ) ) : '';
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Event announcements', 'cosplay-event-attendees-manager' ); ?></h1>
+			<?php if ( 'sent' === $result ) : ?>
+				<div class="notice notice-success"><p><?php echo esc_html( sprintf( __( 'Announcement sent. wp_mail() accepted %d email(s); every send is recorded in the Mail log.', 'cosplay-event-attendees-manager' ), isset( $_GET['ceam_sent_count'] ) ? absint( $_GET['ceam_sent_count'] ) : 0 ) ); ?></p></div>
+			<?php elseif ( 'error' === $result ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The announcement was not sent. Enter a subject and a message, and check that announcement emails are switched on in Settings.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php endif; ?>
+			<p><?php esc_html_e( 'Announcements go to all CA Members — not just the members registered for one event — so they work as promotion to the whole membership. Members who unticked "Email me about new events and announcements" on My Profile are never included.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p>
+				<?php
+				echo esc_html( sprintf(
+					/* translators: 1: members who will receive it, 2: total CA Members, 3: opted-out members. */
+					__( '%1$d of %2$d CA Members will receive this announcement (%3$d opted out).', 'cosplay-event-attendees-manager' ),
+					count( $recipients ),
+					$total,
+					$total - count( $recipients )
+				) );
+				?>
+			</p>
+			<?php if ( ! $enabled ) : ?>
+				<div class="notice notice-warning inline"><p><?php esc_html_e( 'Announcement emails are switched off in Settings (Notifications), so this form cannot send. Turn them on there first.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php else : ?>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="ceam_send_announcement">
+					<?php wp_nonce_field( 'ceam_send_announcement' ); ?>
+					<table class="form-table" role="presentation">
+						<tr>
+							<th scope="row"><label for="ceam_announcement_subject"><?php esc_html_e( 'Subject', 'cosplay-event-attendees-manager' ); ?></label></th>
+							<td><input id="ceam_announcement_subject" name="ceam_announcement_subject" type="text" class="large-text" required maxlength="200"></td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="ceam_announcement_body"><?php esc_html_e( 'Message', 'cosplay-event-attendees-manager' ); ?></label></th>
+							<td>
+								<textarea id="ceam_announcement_body" name="ceam_announcement_body" class="large-text" rows="10" required></textarea>
+								<p class="description"><?php esc_html_e( 'Plain text. You can use {member_name}, {site_name} and {site_url} — they are replaced for each member.', 'cosplay-event-attendees-manager' ); ?></p>
+							</td>
+						</tr>
+					</table>
+					<?php submit_button( __( 'Send announcement', 'cosplay-event-attendees-manager' ) ); ?>
+				</form>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Render the sent-mail log: paginated, newest first, with a
+	 * type filter and the purge (bulk delete) housekeeping action.
+	 *
+	 * @return void
+	 */
+	public function render_log() {
+		$this->access();
+		wp_enqueue_style( 'ceam-admin' );
+		global $wpdb;
+		$tables     = CEAM_Database::get_table_names();
+		$labels     = self::get_log_type_labels();
+		$type       = isset( $_GET['ceam_type'] ) ? sanitize_key( wp_unslash( $_GET['ceam_type'] ) ) : '';
+		if ( '' !== $type && ! isset( $labels[ $type ] ) ) {
+			$type = '';
+		}
+		$per_page = 20;
+		$page     = isset( $_GET['ceam_log_page'] ) ? max( 1, absint( $_GET['ceam_log_page'] ) ) : 1;
+		$where    = '';
+		$params   = array();
+		if ( '' !== $type ) {
+			$where    = ' WHERE email_type = %s';
+			$params[] = $type;
+		}
+		$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tables['mail_log']}{$where}", $params ) );
+		$pages = max( 1, (int) ceil( $total / $per_page ) );
+		if ( $page > $pages ) {
+			$page = $pages;
+		}
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tables['mail_log']}{$where} ORDER BY id DESC LIMIT %d OFFSET %d", array_merge( $params, array( $per_page, ( $page - 1 ) * $per_page ) ) ) );
+		$purged = isset( $_GET['ceam_purged'] ) ? absint( $_GET['ceam_purged'] ) : null;
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Mail log', 'cosplay-event-attendees-manager' ); ?></h1>
+			<?php if ( null !== $purged ) : ?>
+				<div class="notice notice-success"><p><?php echo esc_html( sprintf( _n( '%d log entry deleted.', '%d log entries deleted.', $purged, 'cosplay-event-attendees-manager' ), $purged ) ); ?></p></div>
+			<?php endif; ?>
+			<p><?php esc_html_e( 'Every email the plugin sends is recorded here — what was sent, to whom, when, and whether wp_mail() reported success. A "sent" entry means WordPress handed the message to the mail system; it is not proof of delivery. Entries are only ever removed by hand, using the purge below — nothing expires automatically.', 'cosplay-event-attendees-manager' ); ?></p>
+			<form method="get">
+				<input type="hidden" name="page" value="ceam-mail-log">
+				<p>
+					<label for="ceam_type"><?php esc_html_e( 'Email type', 'cosplay-event-attendees-manager' ); ?></label>
+					<select id="ceam_type" name="ceam_type">
+						<option value=""><?php esc_html_e( 'All types', 'cosplay-event-attendees-manager' ); ?></option>
+						<?php foreach ( $labels as $key => $label ) : ?>
+							<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $type, $key ); ?>><?php echo esc_html( $label ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<?php submit_button( __( 'Filter', 'cosplay-event-attendees-manager' ), 'secondary', 'submit', false ); ?>
+				</p>
+			</form>
+			<?php if ( ! $rows ) : ?>
+				<p><?php esc_html_e( 'No emails have been logged yet.', 'cosplay-event-attendees-manager' ); ?></p>
+			<?php else : ?>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="ceam_mail_log_purge">
+					<?php wp_nonce_field( 'ceam_mail_log_purge' ); ?>
+					<div class="tablenav top">
+						<div class="alignleft actions">
+							<button type="submit" class="button ceam-confirm-submit" data-ceam-confirm-label="<?php esc_attr_e( 'Click again to delete the selected entries', 'cosplay-event-attendees-manager' ); ?>"><?php esc_html_e( 'Delete selected', 'cosplay-event-attendees-manager' ); ?></button>
+						</div>
+						<div class="tablenav-pages">
+							<span class="displaying-num"><?php echo esc_html( sprintf( __( '%d entries', 'cosplay-event-attendees-manager' ), $total ) ); ?></span>
+							<?php
+							echo paginate_links( array(
+								'base'      => add_query_arg( array( 'page' => 'ceam-mail-log', 'ceam_type' => $type, 'ceam_log_page' => '%#%' ), admin_url( 'admin.php' ) ),
+								'format'    => '',
+								'current'   => $page,
+								'total'     => $pages,
+								'prev_text' => '&lsaquo;',
+								'next_text' => '&rsaquo;',
+							) );
+							?>
+						</div>
+						<br class="clear">
+					</div>
+					<table class="widefat striped">
+						<thead>
+							<tr>
+								<td class="check-column"><input type="checkbox" id="ceam-log-select-all"></td>
+								<th><?php esc_html_e( 'When', 'cosplay-event-attendees-manager' ); ?></th>
+								<th><?php esc_html_e( 'Type', 'cosplay-event-attendees-manager' ); ?></th>
+								<th><?php esc_html_e( 'Recipient', 'cosplay-event-attendees-manager' ); ?></th>
+								<th><?php esc_html_e( 'Subject', 'cosplay-event-attendees-manager' ); ?></th>
+								<th><?php esc_html_e( 'Status', 'cosplay-event-attendees-manager' ); ?></th>
+								<th><?php esc_html_e( 'Details', 'cosplay-event-attendees-manager' ); ?></th>
+							</tr>
+						</thead>
+						<tbody>
+							<?php foreach ( $rows as $row ) : ?>
+								<tr>
+									<td class="check-column"><input type="checkbox" name="ceam_log_ids[]" value="<?php echo absint( $row->id ); ?>"></td>
+									<td><?php echo esc_html( $row->sent_at ); ?></td>
+									<td><?php echo esc_html( isset( $labels[ $row->email_type ] ) ? $labels[ $row->email_type ] : $row->email_type ); ?></td>
+									<td><?php echo esc_html( $row->recipient_email ); ?><?php if ( $row->recipient_user_id ) : ?><br><small><?php echo esc_html( sprintf( __( 'User %d', 'cosplay-event-attendees-manager' ), $row->recipient_user_id ) ); ?></small><?php endif; ?></td>
+									<td><?php echo esc_html( $row->subject ); ?></td>
+									<td><?php echo esc_html( ucfirst( $row->status ) ); ?></td>
+									<td><?php echo esc_html( $row->details ); ?></td>
+								</tr>
+							<?php endforeach; ?>
+						</tbody>
+					</table>
+					<script>document.getElementById("ceam-log-select-all").addEventListener("change",function(){var boxes=document.querySelectorAll("input[name=\"ceam_log_ids[]\"]");for(var i=0;i<boxes.length;i++){boxes[i].checked=this.checked;}});</script>
+					<?php echo self::confirm_submit_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed script, no user data. ?>
+				</form>
+			<?php endif; ?>
+		</div>
+		<?php
+	}
+}

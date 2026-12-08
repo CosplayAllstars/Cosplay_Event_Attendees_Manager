@@ -10,26 +10,9 @@
 })();
 
 
-(function () {
-	'use strict';
-
-	document.addEventListener('change', function (event) {
-		if (!event.target.matches('.ceam-registration .ceam-event-section input[type="checkbox"]')) {
-			return;
-		}
-
-		var section = event.target.closest('.ceam-event-section');
-		if (!section) {
-			return;
-		}
-
-		var eventToggle = section.querySelector('legend input[name="ceam_events[]"]');
-		if (eventToggle && event.target !== eventToggle && event.target.checked) {
-			eventToggle.checked = true;
-		}
-	});
-})();
-
+// 0.27.0 (Stage 10): the dead ceam_events[] checkbox handler that
+// used to sit here is removed — the field is a hidden input, so the
+// handler could never match anything.
 (function () {
 	'use strict';
 	document.addEventListener('submit', function (event) {
@@ -49,11 +32,28 @@
 			if (!modal) {
 				modal = document.createElement('div');
 				modal.className = 'ceam-result-modal';
-				modal.innerHTML = '<div class="ceam-modal-backdrop"></div><div class="ceam-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="ceam-modal-title"><button type="button" class="ceam-modal-close" aria-label="Close">×</button><h2 id="ceam-modal-title">Registration update</h2><div class="ceam-modal-message"></div><button type="button" class="ceam-modal-ok">Close</button></div>';
+				modal.innerHTML = '<div class="ceam-modal-backdrop"></div><div class="ceam-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="ceam-modal-title"><button type="button" class="ceam-modal-close" aria-label="Close">×</button><h2 id="ceam-modal-title" class="ceam-title">Registration update</h2><div class="ceam-modal-message"></div><div class="ceam-modal-summary"></div><button type="button" class="ceam-modal-ok">Close</button></div>';
 				document.body.appendChild(modal);
 			}
 			modal.querySelector('.ceam-modal-message').textContent = message;
+			// 0.20.0: the confirmation summary (event, dates,
+			// activities, character per date) arrives as HTML the
+			// server built from escaped values, so it is safe to
+			// insert. Clear it on every open so a previous
+			// registration's summary never lingers.
+			var summaryEl = modal.querySelector('.ceam-modal-summary');
+			if (summaryEl) { summaryEl.innerHTML = (response && response.data && response.data.summary) ? response.data.summary : ''; }
 			modal.dataset.refreshOnConfirm = response.success ? '1' : '0';
+			// 0.28.0 (Layout A): remember which event was saved,
+			// so the refresh after a successful save returns to
+			// that event's row (see closeModal below).
+			modal.dataset.ceamEventId = (response && response.data && response.data.event_id) ? String(response.data.event_id) : '';
+			// 0.27.0 (Stage 10, accessibility): remember the
+			// button that opened the modal so focus can be
+			// returned to it when the modal closes (see
+			// closeModal below). On a successful save the page
+			// reloads instead, which is its own focus reset.
+			modal._ceamReturnFocus = button || null;
 			modal.classList.toggle('is-error', !response.success);
 			modal.hidden = false;
 			modal.setAttribute('tabindex', '-1');
@@ -64,28 +64,60 @@
 			if (button) { button.disabled = false; button.textContent = button.dataset.originalText || 'Save event registration'; }
 		});
 	});
+	// 0.27.0 (Stage 10, accessibility): one close path for every
+	// dismissal route (OK button, close button, backdrop,
+	// Escape), so they all behave the same: hide the modal,
+	// reload when the save succeeded, and otherwise return
+	// focus to the submit button that opened it.
+	function closeModal(modal) {
+		if (!modal) return;
+		var shouldRefresh = modal.dataset.refreshOnConfirm === '1';
+		var returnFocus = modal._ceamReturnFocus || null;
+		var savedEventId = modal.dataset.ceamEventId || '';
+		modal.hidden = true;
+		modal._ceamReturnFocus = null;
+		if (shouldRefresh) {
+			// 0.28.0 (Layout A): after a successful save the
+			// member returns to the saved event's row — the
+			// ?event= parameter reopens it server-side and the
+			// anchor scrolls to it.
+			if (savedEventId) {
+				var target = new URL(window.location.href);
+				target.searchParams.set('event', savedEventId);
+				target.hash = 'ceam-event-' + savedEventId;
+				window.location = target.toString();
+				return;
+			}
+			window.location.reload(); return;
+		}
+		if (returnFocus && document.contains(returnFocus)) { returnFocus.focus(); }
+	}
 	document.addEventListener('click', function (event) {
 		var confirmButton = event.target.closest('.ceam-modal-ok');
 		if (confirmButton) {
-			var confirmModal = confirmButton.closest('.ceam-result-modal');
-			if (confirmModal) {
-				var shouldRefresh = confirmModal.dataset.refreshOnConfirm === '1';
-				confirmModal.hidden = true;
-				if (shouldRefresh) window.location.reload();
-			}
+			closeModal(confirmButton.closest('.ceam-result-modal'));
 			return;
 		}
 		if (event.target.closest('.ceam-modal-close, .ceam-modal-backdrop')) {
-			var modal = event.target.closest('.ceam-result-modal') || document.querySelector('.ceam-result-modal');
-			if (modal) {
-				var dismissRefresh = modal.dataset.refreshOnConfirm === '1';
-				modal.hidden = true;
-				if (dismissRefresh) window.location.reload();
-			}
+			closeModal(event.target.closest('.ceam-result-modal') || document.querySelector('.ceam-result-modal'));
 		}
 	});
 	document.addEventListener('keydown', function (event) {
-		if (event.key === 'Escape') { var modal = document.querySelector('.ceam-result-modal:not([hidden])'); if (modal) { var escapeRefresh = modal.dataset.refreshOnConfirm === '1'; modal.hidden = true; if (escapeRefresh) window.location.reload(); } }
+		var modal = document.querySelector('.ceam-result-modal:not([hidden])');
+		if (!modal) return;
+		if (event.key === 'Escape') { closeModal(modal); return; }
+		// Focus trap: while the modal is open, Tab and
+		// Shift+Tab cycle through the dialog's focusable
+		// elements instead of leaving for the page behind it.
+		if (event.key !== 'Tab') return;
+		var dialog = modal.querySelector('.ceam-modal-dialog');
+		if (!dialog) return;
+		var focusable = Array.prototype.slice.call(dialog.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')).filter(function (el) { return !el.disabled && el.offsetParent !== null; });
+		if (!focusable.length) return;
+		var first = focusable[0];
+		var last = focusable[focusable.length - 1];
+		if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+		else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
 	});
 })();
 
@@ -118,11 +150,201 @@
 		var direction = button.dataset.direction === 'asc' ? 'desc' : 'asc';
 		table.querySelectorAll('.ceam-sort').forEach(function (b) { delete b.dataset.direction; });
 		button.dataset.direction = direction;
+		// 0.27.0 (Stage 10, accessibility): announce the sort
+		// state to assistive technology — aria-sort belongs on
+		// the column header (the button's <th>), set on the
+		// sorted column and removed from all the others.
+		table.querySelectorAll('thead th').forEach(function (th) { th.removeAttribute('aria-sort'); });
+		var header = button.closest('th');
+		if (header) { header.setAttribute('aria-sort', direction === 'asc' ? 'ascending' : 'descending'); }
+		// 0.27.0 fix round (§6 accessibility): the buttons
+		// themselves also announce the state — reset every sort
+		// button to its plain "Sort by X" name, then mark the
+		// active one with the current direction.
+		table.querySelectorAll('.ceam-sort').forEach(function (b) { b.setAttribute('aria-label', 'Sort by ' + b.textContent.trim()); });
+		button.setAttribute('aria-label', 'Sort by ' + button.textContent.trim() + ' (currently sorted ' + (direction === 'asc' ? 'ascending' : 'descending') + ')');
 		rows.sort(function (a, b) {
 			var av = a.children[index].dataset.sortValue || a.children[index].textContent.trim();
 			var bv = b.children[index].dataset.sortValue || b.children[index].textContent.trim();
 			return av.localeCompare(bv, undefined, {numeric:true, sensitivity:'base'}) * (direction === 'asc' ? 1 : -1);
 		});
 		rows.forEach(function (row) { body.appendChild(row); });
+	});
+})();
+
+(function () {
+	'use strict';
+
+	// 0.28.0 (Layout A): the registration page's event rows.
+	// The server renders every row's form visible, so the page
+	// works in full without JavaScript; this script collapses
+	// the rows on load — all but the deep-linked / just-saved
+	// one, which the server marks .is-open — and wires the
+	// Register now / Amend buttons to expand one row at a
+	// time. A #ceam-event-<id> anchor (the My Registrations
+	// Amend links) also opens its row.
+	function openRow(row) {
+		document.querySelectorAll('.ceam-registration .ceam-event-row').forEach(function (other) {
+			var otherBody = other.querySelector('.ceam-event-row-body');
+			var otherToggle = other.querySelector('[data-ceam-event-toggle]');
+			if (other === row) {
+				other.classList.add('is-open');
+				if (otherBody) { otherBody.hidden = false; }
+				if (otherToggle) { otherToggle.setAttribute('aria-expanded', 'true'); }
+			} else {
+				other.classList.remove('is-open');
+				if (otherBody) { otherBody.hidden = true; }
+				if (otherToggle) { otherToggle.setAttribute('aria-expanded', 'false'); }
+			}
+		});
+	}
+	function initRows() {
+		var rows = document.querySelectorAll('.ceam-registration .ceam-event-row');
+		if (!rows.length) return;
+		var focusRow = null;
+		if (window.location.hash && window.location.hash.indexOf('#ceam-event-') === 0) {
+			try {
+				focusRow = document.querySelector(window.location.hash + '.ceam-event-row');
+			} catch (ignore) {
+				focusRow = null;
+			}
+		}
+		if (!focusRow) {
+			focusRow = document.querySelector('.ceam-registration .ceam-event-row.is-open');
+		}
+		rows.forEach(function (row) {
+			var body = row.querySelector('.ceam-event-row-body');
+			var toggle = row.querySelector('[data-ceam-event-toggle]');
+			if (!body || !toggle) return;
+			var startOpen = (row === focusRow);
+			row.classList.toggle('is-open', startOpen);
+			body.hidden = !startOpen;
+			toggle.setAttribute('aria-expanded', startOpen ? 'true' : 'false');
+		});
+		// Rows without a form (no activities yet, or the
+		// registration window is shut) have no toggle; their
+		// explanatory body always stays visible.
+	}
+	document.addEventListener('DOMContentLoaded', initRows);
+	document.addEventListener('click', function (event) {
+		var toggle = event.target.closest('[data-ceam-event-toggle]');
+		if (!toggle) return;
+		var row = toggle.closest('.ceam-event-row');
+		if (!row) return;
+		if (row.classList.contains('is-open')) {
+			var body = row.querySelector('.ceam-event-row-body');
+			row.classList.remove('is-open');
+			if (body) { body.hidden = true; }
+			toggle.setAttribute('aria-expanded', 'false');
+		} else {
+			openRow(row);
+		}
+	});
+})();
+
+(function () {
+	'use strict';
+
+	// 0.20.0 fix: two-step in-page confirmation for the member
+	// "Withdraw from event" button. The button used to be gated
+	// by an inline window.confirm(); in automated browsers
+	// confirm() is auto-dismissed (returns false), which
+	// cancelled the submit and made the button look completely
+	// dead. The first click now arms the button and re-labels it
+	// with its data-ceam-confirm-label ("Confirm withdrawal?");
+	// the second click lets the form submit as normal. Without
+	// this script the button submits on the first click.
+	document.addEventListener('click', function (event) {
+		var button = event.target.closest('.ceam-withdraw-form .ceam-withdraw-button');
+		if (!button) {
+			return;
+		}
+		if (button.dataset.ceamArmed === '1') {
+			return;
+		}
+		event.preventDefault();
+		button.dataset.ceamArmed = '1';
+		button.textContent = button.dataset.ceamConfirmLabel || 'Confirm?';
+	});
+})();
+
+(function () {
+	'use strict';
+
+	// 0.24.0 (Stage 7, Q1): the My Profile character picker
+	// search. Typing filters the checkbox rows in the same
+	// picker by their data-search text (character name and
+	// franchise); ticked rows stay ticked whether they are
+	// visible or not, and the "no matches" note appears when
+	// the search hides every row.
+	document.addEventListener('input', function (event) {
+		if (!event.target.matches('.ceam-character-picker .ceam-character-search')) {
+			return;
+		}
+		var picker = event.target.closest('.ceam-character-picker');
+		if (!picker) {
+			return;
+		}
+		var term = (event.target.value || '').toLocaleLowerCase();
+		var visible = 0;
+		picker.querySelectorAll('.ceam-character-option').forEach(function (option) {
+			var show = !term || (option.dataset.search || '').indexOf(term) !== -1;
+			option.hidden = !show;
+			if (show) {
+				visible++;
+			}
+		});
+		var empty = picker.querySelector('.ceam-character-picker-empty');
+		if (empty) {
+			empty.hidden = visible !== 0;
+		}
+	});
+
+	// 0.24.0 fix round (§2): the search box sits inside the
+	// profile form, so pressing Enter in it submitted the whole
+	// form (an implicit submission) instead of just filtering.
+	// Enter in the search box now does nothing but filter.
+	document.addEventListener('keydown', function (event) {
+		if ('Enter' !== event.key) {
+			return;
+		}
+		if (!event.target.matches('.ceam-character-picker .ceam-character-search')) {
+			return;
+		}
+		event.preventDefault();
+	});
+})();
+
+(function () {
+	'use strict';
+
+	// 0.24.0 (Stage 7, Q2): the registration form's character
+	// search. Typing filters the options of the select in the
+	// same .ceam-character-choice; a franchise optgroup hides
+	// when none of its options match. The "Choose a character"
+	// placeholder option always stays visible, and filtering
+	// never changes the selected value.
+	document.addEventListener('input', function (event) {
+		if (!event.target.matches('.ceam-registration .ceam-character-search-select')) {
+			return;
+		}
+		var choice = event.target.closest('.ceam-character-choice');
+		var select = choice ? choice.querySelector('select') : null;
+		if (!select) {
+			return;
+		}
+		var term = (event.target.value || '').toLocaleLowerCase();
+		select.querySelectorAll('option').forEach(function (option) {
+			option.hidden = !!term && option.value !== '' && option.textContent.toLocaleLowerCase().indexOf(term) === -1;
+		});
+		select.querySelectorAll('optgroup').forEach(function (group) {
+			var anyVisible = false;
+			group.querySelectorAll('option').forEach(function (option) {
+				if (!option.hidden) {
+					anyVisible = true;
+				}
+			});
+			group.hidden = !anyVisible;
+		});
 	});
 })();

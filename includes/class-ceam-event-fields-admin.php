@@ -61,6 +61,9 @@ class CEAM_Event_Fields_Admin {
 		$this->access(); $event_id=isset($_POST['event_id'])?absint($_POST['event_id']):0; check_admin_referer('ceam_save_event_field_'.$event_id,'ceam_field_nonce');
 		global $wpdb; $t=CEAM_Database::get_table_names();
 		if(!$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['events']} WHERE id=%d",$event_id))){wp_die(esc_html__('Invalid event.','cosplay-event-attendees-manager'));}
+		// 0.26.0 (Stage 8, Q10): a frozen archived event's
+		// registration questions cannot be changed.
+		if(CEAM_Archive::event_is_frozen($event_id)){wp_die(esc_html(CEAM_Archive::frozen_message()));}
 		$id=isset($_POST['field_id'])?absint($_POST['field_id']):0;
 		$label=isset($_POST['field_label'])?sanitize_text_field(wp_unslash($_POST['field_label'])):'';
 		$type=isset($_POST['field_type'])?sanitize_key(wp_unslash($_POST['field_type'])):'text';
@@ -83,6 +86,9 @@ class CEAM_Event_Fields_Admin {
 	public function toggle() {
 		$this->access();$id=isset($_GET['field_id'])?absint($_GET['field_id']):0;$event_id=isset($_GET['event_id'])?absint($_GET['event_id']):0;check_admin_referer('ceam_toggle_event_field_'.$id);
 		global $wpdb;$t=CEAM_Database::get_table_names();$row=$wpdb->get_row($wpdb->prepare("SELECT is_active FROM {$t['event_fields']} WHERE id=%d AND event_id=%d",$id,$event_id));
+		// 0.26.0 (Stage 8, Q10): toggling a question is an edit,
+		// so a frozen archived event refuses it too.
+		if($row&&CEAM_Archive::event_is_frozen($event_id)){wp_die(esc_html(CEAM_Archive::frozen_message()));}
 		if($row){$wpdb->update($t['event_fields'],array('is_active'=>$row->is_active?0:1,'updated_at'=>current_time('mysql')),array('id'=>$id));}
 		wp_safe_redirect(admin_url('admin.php?page=ceam-event-fields&event_id='.$event_id));exit;
 	}
