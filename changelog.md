@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.35.1 - 2026-12-09
+
+Point release: a fix for the public events list search, found by the 0.35.0 live test on 2026-12-09. One PHP file (`includes/class-ceam-public.php`, the [ceam_events_public] renderer only), plus the main plugin file for the version. No database change - the schema stays 0.9.0. No new settings: this corrects the search to the behaviour the list was always documented to have, not a behaviour change an admin would toggle.
+
+- The search now filters the whole list: the events query's status condition was not parenthesised as a whole, so when a search term was given, the appended search clause bound only to the archived branch of the condition (AND binds tighter than OR in SQL). Published events were returned whatever the search said, and only the Past section narrowed. Live evidence: searching "2025" left all three upcoming 2027 events on the page while the Past section correctly narrowed to Worthing Rotary Carnival 2025. The whole status condition is now wrapped in parentheses, so the search clause applies to the full result set, published and archived alike. Nothing else about the query, the upcoming/past split or the ordering changes.
+- A codebase sweep for the same shape - an unparenthesised OR in a WHERE clause with AND clauses appended after it - found no other instance: every other OR in the plugin's queries is fully parenthesised, sits inside a subquery or a JOIN condition, or is the complete WHERE condition with nothing ANDed after it.
+
 ## 0.35.0 - 2026-12-09
 
 Feature release: the profile layout redesign the owner approved from a mockup on 2026-12-09. Both member profile pages - the public member detail page and My Profile - are rebuilt around a shared layout, and My Profile gains a view/edit split: the profile is a designed page by default, and editing happens behind an Edit profile button. Two PHP files (`includes/class-ceam-member-portal.php`, plus the main plugin file for the version) and one block appended to the front-end stylesheet. No database change - the schema stays 0.9.0. No new settings: the layout is the owner's approved design, a fixed presentation decision, not behaviour an admin would plausibly toggle later. The awards renderer, the directory, the admin screens and all stored data are untouched.
