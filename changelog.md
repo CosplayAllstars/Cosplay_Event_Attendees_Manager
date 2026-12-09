@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.33.1 - 2026-12-09
+
+Point release: front-end awards display becomes icon-only (the owner's request, 2026-12-09). One PHP file (`includes/class-ceam-awards.php`, the shared renderer only) and the awards block of the front-end stylesheet, plus the main plugin file for the version. No database change - the schema stays 0.9.0. Admin screens are untouched: the Awards screen and the member edit form keep their labels exactly as they were (one line of helper copy under the icon picker is updated to describe the new display).
+
+- Icon-only badges: everywhere `CEAM_Awards::render_awards_section()` is used - the public member detail page, the member's own My Profile view and the [ceam_my_awards] sidebar shortcode - an award whose type has an icon now renders as the icon alone, at 40px, in a wrapping row with the other badges. No text label sits beside it.
+- The name is a tooltip, not lost: each badge carries its award name in a tooltip span the stylesheet reveals on hover and on focus, and the badge itself is keyboard-focusable (`tabindex="0"`) with the name as its `aria-label`, so touch users who tap the badge and screen-reader users get the name too. A plain `title` attribute alone was not enough, so it is not used.
+- Fallbacks kept: an award type with NO icon set still shows its label as plain text (icon-only rendering would make it invisible), and the "Worthing Carnivals Attended: N" line stays as text exactly as it was - it is a count, not a badge.
+
 ## 0.33.0 - 2026-12-09
 
 Feature release: member awards (Simon's scheme, decided 2026-12-08) - admin-definable award types with optional icons, per-member award tick boxes and a "Worthing Carnivals Attended" count on the Members screen, public display on member profiles, a [ceam_my_awards] shortcode, and a CSV import that sets the two seeded awards from the owner's list. One new PHP file (`includes/class-ceam-awards.php`), three more PHP files (`includes/class-ceam-members.php`, `includes/class-ceam-member-portal.php`, `includes/class-ceam-plugin.php`), the main plugin file for the version, and a small block in the front-end stylesheet. No database change - the schema stays 0.9.0: type definitions are an option and per-member awards are user meta, following the option-held pattern of the 0.31.0 change log and the 0.32.0 mailshot records.
