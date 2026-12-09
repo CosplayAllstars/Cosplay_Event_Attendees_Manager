@@ -751,6 +751,10 @@ class CEAM_Member_Portal {
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		$wpdb->delete( $tables['member_characters'], array( 'user_id' => $user_id ), array( '%d' ) );
+		// 0.37.0: the member's group links are personal data
+		// in the same way, and go with the account. The group
+		// records themselves stay - only the link is removed.
+		$wpdb->delete( $tables['member_groups'], array( 'user_id' => $user_id ), array( '%d' ) );
 		if ( self::delete_profile_image_on_closure() ) {
 			$image_id = (int) get_user_meta( $user_id, 'ceam_profile_image_id', true );
 			if ( $image_id > 0 ) {
@@ -868,6 +872,7 @@ class CEAM_Member_Portal {
 		}
 
 		$character_ids = isset( $_POST['ceam_character_ids'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['ceam_character_ids'] ) ) : array();
+		$group_ids     = isset( $_POST['ceam_group_ids'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['ceam_group_ids'] ) ) : array();
 		$save_ok = self::save_member_characters( $user_id, $character_ids );
 		$character_upload_error = false;
 		if ( $save_ok ) {
@@ -878,6 +883,13 @@ class CEAM_Member_Portal {
 			// it is reported alongside it, like the profile
 			// image upload below.
 			$character_upload_error = self::save_member_character_personal( $user_id, $character_ids );
+			// 0.37.0: the member's other groups save with the
+			// character save, under the same success flag - a
+			// failed group save reports the same "could not be
+			// updated" error as a failed character save.
+			if ( ! CEAM_Groups::save_member_groups( $user_id, $group_ids ) ) {
+				$save_ok = false;
+			}
 			// 0.21.0: record when the profile was last saved, so the
 			// Members screen can show it as a status indicator.
 			update_user_meta( $user_id, CEAM_Members::UPDATED_META, current_time( 'mysql' ) );
@@ -1004,6 +1016,12 @@ class CEAM_Member_Portal {
 		foreach ( $wpdb->get_results( $wpdb->prepare( "SELECT character_id, personal_name, personal_image_id, personal_bio FROM {$tables['member_characters']} WHERE user_id = %d", $user_id ) ) as $personal_row ) {
 			$personal[ (int) $personal_row->character_id ] = $personal_row;
 		}
+		// 0.37.0: the "My other groups" picker lists the
+		// approved cosplay groups (CEAM_Groups owns the
+		// records); the member's current links decide the
+		// ticked boxes.
+		$groups          = CEAM_Groups::get_groups( 'approved' );
+		$selected_groups = CEAM_Groups::get_member_group_ids( $user_id );
 		$visibility = get_user_meta( $user_id, 'ceam_profile_visibility', true );
 		if ( ! $visibility ) { $visibility = self::get_default_profile_visibility(); }
 		$missing_labels = array();
@@ -1123,9 +1141,23 @@ class CEAM_Member_Portal {
 						</div>
 					</template>
 				</fieldset>
+				<fieldset class="ceam-group-picker"><legend><?php esc_html_e( 'My other groups', 'cosplay-event-attendees-manager' ); ?></legend>
+					<?php // 0.37.0: the member's other cosplay groups, in the character picker's 0.36.1 card treatment (its own classes, the same layout) - approved groups only, ticked from the member's stored links. The save follows the character save's diff pattern (CEAM_Groups::save_member_groups()), so a group that stops being approved is never silently unticked. A group that is not listed can be suggested under the form (CEAM_Groups::render_suggestion_form()). ?>
+					<?php if ( $groups ) : ?>
+					<div class="ceam-group-picker-list">
+					<?php foreach ( $groups as $group ) : ?>
+						<div class="ceam-group-entry"><label class="ceam-group-option"><input type="checkbox" name="ceam_group_ids[]" value="<?php echo esc_attr( $group->id ); ?>" <?php checked( in_array( (int) $group->id, $selected_groups, true ) ); ?>> <?php if ( $group->logo_attachment_id ) : ?><?php echo wp_get_attachment_image( (int) $group->logo_attachment_id, array( 40, 40 ), false, array( 'class' => 'ceam-group-thumb', 'alt' => '' ) ); ?> <?php endif; ?><span class="ceam-group-entry-text"><span class="ceam-group-entry-name"><?php echo esc_html( $group->group_name ); ?></span><?php if ( $group->location ) : ?><span class="ceam-group-entry-location"><?php echo esc_html( $group->location ); ?></span><?php endif; ?></span></label></div>
+					<?php endforeach; ?>
+					</div>
+					<?php else : ?>
+					<p><?php esc_html_e( 'No groups are listed yet. If you belong to a cosplay group, suggest it below and it will appear here once an administrator has approved it.', 'cosplay-event-attendees-manager' ); ?></p>
+					<?php endif; ?>
+				</fieldset>
 				<p><small><?php esc_html_e( 'Email address, telephone number and residential address are not published through this profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><button type="submit" class="button button-primary" name="ceam_profile_save" value="1"><?php esc_html_e( 'Save profile', 'cosplay-event-attendees-manager' ); ?></button></p>
 			</form>
+			<?php // 0.37.0: suggesting a group is its own small form (a form cannot nest inside the profile form above), handled by CEAM_Groups on init, in the proposal form's pattern.
+			echo CEAM_Groups::render_suggestion_form(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- form HTML built with escaped values in CEAM_Groups. ?>
 			<?php else : ?>
 			<?php if ( $missing_completeness ) : ?>
 			<div class="ceam-completeness ceam-completeness--slim" role="group" aria-label="<?php esc_attr_e( 'Profile completeness', 'cosplay-event-attendees-manager' ); ?>">
@@ -1162,6 +1194,8 @@ class CEAM_Member_Portal {
 				<?php endif; ?>
 			</div>
 			<?php echo self::render_character_cards_section( $own_characters ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- section HTML built with escaped values in render_character_cards_section(). ?>
+			<?php // 0.37.0: the member's other cosplay groups, after their characters; renders nothing when they belong to no approved group.
+			echo CEAM_Groups::render_member_groups_section( $user_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- section HTML built with escaped values in CEAM_Groups. ?>
 			<?php if ( $member ) : ?>
 			<?php echo self::render_about_and_facts( $member, count( $own_characters ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- section HTML built with escaped values in render_about_and_facts(). ?>
 			<?php endif; ?>
@@ -1714,6 +1748,10 @@ class CEAM_Member_Portal {
 		$out .= '<p><a href="' . esc_url( self::get_directory_url() ) . '">' . esc_html__( 'Back to member directory', 'cosplay-event-attendees-manager' ) . '</a></p>';
 		$out .= self::render_profile_hero( $member, $characters );
 		$out .= self::render_character_cards_section( $characters );
+		// 0.37.0: the member's other cosplay groups, after
+		// their characters; renders nothing when they belong
+		// to no approved group.
+		$out .= CEAM_Groups::render_member_groups_section( $member_id );
 		$out .= self::render_about_and_facts( $member, count( $characters ) );
 		$out .= '</article>';
 		return $out;
