@@ -2450,3 +2450,309 @@
 	flex: 1 1 16em;
 	min-width: 0;
 }
+
+/* Profile layout redesign (0.35.0): the public member detail
+   page and My Profile's view mode share one layout, built by
+   shared renderers in CEAM_Member_Portal - a tinted hero band
+   (the member's image large and rounded-square, their name,
+   their first character as a headline, stat chips, and the
+   awards section under the chips), the characters as a card
+   grid in the character directory's card language, and an
+   About / At a glance column pair. The detail page's old
+   56rem single-column cap is replaced by the wider container
+   below. Breakpoints follow the file's pattern: the columns
+   stack by 768px and sizes tighten by 480px. */
+.ceam-member-detail {
+	max-width: 72rem;
+}
+
+.ceam-profile-hero {
+	display: flex;
+	align-items: flex-start;
+	gap: 1.5rem;
+	margin: 0 0 1.5rem;
+	padding: 1.5rem;
+	background: var(--ceam-pink-tint);
+	border: 2px solid var(--ceam-ink);
+	border-top: 6px solid var(--ceam-pink-deep);
+}
+
+.ceam-profile-hero-image {
+	flex: 0 0 auto;
+}
+
+.ceam-profile-hero-image img {
+	display: block;
+	width: 168px;
+	height: 168px;
+	object-fit: cover;
+	border: 3px solid var(--ceam-pink-deep);
+	border-radius: 14px;
+}
+
+.ceam-profile-hero-main {
+	flex: 1 1 auto;
+	min-width: 0;
+}
+
+.ceam-profile-hero-main > h2 {
+	margin-top: 0;
+}
+
+.ceam-profile-headline {
+	margin: 0.35em 0 0.75em;
+	font-size: 1.15em;
+	font-weight: 700;
+	color: var(--ceam-pink-deep);
+}
+
+.ceam-profile-chips {
+	list-style: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5em;
+	margin: 0 0 1em;
+	padding: 0;
+}
+
+.ceam-profile-chips li {
+	background: #ffffff;
+	border: 2px solid var(--ceam-ink);
+	padding: 0.2em 0.7em;
+	font-size: 0.9em;
+	font-weight: 700;
+}
+
+/* The awards section sits on the hero's tint rather than on
+   its own card; on the detail page the generic section rule
+   would otherwise card it. */
+.ceam-profile-hero .ceam-awards {
+	margin: 0;
+}
+
+.ceam-member-detail .ceam-profile-hero .ceam-awards {
+	background: transparent;
+	border: 0;
+	padding: 0;
+}
+
+.ceam-profile-hero .ceam-awards h3 {
+	margin-top: 0;
+}
+
+/* Edit profile button (My Profile view mode): the site's flat
+   deep-pink button treatment, as a link. */
+.ceam-profile-edit-link {
+	margin: 1em 0 0;
+}
+
+.ceam-profile-edit-link a {
+	display: inline-block;
+	background: var(--ceam-pink-deep);
+	color: #ffffff;
+	padding: 0.6em 1.3em;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	text-decoration: none;
+}
+
+.ceam-profile-edit-link a:hover {
+	background: #9e1464;
+	color: #ffffff;
+}
+
+.ceam-profile-back-link {
+	margin: 0 0 1em;
+	font-weight: 700;
+}
+
+/* Characters card grid: the character directory's cards
+   (white fill, ink border, alternating blue/pink top bar,
+   square image area, striped placeholder) under the profile
+   roots. On the detail page the generic section rule would
+   card the whole section; the cards carry the chrome
+   instead, so the section itself is unboxed there. */
+.ceam-member-detail .ceam-profile-characters,
+.ceam-member-profile .ceam-profile-characters {
+	margin: 1.5rem 0;
+}
+
+.ceam-member-detail .ceam-profile-characters {
+	background: transparent;
+	border: 0;
+	padding: 0;
+}
+
+.ceam-profile-characters > h3 {
+	margin-top: 0;
+}
+
+.ceam-profile-characters .ceam-character-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 12rem), 1fr));
+	gap: 1.25rem;
+}
+
+.ceam-profile-characters .ceam-character-card {
+	display: flex;
+	flex-direction: column;
+	background: #ffffff;
+	border: 2px solid var(--ceam-ink);
+	border-top: 6px solid var(--ceam-blue);
+	border-radius: 0;
+	overflow: hidden;
+}
+
+.ceam-profile-characters .ceam-character-card:nth-child(even) {
+	border-top-color: var(--ceam-pink);
+}
+
+.ceam-profile-characters .ceam-character-card-image {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: var(--ceam-cream-light);
+	border-bottom: 2px solid var(--ceam-ink);
+	aspect-ratio: 1 / 1;
+	overflow: hidden;
+}
+
+.ceam-profile-characters .ceam-character-card-image img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.ceam-profile-characters .ceam-character-card-image--empty {
+	background-color: var(--ceam-cream);
+	background-image: repeating-linear-gradient(45deg, transparent 0 12px, rgba(20, 20, 20, 0.05) 12px 24px);
+}
+
+.ceam-character-card-initial {
+	font-size: 4rem;
+	font-weight: 800;
+	line-height: 1;
+	color: var(--ceam-pink-deep);
+}
+
+.ceam-profile-characters .ceam-character-card-content {
+	padding: 1em 1.25em 1.25em;
+	overflow-wrap: anywhere;
+}
+
+.ceam-character-card-name {
+	margin: 0 0 0.25em;
+	font-size: 1.1em;
+	font-weight: 800;
+	color: var(--ceam-pink-deep);
+}
+
+.ceam-profile-characters .ceam-character-franchise {
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	color: var(--ceam-ink);
+	margin: 0 0 0.5em;
+}
+
+.ceam-character-card-description p {
+	margin: 0 0 0.5em;
+}
+
+.ceam-character-card-description p:last-child {
+	margin-bottom: 0;
+}
+
+/* About / At a glance columns: the two cards carry the
+   plugin's card language themselves (blue top bar for About,
+   deep pink for the facts rail); inside the grid their
+   margins are reset, which on the detail page also lifts
+   the generic section rule's margin. */
+.ceam-profile-columns {
+	display: grid;
+	grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+	gap: 1.25rem;
+	align-items: start;
+	margin: 1.5rem 0;
+}
+
+.ceam-profile-columns--solo {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.ceam-profile-columns .ceam-profile-about,
+.ceam-profile-columns .ceam-glance {
+	margin: 0;
+	padding: 1.25rem;
+	background: #ffffff;
+	border: 2px solid var(--ceam-ink);
+	border-top: 6px solid var(--ceam-blue);
+}
+
+.ceam-profile-columns .ceam-glance {
+	border-top-color: var(--ceam-pink-deep);
+}
+
+.ceam-profile-about h3,
+.ceam-glance h3 {
+	margin-top: 0;
+}
+
+.ceam-glance-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.ceam-glance-list li {
+	display: flex;
+	justify-content: space-between;
+	gap: 1em;
+	padding: 0.45em 0;
+	border-bottom: 1px solid var(--ceam-line);
+}
+
+.ceam-glance-list li:last-child {
+	border-bottom: 0;
+	padding-bottom: 0;
+}
+
+.ceam-glance-value {
+	font-weight: 800;
+	white-space: nowrap;
+}
+
+/* Slim completeness banner (My Profile view mode): the
+   completeness box tightened to a banner - it only appears
+   while something is still missing. */
+.ceam-completeness--slim {
+	padding: 0.6em 0.9em;
+}
+
+.ceam-completeness--slim .ceam-completeness-bar {
+	height: 0.6em;
+}
+
+@media (max-width: 768px) {
+	.ceam-profile-hero {
+		flex-direction: column;
+	}
+
+	.ceam-profile-columns {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (max-width: 480px) {
+	.ceam-profile-hero {
+		gap: 1rem;
+		padding: 1rem;
+	}
+
+	.ceam-profile-hero-image img {
+		width: 112px;
+		height: 112px;
+	}
+}
