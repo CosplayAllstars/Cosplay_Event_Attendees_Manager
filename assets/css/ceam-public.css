@@ -286,8 +286,26 @@
 	color: var(--ceam-ink);
 }
 
+/* 0.29.0: the Register now / Amend toggle gets the primary
+   button treatment (above) at a modest padding, instead of
+   inheriting the theme's button slab - Simon's audit comment
+   was "can be a button, maybe with less padding". */
 .ceam-registration .ceam-event-toggle {
+	display: inline-block;
 	margin-left: auto;
+	background: var(--ceam-pink-deep);
+	color: #ffffff;
+	border: 0;
+	border-radius: 0;
+	padding: 0.45em 1em;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	cursor: pointer;
+}
+
+.ceam-registration .ceam-event-toggle:hover {
+	background: #9e1464;
 }
 
 .ceam-registration .ceam-event-row-body {
