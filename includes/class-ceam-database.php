@@ -204,10 +204,23 @@ class CEAM_Database {
 			KEY status (status)
 		) $charset_collate;";
 
+		// 0.36.0: member_characters gain the member's own
+		// version of a character - personal_name, personal_bio
+		// and personal_image_id. All three are optional: a NULL
+		// name or bio and a 0 image id mean "no personal
+		// version", and every display falls back to the master
+		// catalogue row's current values at render time (the
+		// master's values are never copied into these columns).
+		// dbDelta adds the columns to existing installs on
+		// upgrade (schema 1.0.0); existing rows simply have no
+		// personalisation.
 		$sql[] = "CREATE TABLE {$tables['member_characters']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			user_id bigint(20) unsigned NOT NULL,
 			character_id bigint(20) unsigned NOT NULL,
+			personal_name varchar(200) NULL,
+			personal_image_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			personal_bio text NULL,
 			created_at datetime NOT NULL,
 			PRIMARY KEY  (id),
 			UNIQUE KEY member_character (user_id,character_id),

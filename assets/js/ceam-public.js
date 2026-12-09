@@ -276,7 +276,10 @@
 	// picker by their data-search text (character name and
 	// franchise); ticked rows stay ticked whether they are
 	// visible or not, and the "no matches" note appears when
-	// the search hides every row.
+	// the search hides every row. 0.36.0: each row is an
+	// entry wrapper (the checkbox label plus the member's
+	// personal-fields block for a held character), so the
+	// filter hides whole entries, personal fields included.
 	document.addEventListener('input', function (event) {
 		if (!event.target.matches('.ceam-character-picker .ceam-character-search')) {
 			return;
@@ -287,9 +290,9 @@
 		}
 		var term = (event.target.value || '').toLocaleLowerCase();
 		var visible = 0;
-		picker.querySelectorAll('.ceam-character-option').forEach(function (option) {
-			var show = !term || (option.dataset.search || '').indexOf(term) !== -1;
-			option.hidden = !show;
+		picker.querySelectorAll('.ceam-character-entry').forEach(function (entry) {
+			var show = !term || (entry.dataset.search || '').indexOf(term) !== -1;
+			entry.hidden = !show;
 			if (show) {
 				visible++;
 			}
@@ -297,6 +300,53 @@
 		var empty = picker.querySelector('.ceam-character-picker-empty');
 		if (empty) {
 			empty.hidden = visible !== 0;
+		}
+	});
+
+	// 0.36.0: the personal-fields reveal. Ticking a character
+	// that has no personal block yet builds one from the
+	// template in the form - the __ID__ tokens in the field
+	// names are replaced with the character ID, and the name
+	// field's placeholder is the row's master name. Unticking
+	// hides the block again; its values still submit, but the
+	// save writes personal fields only for characters the
+	// member still holds, so a hidden block changes nothing.
+	document.addEventListener('change', function (event) {
+		var box = event.target;
+		if (!box.matches || !box.matches('.ceam-character-picker input[type="checkbox"][name="ceam_character_ids[]"]')) {
+			return;
+		}
+		var entry = box.closest('.ceam-character-entry');
+		if (!entry) {
+			return;
+		}
+		var personal = entry.querySelector('.ceam-character-personal');
+		if (box.checked) {
+			if (!personal) {
+				var template = document.getElementById('ceam-character-personal-template');
+				if (template && template.content) {
+					var clone = template.content.cloneNode(true);
+					personal = clone.querySelector('.ceam-character-personal');
+					if (personal) {
+						personal.setAttribute('data-personal-for', box.value);
+						personal.querySelectorAll('input, textarea').forEach(function (field) {
+							if (field.name) {
+								field.name = field.name.replace('__ID__', box.value);
+							}
+						});
+						var nameField = personal.querySelector('input[type="text"]');
+						if (nameField && entry.getAttribute('data-master-name')) {
+							nameField.placeholder = entry.getAttribute('data-master-name');
+						}
+						entry.appendChild(clone);
+					}
+				}
+			}
+			if (personal) {
+				personal.hidden = false;
+			}
+		} else if (personal) {
+			personal.hidden = true;
 		}
 	});
 

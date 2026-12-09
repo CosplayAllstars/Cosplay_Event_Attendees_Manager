@@ -2756,3 +2756,61 @@
 		height: 112px;
 	}
 }
+
+/* 0.36.0: personal characters. On a profile card, the
+   master name sits on a sub-line under the member's own
+   name for the character, in the franchise line's place
+   (the franchise follows it on the same line). */
+.ceam-profile-characters .ceam-character-card-master {
+	margin: 0 0 0.5em;
+	font-weight: 700;
+	color: var(--ceam-ink);
+}
+
+/* The picker rows are entry wrappers now: the search hides
+   whole entries, personal-fields block included. The
+   !important mirrors the option rule above - the fieldset
+   label rule must not resurrect a hidden entry. */
+.ceam-member-profile .ceam-character-picker .ceam-character-entry[hidden] {
+	display: none !important;
+}
+
+/* A held character's personal fields sit in an indented
+   panel under its picker row, set off by the pink rule. */
+.ceam-member-profile .ceam-character-personal {
+	margin: 0.25em 0 0.9em 1.9em;
+	padding: 0.6em 0.9em;
+	border-left: 4px solid var(--ceam-pink);
+	background: var(--ceam-cream-light);
+}
+
+.ceam-member-profile .ceam-character-personal[hidden] {
+	display: none;
+}
+
+.ceam-member-profile .ceam-character-personal p {
+	margin: 0 0 0.6em;
+}
+
+.ceam-member-profile .ceam-character-personal p:last-child {
+	margin-bottom: 0;
+}
+
+.ceam-member-profile .ceam-character-personal input[type="text"],
+.ceam-member-profile .ceam-character-personal textarea {
+	width: 100%;
+	max-width: 32rem;
+}
+
+.ceam-member-profile .ceam-personal-photo-preview {
+	display: flex;
+	align-items: center;
+	gap: 0.6em;
+}
+
+.ceam-member-profile .ceam-personal-thumb {
+	flex: 0 0 auto;
+	width: 80px;
+	height: 80px;
+	object-fit: cover;
+}
