@@ -13,6 +13,7 @@ class CEAM_Member_Portal {
 		add_shortcode( 'ceam_member_profile', array( $this, 'render_profile' ) );
 		add_shortcode( 'ceam_member_portal', array( $this, 'render_portal' ) );
 		add_shortcode( 'ceam_member_directory', array( $this, 'render_directory' ) );
+		add_shortcode( 'ceam_member_directory_public', array( $this, 'render_directory_public' ) );
 		add_action( 'init', array( $this, 'handle_profile_save' ) );
 		add_action( 'init', array( $this, 'handle_prompt_dismissal' ) );
 		// 0.19.0: pretty member URLs - /members-directory/<name>/.
@@ -1218,6 +1219,41 @@ class CEAM_Member_Portal {
 	 * @return string
 	 */
 	public function render_directory() {
+		return $this->render_directory_variant( false );
+	}
+
+	/**
+	 * Render the public variant of the member directory, for the
+	 * public Our Members page Simon created (2026-12-09): a
+	 * faithful public view for every viewer - public profiles
+	 * only, and search never matches a member's town. See
+	 * render_directory_variant().
+	 *
+	 * @return string
+	 */
+	public function render_directory_public() {
+		return $this->render_directory_variant( true );
+	}
+
+	/**
+	 * Shared render path for both directory shortcodes.
+	 *
+	 * 0.30.0: [ceam_member_directory_public] added alongside
+	 * [ceam_member_directory]. With $public_only set, two things
+	 * change and nothing else does: the listing shows 'public'
+	 * profiles to every viewer (a logged-in member included),
+	 * and the search never matches town, whatever the
+	 * directory_search_town setting says - the public must not
+	 * be able to search members by location. The member detail
+	 * delegation, the member set rules (inactive members
+	 * hidden, ordering, LIMIT), the cards, the character lists,
+	 * the detail URLs and the messages are the members
+	 * directory's own, shared unchanged.
+	 *
+	 * @param bool $public_only True for the public variant.
+	 * @return string
+	 */
+	private function render_directory_variant( $public_only ) {
 		wp_enqueue_style( 'ceam-public' );
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
 			return '<p>' . esc_html__( 'The member directory is temporarily unavailable.', 'cosplay-event-attendees-manager' ) . '</p>';
@@ -1233,7 +1269,7 @@ class CEAM_Member_Portal {
 			$member_user = get_user_by( 'slug', sanitize_title( $member_slug ) );
 			return $this->render_member_detail( $member_user ? (int) $member_user->ID : 0 );
 		}
-		if ( ! is_user_logged_in() ) {
+		if ( $public_only || ! is_user_logged_in() ) {
 			$visibility_sql = "um.meta_value = 'public'";
 		} else {
 			$visibility_sql = "um.meta_value IN ('public','members')";
@@ -1249,12 +1285,16 @@ class CEAM_Member_Portal {
 			LEFT JOIN {$wpdb->usermeta} um_status ON um_status.user_id = u.ID AND um_status.meta_key = 'ceam_member_status'
 			WHERE 1 = 1 AND (um_status.meta_value IS NULL OR um_status.meta_value <> 'inactive')"; // 0.21.0: inactive members are hidden from the directory. Item 6 (live inspection): members used to be listed only if they had an active character, so 5 of 6 members never appeared. Listing is by profile visibility alone (the INNER JOIN on ceam_profile_visibility above); a member with no characters still shows, just without a character list.
 		$args = array();
+		// 0.30.0: the public variant never matches town, whatever
+		// the setting says; the members directory follows the
+		// setting, as before. Computed once here because the
+		// search label below follows the same switch.
+		$search_town = ! $public_only && self::finder_setting_enabled( 'directory_search_town' );
 		if ( '' !== $search ) {
 			// 0.22.0 (Q10): directory search also matches town when the
 			// setting is on. The town itself is never shown on the
 			// directory cards - it only decides whether a member
 			// matches the search.
-			$search_town = self::finder_setting_enabled( 'directory_search_town' );
 			$town_match  = $search_town ? ' OR town.meta_value LIKE %s' : '';
 			$sql .= " AND (u.display_name LIKE %s{$town_match} OR EXISTS (
 				SELECT 1 FROM {$t['member_characters']} mc2
@@ -1266,7 +1306,11 @@ class CEAM_Member_Portal {
 		}
 		$sql .= ' ORDER BY u.display_name ASC LIMIT 200';
 		$members = $args ? $wpdb->get_results( $wpdb->prepare( $sql, $args ) ) : $wpdb->get_results( $sql );
-		$search_label = self::finder_setting_enabled( 'directory_search_town' ) ? __( 'Search members, characters or towns', 'cosplay-event-attendees-manager' ) : __( 'Search members or characters', 'cosplay-event-attendees-manager' );
+		// 0.30.0: the label now names franchise, which the search
+		// has matched all along. In the public variant $search_town
+		// is always false, so its label is always the franchise
+		// wording with no towns.
+		$search_label = $search_town ? __( 'Search members, characters, franchises or towns', 'cosplay-event-attendees-manager' ) : __( 'Search members, characters or franchises', 'cosplay-event-attendees-manager' );
 		$out = '<div class="ceam-member-directory"><form method="get" class="ceam-view-filters"><label>' . esc_html( $search_label ) . ' <input type="search" name="ceam_member_search" value="' . esc_attr( $search ) . '"></label><button type="submit">' . esc_html__( 'Search', 'cosplay-event-attendees-manager' ) . '</button></form>';
 		if ( $members ) {
 			foreach ( $members as $member ) {
