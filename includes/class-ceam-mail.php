@@ -22,6 +22,18 @@
  * panel: history entries with an email address who are not
  * members, ticked by hand - it is never sent automatically.
  *
+ * 0.32.0: the new-event email gains a manual mailshot (Simon's
+ * decision, 2026-12-09). The automatic send stays exactly as
+ * it was, behind its default-off toggle; the Events screen's
+ * Mailshot button is the normal way to announce an event - it
+ * sends the same template to the same broadcast audience when
+ * an administrator presses it, and each event's latest mailshot
+ * is recorded in an option for the list's sent indicator. A
+ * Test mailshot button sends the same rendering to the admin
+ * recipient only, so a mailshot can be previewed in the admin
+ * inbox without emailing the membership; a test never touches
+ * an event's sent record.
+ *
  * Each email type is a toggleable setting on the Settings screen
  * (grouped under Notifications), defaulting to Simon's Stage 6
  * answers. The one exception is the automatic new-event email,
@@ -44,6 +56,9 @@ class CEAM_Mail {
 
 	/** Option recording the ported-members one-off send (array: sent_at, count, by). */
 	const PORTED_SENT_OPTION = 'ceam_ported_email_sent';
+
+	/** Option holding each event's latest manual mailshot (0.32.0): event ID => array(sent_at, count, by). */
+	const MAILSHOT_RECORDS_OPTION = 'ceam_event_mailshots';
 
 	/** Option holding the email template change log (0.31.0): a capped array of entries, oldest first. */
 	const TPL_CHANGELOG_OPTION = 'ceam_mail_tpl_changelog';
@@ -690,6 +705,136 @@ class CEAM_Mail {
 			'{event_dates}'      => self::event_dates_text( $event ),
 			'{registration_link}' => self::page_link( 'ceam_event_registration' ),
 		) );
+	}
+
+	// ---------------------------------------------------------------
+	// Manual event mailshot (0.32.0): the Events screen buttons
+	// ---------------------------------------------------------------
+
+	/**
+	 * Every event's latest manual mailshot, keyed by event ID
+	 * (0.32.0). Held in a single option, the same option-held
+	 * pattern as the template change log: one small record per
+	 * event does not need its own table, and the events table
+	 * keeps its 0.9.0 shape.
+	 *
+	 * @return array Event ID => array( sent_at, count, by ).
+	 */
+	public static function get_event_mailshot_records() {
+		$records = get_option( self::MAILSHOT_RECORDS_OPTION, array() );
+		return is_array( $records ) ? $records : array();
+	}
+
+	/**
+	 * One event's latest manual mailshot, or null when the event
+	 * has never been mailshotted (0.32.0).
+	 *
+	 * @param int $event_id Event ID.
+	 * @return array|null array( sent_at, count, by ).
+	 */
+	public static function get_event_mailshot_record( $event_id ) {
+		$records  = self::get_event_mailshot_records();
+		$event_id = (int) $event_id;
+		return isset( $records[ $event_id ] ) && is_array( $records[ $event_id ] ) ? $records[ $event_id ] : null;
+	}
+
+	/**
+	 * Record an event's latest manual mailshot (0.32.0),
+	 * replacing any earlier record for the event: the Events
+	 * list indicator always shows the most recent send.
+	 *
+	 * @param int $event_id Event ID.
+	 * @param int $count    Emails wp_mail() accepted.
+	 * @return void
+	 */
+	private static function record_event_mailshot( $event_id, $count ) {
+		$records                    = self::get_event_mailshot_records();
+		$records[ (int) $event_id ] = array(
+			'sent_at' => current_time( 'mysql' ),
+			'count'   => (int) $count,
+			'by'      => get_current_user_id(),
+		);
+		update_option( self::MAILSHOT_RECORDS_OPTION, $records );
+	}
+
+	/**
+	 * The manual event mailshot (0.32.0, Simon's decision,
+	 * 2026-12-09): the Events screen's Mailshot button.
+	 *
+	 * This deliberately does NOT consult the 'new_event' type
+	 * toggle. That toggle governs only the automatic email in
+	 * notify_new_event() above, and it defaults off because the
+	 * owner chose the manual button as the mechanism: a mailshot
+	 * goes out when, and only when, an administrator presses
+	 * the button for that event. The send itself is the same
+	 * broadcast as the automatic one - same 'new_event'
+	 * template, same audience (all CA Members minus the
+	 * announcement opt-outs), same Mail log type - and the send
+	 * is recorded against the event for the list's indicator.
+	 * Re-sending is allowed; the record is replaced each time.
+	 *
+	 * @param int $event_id Event ID.
+	 * @return int|null Emails wp_mail() accepted; 0 when the
+	 *                  broadcast audience is empty (nothing is
+	 *                  sent and no record is written); null
+	 *                  when the event does not exist.
+	 */
+	public static function send_event_mailshot( $event_id ) {
+		$event = self::get_event( $event_id );
+		if ( ! $event ) {
+			return null;
+		}
+		if ( ! self::broadcast_recipients() ) {
+			return 0;
+		}
+		$sent = self::broadcast( 'new_event', 'new_event', array(
+			'{event_name}'        => $event->title,
+			'{event_dates}'       => self::event_dates_text( $event ),
+			'{registration_link}' => self::page_link( 'ceam_event_registration' ),
+		) );
+		self::record_event_mailshot( (int) $event->id, $sent );
+		return $sent;
+	}
+
+	/**
+	 * The test mailshot (0.32.0): the same 'new_event' rendering
+	 * as a real mailshot for the event, sent to the admin
+	 * recipient ONLY, so the owner can preview a mailshot in
+	 * his own inbox before the real send - and so a mailshot
+	 * can be checked end to end without ever emailing the
+	 * membership. The {member_name} is the acting
+	 * administrator's, as the preview's reader.
+	 *
+	 * Logged under the 'new_event' type like the real send,
+	 * with the subject prefixed "[Test]" - the log stores the
+	 * subject, so the prefix is what marks the row as a test
+	 * there, the same labelling trick as the plugin's test
+	 * email; the template itself is unchanged. A test send
+	 * NEVER writes the event's mailshot record: only a real
+	 * mailshot moves the Events list indicator.
+	 *
+	 * @param int $event_id Event ID.
+	 * @return bool|null True when wp_mail() accepted the
+	 *                   message; false when it refused; null
+	 *                   when the event does not exist.
+	 */
+	public static function send_event_mailshot_test( $event_id ) {
+		$event = self::get_event( $event_id );
+		if ( ! $event ) {
+			return null;
+		}
+		$placeholders = self::common_placeholders( wp_get_current_user() ) + array(
+			'{event_name}'        => $event->title,
+			'{event_dates}'       => self::event_dates_text( $event ),
+			'{registration_link}' => self::page_link( 'ceam_event_registration' ),
+		);
+		list( $subject, $body ) = self::render_template( 'new_event', $placeholders );
+		$subject = sprintf(
+			/* translators: %s: the new-event email's subject line. */
+			__( '[Test] %s', 'cosplay-event-attendees-manager' ),
+			$subject
+		);
+		return self::send( 'new_event', self::get_admin_recipient(), 0, $subject, $body );
 	}
 
 	// ---------------------------------------------------------------
