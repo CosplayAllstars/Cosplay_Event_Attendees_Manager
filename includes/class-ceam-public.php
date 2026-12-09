@@ -441,8 +441,8 @@ class CEAM_Public {
 	}
 
 	/**
-	 * Render the public events list (0.34.0):
-	 * [ceam_events_public].
+	 * Render the public events list (0.34.0; archived events
+	 * join the Past section in 0.34.2): [ceam_events_public].
 	 *
 	 * The public counterpart of the member registration list
 	 * above, for a public events page any visitor can read -
@@ -452,25 +452,31 @@ class CEAM_Public {
 	 * names are plain text, so nothing here points a visitor
 	 * at the members-only registration page to dead-end.
 	 *
-	 * Only published, dated events are listed. The events
-	 * table's published states are 'open' and 'closed':
-	 * 'draft' events are unpublished and never shown, and
-	 * 'archived' events are the frozen historical-archive
-	 * records (0.26.0), a separate system with its own
-	 * screens. An event also needs a start date - an undated
-	 * event has nothing to list it by (undated, unplanned
-	 * events are a later feature and get their own view).
+	 * Published events are listed, and the archived ones
+	 * too, in the Past section. A published event (the
+	 * events table's 'open' and 'closed' states) needs a
+	 * start date to be listed - an undated event has nothing
+	 * to list it by (undated, unplanned events are a later
+	 * feature and get their own view) - and 'draft' events
+	 * are unpublished, never shown. An 'archived' event (the
+	 * frozen historical-archive records, 0.26.0) is always
+	 * past here, whatever its dates say, and it is the one
+	 * kind of row admitted without a start date.
 	 *
-	 * Upcoming events come first, soonest first. An event is
-	 * past once its end date - or its start date, when it has
-	 * no end date - is before today; past events sit under
-	 * their own "Past events" heading, most recent first,
-	 * each clearly marked as past. They stay listed and
-	 * searchable rather than being hidden (the owner's
-	 * decision, 2026-12-09). The search box mirrors the
-	 * member directory's: a GET parameter (ceam_event_search)
-	 * filtered server-side on the event name and location,
-	 * across both sections.
+	 * Upcoming events come first, soonest first. A published
+	 * event is past once its end date - or its start date,
+	 * when it has no end date - is before today; past events
+	 * sit under their own "Past events" heading, most recent
+	 * first across the published and archived rows together,
+	 * each clearly marked as past. An archived row with no
+	 * usable start date sorts to the end of the Past section
+	 * rather than disturbing the dated order. Past events
+	 * stay listed and searchable rather than being hidden
+	 * (the owner's decision, 2026-12-09). The search box
+	 * mirrors the member directory's: a GET parameter
+	 * (ceam_event_search) filtered server-side on the event
+	 * name and location, across both sections and the
+	 * archived rows.
 	 *
 	 * @return string HTML.
 	 */
@@ -484,7 +490,7 @@ class CEAM_Public {
 		$tables = CEAM_Database::get_table_names();
 		$search = isset( $_GET['ceam_event_search'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_event_search'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only search filter, the same pattern as the member directory's ceam_member_search.
 
-		$sql    = "SELECT * FROM {$tables['events']} WHERE status IN ('open','closed') AND start_date IS NOT NULL";
+		$sql    = "SELECT * FROM {$tables['events']} WHERE (status IN ('open','closed') AND start_date IS NOT NULL) OR status = 'archived'";
 		$args   = array();
 		if ( '' !== $search ) {
 			$like   = '%' . $wpdb->esc_like( $search ) . '%';
@@ -498,6 +504,13 @@ class CEAM_Public {
 		$upcoming = array();
 		$past     = array();
 		foreach ( (array) $events as $event ) {
+			// An archived event is always past on this
+			// public list, whatever its dates say (0.34.2):
+			// it never joins the upcoming list.
+			if ( 'archived' === $event->status ) {
+				$past[] = $event;
+				continue;
+			}
 			$last_date = ! empty( $event->end_date ) ? $event->end_date : $event->start_date;
 			if ( $last_date < $today ) {
 				$past[] = $event;
@@ -506,9 +519,27 @@ class CEAM_Public {
 			}
 		}
 		// The query arrives soonest-first, which is the
-		// upcoming order; the past list reads most recent
-		// first, so it is turned around.
-		$past = array_reverse( $past );
+		// upcoming order. The past list reads most recent
+		// first across the published and archived rows
+		// together, ordered by start date with the newest
+		// row first on a tie (the order 0.34.0 got by
+		// reversing the query order); a row with no usable
+		// start date - an archived record is the only kind
+		// admitted without one - sinks to the end.
+		usort(
+			$past,
+			function ( $a, $b ) {
+				$date_a = ( ! empty( $a->start_date ) && '0000-00-00' !== $a->start_date ) ? $a->start_date : '';
+				$date_b = ( ! empty( $b->start_date ) && '0000-00-00' !== $b->start_date ) ? $b->start_date : '';
+				if ( $date_a === $date_b ) {
+					if ( (int) $a->id === (int) $b->id ) {
+						return 0;
+					}
+					return ( (int) $a->id < (int) $b->id ) ? 1 : -1;
+				}
+				return strcmp( $date_b, $date_a );
+			}
+		);
 
 		$output  = '<div class="ceam-events-public">';
 		$output .= '<form method="get" class="ceam-view-filters"><label>' . esc_html__( 'Search events', 'cosplay-event-attendees-manager' ) . ' <input type="search" name="ceam_event_search" value="' . esc_attr( $search ) . '"></label><button type="submit">' . esc_html__( 'Search', 'cosplay-event-attendees-manager' ) . '</button></form>';
