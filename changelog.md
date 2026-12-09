@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.34.0 - 2026-12-09
+
+Feature release: a public events list - the new [ceam_events_public] shortcode - so the site can have a public events page (there is none today; /events/ is a 404). One PHP file (`includes/class-ceam-public.php`, beside the member registration list it mirrors) and a block appended to the front-end stylesheet, plus the main plugin file for the version. No database change - the schema stays 0.9.0. No new settings: which events are public, how they split into upcoming and past, and what the search matches are the owner's fixed decisions (2026-12-09), not behaviour an admin would plausibly change later, so nothing was put behind a Settings toggle. Admin screens are untouched.
+
+- Public by design: the shortcode renders for any visitor, logged in or out - no login gate, no registration buttons, no member status chips, and no member-only data. Event names are plain text; nothing links a visitor to the members-only registration page to dead-end at its login prompt.
+- Published and dated only: the list shows events in the published states ('open' and 'closed') that carry a start date. Draft events are never shown. Archived events are not shown either - they are the frozen historical-archive records, a separate system with its own screens. An undated event has nothing to list it by; undated, unplanned events are a later feature with their own members-only view.
+- Upcoming first, past kept: upcoming events come first, soonest first. An event is past once its end date - or its start date, when it has no end date - is before today; past events are listed under a "Past events" heading, most recent first, each in a muted card carrying a "Past event" label. They stay listed and searchable rather than disappearing (the owner's decision).
+- Mirrors the member list: each row is the registration page's Layout A row head - the name, then the same dates-and-venue line ("29 August 2027 to 30 August 2027 · Steyne Gardens, Worthing", in the site's date format, each part omitted when the event does not carry it) - plus the event description where one is set, rendered the same way the member list renders it.
+- Search: a search box at the top, on the member directory's pattern (a GET parameter, `ceam_event_search`, filtered server-side), matching the event name and location across both sections.
+
 ## 0.33.2 - 2026-12-09
 
 Point release: in the members sidebar only, the [ceam_my_awards] badges lay out as a compact grid instead of the standard wrapping row (the owner's request, 2026-12-09, after seeing the awards in Brave at wide screen - the sidebar could be better as a grid, four or five wide). One PHP file (`includes/class-ceam-awards.php`) and the awards block of the front-end stylesheet, plus the main plugin file for the version. No database change - the schema stays 0.9.0. Admin screens are untouched, and the profile-page display (the public member profile and My Profile) stays exactly as 0.33.1 shipped it.
