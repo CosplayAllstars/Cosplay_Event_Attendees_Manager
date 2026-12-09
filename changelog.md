@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.33.2 - 2026-12-09
+
+Point release: in the members sidebar only, the [ceam_my_awards] badges lay out as a compact grid instead of the standard wrapping row (the owner's request, 2026-12-09, after seeing the awards in Brave at wide screen - the sidebar could be better as a grid, four or five wide). One PHP file (`includes/class-ceam-awards.php`) and the awards block of the front-end stylesheet, plus the main plugin file for the version. No database change - the schema stays 0.9.0. Admin screens are untouched, and the profile-page display (the public member profile and My Profile) stays exactly as 0.33.1 shipped it.
+
+- Context parameter: `CEAM_Awards::render_awards_section()` gains an optional context argument. The default ('profile') renders exactly as before; the [ceam_my_awards] shortcode passes 'sidebar', which adds a `ceam-awards-compact` modifier class to the section. The badge markup - the icon, the tooltip span, the focusable badge with the award name as its `aria-label` - is identical in both contexts, so the hover and touch/focus tooltips work in the grid exactly as they do in the profile row.
+- Compact grid: scoped to `.ceam-awards-compact`, the badge list becomes a grid of `repeat(auto-fill, minmax(44px, 1fr))` with a tight gap - four badges per row at a 200px sidebar, five at 280px - and the icons render at 35px instead of the profile row's 40px. A member holding all twelve award types gets three short rows in the sidebar instead of a long column.
+- Fallbacks kept in the sidebar too: an award type with no icon set spans the full row and shows its name as text, and the "Worthing Carnivals Attended: N" line stays full-width under the grid, exactly as it renders under the profile row.
+
 ## 0.33.1 - 2026-12-09
 
 Point release: front-end awards display becomes icon-only (the owner's request, 2026-12-09). One PHP file (`includes/class-ceam-awards.php`, the shared renderer only) and the awards block of the front-end stylesheet, plus the main plugin file for the version. No database change - the schema stays 0.9.0. Admin screens are untouched: the Awards screen and the member edit form keep their labels exactly as they were (one line of helper copy under the icon picker is updated to describe the new display).
