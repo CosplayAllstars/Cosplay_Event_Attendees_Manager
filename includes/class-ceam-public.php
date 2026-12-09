@@ -490,7 +490,7 @@ class CEAM_Public {
 		$tables = CEAM_Database::get_table_names();
 		$search = isset( $_GET['ceam_event_search'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_event_search'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only search filter, the same pattern as the member directory's ceam_member_search.
 
-		$sql    = "SELECT * FROM {$tables['events']} WHERE (status IN ('open','closed') AND start_date IS NOT NULL) OR status = 'archived'";
+		$sql    = "SELECT * FROM {$tables['events']} WHERE ((status IN ('open','closed') AND start_date IS NOT NULL) OR status = 'archived')";
 		$args   = array();
 		if ( '' !== $search ) {
 			$like   = '%' . $wpdb->esc_like( $search ) . '%';
