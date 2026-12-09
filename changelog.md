@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.34.3 - 2026-12-09
+
+Point release: the admin Events list Delete can now delete an archived event (the owner's ruling, 2026-12-09, after he went through the two-step confirmation on an archived test event only to be refused). One PHP file (`includes/class-ceam-event-admin.php`, the single-event delete handler and the Events list row only), plus the main plugin file for the version. No database change - the schema stays 0.9.0. No new settings: the ruling is a fixed behaviour - Delete plus its confirmation is the safeguard - not something an admin would plausibly toggle later.
+
+- Archived is no longer a refusal here: `delete_event()` no longer turns a frozen archived event away after the confirmation. The Delete link stays on archived rows, and its armed confirmation for an archived event now reads "This event is archived. Confirm permanent delete of event & records?", so the two-step confirm remains - as an informed one. Non-archived rows keep the existing confirmation wording.
+- Imported history is still untouchable: the cascade deletes the event's registrations and their responses and allocations, its activities and their character rules, and its questions - and never touches the history table. The separate check that refuses any event carrying imported history entries is unchanged and still runs before the cascade, so an event with history entries (the archived 2024/2025/2026 carnival events) still cannot be deleted here at all, and no history entry can be orphaned or lost by this change.
+- Nothing else moves: the freeze still guards saving an archived event and every activity, question and registration edit path exactly as before, and the full event-data reset still skips frozen and history-carrying events - only the single-event Delete changed.
+
 ## 0.34.2 - 2026-12-09
 
 Point release: archived events join the Past section of the public events list (the owner's request, 2026-12-09, reversing the deliberate exclusion in 0.34.0 so past events are properly displayed, the archived carnivals included). One PHP file (`includes/class-ceam-public.php`, the [ceam_events_public] renderer only), plus the main plugin file for the version. No database change - the schema stays 0.9.0. No new settings: displaying the archived events as past on the public list is the owner's fixed decision, not behaviour an admin would plausibly change later, so nothing was put behind a Settings toggle. Admin screens, the member-facing lists and the plugin's event counts are untouched.
