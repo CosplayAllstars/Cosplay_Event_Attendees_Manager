@@ -2814,3 +2814,65 @@
 	height: 80px;
 	object-fit: cover;
 }
+
+/* 0.36.1: the character picker gets its own layout. The
+   generic fieldset rule (section 3) is a two-column grid,
+   so the picker fieldset's direct children landed as
+   single cells - the search paragraph took one half and
+   the whole picker list the other, bunching the section
+   into the right-hand side of the form, with a held
+   character's personal-fields panel crushed at half width
+   inside the list's cell. Scoped to .ceam-character-picker
+   only: the fieldset becomes a single column, so its
+   structural children (the search paragraph, the list, the
+   "no matches" note) span the full form width, and the
+   list itself becomes a grid of compact entry cards.
+   Every other fieldset keeps the two-column rule. */
+.ceam-member-profile fieldset.ceam-character-picker {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+/* The search box sits full width at the top of the picker,
+   capped at the form's usual field width. */
+.ceam-member-profile .ceam-character-picker .ceam-character-search {
+	width: 100%;
+	max-width: 32rem;
+}
+
+.ceam-member-profile .ceam-character-picker-list {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+	gap: 0.6em;
+	align-items: start;
+}
+
+/* Each entry is a compact card in the plugin's card
+   language: white fill, ink border, square corners. The
+   row inside (checkbox, thumbnail, name) is unchanged. */
+.ceam-member-profile .ceam-character-entry {
+	background: #ffffff;
+	border: 2px solid var(--ceam-ink);
+	padding: 0.4em 0.6em;
+}
+
+/* An entry whose personal-fields panel is showing spans
+   the full width of the list grid, so the name input, the
+   photo area and the bio textarea get a comfortable
+   full-width panel. :has() does the targeting - the
+   script-cloned block for a newly ticked character uses
+   the same classes and lands in the same treatment. In a
+   browser without :has() the entry simply stays a grid
+   cell and the panel renders inside it. */
+.ceam-member-profile .ceam-character-entry:has(> .ceam-character-personal:not([hidden])) {
+	grid-column: 1 / -1;
+}
+
+/* Inside the picker the panel is a full-width block under
+   its row, not an indented sub-item: the deep left indent
+   and the left rule go, replaced by the pink rule on top.
+   The cream background and the padding stay. */
+.ceam-member-profile .ceam-character-picker .ceam-character-personal {
+	margin: 0.6em 0 0;
+	border-left: 0;
+	border-top: 4px solid var(--ceam-pink);
+}
