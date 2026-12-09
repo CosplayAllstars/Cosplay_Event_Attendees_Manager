@@ -463,7 +463,7 @@ class CEAM_Members {
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		$characters = $wpdb->get_results( $wpdb->prepare(
-			"SELECT c.id, c.character_name, c.franchise, c.status, mc.created_at FROM {$tables['member_characters']} mc INNER JOIN {$tables['characters']} c ON c.id = mc.character_id WHERE mc.user_id = %d ORDER BY c.status, c.franchise, c.character_name",
+			"SELECT c.id, c.character_name, c.franchise, c.status, mc.created_at, mc.personal_name FROM {$tables['member_characters']} mc INNER JOIN {$tables['characters']} c ON c.id = mc.character_id WHERE mc.user_id = %d ORDER BY c.status, c.franchise, c.character_name",
 			$member_id
 		) );
 		$registrations = $wpdb->get_results( $wpdb->prepare(
@@ -514,7 +514,20 @@ class CEAM_Members {
 					<?php if ( $characters ) : ?>
 						<ul style="margin: 0;">
 						<?php foreach ( $characters as $character ) : ?>
-							<li><?php echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ); ?><?php if ( 'active' !== $character->status ) : ?> - <?php esc_html_e( 'archived', 'cosplay-event-attendees-manager' ); ?><?php endif; ?> <small>(<?php
+							<li><?php
+							// 0.36.0: a member's personal name for the
+							// character leads, with the master name
+							// (and franchise) in brackets, so the
+							// member stays identifiable by the
+							// catalogue character - "TK-421
+							// (Stormtrooper, Star Wars)".
+							$personal_label = isset( $character->personal_name ) ? trim( (string) $character->personal_name ) : '';
+							if ( '' !== $personal_label && $personal_label !== $character->character_name ) {
+								echo esc_html( $personal_label . ' (' . $character->character_name . ( $character->franchise ? ', ' . $character->franchise : '' ) . ')' );
+							} else {
+								echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) );
+							}
+							?><?php if ( 'active' !== $character->status ) : ?> - <?php esc_html_e( 'archived', 'cosplay-event-attendees-manager' ); ?><?php endif; ?> <small>(<?php
 							// translators: %s: date the member first claimed the character.
 							echo esc_html( sprintf( __( 'claimed %s', 'cosplay-event-attendees-manager' ), date_i18n( get_option( 'date_format' ), strtotime( $character->created_at ) ) ) ); ?>)</small></li>
 						<?php endforeach; ?>

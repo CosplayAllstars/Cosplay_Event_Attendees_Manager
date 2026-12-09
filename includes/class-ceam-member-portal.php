@@ -565,6 +565,163 @@ class CEAM_Member_Portal {
 	}
 
 	/**
+	 * Save a member's personal versions of their characters
+	 * (0.36.0): their own name, photo and short bio against
+	 * each character they hold.
+	 *
+	 * Runs after save_member_characters(), against the rows
+	 * that save has just settled, so a newly ticked character's
+	 * row exists before its personal fields are written. Only
+	 * characters the member actually holds can be written, and
+	 * only inputs actually submitted for a character are
+	 * touched: a save with no personal inputs for a character
+	 * (the admin edit form has none; a newly ticked character
+	 * whose fields were never opened has none) leaves its
+	 * stored values exactly as they were. An emptied name or
+	 * bio is stored as NULL and the "Use the catalogue photo
+	 * instead" control zeroes the image id - either way the
+	 * field goes back to following the master catalogue row.
+	 * Nothing here copies a master value into a personal
+	 * column; the fallback happens at render time.
+	 *
+	 * @param int   $user_id       User ID.
+	 * @param array $character_ids Character IDs from the claim save (unused for
+	 *                             membership - the held rows are re-read).
+	 * @return bool True when a character photo upload was attempted and failed.
+	 */
+	public static function save_member_character_personal( $user_id, $character_ids ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$held   = array();
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT character_id, personal_name, personal_image_id, personal_bio FROM {$tables['member_characters']} WHERE user_id = %d", $user_id ) ) as $row ) {
+			$held[ (int) $row->character_id ] = $row;
+		}
+		if ( ! $held ) {
+			return false;
+		}
+		$names  = isset( $_POST['ceam_personal_name'] ) && is_array( $_POST['ceam_personal_name'] ) ? (array) wp_unslash( $_POST['ceam_personal_name'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each value is sanitised below before use.
+		$bios   = isset( $_POST['ceam_personal_bio'] ) && is_array( $_POST['ceam_personal_bio'] ) ? (array) wp_unslash( $_POST['ceam_personal_bio'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each value is sanitised below before use.
+		$clears = isset( $_POST['ceam_character_image_clear'] ) && is_array( $_POST['ceam_character_image_clear'] ) ? (array) wp_unslash( $_POST['ceam_character_image_clear'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- only the presence of each key is read.
+		$submitted = array();
+		foreach ( array_keys( $names ) as $character_id ) {
+			$submitted[ absint( $character_id ) ] = true;
+		}
+		foreach ( array_keys( $bios ) as $character_id ) {
+			$submitted[ absint( $character_id ) ] = true;
+		}
+		foreach ( array_keys( $clears ) as $character_id ) {
+			$submitted[ absint( $character_id ) ] = true;
+		}
+		if ( ! empty( $_FILES['ceam_character_image']['name'] ) && is_array( $_FILES['ceam_character_image']['name'] ) ) {
+			foreach ( array_keys( $_FILES['ceam_character_image']['name'] ) as $character_id ) {
+				$submitted[ absint( $character_id ) ] = true;
+			}
+		}
+		$upload_error = false;
+		foreach ( array_keys( $submitted ) as $character_id ) {
+			if ( ! isset( $held[ $character_id ] ) ) {
+				continue;
+			}
+			$row  = $held[ $character_id ];
+			$data = array();
+			if ( array_key_exists( $character_id, $names ) ) {
+				$name = trim( sanitize_text_field( $names[ $character_id ] ) );
+				$data['personal_name'] = '' === $name ? null : $name;
+			}
+			if ( array_key_exists( $character_id, $bios ) ) {
+				$bio = trim( sanitize_textarea_field( $bios[ $character_id ] ) );
+				$data['personal_bio'] = '' === $bio ? null : $bio;
+			}
+			if ( ! empty( $clears[ $character_id ] ) ) {
+				// The clear control wins over a file chosen in
+				// the same submit: the member asked for the
+				// catalogue photo back.
+				$data['personal_image_id'] = 0;
+			} else {
+				$uploaded = self::handle_character_image_upload( $character_id );
+				if ( is_wp_error( $uploaded ) ) {
+					// The rest of the row still saves; only the
+					// photo keeps its previous value, and the
+					// form reports the failure.
+					$upload_error = true;
+				} elseif ( $uploaded > 0 ) {
+					$data['personal_image_id'] = $uploaded;
+				}
+			}
+			if ( ! $data ) {
+				continue;
+			}
+			$changed = false;
+			foreach ( $data as $column => $value ) {
+				$stored = 'personal_image_id' === $column ? (int) $row->$column : $row->$column;
+				if ( $stored !== $value ) {
+					$changed = true;
+					break;
+				}
+			}
+			if ( $changed ) {
+				$wpdb->update( $tables['member_characters'], $data, array( 'user_id' => $user_id, 'character_id' => $character_id ) );
+			}
+		}
+		return $upload_error;
+	}
+
+	/**
+	 * Handle one character photo upload (0.36.0).
+	 *
+	 * Modelled on the costume photo upload
+	 * (CEAM_Public::handle_costume_upload()): the same 5 MB
+	 * limit and the same JPG/PNG/WebP types. The file input is
+	 * nested (ceam_character_image[character]), so the
+	 * per-character entry is rebuilt into the flat shape
+	 * media_handle_upload() expects.
+	 *
+	 * @param int $character_id Character ID the upload belongs to.
+	 * @return int|WP_Error Attachment ID, 0 when no file was
+	 *                      chosen for this character, WP_Error
+	 *                      when a chosen file could not be
+	 *                      accepted.
+	 */
+	private static function handle_character_image_upload( $character_id ) {
+		if ( empty( $_FILES['ceam_character_image']['name'][ $character_id ] ) ) {
+			return 0;
+		}
+		$files      = $_FILES['ceam_character_image']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- file array is passed to media_handle_upload(), which validates it.
+		$error_code = isset( $files['error'][ $character_id ] ) ? (int) $files['error'][ $character_id ] : UPLOAD_ERR_NO_FILE;
+		if ( UPLOAD_ERR_NO_FILE === $error_code ) {
+			return 0;
+		}
+		if ( UPLOAD_ERR_OK !== $error_code ) {
+			return new WP_Error( 'ceam_character_upload', __( 'The character photo upload failed.', 'cosplay-event-attendees-manager' ) );
+		}
+		$max_image_size = 5 * MB_IN_BYTES;
+		if ( ! empty( $files['size'][ $character_id ] ) && (int) $files['size'][ $character_id ] > $max_image_size ) {
+			return new WP_Error( 'ceam_character_upload', __( 'The character photo is too large.', 'cosplay-event-attendees-manager' ) );
+		}
+		$_FILES['ceam_character_file'] = array(
+			'name'     => $files['name'][ $character_id ],
+			'type'     => isset( $files['type'][ $character_id ] ) ? $files['type'][ $character_id ] : '',
+			'tmp_name' => isset( $files['tmp_name'][ $character_id ] ) ? $files['tmp_name'][ $character_id ] : '',
+			'error'    => $error_code,
+			'size'     => isset( $files['size'][ $character_id ] ) ? (int) $files['size'][ $character_id ] : 0,
+		);
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		$upload = media_handle_upload( 'ceam_character_file', 0 );
+		unset( $_FILES['ceam_character_file'] );
+		if ( is_wp_error( $upload ) ) {
+			return $upload;
+		}
+		$mime = get_post_mime_type( $upload );
+		if ( in_array( $mime, array( 'image/jpeg', 'image/png', 'image/webp' ), true ) ) {
+			return (int) $upload;
+		}
+		wp_delete_attachment( $upload, true );
+		return new WP_Error( 'ceam_character_upload', __( 'The character photo must be a JPG, PNG or WebP image.', 'cosplay-event-attendees-manager' ) );
+	}
+
+	/**
 	 * Carry out an account closure (0.19.0 rules, shared in 0.21.0).
 	 *
 	 * The data rules are exactly the 0.19.0 self-closure rules, and
@@ -625,7 +782,7 @@ class CEAM_Member_Portal {
 		// from an error page would otherwise keep the old error flag
 		// alongside the new success flag, and the form would show
 		// both notices at once (seen live with a birthdate error).
-		$redirect_base = remove_query_arg( array( 'ceam_profile_saved', 'ceam_profile_error', 'ceam_profile_missing', 'ceam_profile_upload_error' ), wp_get_referer() ? wp_get_referer() : get_permalink() );
+		$redirect_base = remove_query_arg( array( 'ceam_profile_saved', 'ceam_profile_error', 'ceam_profile_missing', 'ceam_profile_upload_error', 'ceam_character_upload_error' ), wp_get_referer() ? wp_get_referer() : get_permalink() );
 		// Item 14: mandatory profile fields (Settings page). Nothing is saved at all if a mandatory field is missing; the member is sent back to the form with the missing fields listed.
 		$mandatory    = self::get_mandatory_profile_fields();
 		$missing      = array();
@@ -712,7 +869,15 @@ class CEAM_Member_Portal {
 
 		$character_ids = isset( $_POST['ceam_character_ids'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['ceam_character_ids'] ) ) : array();
 		$save_ok = self::save_member_characters( $user_id, $character_ids );
+		$character_upload_error = false;
 		if ( $save_ok ) {
+			// 0.36.0: the member's personal versions of their
+			// characters save against the rows the claim save
+			// has just settled (see save_member_character_personal()).
+			// A failed character photo does not fail the save -
+			// it is reported alongside it, like the profile
+			// image upload below.
+			$character_upload_error = self::save_member_character_personal( $user_id, $character_ids );
 			// 0.21.0: record when the profile was last saved, so the
 			// Members screen can show it as a status indicator.
 			update_user_meta( $user_id, CEAM_Members::UPDATED_META, current_time( 'mysql' ) );
@@ -720,6 +885,9 @@ class CEAM_Member_Portal {
 		$redirect = add_query_arg( $save_ok ? 'ceam_profile_saved' : 'ceam_profile_error', '1', $redirect_base );
 		if ( $upload_error ) {
 			$redirect = add_query_arg( 'ceam_profile_upload_error', '1', $redirect );
+		}
+		if ( $character_upload_error ) {
+			$redirect = add_query_arg( 'ceam_character_upload_error', '1', $redirect );
 		}
 		wp_safe_redirect( $redirect );
 		exit;
@@ -826,7 +994,16 @@ class CEAM_Member_Portal {
 		$user_id = get_current_user_id();
 		$tables = CEAM_Database::get_table_names();
 		$selected = $wpdb->get_col( $wpdb->prepare( "SELECT character_id FROM {$tables['member_characters']} WHERE user_id = %d", $user_id ) );
-		$characters = $wpdb->get_results( "SELECT id, character_name, franchise, image_attachment_id, is_reserved, reserved_user_id FROM {$tables['characters']} WHERE status = 'active' ORDER BY character_name ASC" );
+		$characters = $wpdb->get_results( "SELECT id, character_name, franchise, description, image_attachment_id, is_reserved, reserved_user_id FROM {$tables['characters']} WHERE status = 'active' ORDER BY character_name ASC" );
+		// 0.36.0: the member's personal versions of the
+		// characters they already hold, keyed by character ID.
+		// The edit form renders the personal fields only for
+		// these rows (see the picker below), never for the
+		// whole catalogue.
+		$personal = array();
+		foreach ( $wpdb->get_results( $wpdb->prepare( "SELECT character_id, personal_name, personal_image_id, personal_bio FROM {$tables['member_characters']} WHERE user_id = %d", $user_id ) ) as $personal_row ) {
+			$personal[ (int) $personal_row->character_id ] = $personal_row;
+		}
 		$visibility = get_user_meta( $user_id, 'ceam_profile_visibility', true );
 		if ( ! $visibility ) { $visibility = self::get_default_profile_visibility(); }
 		$missing_labels = array();
@@ -877,7 +1054,7 @@ class CEAM_Member_Portal {
 		// mode with the form and the error notice in front of them.
 		$edit_mode = isset( $_GET['ceam_edit_profile'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['ceam_edit_profile'] ) ) && ! isset( $_GET['ceam_profile_saved'] );
 		$edit_url  = add_query_arg( 'ceam_edit_profile', '1', get_permalink() );
-		$view_url  = remove_query_arg( array( 'ceam_edit_profile', 'ceam_profile_saved', 'ceam_profile_error', 'ceam_profile_missing', 'ceam_profile_upload_error' ) );
+		$view_url  = remove_query_arg( array( 'ceam_edit_profile', 'ceam_profile_saved', 'ceam_profile_error', 'ceam_profile_missing', 'ceam_profile_upload_error', 'ceam_character_upload_error' ) );
 		$member    = get_userdata( $user_id );
 		$own_characters = self::get_member_character_rows( $user_id );
 		ob_start();
@@ -885,6 +1062,7 @@ class CEAM_Member_Portal {
 		<div class="ceam-member-profile">
 			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'required' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile was not saved. The following fields are required:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $missing_labels ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'postcode' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The postcode area you entered was not recognised, so your profile was not saved. Enter the outward code only, for example BN11.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The birthdate you entered was not recognised, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate_future' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The birthdate you entered is in the future, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile details were saved, but the character list could not be updated. Please try again.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 			<?php if ( isset( $_GET['ceam_profile_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The profile image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
+			<?php if ( isset( $_GET['ceam_character_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'A character photo could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB. Your other changes were saved.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 			<?php if ( $edit_mode ) : ?>
 			<p class="ceam-profile-back-link"><a href="<?php echo esc_url( $view_url ); ?>"><?php esc_html_e( 'Back to my profile', 'cosplay-event-attendees-manager' ); ?></a></p>
 			<form method="post" enctype="multipart/form-data">
@@ -913,9 +1091,37 @@ class CEAM_Member_Portal {
 					// the save (Simon's Q2).
 					$reserved_blocked = CEAM_Character_Admin::reserved_blocked_for( $character, $user_id );
 					$is_held = in_array( $character->id, $selected, false );
-					?><label class="ceam-character-option" data-search="<?php echo esc_attr( strtolower( $character->character_name . ' ' . $character->franchise ) ); ?>"><?php if ( $reserved_blocked && ! $is_held ) : ?><input type="checkbox" disabled> <?php elseif ( $reserved_blocked && $is_held ) : ?><input type="checkbox" checked disabled><input type="hidden" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>"> <?php else : ?><input type="checkbox" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>" <?php checked( $is_held ); ?>> <?php endif; ?><?php if ( $character->image_attachment_id ) : ?><?php echo wp_get_attachment_image( (int) $character->image_attachment_id, array( 40, 40 ), false, array( 'class' => 'ceam-character-thumb', 'alt' => '' ) ); ?> <?php endif; ?><?php echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ); ?><?php if ( $reserved_blocked ) : ?> <span class="ceam-reserved-tag"><?php esc_html_e( 'Reserved', 'cosplay-event-attendees-manager' ); ?></span><?php endif; ?></label><?php endforeach; ?>
+					// 0.36.0: each row is wrapped in an entry div
+					// (the picker search hides the whole entry,
+					// personal fields included), and a character
+					// the member already holds carries its
+					// personal-fields block under the row - their
+					// own name, photo and bio for the character.
+					// The blocks render only for held characters,
+					// never for the whole catalogue; the template
+					// after the list lets the script build the
+					// same block for a newly ticked character.
+					$personal_row = $is_held && isset( $personal[ (int) $character->id ] ) ? $personal[ (int) $character->id ] : null;
+					?><div class="ceam-character-entry" data-search="<?php echo esc_attr( strtolower( $character->character_name . ' ' . $character->franchise ) ); ?>" data-master-name="<?php echo esc_attr( $character->character_name ); ?>"><label class="ceam-character-option"><?php if ( $reserved_blocked && ! $is_held ) : ?><input type="checkbox" disabled> <?php elseif ( $reserved_blocked && $is_held ) : ?><input type="checkbox" checked disabled><input type="hidden" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>"> <?php else : ?><input type="checkbox" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>" <?php checked( $is_held ); ?>> <?php endif; ?><?php if ( $character->image_attachment_id ) : ?><?php echo wp_get_attachment_image( (int) $character->image_attachment_id, array( 40, 40 ), false, array( 'class' => 'ceam-character-thumb', 'alt' => '' ) ); ?> <?php endif; ?><?php echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ); ?><?php if ( $reserved_blocked ) : ?> <span class="ceam-reserved-tag"><?php esc_html_e( 'Reserved', 'cosplay-event-attendees-manager' ); ?></span><?php endif; ?></label><?php if ( $personal_row ) : ?>
+					<div class="ceam-character-personal" data-personal-for="<?php echo esc_attr( $character->id ); ?>">
+						<p><label><?php esc_html_e( 'Your name for this character', 'cosplay-event-attendees-manager' ); ?><br><input type="text" name="ceam_personal_name[<?php echo esc_attr( $character->id ); ?>]" value="<?php echo esc_attr( (string) $personal_row->personal_name ); ?>" maxlength="200" placeholder="<?php echo esc_attr( $character->character_name ); ?>"></label><br><small><?php esc_html_e( 'Your own name for this character - a TK number, for example. Leave blank to use the catalogue name.', 'cosplay-event-attendees-manager' ); ?></small></p>
+						<?php $effective_image_id = (int) $personal_row->personal_image_id ? (int) $personal_row->personal_image_id : (int) $character->image_attachment_id; ?>
+						<?php if ( $effective_image_id ) : ?><p class="ceam-personal-photo-preview"><?php echo wp_get_attachment_image( $effective_image_id, array( 80, 80 ), false, array( 'class' => 'ceam-personal-thumb', 'alt' => '' ) ); ?> <small><?php echo esc_html( (int) $personal_row->personal_image_id ? __( 'Your photo - this is the one your profile shows.', 'cosplay-event-attendees-manager' ) : __( 'The catalogue photo - your profile shows this one until you add your own.', 'cosplay-event-attendees-manager' ) ); ?></small></p><?php endif; ?>
+						<p><label><?php esc_html_e( 'Your photo for this character', 'cosplay-event-attendees-manager' ); ?><br><input type="file" name="ceam_character_image[<?php echo esc_attr( $character->id ); ?>]" accept="image/jpeg,image/png,image/webp"></label><br><small><?php esc_html_e( 'JPG, PNG or WebP, no larger than 5 MB. Adding a photo replaces the one your profile shows; leave empty to keep it.', 'cosplay-event-attendees-manager' ); ?></small></p>
+						<?php if ( (int) $personal_row->personal_image_id ) : ?><p><label><input type="checkbox" name="ceam_character_image_clear[<?php echo esc_attr( $character->id ); ?>]" value="1"> <?php esc_html_e( 'Use the catalogue photo instead of mine', 'cosplay-event-attendees-manager' ); ?></label></p><?php endif; ?>
+						<p><label><?php esc_html_e( 'Your bio for this character', 'cosplay-event-attendees-manager' ); ?><br><textarea name="ceam_personal_bio[<?php echo esc_attr( $character->id ); ?>]" rows="3" placeholder="<?php echo esc_attr( wp_strip_all_tags( (string) $character->description ) ); ?>"><?php echo esc_textarea( (string) $personal_row->personal_bio ); ?></textarea></label><br><small><?php esc_html_e( 'A short bio in your own words. Leave blank to use the catalogue description.', 'cosplay-event-attendees-manager' ); ?></small></p>
+					</div>
+					<?php endif; ?></div><?php endforeach; ?>
 					</div>
 					<p class="ceam-character-picker-empty" hidden><?php esc_html_e( 'No characters match your search.', 'cosplay-event-attendees-manager' ); ?></p>
+					<?php // 0.36.0: the personal-fields block for a character ticked during this visit, cloned by ceam-public.js (the __ID__ tokens and the name placeholder are filled in from the row). Without JavaScript there is no block for a new character: the member saves, and the reloaded form carries the block for the now-held character. ?>
+					<template id="ceam-character-personal-template">
+						<div class="ceam-character-personal" data-personal-for="__ID__">
+							<p><label><?php esc_html_e( 'Your name for this character', 'cosplay-event-attendees-manager' ); ?><br><input type="text" name="ceam_personal_name[__ID__]" maxlength="200"></label><br><small><?php esc_html_e( 'Your own name for this character - a TK number, for example. Leave blank to use the catalogue name.', 'cosplay-event-attendees-manager' ); ?></small></p>
+							<p><label><?php esc_html_e( 'Your photo for this character', 'cosplay-event-attendees-manager' ); ?><br><input type="file" name="ceam_character_image[__ID__]" accept="image/jpeg,image/png,image/webp"></label><br><small><?php esc_html_e( 'JPG, PNG or WebP, no larger than 5 MB. Adding a photo replaces the one your profile shows; leave empty to keep it.', 'cosplay-event-attendees-manager' ); ?></small></p>
+							<p><label><?php esc_html_e( 'Your bio for this character', 'cosplay-event-attendees-manager' ); ?><br><textarea name="ceam_personal_bio[__ID__]" rows="3" placeholder="<?php esc_attr_e( 'Your own short bio for this character', 'cosplay-event-attendees-manager' ); ?>"></textarea></label><br><small><?php esc_html_e( 'A short bio in your own words. Leave blank to use the catalogue description.', 'cosplay-event-attendees-manager' ); ?></small></p>
+						</div>
+					</template>
 				</fieldset>
 				<p><small><?php esc_html_e( 'Email address, telephone number and residential address are not published through this profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><button type="submit" class="button button-primary" name="ceam_profile_save" value="1"><?php esc_html_e( 'Save profile', 'cosplay-event-attendees-manager' ); ?></button></p>
@@ -1225,18 +1431,73 @@ class CEAM_Member_Portal {
 	 *
 	 * @param int $user_id WordPress user ID.
 	 * @return array Rows with character_name, franchise,
-	 *               image_attachment_id and description.
+	 *               image_attachment_id and description, plus
+	 *               the member's personal version of the
+	 *               character (0.36.0): personal_name,
+	 *               personal_image_id and personal_bio from
+	 *               the member_characters row itself. A personal
+	 *               column that is NULL or 0 means the member
+	 *               has not personalised that field, and the
+	 *               renderers fall back to the master value on
+	 *               the same row.
 	 */
 	private static function get_member_character_rows( $user_id ) {
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		return $wpdb->get_results( $wpdb->prepare(
-			"SELECT c.character_name, c.franchise, c.image_attachment_id, c.description FROM {$tables['member_characters']} mc
+			"SELECT c.character_name, c.franchise, c.image_attachment_id, c.description, mc.personal_name, mc.personal_image_id, mc.personal_bio FROM {$tables['member_characters']} mc
 			INNER JOIN {$tables['characters']} c ON c.id = mc.character_id
 			WHERE mc.user_id = %d AND c.status = 'active'
 			ORDER BY c.franchise, c.character_name",
 			$user_id
 		) );
+	}
+
+	/**
+	 * The member's own name for a character row (0.36.0), or
+	 * '' when they have not set one. Centralised so the hero,
+	 * the cards and any future surface agree on what "set"
+	 * means: a non-empty value after trimming.
+	 *
+	 * @param object $character Row from get_member_character_rows().
+	 * @return string
+	 */
+	private static function personal_character_name( $character ) {
+		return isset( $character->personal_name ) ? trim( (string) $character->personal_name ) : '';
+	}
+
+	/**
+	 * The name a character row is displayed under (0.36.0):
+	 * the member's personal name when they have set one, the
+	 * master catalogue name otherwise.
+	 *
+	 * @param object $character Row from get_member_character_rows().
+	 * @return string
+	 */
+	private static function effective_character_name( $character ) {
+		$personal = self::personal_character_name( $character );
+		return '' !== $personal ? $personal : (string) $character->character_name;
+	}
+
+	/**
+	 * How admin surfaces name a member's character (0.36.0):
+	 * the member's personal name with the master name in
+	 * brackets - "TK-421 (Stormtrooper)" - so a member stays
+	 * identifiable by the character an admin would search
+	 * for. Just the master name when no different personal
+	 * name is set. Used by the Member Finder; the Members
+	 * screen builds the same shape inline.
+	 *
+	 * @param object $row Row carrying character_name and personal_name.
+	 * @return string
+	 */
+	private static function admin_character_label( $row ) {
+		$name     = (string) $row->character_name;
+		$personal = isset( $row->personal_name ) ? trim( (string) $row->personal_name ) : '';
+		if ( '' !== $personal && $personal !== $name ) {
+			return $personal . ' (' . $name . ')';
+		}
+		return $name;
 	}
 
 	/**
@@ -1266,7 +1527,10 @@ class CEAM_Member_Portal {
 		$out .= '<h2 class="ceam-title">' . esc_html( $member->display_name ) . '</h2>';
 		if ( $characters ) {
 			$first    = $characters[0];
-			$headline = $first->character_name . ( $first->franchise ? ' · ' . $first->franchise : '' );
+			// 0.36.0: the headline names the member's own
+			// version of their first character - their
+			// personal name for it when they have set one.
+			$headline = self::effective_character_name( $first ) . ( $first->franchise ? ' · ' . $first->franchise : '' );
 			$out     .= '<p class="ceam-profile-headline">' . esc_html( $headline ) . '</p>';
 		}
 		$chips = array();
@@ -1310,6 +1574,16 @@ class CEAM_Member_Portal {
 	 * wp_get_attachment_image() return '' - gets a placeholder
 	 * block carrying the character's initial instead.
 	 *
+	 * 0.36.0: a card shows the member's own version of the
+	 * character wherever they have set one - their personal
+	 * name as the title (with the master name and franchise on
+	 * a sub-line under it), their personal photo ahead of the
+	 * catalogue photo, and their personal bio ahead of the
+	 * catalogue description. Every field they have left unset
+	 * falls back to the master row's current value, and the
+	 * placeholder initial comes from the name the card is
+	 * displayed under.
+	 *
 	 * @param array $characters Rows from get_member_character_rows().
 	 * @return string HTML.
 	 */
@@ -1318,20 +1592,33 @@ class CEAM_Member_Portal {
 		if ( $characters ) {
 			$out .= '<div class="ceam-character-grid">';
 			foreach ( $characters as $character ) {
-				$image = $character->image_attachment_id ? wp_get_attachment_image( (int) $character->image_attachment_id, 'ceam-character-square', false, array( 'class' => 'ceam-character-image', 'alt' => esc_attr( $character->character_name ) ) ) : '';
-				$out  .= '<article class="ceam-character-card">';
+				$personal_name  = self::personal_character_name( $character );
+				$effective_name = self::effective_character_name( $character );
+				$image_id       = ! empty( $character->personal_image_id ) ? (int) $character->personal_image_id : (int) $character->image_attachment_id;
+				$image          = $image_id ? wp_get_attachment_image( $image_id, 'ceam-character-square', false, array( 'class' => 'ceam-character-image', 'alt' => esc_attr( $effective_name ) ) ) : '';
+				$out           .= '<article class="ceam-character-card">';
 				if ( $image ) {
 					$out .= '<div class="ceam-character-card-image">' . $image . '</div>';
 				} else {
-					$initial = preg_match( '/./us', (string) $character->character_name, $initial_match ) ? strtoupper( $initial_match[0] ) : '';
+					$initial = preg_match( '/./us', $effective_name, $initial_match ) ? strtoupper( $initial_match[0] ) : '';
 					$out    .= '<div class="ceam-character-card-image ceam-character-card-image--empty"><span class="ceam-character-card-initial" aria-hidden="true">' . esc_html( $initial ) . '</span></div>';
 				}
 				$out .= '<div class="ceam-character-card-content">';
-				$out .= '<p class="ceam-character-card-name">' . esc_html( $character->character_name ) . '</p>';
-				if ( $character->franchise ) {
+				$out .= '<p class="ceam-character-card-name">' . esc_html( $effective_name ) . '</p>';
+				if ( '' !== $personal_name ) {
+					// The master identity stays visible under a
+					// personal name, with the franchise (always
+					// the master's) beside it.
+					$out .= '<p class="ceam-character-card-master">' . esc_html( $character->character_name . ( $character->franchise ? ' · ' . $character->franchise : '' ) ) . '</p>';
+				} elseif ( $character->franchise ) {
 					$out .= '<p class="ceam-character-franchise">' . esc_html( $character->franchise ) . '</p>';
 				}
-				if ( $character->description ) {
+				$personal_bio = isset( $character->personal_bio ) ? trim( (string) $character->personal_bio ) : '';
+				if ( '' !== $personal_bio ) {
+					// The member's own words: plain text, escaped
+					// like the profile biography.
+					$out .= '<div class="ceam-character-card-description"><p>' . nl2br( esc_html( $personal_bio ) ) . '</p></div>';
+				} elseif ( $character->description ) {
 					$out .= '<div class="ceam-character-card-description">' . wp_kses_post( wpautop( $character->description ) ) . '</div>';
 				}
 				$out .= '</div></article>';
@@ -1515,13 +1802,18 @@ class CEAM_Member_Portal {
 			// directory cards - it only decides whether a member
 			// matches the search.
 			$town_match  = $search_town ? ' OR town.meta_value LIKE %s' : '';
+			// 0.36.0: the character match also covers the
+			// member's personal name for a character (their
+			// TK number, their Mandalorian's own name), so a
+			// member is findable by the name they actually
+			// use, not only by the master catalogue name.
 			$sql .= " AND (u.display_name LIKE %s{$town_match} OR EXISTS (
 				SELECT 1 FROM {$t['member_characters']} mc2
 				INNER JOIN {$t['characters']} c2 ON c2.id = mc2.character_id
-				WHERE mc2.user_id = u.ID AND c2.status = 'active' AND (c2.character_name LIKE %s OR c2.franchise LIKE %s)
+				WHERE mc2.user_id = u.ID AND c2.status = 'active' AND (c2.character_name LIKE %s OR c2.franchise LIKE %s OR mc2.personal_name LIKE %s)
 			))";
 			$like = '%' . $wpdb->esc_like( $search ) . '%';
-			$args = $search_town ? array( $like, $like, $like, $like ) : array( $like, $like, $like );
+			$args = $search_town ? array( $like, $like, $like, $like, $like ) : array( $like, $like, $like, $like );
 		}
 		$sql .= ' ORDER BY u.display_name ASC LIMIT 200';
 		$members = $args ? $wpdb->get_results( $wpdb->prepare( $sql, $args ) ) : $wpdb->get_results( $sql );
@@ -1839,7 +2131,7 @@ class CEAM_Member_Portal {
 		// Item 7 (live inspection): the finder used to INNER JOIN member_characters, so members with no active character never appeared in the table at all. Start from users and LEFT JOIN their characters, so a member without a character still shows (with an empty character cell) unless a character or franchise filter is applied. Limit the list to people who have a CEAM profile or at least one character, so ordinary WordPress accounts with no CEAM data do not clutter the finder.
 		// 0.21.0 (Q8): inactive members are hidden from the finder,
 		// table and map alike.
-		$sql = "SELECT u.ID, u.display_name, c.character_name, c.franchise, um1.meta_value AS town, um2.meta_value AS postcode FROM {$wpdb->users} u LEFT JOIN {$tables['member_characters']} mc ON mc.user_id = u.ID LEFT JOIN {$tables['characters']} c ON c.id = mc.character_id AND c.status = 'active' LEFT JOIN {$wpdb->usermeta} um1 ON um1.user_id = u.ID AND um1.meta_key = 'ceam_town_city' LEFT JOIN {$wpdb->usermeta} um2 ON um2.user_id = u.ID AND um2.meta_key = 'ceam_postcode_area' LEFT JOIN {$wpdb->usermeta} um_status ON um_status.user_id = u.ID AND um_status.meta_key = 'ceam_member_status' WHERE (EXISTS (SELECT 1 FROM {$tables['member_characters']} mc2 WHERE mc2.user_id = u.ID) OR EXISTS (SELECT 1 FROM {$wpdb->usermeta} um3 WHERE um3.user_id = u.ID AND um3.meta_key = 'ceam_profile_visibility')) AND (um_status.meta_value IS NULL OR um_status.meta_value <> 'inactive') AND {$where} ORDER BY c.character_name, u.display_name";
+		$sql = "SELECT u.ID, u.display_name, c.character_name, c.franchise, mc.personal_name, um1.meta_value AS town, um2.meta_value AS postcode FROM {$wpdb->users} u LEFT JOIN {$tables['member_characters']} mc ON mc.user_id = u.ID LEFT JOIN {$tables['characters']} c ON c.id = mc.character_id AND c.status = 'active' LEFT JOIN {$wpdb->usermeta} um1 ON um1.user_id = u.ID AND um1.meta_key = 'ceam_town_city' LEFT JOIN {$wpdb->usermeta} um2 ON um2.user_id = u.ID AND um2.meta_key = 'ceam_postcode_area' LEFT JOIN {$wpdb->usermeta} um_status ON um_status.user_id = u.ID AND um_status.meta_key = 'ceam_member_status' WHERE (EXISTS (SELECT 1 FROM {$tables['member_characters']} mc2 WHERE mc2.user_id = u.ID) OR EXISTS (SELECT 1 FROM {$wpdb->usermeta} um3 WHERE um3.user_id = u.ID AND um3.meta_key = 'ceam_profile_visibility')) AND (um_status.meta_value IS NULL OR um_status.meta_value <> 'inactive') AND {$where} ORDER BY c.character_name, u.display_name";
 		$results = $args ? $wpdb->get_results( $wpdb->prepare( $sql, $args ) ) : $wpdb->get_results( $sql );
 		// 0.22.0 (Q3): the per-member distance check for the radius
 		// search. A row that matched the search text is always kept
@@ -1967,7 +2259,7 @@ class CEAM_Member_Portal {
 				);
 			}
 			if ( ! empty( $result->character_name ) ) {
-				$map_groups[ $key ]['members'][ $member_id ]['characters'][] = $result->character_name;
+				$map_groups[ $key ]['members'][ $member_id ]['characters'][] = self::admin_character_label( $result );
 			}
 		}
 		$map_points = array_values( $map_groups );
@@ -2051,7 +2343,7 @@ class CEAM_Member_Portal {
 				);
 			}
 			if ( ! empty( $row->character_name ) ) {
-				$grouped_members[ $member_id ]['characters'][] = $row->character_name . ( $row->franchise ? ' (' . $row->franchise . ')' : '' );
+				$grouped_members[ $member_id ]['characters'][] = self::admin_character_label( $row ) . ( $row->franchise ? ' (' . $row->franchise . ')' : '' );
 			}
 		}
 		uasort( $grouped_members, function( $a, $b ) {
@@ -2082,7 +2374,7 @@ class CEAM_Member_Portal {
 		</tbody></table>
 		<?php else : ?>
 		<table class="widefat striped" style="margin-top:15px"><thead><tr><th><?php esc_html_e( 'Member', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Character', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Franchise / Theme', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Town / postcode area', 'cosplay-event-attendees-manager' ); ?></th></tr></thead><tbody>
-		<?php if ( $results ) : foreach ( $results as $row ) : ?><tr><td><a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-members&member_id=' . absint( $row->ID ) ) ); ?>"><?php echo esc_html( $row->display_name ); ?></a></td><td><?php echo $row->character_name ? esc_html( $row->character_name ) : '&mdash;'; ?></td><td><?php echo $row->franchise ? esc_html( $row->franchise ) : '&mdash;'; ?></td><td><?php echo esc_html( trim( $row->town . ' ' . $row->postcode ) ); ?><?php if ( isset( $failed_members[ absint( $row->ID ) ] ) && self::finder_setting_enabled( 'show_geocoding_failures' ) ) : ?> <span class="ceam-finder-not-plotted"><?php esc_html_e( '(not plotted)', 'cosplay-event-attendees-manager' ); ?></span><?php endif; ?></td></tr><?php endforeach; else : ?><tr><td colspan="4"><?php esc_html_e( 'No matching member character associations found.', 'cosplay-event-attendees-manager' ); ?></td></tr><?php endif; ?>
+		<?php if ( $results ) : foreach ( $results as $row ) : ?><tr><td><a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-members&member_id=' . absint( $row->ID ) ) ); ?>"><?php echo esc_html( $row->display_name ); ?></a></td><td><?php echo $row->character_name ? esc_html( self::admin_character_label( $row ) ) : '&mdash;'; ?></td><td><?php echo $row->franchise ? esc_html( $row->franchise ) : '&mdash;'; ?></td><td><?php echo esc_html( trim( $row->town . ' ' . $row->postcode ) ); ?><?php if ( isset( $failed_members[ absint( $row->ID ) ] ) && self::finder_setting_enabled( 'show_geocoding_failures' ) ) : ?> <span class="ceam-finder-not-plotted"><?php esc_html_e( '(not plotted)', 'cosplay-event-attendees-manager' ); ?></span><?php endif; ?></td></tr><?php endforeach; else : ?><tr><td colspan="4"><?php esc_html_e( 'No matching member character associations found.', 'cosplay-event-attendees-manager' ); ?></td></tr><?php endif; ?>
 		</tbody></table>
 		<?php endif; ?>
 		<p><?php echo esc_html( $town_plotting ? __( 'This finder and its map are administrator-only. Locations are approximate: postcode-area centroids, or town centroids for members with no postcode. Town-based markers are labelled on the map.', 'cosplay-event-attendees-manager' ) : __( 'This finder and its map are administrator-only. Locations are approximate postcode-area centroids; town-only profiles appear in the table but are not plotted.', 'cosplay-event-attendees-manager' ) ); ?></p></div>
