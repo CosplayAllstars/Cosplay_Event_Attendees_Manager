@@ -2167,3 +2167,91 @@
 		overflow-wrap: break-word;
 	}
 }
+
+/* 0.29.3: the [ceam_login] shortcode's logged-out state is a
+   compact icon toggle with the login form in a dropdown
+   panel (see CEAM_Login_Box::render_login_widget()). Simon's
+   instruction (2026-12-09): the inline form filled a huge
+   vertical block in the site header - "that Login is still
+   huge and needs to be an icon". The widget reuses the user
+   menu's wrapper/button/panel classes, so the existing
+   ceam-public.js wiring drives it unchanged: hover-to-open
+   on hover-capable devices, click/tap toggling with the
+   click-while-hovering rule, Esc and outside-click close,
+   and the 300ms mouseleave grace all match the logged-in
+   avatar menu, and without JavaScript the toggle stays
+   hidden and the panel shows in place - the avatar menu's
+   own fallback, so the form is always reachable. The icon
+   disc mirrors the avatar toggle's box exactly (38px
+   circle, pinned with !important against the theme's global
+   img/button rules for the same reasons given at 0.28.8),
+   in the plugin's deep pink with a white person glyph.
+   Everything below is scoped to .ceam-login-menu; the
+   logged-in menu's rules above are untouched. */
+.ceam-login-menu-icon {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	width: 38px !important;
+	height: 38px !important;
+	border-radius: 50% !important;
+	overflow: hidden;
+	background: var(--ceam-pink-deep);
+	color: #ffffff;
+}
+
+.ceam-login-menu-button:hover .ceam-login-menu-icon,
+.ceam-login-menu-button:focus-visible .ceam-login-menu-icon {
+	background: #9e1464;
+}
+
+.ceam-login-menu-icon svg {
+	display: block;
+	width: 22px;
+	height: 22px;
+}
+
+/* The "Please log in to access the member area." notice,
+   as a small line at the head of the panel - the panel
+   pattern's equivalent of the user menu's "Logged in as"
+   header line. */
+.ceam-login-menu-note {
+	margin: 0 0 0.3em;
+	font-size: 0.85em;
+	color: #5a5a5a;
+}
+
+.ceam-user-menu-js .ceam-login-menu-note {
+	margin: 0 0 0.6em;
+	padding-bottom: 0.5em;
+	border-bottom: 1px solid var(--ceam-line);
+}
+
+/* In dropdown mode the panel needs room for a form rather
+   than a link list: wider than the menu's 12em, with
+   horizontal padding of its own (the link panel pads its
+   links instead). Positioning, background, border and
+   shadow are the user menu panel's, inherited unchanged. */
+.ceam-login-menu.ceam-user-menu-js .ceam-user-menu-panel {
+	min-width: 17em;
+	padding: 0.6em 1em 0.8em;
+}
+
+/* The shared login-box form styles give the in-content box
+   generous vertical margins; inside the compact panel they
+   tighten. The field styling itself (uppercase labels, ink
+   borders, the deep-pink submit) is inherited from
+   .ceam-login-box unchanged, so the form looks and behaves
+   exactly as the inline one did. */
+.ceam-login-box .ceam-login-menu form {
+	margin: 0;
+}
+
+.ceam-login-box .ceam-login-menu form p {
+	margin: 0.7em 0;
+}
+
+.ceam-login-box .ceam-login-menu form p:last-child {
+	margin-bottom: 0;
+}
