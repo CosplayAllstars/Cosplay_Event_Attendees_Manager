@@ -15,11 +15,11 @@
  * the schema stays 0.9.0:
  *
  * - Award type definitions are one option (key => label + icon
- *   attachment ID). The owner's starter set of eleven types is
+ *   attachment ID). The owner's starter set of twelve types is
  *   seeded when the definitions are first created: Founding
- *   Member, Long Service, Event Team, the 10 / 25 / 50 Events
- *   milestones, Fundraiser, Maker, Photographer, Helping Hand
- *   and Dino Approved. Seeding happens once, at first use - a
+ *   Member, Long Service, Event Team, Spotter, the 10 / 25 / 50
+ *   Events milestones, Fundraiser, Maker, Photographer, Helping
+ *   Hand and Dino Approved. Seeding happens once, at first use - a
  *   type an administrator later deletes is not seeded back. The
  *   keys are stable: renaming a type changes only its label, and
  *   the CSV import matches the two types it covers (founding and
@@ -101,6 +101,7 @@ class CEAM_Awards {
 			self::FOUNDING_KEY     => __( 'Founding Member', 'cosplay-event-attendees-manager' ),
 			self::LONG_SERVICE_KEY => __( 'Long Service', 'cosplay-event-attendees-manager' ),
 			'event_team'           => __( 'Event Team', 'cosplay-event-attendees-manager' ),
+			'spotter'              => __( 'Spotter', 'cosplay-event-attendees-manager' ),
 			'events_10'            => __( '10 Events', 'cosplay-event-attendees-manager' ),
 			'events_25'            => __( '25 Events', 'cosplay-event-attendees-manager' ),
 			'events_50'            => __( '50 Events', 'cosplay-event-attendees-manager' ),
@@ -120,7 +121,7 @@ class CEAM_Awards {
 	/**
 	 * All award type definitions, in display order.
 	 *
-	 * The first read seeds the eleven starter types. Seeding keys
+	 * The first read seeds the twelve starter types. Seeding keys
 	 * off the option being absent entirely: if an administrator
 	 * later deletes a type (or every type), the stored definitions
 	 * are respected and nothing is seeded again.
