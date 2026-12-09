@@ -2083,3 +2083,87 @@
 	background: var(--ceam-cream-light);
 	color: #1f1f1f !important;
 }
+
+/* 0.29.1: responsive heading sizes (Simon's request, 2026-12-09).
+   The plugin sets no font-size for its H2/H3 titles at desktop
+   widths - the theme's sizes apply untouched, and the heading
+   font-family stays entirely the theme's business. Below tablet
+   width the plugin's own headings step down so long titles fit:
+   roughly 85% of a typical heading scale (H2 2rem, H3 1.5rem)
+   at 768px and below, roughly 72% at 480px and below, with
+   slightly tighter line-height and wrapping kept on so a long
+   title wraps instead of overflowing. Scoped to plugin-owned
+   headings only: the same containers the base heading rules at
+   the top of this file use (plus .ceam-member-profile h3, which
+   the base h3 list omits but the profile editor and the member
+   history years do emit), the member history section, the result
+   modal's dialog title, and [ceam_stat] headings, which sit in
+   ordinary page content outside every plugin container and are
+   matched by their own classes. No bare h2/h3 selectors - the
+   rest of the site is untouched. The existing max-width: 600px
+   queries elsewhere in this file are layout-only and unchanged. */
+@media (max-width: 768px) {
+	.ceam-registration h2,
+	.ceam-character-directory h2,
+	.ceam-event-characters h2,
+	.ceam-my-registrations h2,
+	.ceam-member-portal h2,
+	.ceam-member-directory h2,
+	.ceam-member-detail h2,
+	.ceam-member-profile h2,
+	.ceam-my-history h2,
+	.ceam-result-modal .ceam-modal-dialog h2,
+	h2.ceam-stat {
+		font-size: 1.7rem;
+		line-height: 1.25;
+		overflow-wrap: break-word;
+	}
+
+	.ceam-registration h3,
+	.ceam-character-directory h3,
+	.ceam-event-characters h3,
+	.ceam-my-registrations h3,
+	.ceam-member-portal h3,
+	.ceam-member-directory h3,
+	.ceam-member-detail h3,
+	.ceam-member-profile h3,
+	.ceam-my-history h3,
+	h3.ceam-stat {
+		font-size: 1.3rem;
+		line-height: 1.25;
+		overflow-wrap: break-word;
+	}
+}
+
+@media (max-width: 480px) {
+	.ceam-registration h2,
+	.ceam-character-directory h2,
+	.ceam-event-characters h2,
+	.ceam-my-registrations h2,
+	.ceam-member-portal h2,
+	.ceam-member-directory h2,
+	.ceam-member-detail h2,
+	.ceam-member-profile h2,
+	.ceam-my-history h2,
+	.ceam-result-modal .ceam-modal-dialog h2,
+	h2.ceam-stat {
+		font-size: 1.45rem;
+		line-height: 1.2;
+		overflow-wrap: break-word;
+	}
+
+	.ceam-registration h3,
+	.ceam-character-directory h3,
+	.ceam-event-characters h3,
+	.ceam-my-registrations h3,
+	.ceam-member-portal h3,
+	.ceam-member-directory h3,
+	.ceam-member-detail h3,
+	.ceam-member-profile h3,
+	.ceam-my-history h3,
+	h3.ceam-stat {
+		font-size: 1.1rem;
+		line-height: 1.2;
+		overflow-wrap: break-word;
+	}
+}

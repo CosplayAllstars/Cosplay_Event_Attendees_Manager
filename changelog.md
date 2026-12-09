@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.29.1 - 2026-12-09
+
+Point release: one addition - responsive font sizes for the plugin's own H2 and H3 titles, so they fit better on smaller screens (Simon's request, 2026-12-09; he is changing the heading font itself in the theme separately, and font-family is untouched here). CSS only (`assets/css/ceam-public.css`); no PHP logic change, no new settings. No database change - the schema stays 0.9.0.
+
+- Two stepped media queries appended to the front-end stylesheet: at 768px and below, plugin H2 titles drop to 1.7rem and H3 titles to 1.3rem; at 480px and below, to 1.45rem and 1.1rem - roughly 85% then 72% of a typical heading scale (H2 2rem, H3 1.5rem), with slightly tighter line-height (1.25, then 1.2) and `overflow-wrap: break-word` so long titles wrap rather than overflow. Desktop sizes are exactly as before: the plugin sets no heading font-size above 768px, so the theme's sizes still rule there.
+- Scoped to plugin-owned headings only, never bare global `h2`/`h3` selectors: the same containers the stylesheet's base heading rules use (`.ceam-registration`, `.ceam-character-directory`, `.ceam-event-characters`, `.ceam-my-registrations`, `.ceam-member-portal`, `.ceam-member-directory`, `.ceam-member-detail`, `.ceam-member-profile` - the h3 set also covers `.ceam-member-profile`, whose editor emits an H3 the base h3 list omits), plus the member history section (`.ceam-my-history`), the result modal's dialog title (`.ceam-result-modal .ceam-modal-dialog h2`, built by the plugin's script and appended to the page body, outside every plugin container), and `[ceam_stat]` headings (`h2.ceam-stat` / `h3.ceam-stat`), which sit in ordinary page content. The rest of the site's headings are untouched, and admin screens are unchanged.
+
 ## 0.29.0 - 2026-12-09
 
 First post-roadmap feature release: the two registration-view items from Simon's website-audit comments (agreed 2026-12-08, confirmed 2026-12-09). CSS only (`assets/css/ceam-public.css`); no PHP change, no new settings. No database change - the schema stays 0.9.0.
