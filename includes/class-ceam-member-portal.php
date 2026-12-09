@@ -877,6 +877,29 @@ class CEAM_Member_Portal {
 			<?php if ( isset( $_GET['ceam_profile_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The profile image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 			<?php // 0.33.0: the member's own awards, read-only here (they are awarded by an administrator); renders nothing when the member has none.
 			echo CEAM_Awards::render_awards_section( $user_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- section HTML built with escaped values in CEAM_Awards. ?>
+			<?php // 0.34.1: "Share my profile" - the member's own public
+			// profile address with a Copy button (the copy behaviour
+			// lives in ceam-public.js, already enqueued above), shown
+			// only while the profile is public. The address comes from
+			// get_member_detail_url(), the same helper the member
+			// directory links with, so it is always the address that
+			// works. A profile that is not public gets a plain note
+			// instead of the field: a shared link would not work for
+			// other people. This renderer only ever shows the signed-in
+			// member their own profile, so the section cannot appear
+			// on anyone else's profile or on a public view.
+			$share_user        = get_userdata( $user_id );
+			$share_profile_url = ( 'public' === $visibility && $share_user ) ? self::get_member_detail_url( $user_id, (string) $share_user->user_nicename ) : '';
+			?>
+			<div class="ceam-share-profile">
+				<h2 class="ceam-title"><?php esc_html_e( 'Share my profile', 'cosplay-event-attendees-manager' ); ?></h2>
+				<?php if ( '' !== $share_profile_url ) : ?>
+					<p><?php esc_html_e( 'This is the address of your public profile page. Copy it to share your profile with anyone.', 'cosplay-event-attendees-manager' ); ?></p>
+					<p class="ceam-share-profile-row"><input type="text" class="ceam-share-profile-url" value="<?php echo esc_url( $share_profile_url ); ?>" readonly aria-label="<?php esc_attr_e( 'Your public profile address', 'cosplay-event-attendees-manager' ); ?>"> <button type="button" class="ceam-share-profile-copy"><?php esc_html_e( 'Copy', 'cosplay-event-attendees-manager' ); ?></button></p>
+				<?php else : ?>
+					<p><?php esc_html_e( 'Your profile is not public at the moment, so a link to it would not work for other people. To share your profile, set Profile visibility below to Public and save.', 'cosplay-event-attendees-manager' ); ?></p>
+				<?php endif; ?>
+			</div>
 			<form method="post" enctype="multipart/form-data">
 				<?php wp_nonce_field( 'ceam_save_member_profile', 'ceam_profile_nonce' ); ?>
 				<?php $profile_image_id = absint( get_user_meta( $user_id, 'ceam_profile_image_id', true ) ); ?>

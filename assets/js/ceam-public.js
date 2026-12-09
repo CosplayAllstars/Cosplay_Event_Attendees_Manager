@@ -450,3 +450,54 @@
 		});
 	});
 })();
+
+(function () {
+	'use strict';
+
+	// 0.34.1: the My Profile "Share my profile" copy button. The
+	// server renders the member's public profile address in a
+	// read-only field; this copies it to the clipboard and swaps
+	// the button label to "Copied" for two seconds as the visible
+	// confirmation. The Clipboard API is preferred, with the
+	// older select-and-copy command as its fallback; if both
+	// fail, the field is left selected so the member can still
+	// copy the address by hand. Without this script the field
+	// simply stays visible and manually selectable - nothing
+	// about the address is hidden behind JavaScript.
+	document.addEventListener('click', function (event) {
+		var button = event.target.closest('.ceam-share-profile-copy');
+		if (!button) {
+			return;
+		}
+		var section = button.closest('.ceam-share-profile');
+		var field = section ? section.querySelector('.ceam-share-profile-url') : null;
+		if (!field) {
+			return;
+		}
+		field.focus();
+		field.select();
+		field.setSelectionRange(0, field.value.length);
+		var originalText = button.dataset.ceamOriginalText || button.textContent;
+		button.dataset.ceamOriginalText = originalText;
+		var confirmCopied = function () {
+			button.textContent = 'Copied';
+			window.setTimeout(function () {
+				button.textContent = originalText;
+			}, 2000);
+		};
+		var fallbackCopy = function () {
+			try {
+				if (document.execCommand('copy')) {
+					confirmCopied();
+				}
+			} catch (ignore) {
+				// The field stays selected for a manual copy.
+			}
+		};
+		if (navigator.clipboard && navigator.clipboard.writeText) {
+			navigator.clipboard.writeText(field.value).then(confirmCopied, fallbackCopy);
+		} else {
+			fallbackCopy();
+		}
+	});
+})();
