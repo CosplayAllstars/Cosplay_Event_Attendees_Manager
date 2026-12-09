@@ -2263,7 +2263,10 @@
    the icon alone, its name in a tooltip revealed on hover and
    on keyboard/touch focus (the badge is focusable and carries
    the name as its aria-label). A type with no icon falls back
-   to its label as plain text in the same row. */
+   to its label as plain text in the same row. The sidebar
+   shortcode adds a modifier class with its own grid rules at
+   the end of this block (0.33.2); the profile rules are
+   unchanged. */
 .ceam-awards-list {
 	list-style: none;
 	margin: 0;
@@ -2321,4 +2324,34 @@
 
 .ceam-awards-carnivals {
 	margin: 0.5em 0 0;
+}
+
+/* Sidebar context (0.33.2): the [ceam_my_awards] shortcode
+   renders the same section with the .ceam-awards-compact
+   modifier. There the badge list becomes a compact grid -
+   four to five badges per row across typical sidebar widths
+   (roughly 200-280px) - at a slightly smaller size than the
+   profile row, so a member with many awards gets a short
+   block rather than a long column. The badge, icon and
+   tooltip rules above are scoped to the list, so they keep
+   working inside the grid unchanged; only the list layout
+   and the icon size are overridden here. A no-icon text
+   fallback spans the full row instead of squeezing into one
+   cell, and the carnivals line is a sibling after the list,
+   so it stays full-width under the grid. */
+.ceam-awards-compact .ceam-awards-list {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+	gap: 0.4em;
+	justify-items: center;
+}
+
+.ceam-awards-compact .ceam-award-icon {
+	width: 35px;
+	height: 35px;
+}
+
+.ceam-awards-compact .ceam-award:not(.ceam-award-badge) {
+	grid-column: 1 / -1;
+	justify-self: start;
 }
