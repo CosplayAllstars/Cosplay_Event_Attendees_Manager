@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.37.1 - 2026-12-09
+
+Point release: the cosplay groups lists now sort alphabetically, as the owner asked on 2026-12-09 ("Could we sort alphabetically?"). One PHP file (`includes/class-ceam-groups.php`), plus the main plugin file for the version. No markup, CSS, JavaScript or database change - the schema stays 1.1.0. No new settings: list order is a fixed presentation choice, not behaviour an admin would toggle.
+
+- Every list of groups added in 0.37.0 is ordered by group name A-Z, case-insensitively: the public directory ([ceam_groups_public], with and without a search term - the search still filters, the order stays A-Z), the "My other groups" picker in Edit My Profile, the admin Groups list (inside its status filter), and the "Also a member of" section on profiles.
+- The 0.37.0 queries already carried ORDER BY group_name, which leans on the table collation to be case-insensitive. The ORDER BY now wraps the name in LOWER() - the same device the catalogue tools use for case-insensitive name matching - so a name entered in lower or mixed case can never drift out of alphabetical place, whatever collation the table was created with. The id tiebreak is unchanged, and nothing else about any of the queries moves.
+
 ## 0.37.0 - 2026-12-09
 
 Feature release: the cosplay groups directory (the owner's idea, agreed shape 2026-12-09). Members can record the other cosplay groups they belong to, and the collection forms a public directory Cosplay Allstars can use to promote those groups. One new PHP file (`includes/class-ceam-groups.php`), changes in four more (`includes/class-ceam-database.php`, `includes/class-ceam-member-portal.php`, `includes/class-ceam-plugin.php`, plus the main plugin file for the versions and the new require), and one block appended to the front-end stylesheet. This is a schema change: two new tables (groups, and the member-to-group link mirroring member_characters) and the database version moves to 1.1.0; both tables are new, so there is no data to migrate. No new settings: the model - what a group is, who can suggest one, what approval means - is the owner's agreed design, a fixed behaviour rather than something an admin would plausibly toggle later. Nothing else moves: registration, the character catalogue and the [ceam_stat] counts are untouched, and there are no per-group pages.
