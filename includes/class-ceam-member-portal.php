@@ -875,6 +875,8 @@ class CEAM_Member_Portal {
 			<p class="ceam-notice"><?php echo esc_html( sprintf( __( 'Your profile is set to %s.', 'cosplay-event-attendees-manager' ), isset( $visibility_labels[ $visibility ] ) ? $visibility_labels[ $visibility ] : $visibility_labels[ self::get_default_profile_visibility() ] ) ); ?></p>
 			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'required' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile was not saved. The following fields are required:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $missing_labels ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'postcode' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The postcode area you entered was not recognised, so your profile was not saved. Enter the outward code only, for example BN11.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The birthdate you entered was not recognised, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate_future' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The birthdate you entered is in the future, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile details were saved, but the character list could not be updated. Please try again.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 			<?php if ( isset( $_GET['ceam_profile_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The profile image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
+			<?php // 0.33.0: the member's own awards, read-only here (they are awarded by an administrator); renders nothing when the member has none.
+			echo CEAM_Awards::render_awards_section( $user_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- section HTML built with escaped values in CEAM_Awards. ?>
 			<form method="post" enctype="multipart/form-data">
 				<?php wp_nonce_field( 'ceam_save_member_profile', 'ceam_profile_nonce' ); ?>
 				<?php $profile_image_id = absint( get_user_meta( $user_id, 'ceam_profile_image_id', true ) ); ?>
@@ -1209,7 +1211,12 @@ class CEAM_Member_Portal {
 		} else {
 			$out .= '<p>' . esc_html__( 'No active character capabilities are listed.', 'cosplay-event-attendees-manager' ) . '</p>';
 		}
-		$out .= '</section></article>';
+		$out .= '</section>';
+		// 0.33.0: the member's awards (admin-awarded, public in all
+		// views). The shared renderer returns nothing for a member
+		// with no awards and no carnival count.
+		$out .= CEAM_Awards::render_awards_section( $member_id );
+		$out .= '</article>';
 		return $out;
 	}
 
