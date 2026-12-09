@@ -15,11 +15,17 @@
  * the schema stays 0.9.0:
  *
  * - Award type definitions are one option (key => label + icon
- *   attachment ID). Two types are seeded the first time the
- *   definitions are read: Founding Member (key founding_member)
- *   and Long Service (key long_service). The keys are stable:
- *   renaming a type changes only its label, and the CSV import
- *   matches the seeded types by key, never by label.
+ *   attachment ID). The owner's starter set of eleven types is
+ *   seeded when the definitions are first created: Founding
+ *   Member, Long Service, Event Team, the 10 / 25 / 50 Events
+ *   milestones, Fundraiser, Maker, Photographer, Helping Hand
+ *   and Dino Approved. Seeding happens once, at first use - a
+ *   type an administrator later deletes is not seeded back. The
+ *   keys are stable: renaming a type changes only its label, and
+ *   the CSV import matches the two types it covers (founding and
+ *   long service) by key, never by label. The milestone and
+ *   other starter types are awarded by tick box only; nothing
+ *   awards them automatically.
  * - The awards a member holds are a user-meta array of type keys;
  *   the carnival count is a separate integer user meta.
  *
@@ -84,31 +90,40 @@ class CEAM_Awards {
 	// ---------------------------------------------------------------
 
 	/**
-	 * The seeded award types, written the first time the
-	 * definitions are read.
+	 * The seeded award types, written when the definitions are
+	 * first created: the owner's full starter set (2026-12-09).
+	 * Every seeded type starts with no icon.
 	 *
 	 * @return array Key => array( label, icon_id ).
 	 */
 	private static function default_types() {
-		return array(
-			self::FOUNDING_KEY     => array(
-				'label'   => __( 'Founding Member', 'cosplay-event-attendees-manager' ),
-				'icon_id' => 0,
-			),
-			self::LONG_SERVICE_KEY => array(
-				'label'   => __( 'Long Service', 'cosplay-event-attendees-manager' ),
-				'icon_id' => 0,
-			),
+		$labels = array(
+			self::FOUNDING_KEY     => __( 'Founding Member', 'cosplay-event-attendees-manager' ),
+			self::LONG_SERVICE_KEY => __( 'Long Service', 'cosplay-event-attendees-manager' ),
+			'event_team'           => __( 'Event Team', 'cosplay-event-attendees-manager' ),
+			'events_10'            => __( '10 Events', 'cosplay-event-attendees-manager' ),
+			'events_25'            => __( '25 Events', 'cosplay-event-attendees-manager' ),
+			'events_50'            => __( '50 Events', 'cosplay-event-attendees-manager' ),
+			'fundraiser'           => __( 'Fundraiser', 'cosplay-event-attendees-manager' ),
+			'maker'                => __( 'Maker', 'cosplay-event-attendees-manager' ),
+			'photographer'         => __( 'Photographer', 'cosplay-event-attendees-manager' ),
+			'helping_hand'         => __( 'Helping Hand', 'cosplay-event-attendees-manager' ),
+			'dino_approved'        => __( 'Dino Approved', 'cosplay-event-attendees-manager' ),
 		);
+		$types = array();
+		foreach ( $labels as $key => $label ) {
+			$types[ $key ] = array( 'label' => $label, 'icon_id' => 0 );
+		}
+		return $types;
 	}
 
 	/**
 	 * All award type definitions, in display order.
 	 *
-	 * The first read seeds the two default types. Seeding keys off
-	 * the option being absent entirely: if an administrator later
-	 * deletes every type, the stored empty array is respected and
-	 * nothing is seeded again.
+	 * The first read seeds the eleven starter types. Seeding keys
+	 * off the option being absent entirely: if an administrator
+	 * later deletes a type (or every type), the stored definitions
+	 * are respected and nothing is seeded again.
 	 *
 	 * @return array Key => array( label, icon_id ).
 	 */
