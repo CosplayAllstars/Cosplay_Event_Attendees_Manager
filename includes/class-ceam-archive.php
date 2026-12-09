@@ -81,6 +81,7 @@ class CEAM_Archive {
 		add_action( 'admin_post_ceam_history_assign', array( $this, 'handle_history_assign' ) );
 		add_action( 'admin_post_ceam_history_create_account', array( $this, 'handle_history_create_account' ) );
 		add_action( 'admin_post_ceam_history_delete', array( $this, 'handle_history_delete' ) );
+		add_action( 'admin_post_ceam_history_clear_email', array( $this, 'handle_history_clear_email' ) );
 		add_action( 'admin_post_ceam_history_sample', array( $this, 'download_sample' ) );
 		add_action( self::CRON_HOOK, array( __CLASS__, 'run_auto_archive' ) );
 		add_action( 'admin_init', array( $this, 'lazy_auto_archive' ) );
@@ -352,13 +353,14 @@ class CEAM_Archive {
 			'no_email'      => array( 'error', __( 'That entry has no usable email address, so no account can be created from it.', 'cosplay-event-attendees-manager' ) ),
 			'create_failed' => array( 'error', __( 'The account could not be created. The entry is unchanged - please check the error log and try again.', 'cosplay-event-attendees-manager' ) ),
 			'deleted'       => array( 'success', __( 'History entry deleted.', 'cosplay-event-attendees-manager' ) ),
+			'email_cleared' => array( 'success', __( 'History entry email cleared.', 'cosplay-event-attendees-manager' ) ),
 		);
 		$message_key = isset( $_GET['ceam_history_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_history_message'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- status flag only.
 		if ( isset( $messages[ $message_key ] ) ) {
 			echo '<div class="notice notice-' . esc_attr( $messages[ $message_key ][0] ) . ' is-dismissible"><p>' . esc_html( $messages[ $message_key ][1] ) . '</p></div>';
 		}
 
-		echo '<p>' . esc_html__( 'Every imported participation entry, one row each. An entry is matched to a member account by its email address; entries with no matching account are text-only archive entries. Use the controls on a row to assign it to a different account, unassign it, create an account for it, or delete just that entry.', 'cosplay-event-attendees-manager' ) . '</p>';
+		echo '<p>' . esc_html__( 'Every imported participation entry, one row each. An entry is matched to a member account by its email address; entries with no matching account are text-only archive entries. Use the controls on a row to assign it to a different account, unassign it, create an account for it, clear its stored email, or delete just that entry. Clearing an entry\'s stored email keeps the entry in the archive, but it will no longer appear in any member\'s history through email matching.', 'cosplay-event-attendees-manager' ) . '</p>';
 
 		$filter_year = isset( $_GET['ceam_history_year'] ) ? absint( $_GET['ceam_history_year'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter.
 		$filter_link = isset( $_GET['ceam_history_link'] ) ? sanitize_key( wp_unslash( $_GET['ceam_history_link'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter.
@@ -466,6 +468,10 @@ class CEAM_Archive {
 				echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin-top:6px"><input type="hidden" name="action" value="ceam_history_create_account"><input type="hidden" name="entry_id" value="' . absint( $entry->id ) . '">';
 				wp_nonce_field( 'ceam_history_create_account_' . (int) $entry->id );
 				echo '<button class="button">' . esc_html__( 'Create account from email', 'cosplay-event-attendees-manager' ) . '</button></form>';
+			}
+			if ( '' !== trim( (string) $entry->email ) ) {
+				$clear_email_url = wp_nonce_url( admin_url( 'admin-post.php?action=ceam_history_clear_email&entry_id=' . absint( $entry->id ) ), 'ceam_history_clear_email_' . (int) $entry->id );
+				echo '<p style="margin:6px 0 0"><a class="ceam-confirm-link" data-ceam-confirm-label="' . esc_attr__( 'Confirm clear email? The entry stays as a text-only archive entry.', 'cosplay-event-attendees-manager' ) . '" href="' . esc_url( $clear_email_url ) . '">' . esc_html__( 'Clear email', 'cosplay-event-attendees-manager' ) . '</a></p>';
 			}
 			$delete_url = wp_nonce_url( admin_url( 'admin-post.php?action=ceam_history_delete&entry_id=' . absint( $entry->id ) ), 'ceam_history_delete_' . (int) $entry->id );
 			echo '<p style="margin:6px 0 0"><a class="ceam-confirm-link" data-ceam-confirm-label="' . esc_attr__( 'Confirm delete entry?', 'cosplay-event-attendees-manager' ) . '" href="' . esc_url( $delete_url ) . '">' . esc_html__( 'Delete entry', 'cosplay-event-attendees-manager' ) . '</a></p>';
@@ -593,6 +599,30 @@ class CEAM_Archive {
 		$tables = CEAM_Database::get_table_names();
 		$wpdb->delete( $tables['history'], array( 'id' => $entry_id ), array( '%d' ) );
 		wp_safe_redirect( add_query_arg( 'ceam_history_message', 'deleted', admin_url( 'admin.php?page=ceam-history' ) ) );
+		exit;
+	}
+
+	/**
+	 * Clear one history entry's stored email address (0.29.2).
+	 *
+	 * member_history() also matches text-only entries to a
+	 * member by the stored email, so an imported entry that
+	 * carries a shared or wrong email (for example the site's
+	 * own contact address) shows up in that member's history
+	 * even after it is unassigned. Clearing the email is the
+	 * only change: the entry stays in the archive with its
+	 * name, year, character and assignment state untouched,
+	 * and no member's history picks it up by email any more.
+	 *
+	 * @return void
+	 */
+	public function handle_history_clear_email() {
+		$entry_id = isset( $_GET['entry_id'] ) ? absint( $_GET['entry_id'] ) : 0;
+		$this->access( 'ceam_history_clear_email_' . $entry_id );
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$wpdb->update( $tables['history'], array( 'email' => '', 'updated_at' => current_time( 'mysql' ) ), array( 'id' => $entry_id ), array( '%s', '%s' ), array( '%d' ) );
+		wp_safe_redirect( add_query_arg( 'ceam_history_message', 'email_cleared', admin_url( 'admin.php?page=ceam-history' ) ) );
 		exit;
 	}
 

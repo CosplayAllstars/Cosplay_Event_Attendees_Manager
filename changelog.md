@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.29.2 - 2026-12-09
+
+Point release: one admin-only addition - a per-entry "Clear email" action on the History entries screen (Simon's request, 2026-12-09). One PHP file (`includes/class-ceam-archive.php`); no front-end change, no change to the history matching logic, no new settings. No database change - the schema stays 0.9.0.
+
+- Why: `CEAM_Archive::member_history()` matches a member's history two ways - entries assigned to their account, and text-only entries whose stored email equals their account email. Three imported entries for other people carry the shared site email, so they appear in the site owner's own profile history; unassigning them did not help, because the email match still applied, and the History entries screen offered no way to edit an entry's stored email. Each row whose stored email is non-empty now carries a "Clear email" link beside Delete entry, behind the plugin's established two-step in-page confirmation (the armed label reads "Confirm clear email? The entry stays as a text-only archive entry." - no `window.confirm()`), and the screen's introduction spells out that clearing keeps the entry in the archive but stops it appearing in any member's history through email matching. The new `admin_post_ceam_history_clear_email` handler follows the existing history handlers exactly - `manage_options` plus the per-entry nonce and database-ready check in `CEAM_Archive::access()` - and sets only the entry's `email` column to empty (with the usual `updated_at` touch the assign handler also makes); name, year, character and assignment state are untouched. The redirect carries the new success notice "History entry email cleared."
+
 ## 0.29.1 - 2026-12-09
 
 Point release: one addition - responsive font sizes for the plugin's own H2 and H3 titles, so they fit better on smaller screens (Simon's request, 2026-12-09; he is changing the heading font itself in the theme separately, and font-family is untouched here). CSS only (`assets/css/ceam-public.css`); no PHP logic change, no new settings. No database change - the schema stays 0.9.0.
