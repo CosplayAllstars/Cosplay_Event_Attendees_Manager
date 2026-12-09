@@ -52,7 +52,11 @@ class CEAM_Login_Box {
 	/**
 	 * Render the [ceam_login] shortcode (0.18.4, Stage 1, part 2).
 	 *
-	 * Logged out: the login form. Logging in from the login page itself
+	 * Logged out: the compact login widget (0.29.3,
+	 * render_login_widget() below) - an icon toggle with the
+	 * login form in a dropdown panel, because the shortcode
+	 * sits in the site header, where the full inline form
+	 * filled a huge vertical block. Logging in from the login page itself
 	 * would return the member to the login page, so the redirect is
 	 * special-cased here: an intended destination supplied as
 	 * ?redirect_to=… is honoured (validated to this site), and otherwise
@@ -87,7 +91,68 @@ class CEAM_Login_Box {
 			$requested = esc_url_raw( wp_unslash( $_GET['redirect_to'] ) );
 			$redirect  = wp_validate_redirect( $requested, $redirect );
 		}
-		return self::render( __( 'Please log in to access the member area.', 'cosplay-event-attendees-manager' ), $redirect );
+		$out  = '<div class="ceam-login-box">';
+		$out .= self::render_login_widget( $redirect );
+		$out .= '</div>';
+		return $out;
+	}
+
+	/**
+	 * Logged-out [ceam_login] widget (0.29.3): a compact round
+	 * icon toggle with the login form in a dropdown panel.
+	 *
+	 * Simon's instruction (2026-12-09): the shortcode sits in
+	 * the site header, where render()'s full inline form
+	 * filled a huge vertical block - "that Login is still
+	 * huge and needs to be an icon". The widget reuses the
+	 * logged-in user menu's markup pattern and classes
+	 * (.ceam-user-menu / -button / -panel), so the existing
+	 * ceam-public.js wiring drives it unchanged: the script
+	 * unhides the toggle, marks the wrapper .ceam-user-menu-js
+	 * (the CSS then makes the panel a dropdown) and provides
+	 * hover-to-open on hover-capable devices, click/tap
+	 * toggling with the click-while-hovering rule, Esc and
+	 * outside-click close, and the 300ms mouseleave grace.
+	 * The no-JavaScript fallback is the user menu's own: the
+	 * toggle starts hidden and the panel starts visible, so
+	 * without JavaScript the form simply shows in place, as
+	 * it did before 0.29.3. The toggle mirrors the avatar
+	 * toggle: a 38px round disc (here a deep-pink circle with
+	 * a white person glyph, inline SVG, no external asset)
+	 * plus the same caret; its accessible name is "Log in",
+	 * with a screen-reader text alternative inside the button.
+	 *
+	 * The form itself is the same wp_login_form() call
+	 * render() makes - same field names, same wp-login.php
+	 * action, same redirect - so authentication behaviour is
+	 * identical; only the presentation changed. (The current
+	 * form has no lost-password link, so there is none to
+	 * carry over.) The "Please log in to access the member
+	 * area." notice moves inside the panel as a small header
+	 * line - the panel pattern's equivalent of the user
+	 * menu's "Logged in as" line - rather than dropping: the
+	 * header appears on public pages too, where a bare form
+	 * behind an icon would have no context, and the wording
+	 * members know is preserved. render() itself is
+	 * unchanged: the member-only shortcodes still show the
+	 * full inline box in page content, where the form IS the
+	 * content rather than header furniture.
+	 *
+	 * @param string $redirect URL to return to after login.
+	 * @return string
+	 */
+	private static function render_login_widget( $redirect ) {
+		$out  = '<div class="ceam-user-menu ceam-login-menu">';
+		$out .= '<button type="button" class="ceam-user-menu-button ceam-login-menu-button" aria-expanded="false" aria-haspopup="true" aria-label="' . esc_attr__( 'Log in', 'cosplay-event-attendees-manager' ) . '" hidden>';
+		$out .= '<span class="ceam-login-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" focusable="false"><path fill="currentColor" d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg></span>';
+		$out .= ' <span class="ceam-user-menu-caret" aria-hidden="true">&#9662;</span>';
+		$out .= '<span class="screen-reader-text">' . esc_html__( 'Log in', 'cosplay-event-attendees-manager' ) . '</span>';
+		$out .= '</button>';
+		$out .= '<div class="ceam-user-menu-panel ceam-login-menu-panel">';
+		$out .= '<p class="ceam-login-menu-note">' . esc_html__( 'Please log in to access the member area.', 'cosplay-event-attendees-manager' ) . '</p>';
+		$out .= wp_login_form( array( 'echo' => false, 'redirect' => $redirect ) );
+		$out .= '</div></div>';
+		return $out;
 	}
 
 	/**
