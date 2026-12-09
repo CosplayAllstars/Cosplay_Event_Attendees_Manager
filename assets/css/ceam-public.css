@@ -2876,3 +2876,150 @@
 	border-left: 0;
 	border-top: 4px solid var(--ceam-pink);
 }
+
+/* Cosplay groups (0.37.0): the "My other groups" picker in
+   Edit My Profile reuses the character picker's 0.36.1
+   treatment under its own classes - the fieldset is a
+   single column (never the generic two-column fieldset
+   grid that bunched the character picker into the right
+   half of the form), and the entries are compact cards in
+   a responsive grid. The picker has no search box: the
+   approved-groups list is short, unlike the catalogue. */
+.ceam-member-profile fieldset.ceam-group-picker {
+	grid-template-columns: minmax(0, 1fr);
+}
+
+.ceam-member-profile .ceam-group-picker-list {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+	gap: 0.6em;
+	align-items: start;
+}
+
+.ceam-member-profile .ceam-group-entry {
+	background: #ffffff;
+	border: 2px solid var(--ceam-ink);
+	padding: 0.4em 0.6em;
+}
+
+/* The row inside the card - checkbox, logo thumbnail, name
+   and base - mirrors the character picker's option row. */
+.ceam-member-profile .ceam-group-option {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	padding: 0.25em 0;
+	cursor: pointer;
+}
+
+.ceam-member-profile .ceam-group-thumb {
+	flex: 0 0 auto;
+	width: 40px;
+	height: 40px;
+	object-fit: cover;
+}
+
+.ceam-member-profile .ceam-group-entry-text {
+	display: flex;
+	flex-direction: column;
+}
+
+.ceam-member-profile .ceam-group-entry-location {
+	font-size: 0.85em;
+}
+
+/* The "Suggest a group" form sits under the profile form,
+   inside the same .ceam-member-profile wrapper, so its
+   fields inherit the form's input styling. */
+.ceam-member-profile .ceam-group-suggest {
+	margin-top: 1.5em;
+}
+
+.ceam-member-profile .ceam-group-suggest input[type="text"],
+.ceam-member-profile .ceam-group-suggest input[type="url"],
+.ceam-member-profile .ceam-group-suggest textarea {
+	width: 100%;
+	max-width: 32rem;
+}
+
+/* "Also a member of" on profiles (0.37.0): a wrapping row
+   of logo-and-name items under the same section spacing as
+   the characters section it follows. */
+.ceam-member-detail .ceam-profile-groups,
+.ceam-member-profile .ceam-profile-groups {
+	margin: 1.5rem 0;
+}
+
+.ceam-group-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75em 1.5em;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.ceam-group-item {
+	display: flex;
+	align-items: center;
+	gap: 0.6em;
+}
+
+.ceam-group-item .ceam-group-logo {
+	flex: 0 0 auto;
+	width: 48px;
+	height: 48px;
+	object-fit: cover;
+}
+
+/* The public groups directory (0.37.0): cards in the
+   public events list's language - cream fill, ink border,
+   pink top rule - in a responsive grid. The search form
+   reuses the shared .ceam-view-filters rules above. */
+.ceam-groups-public {
+	color: var(--ceam-body);
+}
+
+.ceam-group-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+	gap: 1.25em;
+	margin-top: 1.5em;
+	align-items: start;
+}
+
+.ceam-group-card {
+	padding: 1.25em;
+	background: var(--ceam-cream-light);
+	border: 2px solid var(--ceam-ink);
+	border-top: 6px solid var(--ceam-pink);
+}
+
+.ceam-group-card-logo-image {
+	display: block;
+	width: 96px;
+	height: 96px;
+	object-fit: cover;
+}
+
+.ceam-group-card-name {
+	margin: 0.6em 0 0;
+	font-weight: 800;
+	letter-spacing: 0.02em;
+}
+
+.ceam-group-card-location {
+	margin: 0.25em 0 0;
+}
+
+.ceam-group-card-description {
+	margin: 0.75em 0 0;
+}
+
+.ceam-group-card-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4em 1.2em;
+	margin: 0.9em 0 0;
+	font-weight: 700;
+}

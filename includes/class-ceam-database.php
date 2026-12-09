@@ -227,6 +227,43 @@ class CEAM_Database {
 			KEY character_id (character_id)
 		) $charset_collate;";
 
+		// 0.37.0: the cosplay groups directory. ceam_groups
+		// holds the group records (approved groups are public;
+		// member suggestions land as pending, and a rejection
+		// archives the record with the 'rejected' status, as a
+		// rejected proposal is kept). ceam_member_groups links
+		// members to the groups they belong to, mirroring
+		// ceam_member_characters. Both tables are new, so there
+		// is no data to migrate (schema 1.1.0).
+		$sql[] = "CREATE TABLE {$tables['groups']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			group_name varchar(200) NOT NULL,
+			description text NULL,
+			location varchar(200) NOT NULL DEFAULT '',
+			website_url varchar(255) NOT NULL DEFAULT '',
+			facebook_url varchar(255) NOT NULL DEFAULT '',
+			instagram_url varchar(255) NOT NULL DEFAULT '',
+			logo_attachment_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			status varchar(20) NOT NULL DEFAULT 'pending',
+			submitted_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY group_name (group_name),
+			KEY status (status),
+			KEY submitted_by (submitted_by)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['member_groups']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			user_id bigint(20) unsigned NOT NULL,
+			group_id bigint(20) unsigned NOT NULL,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY member_group (user_id,group_id),
+			KEY group_id (group_id)
+		) $charset_collate;";
+
 		$sql[] = "CREATE TABLE {$tables['event_fields']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			event_id bigint(20) unsigned NOT NULL,
@@ -372,6 +409,8 @@ class CEAM_Database {
 			'field_responses'  => $wpdb->prefix . 'ceam_field_responses',
 			'slot_character_rules' => $wpdb->prefix . 'ceam_slot_character_rules',
 			'member_characters' => $wpdb->prefix . 'ceam_member_characters',
+			'groups'           => $wpdb->prefix . 'ceam_groups',
+			'member_groups'    => $wpdb->prefix . 'ceam_member_groups',
 			'mail_log'         => $wpdb->prefix . 'ceam_mail_log',
 			'history'          => $wpdb->prefix . 'ceam_history_entries',
 		);
