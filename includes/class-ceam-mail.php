@@ -14,6 +14,14 @@
  * update), so a mail problem can never roll back a save, and a
  * failed save never sends an email.
  *
+ * 0.31.0: the editable templates moved off the Settings screen
+ * onto their own Email templates screen (this class), one
+ * template at a time behind a picker, with a change log of who
+ * edited which template and when. The same release adds the
+ * past-participant invitation template and its manual send
+ * panel: history entries with an email address who are not
+ * members, ticked by hand - it is never sent automatically.
+ *
  * Each email type is a toggleable setting on the Settings screen
  * (grouped under Notifications), defaulting to Simon's Stage 6
  * answers. The one exception is the automatic new-event email,
@@ -37,9 +45,15 @@ class CEAM_Mail {
 	/** Option recording the ported-members one-off send (array: sent_at, count, by). */
 	const PORTED_SENT_OPTION = 'ceam_ported_email_sent';
 
+	/** Option holding the email template change log (0.31.0): a capped array of entries, oldest first. */
+	const TPL_CHANGELOG_OPTION = 'ceam_mail_tpl_changelog';
+
+	/** How many template change log entries are kept (0.31.0). */
+	const TPL_CHANGELOG_LIMIT = 50;
+
 	/**
-	 * Register mail hooks: the Announcements and Mail log screens
-	 * and their handlers.
+	 * Register mail hooks: the Announcements, Mail log and Email
+	 * templates screens and their handlers.
 	 *
 	 * @return void
 	 */
@@ -48,10 +62,14 @@ class CEAM_Mail {
 		add_action( 'admin_post_ceam_send_test_email', array( $this, 'handle_test_send' ) );
 		add_action( 'admin_post_ceam_send_announcement', array( $this, 'handle_announcement_send' ) );
 		add_action( 'admin_post_ceam_mail_log_purge', array( $this, 'handle_log_purge' ) );
+		add_action( 'admin_post_ceam_save_email_template', array( $this, 'handle_template_save' ) );
+		add_action( 'admin_post_ceam_reset_email_template', array( $this, 'handle_template_reset' ) );
+		add_action( 'admin_post_ceam_send_past_participant', array( $this, 'handle_past_participant_send' ) );
 	}
 
 	/**
-	 * Add the Announcements and Mail log submenus.
+	 * Add the Announcements, Mail log and Email templates
+	 * submenus.
 	 *
 	 * @return void
 	 */
@@ -71,6 +89,14 @@ class CEAM_Mail {
 			'manage_options',
 			'ceam-mail-log',
 			array( $this, 'render_log' )
+		);
+		add_submenu_page(
+			'ceam-dashboard',
+			__( 'Email templates', 'cosplay-event-attendees-manager' ),
+			__( 'Email templates', 'cosplay-event-attendees-manager' ),
+			'manage_options',
+			'ceam-email-templates',
+			array( $this, 'render_email_templates' )
 		);
 	}
 
@@ -150,6 +176,12 @@ class CEAM_Mail {
 	 * default; clearing a stored field falls back to the default
 	 * here, so a template can never be saved empty by accident.
 	 *
+	 * Since 0.31.0 the templates are edited on the Email
+	 * templates screen, one at a time. 'past_participant' (also
+	 * 0.31.0) has no automatic trigger and no toggle, like
+	 * 'ported_members': it only ever sends when an administrator
+	 * ticks recipients on that screen and presses its button.
+	 *
 	 * @return array Template key => array( label, placeholders, subject, body ).
 	 */
 	public static function get_template_definitions() {
@@ -189,6 +221,12 @@ class CEAM_Mail {
 				'placeholders' => '{member_name}, {login_link}, {profile_link}, {site_name}, {site_url}',
 				'subject'      => 'Your {site_name} member profile has moved',
 				'body'         => "Hello {member_name},\n\nYour Cosplay Allstars member profile is now on our website. We have moved it over from the old system, so you may find some details already filled in.\n\nPlease log in and check your profile - you can update anything that has changed: {profile_link}\n\nLog in: {login_link}\n\n{site_name}\n{site_url}",
+			),
+			'past_participant'    => array(
+				'label'        => __( 'Past participant invitation (to a past participant who is not a member)', 'cosplay-event-attendees-manager' ),
+				'placeholders' => '{participant_name}, {register_link}, {login_link}, {site_name}, {site_url}',
+				'subject'      => 'You are invited to join the {site_name} members area',
+				'body'         => "Hello {participant_name},\n\nYou have taken part in past Cosplay Allstars carnival events with us, and we would like to invite you to join the new members area on our website.\n\nThe members area is where we now organise everything: register for events, keep your characters up to date and hear about what is coming up. Joining is free - just create your account here:\n\n{register_link}\n\nAlready have an account? Log in here: {login_link}\n\nWe hope to see you at a carnival again soon.\n\n{site_name}\n{site_url}",
 			),
 		);
 	}
@@ -373,6 +411,7 @@ class CEAM_Mail {
 			'announcement'        => __( 'Announcement', 'cosplay-event-attendees-manager' ),
 			'new_event'           => __( 'New event (automatic)', 'cosplay-event-attendees-manager' ),
 			'ported_members'      => __( 'Ported members one-off', 'cosplay-event-attendees-manager' ),
+			'past_participant'    => __( 'Past participant invitation', 'cosplay-event-attendees-manager' ),
 			'test'                => __( 'Test email', 'cosplay-event-attendees-manager' ),
 		);
 	}
@@ -405,6 +444,19 @@ class CEAM_Mail {
 	private static function page_link( $shortcode ) {
 		$url = CEAM_Login_Box::page_url_for_shortcode( $shortcode );
 		return $url ? $url : home_url( '/' );
+	}
+
+	/**
+	 * The site's registration page URL (0.31.0): the WordPress
+	 * registration form, built the core way. Used by the
+	 * past-participant invitation, whose recipients have no
+	 * account yet - the plugin has no registration page of its
+	 * own to link to.
+	 *
+	 * @return string
+	 */
+	private static function register_link() {
+		return wp_registration_url();
 	}
 
 	/**
@@ -776,6 +828,207 @@ class CEAM_Mail {
 		return $sent;
 	}
 
+	// ---------------------------------------------------------------
+	// Email templates screen (0.31.0): editor, change log, resets
+	// ---------------------------------------------------------------
+
+	/**
+	 * The template change log (0.31.0): every save and reset on
+	 * the Email templates screen appends one entry - which
+	 * template, who did it, when, and which fields changed.
+	 * Held in a single option, oldest first, capped at the
+	 * latest TPL_CHANGELOG_LIMIT entries: a settings audit
+	 * trail does not need its own table.
+	 *
+	 * @return array List of entries (template, user_id, user_name, time, fields).
+	 */
+	public static function get_template_changelog() {
+		$log = get_option( self::TPL_CHANGELOG_OPTION, array() );
+		return is_array( $log ) ? $log : array();
+	}
+
+	/**
+	 * Append one entry to the template change log.
+	 *
+	 * @param string   $key    Template key.
+	 * @param string[] $fields What changed: 'subject', 'body' and/or 'reset'.
+	 * @return void
+	 */
+	private static function log_template_change( $key, $fields ) {
+		$user = wp_get_current_user();
+		$log  = self::get_template_changelog();
+		$log[] = array(
+			'template'  => $key,
+			'user_id'   => $user ? (int) $user->ID : 0,
+			'user_name' => $user ? $user->display_name : '',
+			'time'      => current_time( 'mysql' ),
+			'fields'    => array_values( (array) $fields ),
+		);
+		if ( count( $log ) > self::TPL_CHANGELOG_LIMIT ) {
+			$log = array_slice( $log, -self::TPL_CHANGELOG_LIMIT );
+		}
+		update_option( self::TPL_CHANGELOG_OPTION, $log );
+	}
+
+	/**
+	 * Save one template from the Email templates screen.
+	 *
+	 * Writes the same ceam_mail_tpl_<key>_subject/_body options
+	 * the Settings screen used to write, sanitised here because
+	 * the templates are no longer Settings API fields - so every
+	 * existing send picks the edits up with no change to the
+	 * send paths. The change is recorded in the change log with
+	 * the fields that actually changed.
+	 *
+	 * @return void
+	 */
+	public function handle_template_save() {
+		$this->access();
+		check_admin_referer( 'ceam_save_email_template' );
+		$key         = isset( $_POST['ceam_template_key'] ) ? sanitize_key( wp_unslash( $_POST['ceam_template_key'] ) ) : '';
+		$definitions = self::get_template_definitions();
+		$base        = admin_url( 'admin.php?page=ceam-email-templates' );
+		if ( ! isset( $definitions[ $key ] ) ) {
+			wp_safe_redirect( add_query_arg( 'ceam_tpl_notice', 'error', $base ) );
+			exit;
+		}
+		$subject = isset( $_POST['ceam_tpl_subject'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_tpl_subject'] ) ) : '';
+		$body    = isset( $_POST['ceam_tpl_body'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ceam_tpl_body'] ) ) : '';
+		$changed = array();
+		if ( $subject !== (string) get_option( 'ceam_mail_tpl_' . $key . '_subject', '' ) ) {
+			$changed[] = 'subject';
+		}
+		if ( $body !== (string) get_option( 'ceam_mail_tpl_' . $key . '_body', '' ) ) {
+			$changed[] = 'body';
+		}
+		update_option( 'ceam_mail_tpl_' . $key . '_subject', $subject );
+		update_option( 'ceam_mail_tpl_' . $key . '_body', $body );
+		self::log_template_change( $key, $changed );
+		wp_safe_redirect( add_query_arg( array( 'ceam_template' => $key, 'ceam_tpl_notice' => 'saved' ), $base ) );
+		exit;
+	}
+
+	/**
+	 * Reset one template to its default wording: delete the
+	 * stored options, so get_template() falls back to the
+	 * definition. Recorded in the change log as a reset.
+	 *
+	 * @return void
+	 */
+	public function handle_template_reset() {
+		$this->access();
+		check_admin_referer( 'ceam_reset_email_template' );
+		$key         = isset( $_POST['ceam_template_key'] ) ? sanitize_key( wp_unslash( $_POST['ceam_template_key'] ) ) : '';
+		$definitions = self::get_template_definitions();
+		$base        = admin_url( 'admin.php?page=ceam-email-templates' );
+		if ( ! isset( $definitions[ $key ] ) ) {
+			wp_safe_redirect( add_query_arg( 'ceam_tpl_notice', 'error', $base ) );
+			exit;
+		}
+		delete_option( 'ceam_mail_tpl_' . $key . '_subject' );
+		delete_option( 'ceam_mail_tpl_' . $key . '_body' );
+		self::log_template_change( $key, array( 'reset' ) );
+		wp_safe_redirect( add_query_arg( array( 'ceam_template' => $key, 'ceam_tpl_notice' => 'reset' ), $base ) );
+		exit;
+	}
+
+	// ---------------------------------------------------------------
+	// Past participant invitations (0.31.0): manual sends only
+	// ---------------------------------------------------------------
+
+	/**
+	 * The people the past-participant invitation can be sent
+	 * to: imported history entries carrying an email address
+	 * who are not members. Not a member means both halves of
+	 * the rule: the entry is not assigned to an account
+	 * (user_id = 0), and no WordPress account exists with that
+	 * email address. Entries are grouped by email address - one
+	 * recipient per person, with every year they took part.
+	 *
+	 * @return array List of array( name, email, years ).
+	 */
+	public static function past_participant_recipients() {
+		global $wpdb;
+		$tables     = CEAM_Database::get_table_names();
+		$rows       = $wpdb->get_results( "SELECT person_name, email, entry_year FROM {$tables['history']} WHERE user_id = 0 AND TRIM(email) <> '' ORDER BY person_name ASC, entry_year ASC" );
+		$recipients = array();
+		foreach ( (array) $rows as $row ) {
+			$email = sanitize_email( trim( (string) $row->email ) );
+			if ( '' === $email || ! is_email( $email ) ) {
+				continue;
+			}
+			$key = strtolower( $email );
+			if ( ! isset( $recipients[ $key ] ) ) {
+				$recipients[ $key ] = array(
+					'name'  => (string) $row->person_name,
+					'email' => $email,
+					'years' => array(),
+				);
+			}
+			$year = (int) $row->entry_year;
+			if ( $year && ! in_array( $year, $recipients[ $key ]['years'], true ) ) {
+				$recipients[ $key ]['years'][] = $year;
+			}
+		}
+		foreach ( array_keys( $recipients ) as $key ) {
+			if ( email_exists( $recipients[ $key ]['email'] ) ) {
+				unset( $recipients[ $key ] );
+			}
+		}
+		return array_values( $recipients );
+	}
+
+	/**
+	 * Send the past-participant invitation to one person.
+	 * Called only from the Email templates screen's send
+	 * handler - never automatically.
+	 *
+	 * @param string $email Recipient address.
+	 * @param string $name  Recipient's name from their history entry.
+	 * @return bool True when wp_mail() accepted the message.
+	 */
+	public static function send_past_participant_invitation( $email, $name ) {
+		$placeholders = array(
+			'{participant_name}' => (string) $name,
+			'{register_link}'    => self::register_link(),
+			'{login_link}'       => self::page_link( 'ceam_login' ),
+			'{site_name}'        => (string) get_bloginfo( 'name' ),
+			'{site_url}'         => home_url( '/' ),
+		);
+		list( $subject, $body ) = self::render_template( 'past_participant', $placeholders );
+		return self::send( 'past_participant', $email, 0, $subject, $body );
+	}
+
+	/**
+	 * Send the invitation to the recipients ticked on the Email
+	 * templates screen. The ticked addresses are re-checked
+	 * against the live recipient list, so a stale or tampered
+	 * form can only ever email people who qualify right now.
+	 *
+	 * @return void
+	 */
+	public function handle_past_participant_send() {
+		$this->access();
+		check_admin_referer( 'ceam_send_past_participant' );
+		$selected = isset( $_POST['ceam_pp_recipients'] ) ? array_map( 'sanitize_email', (array) wp_unslash( $_POST['ceam_pp_recipients'] ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each address is sanitised by the array_map callback.
+		$by_email = array();
+		foreach ( self::past_participant_recipients() as $recipient ) {
+			$by_email[ strtolower( $recipient['email'] ) ] = $recipient;
+		}
+		$sent = 0;
+		foreach ( $selected as $email ) {
+			$key = strtolower( (string) $email );
+			if ( ! isset( $by_email[ $key ] ) ) {
+				continue;
+			}
+			if ( self::send_past_participant_invitation( $by_email[ $key ]['email'], $by_email[ $key ]['name'] ) ) {
+				++$sent;
+			}
+		}
+		wp_safe_redirect( add_query_arg( array( 'page' => 'ceam-email-templates', 'ceam_template' => 'past_participant', 'ceam_pp_sent' => $sent ), admin_url( 'admin.php' ) ) );
+		exit;
+	}
+
 	/**
 	 * The small two-step confirm script for admin submit buttons
 	 * with the ceam-confirm-submit class: the first click arms the
@@ -869,8 +1122,174 @@ class CEAM_Mail {
 	}
 
 	// ---------------------------------------------------------------
-	// Admin screens: Announcements and Mail log
+	// Admin screens: Email templates, Announcements and Mail log
 	// ---------------------------------------------------------------
+
+	/**
+	 * Render the Email templates screen (0.31.0).
+	 *
+	 * The templates used to be one long section of the Settings
+	 * screen - every template's subject and body on one page.
+	 * Here a picker chooses one template and only that template
+	 * is edited, with its placeholders, a reset to the default
+	 * wording, and the change log of who edited what. When the
+	 * past-participant invitation is the chosen template, its
+	 * recipient panel appears below the editor: the send is
+	 * always manual, a few ticked people at a time.
+	 *
+	 * @return void
+	 */
+	public function render_email_templates() {
+		$this->access();
+		wp_enqueue_style( 'ceam-admin' );
+		$definitions = self::get_template_definitions();
+		$selected    = isset( $_GET['ceam_template'] ) ? sanitize_key( wp_unslash( $_GET['ceam_template'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only picker.
+		if ( ! isset( $definitions[ $selected ] ) ) {
+			$keys     = array_keys( $definitions );
+			$selected = $keys[0];
+		}
+		$definition = $definitions[ $selected ];
+		$values     = self::get_template( $selected );
+		$customised = '' !== trim( (string) get_option( 'ceam_mail_tpl_' . $selected . '_subject', '' ) ) || '' !== trim( (string) get_option( 'ceam_mail_tpl_' . $selected . '_body', '' ) );
+		$notice     = isset( $_GET['ceam_tpl_notice'] ) ? sanitize_key( wp_unslash( $_GET['ceam_tpl_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- status flag only.
+		$pp_sent    = isset( $_GET['ceam_pp_sent'] ) ? absint( $_GET['ceam_pp_sent'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- status flag only.
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Email templates', 'cosplay-event-attendees-manager' ); ?></h1>
+			<?php if ( 'saved' === $notice ) : ?>
+				<div class="notice notice-success"><p><?php esc_html_e( 'Template saved. Every email of this type sent from now on uses the new wording.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( 'reset' === $notice ) : ?>
+				<div class="notice notice-success"><p><?php esc_html_e( 'Template reset to the default wording.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( 'error' === $notice ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'That template could not be found, so nothing was changed.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php endif; ?>
+			<?php if ( null !== $pp_sent ) : ?>
+				<div class="notice notice-success"><p><?php echo esc_html( sprintf( _n( 'Invitation sent to %d recipient. The send is recorded in the Mail log.', 'Invitations sent to %d recipients. The sends are recorded in the Mail log.', $pp_sent, 'cosplay-event-attendees-manager' ), $pp_sent ) ); ?></p></div>
+			<?php endif; ?>
+			<p><?php esc_html_e( 'The subject and message for each member-facing email the plugin sends. Pick a template to edit it - only that template is shown. Clearing a field and saving restores the default wording for that field. Only the placeholders listed under the template can be used in it; anything else is sent as typed. Which email types are switched on, and the From settings, stay on the Settings screen.', 'cosplay-event-attendees-manager' ); ?></p>
+			<form method="get">
+				<input type="hidden" name="page" value="ceam-email-templates">
+				<p>
+					<label for="ceam_template"><?php esc_html_e( 'Email template', 'cosplay-event-attendees-manager' ); ?></label>
+					<select id="ceam_template" name="ceam_template">
+						<?php foreach ( $definitions as $key => $item ) : ?>
+							<option value="<?php echo esc_attr( $key ); ?>" <?php selected( $selected, $key ); ?>><?php echo esc_html( $item['label'] ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<?php submit_button( __( 'Show template', 'cosplay-event-attendees-manager' ), 'secondary', 'submit', false ); ?>
+				</p>
+			</form>
+			<h2><?php echo esc_html( $definition['label'] ); ?></h2>
+			<p><?php echo esc_html( $customised ? __( 'This template has been customised - the wording below is what is sent.', 'cosplay-event-attendees-manager' ) : __( 'This template is using the default wording - the wording below is what is sent.', 'cosplay-event-attendees-manager' ) ); ?></p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="ceam_save_email_template">
+				<input type="hidden" name="ceam_template_key" value="<?php echo esc_attr( $selected ); ?>">
+				<?php wp_nonce_field( 'ceam_save_email_template' ); ?>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><label for="ceam_tpl_subject"><?php esc_html_e( 'Subject', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td><input id="ceam_tpl_subject" name="ceam_tpl_subject" type="text" class="large-text" value="<?php echo esc_attr( $values['subject'] ); ?>"></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ceam_tpl_body"><?php esc_html_e( 'Message', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td>
+							<textarea id="ceam_tpl_body" name="ceam_tpl_body" class="large-text" rows="12"><?php echo esc_textarea( $values['body'] ); ?></textarea>
+							<p class="description"><?php esc_html_e( 'Placeholders:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( $definition['placeholders'] ); ?></p>
+						</td>
+					</tr>
+				</table>
+				<?php submit_button( __( 'Save template', 'cosplay-event-attendees-manager' ) ); ?>
+			</form>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="ceam_reset_email_template">
+				<input type="hidden" name="ceam_template_key" value="<?php echo esc_attr( $selected ); ?>">
+				<?php wp_nonce_field( 'ceam_reset_email_template' ); ?>
+				<p><button type="submit" class="button ceam-confirm-submit" data-ceam-confirm-label="<?php esc_attr_e( 'Click again to reset to the default wording', 'cosplay-event-attendees-manager' ); ?>"><?php esc_html_e( 'Reset to default wording', 'cosplay-event-attendees-manager' ); ?></button></p>
+			</form>
+			<?php if ( 'past_participant' === $selected ) : ?>
+				<?php $this->render_past_participant_panel(); ?>
+			<?php endif; ?>
+			<h2><?php esc_html_e( 'Template change log', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Who last changed the templates, and what they changed. The latest 50 changes are kept.', 'cosplay-event-attendees-manager' ); ?></p>
+			<?php $changelog = array_reverse( self::get_template_changelog() ); ?>
+			<?php if ( ! $changelog ) : ?>
+				<p><?php esc_html_e( 'No template has been changed yet.', 'cosplay-event-attendees-manager' ); ?></p>
+			<?php else : ?>
+				<table class="widefat striped" style="max-width: 900px;">
+					<thead><tr><th><?php esc_html_e( 'When', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Template', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Changed by', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'What changed', 'cosplay-event-attendees-manager' ); ?></th></tr></thead>
+					<tbody>
+						<?php foreach ( $changelog as $entry ) : ?>
+							<?php
+							$entry_key   = isset( $entry['template'] ) ? (string) $entry['template'] : '';
+							$entry_label = isset( $definitions[ $entry_key ] ) ? $definitions[ $entry_key ]['label'] : $entry_key;
+							$field_labels = array(
+								'subject' => __( 'Subject', 'cosplay-event-attendees-manager' ),
+								'body'    => __( 'Message', 'cosplay-event-attendees-manager' ),
+								'reset'   => __( 'Reset to default wording', 'cosplay-event-attendees-manager' ),
+							);
+							$changed_labels = array();
+							foreach ( (array) ( isset( $entry['fields'] ) ? $entry['fields'] : array() ) as $field ) {
+								$changed_labels[] = isset( $field_labels[ $field ] ) ? $field_labels[ $field ] : $field;
+							}
+							?>
+							<tr>
+								<td><?php echo esc_html( isset( $entry['time'] ) ? (string) $entry['time'] : '' ); ?></td>
+								<td><?php echo esc_html( $entry_label ); ?></td>
+								<td><?php echo esc_html( isset( $entry['user_name'] ) && '' !== $entry['user_name'] ? (string) $entry['user_name'] : sprintf( __( 'User %d', 'cosplay-event-attendees-manager' ), isset( $entry['user_id'] ) ? (int) $entry['user_id'] : 0 ) ); ?></td>
+								<td><?php echo esc_html( $changed_labels ? implode( ', ', $changed_labels ) : __( 'Saved (no changes)', 'cosplay-event-attendees-manager' ) ); ?></td>
+							</tr>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+			<?php endif; ?>
+			<?php echo self::confirm_submit_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed script, no user data. ?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * The past-participant recipient panel (0.31.0), shown on
+	 * the Email templates screen when the invitation template
+	 * is selected: everyone the invitation can be sent to, one
+	 * checkbox each, sent by hand. This is the pilot mechanism -
+	 * an administrator can tick just one or two people.
+	 *
+	 * @return void
+	 */
+	private function render_past_participant_panel() {
+		?>
+		<h2><?php esc_html_e( 'Send the invitation', 'cosplay-event-attendees-manager' ); ?></h2>
+		<p><?php esc_html_e( 'People from the imported history who have an email address and are not members: their entries are not linked to an account, and no account exists with their email address. The invitation is never sent automatically - tick the people to send it to and press the button. A good way to try it is to send it to one or two people first.', 'cosplay-event-attendees-manager' ); ?></p>
+		<?php if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) : ?>
+			<div class="notice notice-error inline"><p><?php esc_html_e( 'The database is not ready, so the recipient list is unavailable.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php return; ?>
+		<?php endif; ?>
+		<?php $recipients = self::past_participant_recipients(); ?>
+		<?php if ( ! $recipients ) : ?>
+			<p><?php esc_html_e( 'Nobody is waiting for an invitation: everyone in the history with an email address already has an account, or has no email address stored. An email address can be added to an entry on the History entries screen.', 'cosplay-event-attendees-manager' ); ?></p>
+			<?php return; ?>
+		<?php endif; ?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="ceam_send_past_participant">
+			<?php wp_nonce_field( 'ceam_send_past_participant' ); ?>
+			<table class="widefat striped" style="max-width: 900px;">
+				<thead><tr><td class="check-column"><input type="checkbox" id="ceam-pp-select-all"></td><th><?php esc_html_e( 'Name', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Email', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Years they took part', 'cosplay-event-attendees-manager' ); ?></th></tr></thead>
+				<tbody>
+					<?php foreach ( $recipients as $recipient ) : ?>
+						<tr>
+							<td class="check-column"><input type="checkbox" name="ceam_pp_recipients[]" value="<?php echo esc_attr( $recipient['email'] ); ?>"></td>
+							<td><?php echo esc_html( $recipient['name'] ); ?></td>
+							<td><?php echo esc_html( $recipient['email'] ); ?></td>
+							<td><?php echo esc_html( implode( ', ', $recipient['years'] ) ); ?></td>
+						</tr>
+					<?php endforeach; ?>
+				</tbody>
+			</table>
+			<script>document.getElementById("ceam-pp-select-all").addEventListener("change",function(){var boxes=document.querySelectorAll("input[name=\"ceam_pp_recipients[]\"]");for(var i=0;i<boxes.length;i++){boxes[i].checked=this.checked;}});</script>
+			<p><button type="submit" class="button button-primary ceam-confirm-submit" data-ceam-confirm-label="<?php esc_attr_e( 'Click again to send the invitations', 'cosplay-event-attendees-manager' ); ?>"><?php esc_html_e( 'Send invitation to selected', 'cosplay-event-attendees-manager' ); ?></button></p>
+		</form>
+		<?php
+	}
 
 	/**
 	 * Render the Announcements screen (Q7, Q8): compose a subject
