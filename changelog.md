@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.29.0 - 2026-12-09
+
+First post-roadmap feature release: the two registration-view items from Simon's website-audit comments (agreed 2026-12-08, confirmed 2026-12-09). CSS only (`assets/css/ceam-public.css`); no PHP change, no new settings. No database change - the schema stays 0.9.0.
+
+- "Register now" as a button: the Register now / Amend toggle in the Layout A event rows carried no plugin button styling of its own (only `margin-left: auto`), so it inherited the theme's button slab. It now gets the plugin's primary-button treatment - flat, rectangular, solid deep pink (`--ceam-pink-deep`, hover `#9e1464` as the other primary buttons), white bold uppercase text - at the modest padding Simon asked for (`0.45em 1em`, against the primary buttons' `0.8em 1.6em`). The element itself is unchanged: it stays the progressive-enhancement `<button class="ceam-event-toggle">` that expands the row's form (forms start visible without JavaScript), and the styling is pure CSS. No other buttons are restyled.
+- Location after the date: no code change was needed. Checking the view for this release confirmed the Layout A row head has shown the event's location immediately after its date(s) since 0.28.0 - `CEAM_Public::event_row_meta()` builds "dates · location" (the location omitted when the event has none) for both the registrable rows and the not-yet-open/closed rows, escaped on output. The audit finding predated that layout.
+
 ## 0.28.12 - 2026-12-08
 
 Point release: one addition - the `[ceam_stat]` shortcode gains an optional `align` attribute, so a stat figure can be centred in its card (Simon's request, 2026-12-08: the dashboard stat numbers need centring, and because the shortcode's output element is generated at render time, the block editor cannot align it). One PHP file (`includes/class-ceam-stats.php`); all six counts and every other behaviour are exactly the 0.28.11 ones. No database change - the schema stays 0.9.0.
