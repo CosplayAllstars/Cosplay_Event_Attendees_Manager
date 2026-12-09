@@ -18,6 +18,7 @@ class CEAM_Public {
 	 */
 	public function init() {
 		add_shortcode( 'ceam_event_registration', array( $this, 'render_registration' ) );
+		add_shortcode( 'ceam_events_public', array( $this, 'render_events_public' ) );
 		add_action( 'init', array( $this, 'handle_registration' ) );
 		add_action( 'wp_ajax_ceam_submit_registration', array( $this, 'handle_registration_ajax' ) );
 	}
@@ -437,6 +438,136 @@ class CEAM_Public {
 		$output .= '</div>';
 
 		return $output;
+	}
+
+	/**
+	 * Render the public events list (0.34.0):
+	 * [ceam_events_public].
+	 *
+	 * The public counterpart of the member registration list
+	 * above, for a public events page any visitor can read -
+	 * the site has none today (/events/ is a 404). There is
+	 * deliberately no login gate and no member-only data: no
+	 * registration buttons, no status chips, and the event
+	 * names are plain text, so nothing here points a visitor
+	 * at the members-only registration page to dead-end.
+	 *
+	 * Only published, dated events are listed. The events
+	 * table's published states are 'open' and 'closed':
+	 * 'draft' events are unpublished and never shown, and
+	 * 'archived' events are the frozen historical-archive
+	 * records (0.26.0), a separate system with its own
+	 * screens. An event also needs a start date - an undated
+	 * event has nothing to list it by (undated, unplanned
+	 * events are a later feature and get their own view).
+	 *
+	 * Upcoming events come first, soonest first. An event is
+	 * past once its end date - or its start date, when it has
+	 * no end date - is before today; past events sit under
+	 * their own "Past events" heading, most recent first,
+	 * each clearly marked as past. They stay listed and
+	 * searchable rather than being hidden (the owner's
+	 * decision, 2026-12-09). The search box mirrors the
+	 * member directory's: a GET parameter (ceam_event_search)
+	 * filtered server-side on the event name and location,
+	 * across both sections.
+	 *
+	 * @return string HTML.
+	 */
+	public function render_events_public() {
+		wp_enqueue_style( 'ceam-public' );
+		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
+			return '<div class="ceam-events-public"><p>' . esc_html__( 'The events list is temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+		}
+
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$search = isset( $_GET['ceam_event_search'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_event_search'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only search filter, the same pattern as the member directory's ceam_member_search.
+
+		$sql    = "SELECT * FROM {$tables['events']} WHERE status IN ('open','closed') AND start_date IS NOT NULL";
+		$args   = array();
+		if ( '' !== $search ) {
+			$like   = '%' . $wpdb->esc_like( $search ) . '%';
+			$sql   .= ' AND (title LIKE %s OR location LIKE %s)';
+			$args   = array( $like, $like );
+		}
+		$sql   .= ' ORDER BY start_date ASC, id ASC';
+		$events = $args ? $wpdb->get_results( $wpdb->prepare( $sql, $args ) ) : $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- the no-search query has no placeholders; the search query is prepared above.
+
+		$today    = current_time( 'Y-m-d' );
+		$upcoming = array();
+		$past     = array();
+		foreach ( (array) $events as $event ) {
+			$last_date = ! empty( $event->end_date ) ? $event->end_date : $event->start_date;
+			if ( $last_date < $today ) {
+				$past[] = $event;
+			} else {
+				$upcoming[] = $event;
+			}
+		}
+		// The query arrives soonest-first, which is the
+		// upcoming order; the past list reads most recent
+		// first, so it is turned around.
+		$past = array_reverse( $past );
+
+		$output  = '<div class="ceam-events-public">';
+		$output .= '<form method="get" class="ceam-view-filters"><label>' . esc_html__( 'Search events', 'cosplay-event-attendees-manager' ) . ' <input type="search" name="ceam_event_search" value="' . esc_attr( $search ) . '"></label><button type="submit">' . esc_html__( 'Search', 'cosplay-event-attendees-manager' ) . '</button></form>';
+
+		if ( empty( $upcoming ) && empty( $past ) ) {
+			$output .= '<p>' . esc_html__( '' !== $search ? 'No events match your search.' : 'There are no events to show at the moment.', 'cosplay-event-attendees-manager' ) . '</p>';
+			return $output . '</div>';
+		}
+
+		if ( ! empty( $upcoming ) ) {
+			$output .= '<h2 class="ceam-title">' . esc_html__( 'Upcoming events', 'cosplay-event-attendees-manager' ) . '</h2>';
+			foreach ( $upcoming as $event ) {
+				$output .= $this->public_event_row( $event, false );
+			}
+		}
+
+		if ( ! empty( $past ) ) {
+			$output .= '<h2 class="ceam-title">' . esc_html__( 'Past events', 'cosplay-event-attendees-manager' ) . '</h2>';
+			foreach ( $past as $event ) {
+				$output .= $this->public_event_row( $event, true );
+			}
+		}
+
+		$output .= '</div>';
+		return $output;
+	}
+
+	/**
+	 * One event's row in the public list (0.34.0): the Layout
+	 * A row head the member registration list uses - the name
+	 * as a plain-text heading, then the dates-and-venue line
+	 * from event_row_meta() - plus the description where the
+	 * event carries one, rendered exactly as the member list
+	 * renders it. No status chip and no button: those are
+	 * member-only. A past event's row carries a modifier
+	 * class (the stylesheet mutes it) and a "Past event"
+	 * label, so it reads as finished at a glance.
+	 *
+	 * @param object $event   Event row.
+	 * @param bool   $is_past Whether the event is past.
+	 * @return string HTML.
+	 */
+	private function public_event_row( $event, $is_past ) {
+		$html  = '<div class="ceam-event-row' . ( $is_past ? ' ceam-event-row--past' : '' ) . '">';
+		$html .= '<div class="ceam-event-row-head">';
+		$html .= '<h3 class="ceam-event-row-title">' . esc_html( $event->title ) . '</h3>';
+		if ( $is_past ) {
+			$html .= '<p class="ceam-event-row-status"><span class="ceam-event-past-label">' . esc_html__( 'Past event', 'cosplay-event-attendees-manager' ) . '</span></p>';
+		}
+		$meta = $this->event_row_meta( $event );
+		if ( '' !== $meta ) {
+			$html .= '<p class="ceam-event-row-meta">' . esc_html( $meta ) . '</p>';
+		}
+		$html .= '</div>';
+		if ( $event->description ) {
+			$html .= '<div class="ceam-event-description">' . wp_kses_post( wpautop( $event->description ) ) . '</div>';
+		}
+		$html .= '</div>';
+		return $html;
 	}
 
 	/**

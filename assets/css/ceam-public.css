@@ -2355,3 +2355,74 @@
 	grid-column: 1 / -1;
 	justify-self: start;
 }
+
+/* Public events list (0.34.0): [ceam_events_public] shows
+   the Layout A event rows - name, dates-and-venue line,
+   description - to any visitor. The registration page's row
+   rules are scoped to .ceam-registration and cannot reach
+   this list, so the card styling is repeated here under the
+   list's own root; the search form reuses the shared
+   .ceam-view-filters rules above. Past events sit under
+   their own heading in muted cards (cream instead of the
+   pale fill, an ink top bar instead of pink, and reduced
+   opacity) with a "Past event" label pill, so they read as
+   finished at a glance while staying listed and
+   searchable. */
+.ceam-events-public {
+	color: var(--ceam-body);
+}
+
+.ceam-events-public .ceam-event-row {
+	margin: 1.5em 0;
+	padding: 1.25em 1.25em 1em;
+	background: var(--ceam-cream-light);
+	border: 2px solid var(--ceam-ink);
+	border-top: 6px solid var(--ceam-pink);
+	border-radius: 0;
+}
+
+.ceam-events-public .ceam-event-row-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.4em 1em;
+}
+
+.ceam-events-public .ceam-event-row-title {
+	margin: 0;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+}
+
+.ceam-events-public .ceam-event-row-meta {
+	margin: 0;
+	flex-basis: 100%;
+}
+
+.ceam-events-public .ceam-event-row-status {
+	margin: 0;
+}
+
+.ceam-events-public .ceam-event-description {
+	margin: 0.75em 0 0;
+}
+
+.ceam-events-public .ceam-event-row--past {
+	background: var(--ceam-cream);
+	border-top-color: var(--ceam-ink);
+	opacity: 0.75;
+}
+
+.ceam-events-public .ceam-event-past-label {
+	display: inline-block;
+	padding: 0.25em 0.7em;
+	border-radius: 999px;
+	font-size: 0.8em;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	line-height: 1.4;
+	background: var(--ceam-ink);
+	color: #ffffff;
+}
