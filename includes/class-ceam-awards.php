@@ -253,10 +253,25 @@ class CEAM_Awards {
 	 * when the count is above zero. A member with no awards and
 	 * no count renders nothing at all.
 	 *
-	 * @param int $user_id WordPress user ID.
+	 * The caller passes a context. The default, 'profile', is
+	 * the member detail page and My Profile behaviour shipped
+	 * in 0.33.1: the badges in a wrapping row at 40px. The
+	 * 'sidebar' context (passed by the [ceam_my_awards]
+	 * shortcode since 0.33.2) adds the ceam-awards-compact
+	 * modifier class to the section, whose stylesheet rules
+	 * lay the same badges out as a compact grid - four to five
+	 * per row at sidebar widths, slightly smaller - so a
+	 * member with many awards gets a short block at the bottom
+	 * of the sidebar rather than a long column. The markup is
+	 * identical in both contexts; only the section class
+	 * differs, so the tooltips and the text fallback behave
+	 * the same way in the grid as in the row.
+	 *
+	 * @param int    $user_id WordPress user ID.
+	 * @param string $context 'profile' (default) or 'sidebar'.
 	 * @return string HTML, or '' when there is nothing to show.
 	 */
-	public static function render_awards_section( $user_id ) {
+	public static function render_awards_section( $user_id, $context = 'profile' ) {
 		$user_id = (int) $user_id;
 		if ( ! $user_id ) {
 			return '';
@@ -267,7 +282,8 @@ class CEAM_Awards {
 		if ( ! $held && ! $count ) {
 			return '';
 		}
-		$out = '<section class="ceam-awards"><h3>' . esc_html__( 'Awards', 'cosplay-event-attendees-manager' ) . '</h3>';
+		$section_class = 'sidebar' === $context ? 'ceam-awards ceam-awards-compact' : 'ceam-awards';
+		$out = '<section class="' . $section_class . '"><h3>' . esc_html__( 'Awards', 'cosplay-event-attendees-manager' ) . '</h3>';
 		if ( $held ) {
 			$out .= '<ul class="ceam-awards-list">';
 			foreach ( $held as $key ) {
@@ -297,7 +313,9 @@ class CEAM_Awards {
 	 * Built for the bottom of the members sidebar pattern. Logged
 	 * out it renders nothing (the sidebar is member furniture; a
 	 * login prompt there would be noise), and a member with no
-	 * awards renders nothing either.
+	 * awards renders nothing either. It passes the 'sidebar'
+	 * context, so the badges render in the compact grid
+	 * (0.33.2) rather than the profile row.
 	 *
 	 * @return string
 	 */
@@ -306,7 +324,7 @@ class CEAM_Awards {
 			return '';
 		}
 		wp_enqueue_style( 'ceam-public' );
-		return self::render_awards_section( get_current_user_id() );
+		return self::render_awards_section( get_current_user_id(), 'sidebar' );
 	}
 
 	// ---------------------------------------------------------------
