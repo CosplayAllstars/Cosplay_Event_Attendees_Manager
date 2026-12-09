@@ -132,24 +132,25 @@ class CEAM_Admin {
 		// with its own sanitizer. Defaults to Simon's chosen 10.
 		register_setting( 'ceam_settings', 'ceam_finder_nearby_radius_miles', array( 'sanitize_callback' => array( $this, 'sanitize_nearby_radius' ) ) );
 		// 0.23.0 (Stage 6): the Notifications settings - the From
-		// address and name, the admin alert recipient, one yes/no
-		// toggle per email type, and the editable subject/body
-		// template for each member-facing email. Labels, defaults
-		// and template wording live in CEAM_Mail. No 'default' is
-		// registered for any of these: the fallbacks (admin email,
-		// site name, the per-type defaults, the default template
-		// wording) are applied where the values are read, so a
-		// cleared field stores a real empty value and falls back
-		// cleanly (the 0.20.0 icon-URL lesson).
+		// address and name, the admin alert recipient, and one
+		// yes/no toggle per email type. Labels and defaults live
+		// in CEAM_Mail. No 'default' is registered for any of
+		// these: the fallbacks (admin email, site name, the
+		// per-type defaults) are applied where the values are
+		// read, so a cleared field stores a real empty value and
+		// falls back cleanly (the 0.20.0 icon-URL lesson).
+		// 0.31.0: the editable subject/body templates are NOT
+		// registered here any more. They moved to the Email
+		// templates screen, whose save handler writes the same
+		// ceam_mail_tpl_<key>_subject/_body options directly and
+		// sanitises in the handler - the Settings screen no
+		// longer renders those fields, so nothing posts them
+		// through options.php.
 		register_setting( 'ceam_settings', 'ceam_mail_from_email', array( 'sanitize_callback' => array( $this, 'sanitize_mail_address' ) ) );
 		register_setting( 'ceam_settings', 'ceam_mail_from_name', array( 'sanitize_callback' => 'sanitize_text_field' ) );
 		register_setting( 'ceam_settings', 'ceam_mail_admin_recipient', array( 'sanitize_callback' => array( $this, 'sanitize_mail_address' ) ) );
 		foreach ( CEAM_Mail::get_email_types() as $mail_type => $mail_type_definition ) {
 			register_setting( 'ceam_settings', 'ceam_mail_notify_' . $mail_type, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
-		}
-		foreach ( CEAM_Mail::get_template_definitions() as $template_key => $template_definition ) {
-			register_setting( 'ceam_settings', 'ceam_mail_tpl_' . $template_key . '_subject', array( 'sanitize_callback' => 'sanitize_text_field' ) );
-			register_setting( 'ceam_settings', 'ceam_mail_tpl_' . $template_key . '_body', array( 'sanitize_callback' => 'sanitize_textarea_field' ) );
 		}
 		// 0.24.0 (Stage 7): the Character catalogue settings -
 		// three yes/no toggles, each defaulting to Simon's chosen
@@ -398,12 +399,7 @@ class CEAM_Admin {
 				<p><label><input type="checkbox" name="ceam_mail_notify_<?php echo esc_attr( $mail_type ); ?>" value="yes"<?php checked( CEAM_Mail::type_enabled( $mail_type ) ); ?>> <?php echo esc_html( $mail_type_definition['label'] ); ?></label></p>
 				<?php endforeach; ?>
 				<h3><?php esc_html_e( 'Email wording', 'cosplay-event-attendees-manager' ); ?></h3>
-				<p><?php esc_html_e( 'The subject and message for each member-facing email. The fields start with the default wording - edit and save to change them. Clearing a field restores the default wording. Only the placeholders listed under each template can be used in it; anything else is sent as typed.', 'cosplay-event-attendees-manager' ); ?></p>
-				<?php foreach ( CEAM_Mail::get_template_definitions() as $template_key => $template_definition ) : $template_values = CEAM_Mail::get_template( $template_key ); ?>
-				<h4><?php echo esc_html( $template_definition['label'] ); ?></h4>
-				<p><label><?php esc_html_e( 'Subject', 'cosplay-event-attendees-manager' ); ?> <input type="text" class="large-text" name="ceam_mail_tpl_<?php echo esc_attr( $template_key ); ?>_subject" value="<?php echo esc_attr( $template_values['subject'] ); ?>"></label></p>
-				<p><label><?php esc_html_e( 'Message', 'cosplay-event-attendees-manager' ); ?><br><textarea class="large-text" rows="8" name="ceam_mail_tpl_<?php echo esc_attr( $template_key ); ?>_body"><?php echo esc_textarea( $template_values['body'] ); ?></textarea></label><br><small><?php esc_html_e( 'Placeholders:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( $template_definition['placeholders'] ); ?></small></p>
-				<?php endforeach; ?>
+				<p><?php esc_html_e( 'The subject and message for each member-facing email are edited on their own screen, one template at a time:', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-email-templates' ) ); ?>"><?php esc_html_e( 'Email templates', 'cosplay-event-attendees-manager' ); ?></a></p>
 				<?php submit_button(); ?>
 			</form>
 			<h2><?php esc_html_e( 'Send a test email', 'cosplay-event-attendees-manager' ); ?></h2>
