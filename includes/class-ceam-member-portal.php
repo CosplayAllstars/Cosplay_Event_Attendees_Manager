@@ -863,43 +863,30 @@ class CEAM_Member_Portal {
 			}
 		}
 		$birthdate_value = get_user_meta( $user_id, 'ceam_birthdate', true );
+		// 0.35.0: My Profile is split into a view mode (the default -
+		// the redesigned profile layout the public detail page uses)
+		// and an edit mode carrying the form, switched by the
+		// ceam_edit_profile query parameter the member dashboard
+		// already uses to reach this renderer. The save handler is
+		// unchanged: it redirects to the referer - the edit-mode
+		// address - with ceam_profile_saved added on success, so a
+		// request carrying that flag is shown the view mode and a
+		// successful save lands back on the view with its notice.
+		// A failed save redirects with ceam_profile_error instead
+		// (never with the saved flag), so the member stays in edit
+		// mode with the form and the error notice in front of them.
+		$edit_mode = isset( $_GET['ceam_edit_profile'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['ceam_edit_profile'] ) ) && ! isset( $_GET['ceam_profile_saved'] );
+		$edit_url  = add_query_arg( 'ceam_edit_profile', '1', get_permalink() );
+		$view_url  = remove_query_arg( array( 'ceam_edit_profile', 'ceam_profile_saved', 'ceam_profile_error', 'ceam_profile_missing', 'ceam_profile_upload_error' ) );
+		$member    = get_userdata( $user_id );
+		$own_characters = self::get_member_character_rows( $user_id );
 		ob_start();
 		?>
 		<div class="ceam-member-profile">
-			<div class="ceam-completeness" role="group" aria-label="<?php esc_attr_e( 'Profile completeness', 'cosplay-event-attendees-manager' ); ?>">
-				<p><strong><?php esc_html_e( 'Profile completeness:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( $completeness['percent'] ); ?>%</strong></p>
-				<div class="ceam-completeness-bar" role="progressbar" aria-valuenow="<?php echo esc_attr( $completeness['percent'] ); ?>" aria-valuemin="0" aria-valuemax="100"><span class="ceam-completeness-fill" style="width: <?php echo esc_attr( $completeness['percent'] ); ?>%"></span></div>
-				<?php if ( $missing_completeness ) : ?><p><small><?php esc_html_e( 'Still to add:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $missing_completeness ) ); ?></small></p><?php else : ?><p><small><?php esc_html_e( 'Your profile is complete.', 'cosplay-event-attendees-manager' ); ?></small></p><?php endif; ?>
-			</div>
-			<?php $visibility_labels = self::get_profile_visibility_labels(); ?>
-			<p class="ceam-notice"><?php echo esc_html( sprintf( __( 'Your profile is set to %s.', 'cosplay-event-attendees-manager' ), isset( $visibility_labels[ $visibility ] ) ? $visibility_labels[ $visibility ] : $visibility_labels[ self::get_default_profile_visibility() ] ) ); ?></p>
 			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'required' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile was not saved. The following fields are required:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $missing_labels ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'postcode' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The postcode area you entered was not recognised, so your profile was not saved. Enter the outward code only, for example BN11.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The birthdate you entered was not recognised, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate_future' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The birthdate you entered is in the future, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile details were saved, but the character list could not be updated. Please try again.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 			<?php if ( isset( $_GET['ceam_profile_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The profile image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
-			<?php // 0.33.0: the member's own awards, read-only here (they are awarded by an administrator); renders nothing when the member has none.
-			echo CEAM_Awards::render_awards_section( $user_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- section HTML built with escaped values in CEAM_Awards. ?>
-			<?php // 0.34.1: "Share my profile" - the member's own public
-			// profile address with a Copy button (the copy behaviour
-			// lives in ceam-public.js, already enqueued above), shown
-			// only while the profile is public. The address comes from
-			// get_member_detail_url(), the same helper the member
-			// directory links with, so it is always the address that
-			// works. A profile that is not public gets a plain note
-			// instead of the field: a shared link would not work for
-			// other people. This renderer only ever shows the signed-in
-			// member their own profile, so the section cannot appear
-			// on anyone else's profile or on a public view.
-			$share_user        = get_userdata( $user_id );
-			$share_profile_url = ( 'public' === $visibility && $share_user ) ? self::get_member_detail_url( $user_id, (string) $share_user->user_nicename ) : '';
-			?>
-			<div class="ceam-share-profile">
-				<h2 class="ceam-title"><?php esc_html_e( 'Share my profile', 'cosplay-event-attendees-manager' ); ?></h2>
-				<?php if ( '' !== $share_profile_url ) : ?>
-					<p><?php esc_html_e( 'This is the address of your public profile page. Copy it to share your profile with anyone.', 'cosplay-event-attendees-manager' ); ?></p>
-					<p class="ceam-share-profile-row"><input type="text" class="ceam-share-profile-url" value="<?php echo esc_url( $share_profile_url ); ?>" readonly aria-label="<?php esc_attr_e( 'Your public profile address', 'cosplay-event-attendees-manager' ); ?>"> <button type="button" class="ceam-share-profile-copy"><?php esc_html_e( 'Copy', 'cosplay-event-attendees-manager' ); ?></button></p>
-				<?php else : ?>
-					<p><?php esc_html_e( 'Your profile is not public at the moment, so a link to it would not work for other people. To share your profile, set Profile visibility below to Public and save.', 'cosplay-event-attendees-manager' ); ?></p>
-				<?php endif; ?>
-			</div>
+			<?php if ( $edit_mode ) : ?>
+			<p class="ceam-profile-back-link"><a href="<?php echo esc_url( $view_url ); ?>"><?php esc_html_e( 'Back to my profile', 'cosplay-event-attendees-manager' ); ?></a></p>
 			<form method="post" enctype="multipart/form-data">
 				<?php wp_nonce_field( 'ceam_save_member_profile', 'ceam_profile_nonce' ); ?>
 				<?php $profile_image_id = absint( get_user_meta( $user_id, 'ceam_profile_image_id', true ) ); ?>
@@ -933,6 +920,45 @@ class CEAM_Member_Portal {
 				<p><small><?php esc_html_e( 'Email address, telephone number and residential address are not published through this profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><button type="submit" class="button button-primary" name="ceam_profile_save" value="1"><?php esc_html_e( 'Save profile', 'cosplay-event-attendees-manager' ); ?></button></p>
 			</form>
+			<?php else : ?>
+			<?php if ( $missing_completeness ) : ?>
+			<div class="ceam-completeness ceam-completeness--slim" role="group" aria-label="<?php esc_attr_e( 'Profile completeness', 'cosplay-event-attendees-manager' ); ?>">
+				<p><strong><?php esc_html_e( 'Profile completeness:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( $completeness['percent'] ); ?>%</strong> <span><?php esc_html_e( 'Still to add:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $missing_completeness ) ); ?></span> <a href="<?php echo esc_url( $edit_url ); ?>"><?php esc_html_e( 'Complete your profile', 'cosplay-event-attendees-manager' ); ?></a></p>
+				<div class="ceam-completeness-bar" role="progressbar" aria-valuenow="<?php echo esc_attr( $completeness['percent'] ); ?>" aria-valuemin="0" aria-valuemax="100"><span class="ceam-completeness-fill" style="width: <?php echo esc_attr( $completeness['percent'] ); ?>%"></span></div>
+			</div>
+			<?php endif; ?>
+			<?php $visibility_labels = self::get_profile_visibility_labels(); ?>
+			<p class="ceam-notice"><?php echo esc_html( sprintf( __( 'Your profile is set to %s.', 'cosplay-event-attendees-manager' ), isset( $visibility_labels[ $visibility ] ) ? $visibility_labels[ $visibility ] : $visibility_labels[ self::get_default_profile_visibility() ] ) ); ?></p>
+			<?php if ( $member ) : ?>
+			<?php echo self::render_profile_hero( $member, $own_characters, $edit_url ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- hero HTML built with escaped values in render_profile_hero(). ?>
+			<?php endif; ?>
+			<?php // 0.34.1: "Share my profile" - the member's own public
+			// profile address with a Copy button (the copy behaviour
+			// lives in ceam-public.js, already enqueued above), shown
+			// only while the profile is public. The address comes from
+			// get_member_detail_url(), the same helper the member
+			// directory links with, so it is always the address that
+			// works. A profile that is not public gets a plain note
+			// instead of the field: a shared link would not work for
+			// other people. This renderer only ever shows the signed-in
+			// member their own profile, so the section cannot appear
+			// on anyone else's profile or on a public view.
+			$share_user        = get_userdata( $user_id );
+			$share_profile_url = ( 'public' === $visibility && $share_user ) ? self::get_member_detail_url( $user_id, (string) $share_user->user_nicename ) : '';
+			?>
+			<div class="ceam-share-profile">
+				<h2 class="ceam-title"><?php esc_html_e( 'Share my profile', 'cosplay-event-attendees-manager' ); ?></h2>
+				<?php if ( '' !== $share_profile_url ) : ?>
+					<p><?php esc_html_e( 'This is the address of your public profile page. Copy it to share your profile with anyone.', 'cosplay-event-attendees-manager' ); ?></p>
+					<p class="ceam-share-profile-row"><input type="text" class="ceam-share-profile-url" value="<?php echo esc_url( $share_profile_url ); ?>" readonly aria-label="<?php esc_attr_e( 'Your public profile address', 'cosplay-event-attendees-manager' ); ?>"> <button type="button" class="ceam-share-profile-copy"><?php esc_html_e( 'Copy', 'cosplay-event-attendees-manager' ); ?></button></p>
+				<?php else : ?>
+					<p><?php esc_html_e( 'Your profile is not public at the moment, so a link to it would not work for other people. To share your profile, set Profile visibility to Public and save.', 'cosplay-event-attendees-manager' ); ?></p>
+				<?php endif; ?>
+			</div>
+			<?php echo self::render_character_cards_section( $own_characters ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- section HTML built with escaped values in render_character_cards_section(). ?>
+			<?php if ( $member ) : ?>
+			<?php echo self::render_about_and_facts( $member, count( $own_characters ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- section HTML built with escaped values in render_about_and_facts(). ?>
+			<?php endif; ?>
 			<?php // 0.27.0 fix round: the member's past participation (Stage 8, Q6) lives on My Profile now, moved from My Event Registrations at Simon's request (2026-12-08); renders nothing when there is no history.
 			echo CEAM_Archive::render_member_history( $user_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- section HTML built with escaped values in CEAM_Archive. ?>
 			<?php if ( ! current_user_can( 'manage_options' ) ) : ?>
@@ -940,6 +966,7 @@ class CEAM_Member_Portal {
 				<h3><?php esc_html_e( 'Close my account', 'cosplay-event-attendees-manager' ); ?></h3>
 				<p><?php esc_html_e( 'Closing your account deletes your personal information. Your registrations are kept as a record that you attended an event, but no longer linked to you, and any characters you created are kept for someone else to be associated with.', 'cosplay-event-attendees-manager' ); ?></p>
 				<p><a href="<?php echo esc_url( add_query_arg( 'ceam_close_confirm', '1', get_permalink() ) ); ?>"><?php esc_html_e( 'Close my account', 'cosplay-event-attendees-manager' ); ?></a></p>
+			<?php endif; ?>
 			<?php endif; ?>
 		</div>
 		<?php
@@ -1185,6 +1212,193 @@ class CEAM_Member_Portal {
 	 * @param int $member_id WordPress user ID.
 	 * @return string
 	 */
+	/**
+	 * A member's claimed characters with the catalogue data the
+	 * profile layout shows (0.35.0).
+	 *
+	 * Active catalogue characters only, in the order the profile
+	 * has always used - franchise, then character name. Before
+	 * 0.35.0 the detail query selected only the name and franchise
+	 * for a text list; the card grid also needs the catalogue
+	 * image and description, which the character directory already
+	 * shows from the same columns.
+	 *
+	 * @param int $user_id WordPress user ID.
+	 * @return array Rows with character_name, franchise,
+	 *               image_attachment_id and description.
+	 */
+	private static function get_member_character_rows( $user_id ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		return $wpdb->get_results( $wpdb->prepare(
+			"SELECT c.character_name, c.franchise, c.image_attachment_id, c.description FROM {$tables['member_characters']} mc
+			INNER JOIN {$tables['characters']} c ON c.id = mc.character_id
+			WHERE mc.user_id = %d AND c.status = 'active'
+			ORDER BY c.franchise, c.character_name",
+			$user_id
+		) );
+	}
+
+	/**
+	 * The profile hero band (0.35.0), shared by the public member
+	 * detail page and My Profile's view mode so the two cannot
+	 * drift: the member's image large, their name as the heading,
+	 * a headline naming their first character (in the profile's
+	 * franchise-then-name order), stat chips, and the awards
+	 * section - the shared CEAM_Awards renderer, unchanged - under
+	 * the chips. The image keeps the established fallbacks
+	 * (uploaded image, default member icon, WordPress avatar) via
+	 * get_member_image().
+	 *
+	 * @param WP_User $member     The member.
+	 * @param array   $characters Rows from get_member_character_rows().
+	 * @param string  $edit_url   When non-empty (My Profile view
+	 *                            mode), an Edit profile button
+	 *                            linking here is added; the public
+	 *                            page passes ''.
+	 * @return string HTML.
+	 */
+	private static function render_profile_hero( $member, $characters, $edit_url = '' ) {
+		$member_id = (int) $member->ID;
+		$out  = '<div class="ceam-profile-hero">';
+		$out .= '<div class="ceam-profile-hero-image">' . self::get_member_image( $member_id, 'medium', 192 ) . '</div>';
+		$out .= '<div class="ceam-profile-hero-main">';
+		$out .= '<h2 class="ceam-title">' . esc_html( $member->display_name ) . '</h2>';
+		if ( $characters ) {
+			$first    = $characters[0];
+			$headline = $first->character_name . ( $first->franchise ? ' · ' . $first->franchise : '' );
+			$out     .= '<p class="ceam-profile-headline">' . esc_html( $headline ) . '</p>';
+		}
+		$chips = array();
+		$since_year = substr( (string) $member->user_registered, 0, 4 );
+		if ( preg_match( '/^\d{4}$/', $since_year ) ) {
+			// translators: %s: the year the member's account was created.
+			$chips[] = sprintf( __( 'Member since %s', 'cosplay-event-attendees-manager' ), $since_year );
+		}
+		$character_count = count( $characters );
+		if ( $character_count > 0 ) {
+			// translators: %s: number of characters the member can portray.
+			$chips[] = sprintf( _n( '%s character', '%s characters', $character_count, 'cosplay-event-attendees-manager' ), number_format_i18n( $character_count ) );
+		}
+		if ( $chips ) {
+			$out .= '<ul class="ceam-profile-chips">';
+			foreach ( $chips as $chip ) {
+				$out .= '<li>' . esc_html( $chip ) . '</li>';
+			}
+			$out .= '</ul>';
+		}
+		// The member's awards (admin-awarded). The shared renderer
+		// returns nothing for a member with no awards and no
+		// carnival count.
+		$out .= CEAM_Awards::render_awards_section( $member_id );
+		if ( '' !== $edit_url ) {
+			$out .= '<p class="ceam-profile-edit-link"><a href="' . esc_url( $edit_url ) . '">' . esc_html__( 'Edit profile', 'cosplay-event-attendees-manager' ) . '</a></p>';
+		}
+		$out .= '</div></div>';
+		return $out;
+	}
+
+	/**
+	 * The Characters section as a card grid (0.35.0), shared by
+	 * the public detail page and My Profile's view mode.
+	 *
+	 * One card per character, mirroring the character directory's
+	 * cards: the catalogue image (the ceam-character-square size),
+	 * the name, the franchise and the catalogue description where
+	 * one is set. A character with no catalogue image - or whose
+	 * image was deleted from the Media Library, which makes
+	 * wp_get_attachment_image() return '' - gets a placeholder
+	 * block carrying the character's initial instead.
+	 *
+	 * @param array $characters Rows from get_member_character_rows().
+	 * @return string HTML.
+	 */
+	private static function render_character_cards_section( $characters ) {
+		$out = '<section class="ceam-profile-characters"><h3>' . esc_html__( 'Characters', 'cosplay-event-attendees-manager' ) . '</h3>';
+		if ( $characters ) {
+			$out .= '<div class="ceam-character-grid">';
+			foreach ( $characters as $character ) {
+				$image = $character->image_attachment_id ? wp_get_attachment_image( (int) $character->image_attachment_id, 'ceam-character-square', false, array( 'class' => 'ceam-character-image', 'alt' => esc_attr( $character->character_name ) ) ) : '';
+				$out  .= '<article class="ceam-character-card">';
+				if ( $image ) {
+					$out .= '<div class="ceam-character-card-image">' . $image . '</div>';
+				} else {
+					$initial = preg_match( '/./us', (string) $character->character_name, $initial_match ) ? strtoupper( $initial_match[0] ) : '';
+					$out    .= '<div class="ceam-character-card-image ceam-character-card-image--empty"><span class="ceam-character-card-initial" aria-hidden="true">' . esc_html( $initial ) . '</span></div>';
+				}
+				$out .= '<div class="ceam-character-card-content">';
+				$out .= '<p class="ceam-character-card-name">' . esc_html( $character->character_name ) . '</p>';
+				if ( $character->franchise ) {
+					$out .= '<p class="ceam-character-franchise">' . esc_html( $character->franchise ) . '</p>';
+				}
+				if ( $character->description ) {
+					$out .= '<div class="ceam-character-card-description">' . wp_kses_post( wpautop( $character->description ) ) . '</div>';
+				}
+				$out .= '</div></article>';
+			}
+			$out .= '</div>';
+		} else {
+			$out .= '<p>' . esc_html__( 'No active character capabilities are listed.', 'cosplay-event-attendees-manager' ) . '</p>';
+		}
+		$out .= '</section>';
+		return $out;
+	}
+
+	/**
+	 * The About / At a glance columns (0.35.0), shared by the
+	 * public detail page and My Profile's view mode.
+	 *
+	 * About is the biography, exactly as it has always rendered,
+	 * and only when the member has written one. At a glance lists
+	 * only the facts the member actually has: the member-since
+	 * year (always available, from the account record), the
+	 * Worthing Carnivals Attended count and the awards count
+	 * (each only when above zero), and the character count (only
+	 * when above zero). With no biography the facts card is the
+	 * only column and spans the full width (the --solo modifier)
+	 * rather than leaving an empty column beside it.
+	 *
+	 * @param WP_User $member          The member.
+	 * @param int     $character_count Number of listed characters.
+	 * @return string HTML.
+	 */
+	private static function render_about_and_facts( $member, $character_count ) {
+		$member_id = (int) $member->ID;
+		$biography = get_user_meta( $member_id, 'ceam_biography', true );
+		$facts     = array();
+		$since_year = substr( (string) $member->user_registered, 0, 4 );
+		if ( preg_match( '/^\d{4}$/', $since_year ) ) {
+			$facts[] = array( __( 'Member since', 'cosplay-event-attendees-manager' ), $since_year );
+		}
+		$carnivals = CEAM_Awards::get_carnivals_attended( $member_id );
+		if ( $carnivals > 0 ) {
+			$facts[] = array( __( 'Worthing Carnivals Attended', 'cosplay-event-attendees-manager' ), number_format_i18n( $carnivals ) );
+		}
+		if ( $character_count > 0 ) {
+			$facts[] = array( __( 'Characters', 'cosplay-event-attendees-manager' ), number_format_i18n( $character_count ) );
+		}
+		$award_count = count( CEAM_Awards::get_member_award_keys( $member_id ) );
+		if ( $award_count > 0 ) {
+			$facts[] = array( __( 'Awards', 'cosplay-event-attendees-manager' ), number_format_i18n( $award_count ) );
+		}
+		if ( ! $biography && ! $facts ) {
+			return '';
+		}
+		$out = '<div class="ceam-profile-columns' . ( $biography ? '' : ' ceam-profile-columns--solo' ) . '">';
+		if ( $biography ) {
+			$out .= '<section class="ceam-profile-about"><h3>' . esc_html__( 'About', 'cosplay-event-attendees-manager' ) . '</h3><p>' . nl2br( esc_html( $biography ) ) . '</p></section>';
+		}
+		if ( $facts ) {
+			$out .= '<section class="ceam-glance"><h3>' . esc_html__( 'At a glance', 'cosplay-event-attendees-manager' ) . '</h3><ul class="ceam-glance-list">';
+			foreach ( $facts as $fact ) {
+				$out .= '<li><span class="ceam-glance-label">' . esc_html( $fact[0] ) . '</span> <span class="ceam-glance-value">' . esc_html( $fact[1] ) . '</span></li>';
+			}
+			$out .= '</ul></section>';
+		}
+		$out .= '</div>';
+		return $out;
+	}
+
 	private function render_member_detail( $member_id ) {
 		$member = get_userdata( $member_id );
 		if ( ! $member ) {
@@ -1204,41 +1418,16 @@ class CEAM_Member_Portal {
 		if ( CEAM_Members::is_member_inactive( $member_id ) && ! current_user_can( 'manage_options' ) && ( ! is_user_logged_in() || get_current_user_id() !== $member_id ) ) {
 			return '<p>' . esc_html__( 'This member profile is not available to you.', 'cosplay-event-attendees-manager' ) . '</p>';
 		}
-		global $wpdb;
-		$tables = CEAM_Database::get_table_names();
-		$characters = $wpdb->get_results( $wpdb->prepare(
-			"SELECT c.character_name, c.franchise FROM {$tables['member_characters']} mc
-			INNER JOIN {$tables['characters']} c ON c.id = mc.character_id
-			WHERE mc.user_id = %d AND c.status = 'active'
-			ORDER BY c.franchise, c.character_name",
-			$member_id
-		) );
-		// 0.19.0: no profile image shows the default member icon
-		// (Settings) instead of the WordPress default avatar, so the
-		// detail page matches the directory cards.
-		$image = self::get_member_image( $member_id, 'medium', 128 );
+		// 0.35.0: the redesigned layout - hero band, character card
+		// grid, then the About / At a glance columns. The access
+		// rules above and the directory back link are unchanged,
+		// and the page still shows no town, history or email.
+		$characters = self::get_member_character_rows( $member_id );
 		$out  = '<article class="ceam-member-detail">';
 		$out .= '<p><a href="' . esc_url( self::get_directory_url() ) . '">' . esc_html__( 'Back to member directory', 'cosplay-event-attendees-manager' ) . '</a></p>';
-		$out .= '<div class="ceam-member-detail-header">' . $image . '<div><h2 class="ceam-title">' . esc_html( $member->display_name ) . '</h2></div></div>';
-		$biography = get_user_meta( $member_id, 'ceam_biography', true );
-		if ( $biography ) {
-			$out .= '<section><h3>' . esc_html__( 'About', 'cosplay-event-attendees-manager' ) . '</h3><p>' . nl2br( esc_html( $biography ) ) . '</p></section>';
-		}
-		$out .= '<section><h3>' . esc_html__( 'Characters', 'cosplay-event-attendees-manager' ) . '</h3>';
-		if ( $characters ) {
-			$out .= '<ul>';
-			foreach ( $characters as $character ) {
-				$out .= '<li>' . esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ) . '</li>';
-			}
-			$out .= '</ul>';
-		} else {
-			$out .= '<p>' . esc_html__( 'No active character capabilities are listed.', 'cosplay-event-attendees-manager' ) . '</p>';
-		}
-		$out .= '</section>';
-		// 0.33.0: the member's awards (admin-awarded, public in all
-		// views). The shared renderer returns nothing for a member
-		// with no awards and no carnival count.
-		$out .= CEAM_Awards::render_awards_section( $member_id );
+		$out .= self::render_profile_hero( $member, $characters );
+		$out .= self::render_character_cards_section( $characters );
+		$out .= self::render_about_and_facts( $member, count( $characters ) );
 		$out .= '</article>';
 		return $out;
 	}
