@@ -242,9 +242,15 @@ class CEAM_Awards {
 	 * The single renderer behind every display surface - the
 	 * public member detail page, the member's own My Profile view
 	 * and the [ceam_my_awards] shortcode - so the format cannot
-	 * drift between them: each held award as its icon (when the
-	 * type has one) and label, then "Worthing Carnivals Attended:
-	 * N" when the count is above zero. A member with no awards and
+	 * drift between them. Since 0.33.1 an award with an icon
+	 * renders as the icon alone (the owner's request): the name
+	 * rides in a tooltip span the stylesheet reveals on hover and
+	 * on focus, and the badge itself is keyboard-focusable with
+	 * the name as its aria-label, so touch and screen-reader users
+	 * get the name too. An award whose type has no icon keeps its
+	 * label as plain text - icon-only rendering would make it
+	 * invisible. Then "Worthing Carnivals Attended: N" as text
+	 * when the count is above zero. A member with no awards and
 	 * no count renders nothing at all.
 	 *
 	 * @param int $user_id WordPress user ID.
@@ -265,11 +271,14 @@ class CEAM_Awards {
 		if ( $held ) {
 			$out .= '<ul class="ceam-awards-list">';
 			foreach ( $held as $key ) {
-				$out .= '<li class="ceam-award">';
+				$label = $types[ $key ]['label'];
 				if ( ! empty( $types[ $key ]['icon_id'] ) ) {
-					$out .= wp_get_attachment_image( $types[ $key ]['icon_id'], array( 32, 32 ), false, array( 'class' => 'ceam-award-icon', 'alt' => '' ) );
+					$out .= '<li class="ceam-award ceam-award-badge" tabindex="0" aria-label="' . esc_attr( $label ) . '">';
+					$out .= wp_get_attachment_image( $types[ $key ]['icon_id'], array( 40, 40 ), false, array( 'class' => 'ceam-award-icon', 'alt' => '' ) );
+					$out .= '<span class="ceam-award-tip" aria-hidden="true">' . esc_html( $label ) . '</span></li>';
+				} else {
+					$out .= '<li class="ceam-award"><span class="ceam-award-label">' . esc_html( $label ) . '</span></li>';
 				}
-				$out .= '<span class="ceam-award-label">' . esc_html( $types[ $key ]['label'] ) . '</span></li>';
 			}
 			$out .= '</ul>';
 		}
@@ -490,7 +499,7 @@ class CEAM_Awards {
 			<input type="hidden" class="ceam-award-icon-id" name="ceam_award_icon_id" value="<?php echo esc_attr( $icon_id ); ?>">
 			<button type="button" class="button ceam-award-icon-select"><?php esc_html_e( 'Select image', 'cosplay-event-attendees-manager' ); ?></button>
 			<button type="button" class="button ceam-award-icon-remove"><?php esc_html_e( 'Remove', 'cosplay-event-attendees-manager' ); ?></button>
-			<p><small><?php esc_html_e( 'Optional. The icon is shown beside the award name on member profiles.', 'cosplay-event-attendees-manager' ); ?></small></p>
+			<p><small><?php esc_html_e( 'Optional. On member profiles the icon is shown on its own, with the award name as its tooltip; a type with no icon shows its name as text.', 'cosplay-event-attendees-manager' ); ?></small></p>
 		</div>
 		<?php
 	}
