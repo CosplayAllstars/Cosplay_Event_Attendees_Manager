@@ -523,6 +523,22 @@ class CEAM_Members {
 						<?php esc_html_e( 'No characters claimed.', 'cosplay-event-attendees-manager' ); ?>
 					<?php endif; ?>
 				</td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'Awards', 'cosplay-event-attendees-manager' ); ?></th><td>
+					<?php $member_award_keys = CEAM_Awards::get_member_award_keys( $member_id ); $member_award_types = CEAM_Awards::get_types(); $carnivals_attended = CEAM_Awards::get_carnivals_attended( $member_id ); ?>
+					<?php if ( $member_award_keys ) : ?>
+						<ul style="margin: 0;">
+						<?php foreach ( $member_award_keys as $award_key ) : ?>
+							<li><?php if ( ! empty( $member_award_types[ $award_key ]['icon_id'] ) ) : ?><?php echo wp_get_attachment_image( $member_award_types[ $award_key ]['icon_id'], array( 20, 20 ) ); ?> <?php endif; ?><?php echo esc_html( $member_award_types[ $award_key ]['label'] ); ?></li>
+						<?php endforeach; ?>
+						</ul>
+					<?php else : ?>
+						<?php esc_html_e( 'No awards recorded.', 'cosplay-event-attendees-manager' ); ?>
+					<?php endif; ?>
+					<?php if ( $carnivals_attended ) : ?><p style="margin-bottom: 0;"><?php
+						// translators: %s: number of Worthing Carnivals the member has attended.
+						echo esc_html( sprintf( __( 'Worthing Carnivals Attended: %s', 'cosplay-event-attendees-manager' ), number_format_i18n( $carnivals_attended ) ) );
+					?></p><?php endif; ?>
+				</td></tr>
 			</tbody>
 		</table>
 		<h2><?php esc_html_e( 'Registration history', 'cosplay-event-attendees-manager' ); ?></h2>
@@ -624,6 +640,16 @@ class CEAM_Members {
 					<?php foreach ( $all_characters as $character ) : ?><label style="display:block"><input type="checkbox" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>" <?php checked( in_array( $character->id, $selected, false ) ); ?>> <?php echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ); ?></label><?php endforeach; ?>
 					<?php if ( $archived ) : ?><p><small><?php esc_html_e( 'Archived characters kept on this profile (not selectable, not removed by saving):', 'cosplay-event-attendees-manager' ); ?> <?php $archived_labels = array(); foreach ( $archived as $character ) { $archived_labels[] = $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ); } echo esc_html( implode( ', ', $archived_labels ) ); ?></small></p><?php endif; ?>
 				</td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'Awards', 'cosplay-event-attendees-manager' ); ?></th><td>
+					<?php $award_types = CEAM_Awards::get_types(); $member_award_keys = CEAM_Awards::get_member_award_keys( $member_id ); ?>
+					<?php if ( $award_types ) : ?>
+						<?php foreach ( $award_types as $award_key => $award_type ) : ?><label style="display:block"><input type="checkbox" name="ceam_award_types[]" value="<?php echo esc_attr( $award_key ); ?>" <?php checked( in_array( $award_key, $member_award_keys, true ) ); ?>> <?php echo esc_html( $award_type['label'] ); ?></label><?php endforeach; ?>
+						<p><small><?php esc_html_e( 'Award types are managed on the Awards screen. Awards show on the member\'s profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
+					<?php else : ?>
+						<?php esc_html_e( 'No award types are defined yet. Add them on the Awards screen.', 'cosplay-event-attendees-manager' ); ?>
+					<?php endif; ?>
+				</td></tr>
+				<tr><th scope="row"><label for="ceam_member_carnivals"><?php esc_html_e( 'Worthing Carnivals Attended', 'cosplay-event-attendees-manager' ); ?></label></th><td><input id="ceam_member_carnivals" name="ceam_carnivals_attended" type="number" min="0" step="1" value="<?php echo esc_attr( CEAM_Awards::get_carnivals_attended( $member_id ) ); ?>" class="small-text"></td></tr>
 			</table>
 			<p><?php submit_button( __( 'Save profile', 'cosplay-event-attendees-manager' ), 'primary', 'submit', false ); ?> <a class="button" href="<?php echo esc_url( $detail_url ); ?>"><?php esc_html_e( 'Cancel', 'cosplay-event-attendees-manager' ); ?></a></p>
 		</form>
@@ -711,6 +737,12 @@ class CEAM_Members {
 			$visibility = 'private';
 		}
 		update_user_meta( $member_id, 'ceam_profile_visibility', $visibility );
+		// 0.33.0: awards and the carnival count save with the rest
+		// of the admin-edited fields. The ticked keys are validated
+		// against the defined types inside CEAM_Awards.
+		$award_keys = isset( $_POST['ceam_award_types'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['ceam_award_types'] ) ) : array();
+		CEAM_Awards::set_member_awards( $member_id, $award_keys );
+		update_user_meta( $member_id, CEAM_Awards::CARNIVALS_META, isset( $_POST['ceam_carnivals_attended'] ) ? absint( $_POST['ceam_carnivals_attended'] ) : 0 );
 		if ( isset( $_POST['ceam_remove_profile_image'] ) && '1' === $_POST['ceam_remove_profile_image'] ) {
 			delete_user_meta( $member_id, 'ceam_profile_image_id' );
 		} else {

@@ -2255,3 +2255,30 @@
 .ceam-login-box .ceam-login-menu form p:last-child {
 	margin-bottom: 0;
 }
+
+/* Member awards (0.33.0): the awards section on the member
+   detail page, on My Profile and in the [ceam_my_awards]
+   shortcode - one shared renderer, so one set of rules. Each
+   award is its icon (when the type has one) beside its label. */
+.ceam-awards-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.ceam-awards-list .ceam-award {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	margin: 0.3em 0;
+}
+
+.ceam-awards-list .ceam-award-icon {
+	width: 32px;
+	height: 32px;
+	object-fit: contain;
+}
+
+.ceam-awards-carnivals {
+	margin: 0.5em 0 0;
+}
