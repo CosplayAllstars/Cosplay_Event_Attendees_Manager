@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.34.2 - 2026-12-09
+
+Point release: archived events join the Past section of the public events list (the owner's request, 2026-12-09, reversing the deliberate exclusion in 0.34.0 so past events are properly displayed, the archived carnivals included). One PHP file (`includes/class-ceam-public.php`, the [ceam_events_public] renderer only), plus the main plugin file for the version. No database change - the schema stays 0.9.0. No new settings: displaying the archived events as past on the public list is the owner's fixed decision, not behaviour an admin would plausibly change later, so nothing was put behind a Settings toggle. Admin screens, the member-facing lists and the plugin's event counts are untouched.
+
+- Archived rows are past, always: an event in the 'archived' state (the frozen historical-archive records - on the live site, the Worthing Rotary Carnival 2024, 2025 and 2026 events the owner is updating) now appears on the public list in the Past section, with the same row layout, the same "Past event" label and the same muted styling as a published event whose dates have passed. It never appears under Upcoming, whatever its dates say.
+- One past list, one order: the Past section now mixes the published past events and the archived ones in a single most-recent-first order by start date, ties falling back to the newest row first as before. The search box matches archived events by name and location too.
+- Undated archive records sink, not break: a published event still needs a start date to be listed, but an archived record is admitted without one - it sorts to the end of the Past section, and its row shows whatever the usual dates-and-venue line can give it (a location with no dates, or neither).
+- Nothing else moves: the Upcoming section is unchanged, draft events are still never shown, and the counts still exclude archived events exactly as they did - this is a display change to the one public list only.
+
 ## 0.34.1 - 2026-12-09
 
 Point release: a "Share my profile" control on My Profile (the owner's request, approved 2026-12-09), so a member can easily grab the correct public address of their own profile page for sharing. One PHP file (`includes/class-ceam-member-portal.php`, in the My Profile renderer only), one block appended to the public JavaScript and one to the front-end stylesheet, plus the main plugin file for the version. No database change - the schema stays 0.9.0. No new settings: the behaviour is the owner's fixed, approved design - the control sits on the member's own profile view, shows the address only while the profile is public, and explains itself when it is not - not behaviour an admin would plausibly change later, so nothing was put behind a Settings toggle. Admin screens are untouched.
