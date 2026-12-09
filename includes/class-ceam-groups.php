@@ -110,6 +110,16 @@ class CEAM_Groups {
 	 * is returned; pass 'approved', 'pending' or 'rejected' to
 	 * narrow the list.
 	 *
+	 * 0.37.1: the ordering is case-insensitive - LOWER() in
+	 * the ORDER BY, the same device the catalogue tools use
+	 * for case-insensitive name matching - so the list is
+	 * A-Z whatever the table collation makes of mixed-case
+	 * names. Every group list in the plugin orders this way:
+	 * this helper feeds the admin Groups list and the
+	 * profile picker, get_member_groups() feeds the profile
+	 * section, and the public directory orders its own query
+	 * the same.
+	 *
 	 * @param string $status Status to filter by, or '' for all.
 	 * @return array Group rows.
 	 */
@@ -117,9 +127,9 @@ class CEAM_Groups {
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		if ( in_array( $status, array( 'approved', 'pending', 'rejected' ), true ) ) {
-			return $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tables['groups']} WHERE status = %s ORDER BY group_name ASC, id ASC", $status ) );
+			return $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tables['groups']} WHERE status = %s ORDER BY LOWER(group_name) ASC, id ASC", $status ) );
 		}
-		return $wpdb->get_results( "SELECT * FROM {$tables['groups']} ORDER BY group_name ASC, id ASC" );
+		return $wpdb->get_results( "SELECT * FROM {$tables['groups']} ORDER BY LOWER(group_name) ASC, id ASC" );
 	}
 
 	/**
@@ -175,7 +185,7 @@ class CEAM_Groups {
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		return $wpdb->get_results( $wpdb->prepare(
-			"SELECT g.* FROM {$tables['member_groups']} mg JOIN {$tables['groups']} g ON g.id = mg.group_id WHERE mg.user_id = %d AND g.status = 'approved' ORDER BY g.group_name ASC, g.id ASC",
+			"SELECT g.* FROM {$tables['member_groups']} mg JOIN {$tables['groups']} g ON g.id = mg.group_id WHERE mg.user_id = %d AND g.status = 'approved' ORDER BY LOWER(g.group_name) ASC, g.id ASC",
 			$user_id
 		) );
 	}
@@ -887,7 +897,7 @@ class CEAM_Groups {
 			$sql   .= ' AND (group_name LIKE %s OR location LIKE %s OR description LIKE %s)';
 			$args   = array( $like, $like, $like );
 		}
-		$sql   .= ' ORDER BY group_name ASC, id ASC';
+		$sql   .= ' ORDER BY LOWER(group_name) ASC, id ASC';
 		$groups = $args ? $wpdb->get_results( $wpdb->prepare( $sql, $args ) ) : $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- the no-search query has no placeholders; the search query is prepared above.
 
 		$output  = '<div class="ceam-groups-public">';
