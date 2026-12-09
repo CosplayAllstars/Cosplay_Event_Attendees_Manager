@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.34.1 - 2026-12-09
+
+Point release: a "Share my profile" control on My Profile (the owner's request, approved 2026-12-09), so a member can easily grab the correct public address of their own profile page for sharing. One PHP file (`includes/class-ceam-member-portal.php`, in the My Profile renderer only), one block appended to the public JavaScript and one to the front-end stylesheet, plus the main plugin file for the version. No database change - the schema stays 0.9.0. No new settings: the behaviour is the owner's fixed, approved design - the control sits on the member's own profile view, shows the address only while the profile is public, and explains itself when it is not - not behaviour an admin would plausibly change later, so nothing was put behind a Settings toggle. Admin screens are untouched.
+
+- Own profile only: the section renders inside `CEAM_Member_Portal::render_profile()`, which only ever renders the signed-in member's own profile - it cannot appear on another member's profile or on any public view.
+- The address is the real one: it comes from `get_member_detail_url()`, the same helper the member directory uses to link to a profile, so it is the pretty /members-directory/<user-nicename>/ address (or the ?ceam_member_id= form where the site has no pretty permalinks) - never a re-derived or guessed URL.
+- Public only: while the member's profile visibility is Public, the section shows the address in a read-only field with a Copy button beside it. When the visibility is Members only or Private there is no field - just a plain note that the profile is not public, so a shared link would not work for other people, pointing at the Profile visibility setting in the form below.
+- Copy, with a fallback: the button (in ceam-public.js, already enqueued on this page) copies through the Clipboard API, falling back to select-and-copy, and swaps its label to "Copied" for two seconds as the visible confirmation. Without JavaScript the field stays visible and manually selectable - the address is never hidden behind the script.
+
 ## 0.34.0 - 2026-12-09
 
 Feature release: a public events list - the new [ceam_events_public] shortcode - so the site can have a public events page (there is none today; /events/ is a 404). One PHP file (`includes/class-ceam-public.php`, beside the member registration list it mirrors) and a block appended to the front-end stylesheet, plus the main plugin file for the version. No database change - the schema stays 0.9.0. No new settings: which events are public, how they split into upcoming and past, and what the search matches are the owner's fixed decisions (2026-12-09), not behaviour an admin would plausibly change later, so nothing was put behind a Settings toggle. Admin screens are untouched.
