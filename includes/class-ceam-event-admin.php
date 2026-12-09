@@ -228,7 +228,18 @@ class CEAM_Event_Admin {
 									|
 									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-slots', 'event_id' => $listed_event->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Manage activities', 'cosplay-event-attendees-manager' ); ?></a>
 									|
-									<a class="ceam-confirm-link" data-ceam-confirm-label="<?php esc_attr_e( 'Confirm delete event & records?', 'cosplay-event-attendees-manager' ); ?>" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_delete_event&event_id=' . absint( $listed_event->id ) ), 'ceam_delete_event_' . absint( $listed_event->id ) ) ); ?>"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></a>
+									<?php
+									// 0.34.3: deleting an archived event is
+									// allowed from here (the owner's ruling,
+									// 2026-12-09), so its armed confirmation
+									// says the event is archived and that the
+									// deletion is permanent - the two-step
+									// confirm stays, as an informed one.
+									$delete_confirm = ( 'archived' === $listed_event->status )
+										? __( 'This event is archived. Confirm permanent delete of event & records?', 'cosplay-event-attendees-manager' )
+										: __( 'Confirm delete event & records?', 'cosplay-event-attendees-manager' );
+									?>
+									<a class="ceam-confirm-link" data-ceam-confirm-label="<?php echo esc_attr( $delete_confirm ); ?>" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_delete_event&event_id=' . absint( $listed_event->id ) ), 'ceam_delete_event_' . absint( $listed_event->id ) ) ); ?>"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></a>
 								</td>
 							</tr>
 						<?php endforeach; ?>
@@ -352,8 +363,13 @@ class CEAM_Event_Admin {
 	 * why test events accumulated on the live site. The one
 	 * hard limit stands: an event with imported history
 	 * entries is refused - imported history is never deleted
-	 * by the event tools (Simon's constraint) - and a frozen
-	 * archived event must be un-archived first, as before.
+	 * by the event tools (Simon's constraint). Since 0.34.3
+	 * an archived event CAN be deleted here: the owner's
+	 * ruling (2026-12-09) is that Delete plus its two-step
+	 * confirmation is safeguard enough, and being refused
+	 * only after that confirmation wasted the admin's time.
+	 * The freeze still guards every other edit path, and
+	 * the full event-data reset still skips frozen events.
 	 *
 	 * @return void
 	 */
@@ -365,11 +381,15 @@ class CEAM_Event_Admin {
 		$event_id = isset( $_GET['event_id'] ) ? absint( $_GET['event_id'] ) : 0;
 		check_admin_referer( 'ceam_delete_event_' . $event_id );
 
-		// 0.26.0 (Stage 8, Q10): a frozen archived event cannot
-		// be deleted either - un-archive it first.
-		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
-			$this->redirect( 'frozen' );
-		}
+		// 0.34.3: no frozen refusal here any more. The
+		// owner's ruling (2026-12-09) is that Delete plus
+		// its two-step confirmation can delete an archived
+		// event, so this handler no longer turns an archived
+		// event away after the confirmation. The history
+		// check below is untouched and remains the hard
+		// limit: an event carrying imported history entries
+		// still cannot be deleted here at all, so imported
+		// history can never be orphaned or lost this way.
 
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
