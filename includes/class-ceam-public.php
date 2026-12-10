@@ -199,6 +199,10 @@ class CEAM_Public {
 		}
 
 		$output  = '<div class="ceam-registration">';
+		// 0.39.0: the "Need help?" line at the top of the
+		// list; renders nothing while the Member Help page
+		// URL setting is empty.
+		$output .= CEAM_Help::render_help_link();
 		if ( $result_html && ! $result_event_id ) {
 			$output .= $result_html;
 		}

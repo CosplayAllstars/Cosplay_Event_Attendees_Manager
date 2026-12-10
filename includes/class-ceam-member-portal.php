@@ -1159,6 +1159,8 @@ class CEAM_Member_Portal {
 			<?php // 0.37.0: suggesting a group is its own small form (a form cannot nest inside the profile form above), handled by CEAM_Groups on init, in the proposal form's pattern.
 			echo CEAM_Groups::render_suggestion_form(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- form HTML built with escaped values in CEAM_Groups. ?>
 			<?php else : ?>
+			<?php // 0.39.0: the "Need help?" line at the top of the view mode (never in edit mode); renders nothing while the Member Help page URL setting is empty.
+			echo CEAM_Help::render_help_link(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- help link HTML built with escaped values in CEAM_Help. ?>
 			<?php if ( $missing_completeness ) : ?>
 			<div class="ceam-completeness ceam-completeness--slim" role="group" aria-label="<?php esc_attr_e( 'Profile completeness', 'cosplay-event-attendees-manager' ); ?>">
 				<p><strong><?php esc_html_e( 'Profile completeness:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( $completeness['percent'] ); ?>%</strong> <span><?php esc_html_e( 'Still to add:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $missing_completeness ) ); ?></span> <a href="<?php echo esc_url( $edit_url ); ?>"><?php esc_html_e( 'Complete your profile', 'cosplay-event-attendees-manager' ); ?></a></p>
