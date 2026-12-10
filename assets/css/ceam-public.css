@@ -3234,3 +3234,41 @@
 .ceam-events-by-month .ceam-month-event-name {
 	font-weight: 700;
 }
+
+/* Event voting (0.43.0): the vote line under each
+   unplanned event in the Dates to be confirmed box -
+   the count, the member's voted state, and the small
+   inline form carrying the button. The result notice
+   takes the shared notice treatment, scoped to this
+   view. */
+.ceam-events-by-month .ceam-notice {
+	margin: 1em 0;
+	padding: 0.85em 1em;
+	background: var(--ceam-blue-tint);
+	border: 2px solid var(--ceam-ink);
+	border-left: 6px solid var(--ceam-blue-deep);
+	border-radius: 0;
+	color: var(--ceam-ink);
+}
+
+.ceam-events-by-month .ceam-notice p {
+	margin: 0;
+}
+
+.ceam-events-by-month .ceam-notice.ceam-notice-error {
+	background: var(--ceam-pink-tint);
+	border-left-color: var(--ceam-pink-deep);
+}
+
+.ceam-events-by-month .ceam-month-event-vote {
+	margin: 0.25em 0 0.5em;
+}
+
+.ceam-events-by-month .ceam-event-vote-form {
+	display: inline;
+	margin: 0;
+}
+
+.ceam-events-by-month .ceam-month-event-vote-state {
+	font-weight: 700;
+}
