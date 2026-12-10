@@ -1862,6 +1862,11 @@ class CEAM_Member_Portal {
 		$search_label = $search_town ? __( 'Search members, characters, franchises or towns', 'cosplay-event-attendees-manager' ) : __( 'Search members, characters or franchises', 'cosplay-event-attendees-manager' );
 		$out = '<div class="ceam-member-directory"><form method="get" class="ceam-view-filters"><label>' . esc_html( $search_label ) . ' <input type="search" name="ceam_member_search" value="' . esc_attr( $search ) . '"></label><button type="submit">' . esc_html__( 'Search', 'cosplay-event-attendees-manager' ) . '</button></form>';
 		if ( $members ) {
+			// 0.38.0: the cards sit in a grid container so the
+			// stylesheet can lay them out three across with the
+			// avatar centred; the "no members" message below
+			// stays outside the grid, as before.
+			$out .= '<div class="ceam-member-directory-grid">';
 			foreach ( $members as $member ) {
 				// 0.19.0: the old fallback was a <span> with the word
 				// "Member" in it, which rendered as a mangled sliver on
@@ -1871,7 +1876,7 @@ class CEAM_Member_Portal {
 				$member_image = self::get_member_image( (int) $member->ID, 'thumbnail', 96 );
 				$detail_url = self::get_member_detail_url( (int) $member->ID, isset( $member->user_nicename ) ? (string) $member->user_nicename : '' );
 				$out .= '<article class="ceam-member-directory-card">' . $member_image . '<div><h3><a href="' . esc_url( $detail_url ) . '">' . esc_html( $member->display_name ) . '</a></h3>';
-				if ( $member->biography ) { $out .= '<p>' . esc_html( $member->biography ) . '</p>'; }
+				if ( $member->biography ) { $out .= '<p class="ceam-member-directory-bio">' . esc_html( wp_trim_words( (string) $member->biography, 25, ' &hellip;' ) ) . '</p>'; }
 				$member_characters = $wpdb->get_results( $wpdb->prepare(
 					"SELECT c.character_name, c.franchise FROM {$t['member_characters']} mc
 					INNER JOIN {$t['characters']} c ON c.id = mc.character_id
@@ -1879,13 +1884,14 @@ class CEAM_Member_Portal {
 					$member->ID
 				) );
 				if ( $member_characters ) {
-					$out .= '<p><strong>' . esc_html__( 'Characters', 'cosplay-event-attendees-manager' ) . ':</strong> ';
+					$out .= '<p class="ceam-member-directory-characters"><strong>' . esc_html__( 'Characters', 'cosplay-event-attendees-manager' ) . ':</strong> ';
 					$labels = array();
 					foreach ( $member_characters as $character ) { $labels[] = $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ); }
 					$out .= esc_html( implode( ', ', $labels ) ) . '</p>';
 				}
 				$out .= '</div></article>';
 			}
+			$out .= '</div>';
 		} else {
 			// Item 6 (live inspection): the old message conflated "nobody
 			// has opted in" with "your search matched nobody". Say which.

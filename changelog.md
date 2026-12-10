@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.38.0 - 2026-12-10
+
+Feature release: the members directory cards are redesigned, as agreed with the owner (3-column grid, biography excerpt, avatar centred). Presentation only - one PHP file (`includes/class-ceam-member-portal.php`) and one block appended to the front-end stylesheet, plus the main plugin file for the version. No database change - the schema stays 1.1.0. No new settings: the card layout is a fixed presentation choice, not behaviour an admin would plausibly toggle later. The directory query, search behaviour, visibility rules, search labels, empty-state messages and the set of members listed are all unchanged.
+
+- Both directories get the redesign through the one shared render path (`render_directory_variant()`), so [ceam_member_directory] and [ceam_member_directory_public] change together: the member cards now sit in a `.ceam-member-directory-grid` container (the "no members" message stays outside it, and the search form above it is untouched), laid out by an appended stylesheet block as a responsive grid - three across at typical content widths, collapsing to fewer or one column on narrow screens.
+- Each card keeps its content and order (photo, name heading link, biography, characters line) but centres it: the avatar sits on top at its natural 96px, round as before, with the name underneath. The card keeps the established treatment - white fill, 2px ink border, pink top rule, sharp corners - restated in the new block, which overrides the old flex-row declarations (direction, alignment, padding, image size) instead of editing them.
+- The biography is now an excerpt: `wp_trim_words()` at 25 words with an ellipsis, still escaped on output and still only printed when a biography exists, so a member with no biography shows no empty gap. Its paragraph gains the class `ceam-member-directory-bio`.
+- The characters line is unchanged in content (master character names, as before) but gains the class `ceam-member-directory-characters` and renders smaller (0.9em) in the stylesheet's muted grey underneath the excerpt.
+
 ## 0.37.1 - 2026-12-09
 
 Point release: the cosplay groups lists now sort alphabetically, as the owner asked on 2026-12-09 ("Could we sort alphabetically?"). One PHP file (`includes/class-ceam-groups.php`), plus the main plugin file for the version. No markup, CSS, JavaScript or database change - the schema stays 1.1.0. No new settings: list order is a fixed presentation choice, not behaviour an admin would toggle.

@@ -3023,3 +3023,55 @@
 	margin: 0.9em 0 0;
 	font-weight: 700;
 }
+
+/* The member directory cards (0.38.0): the single-column
+   list becomes a responsive grid of centred cards - avatar
+   on top, name under it, a short biography excerpt and the
+   characters line smaller underneath. Both directory
+   variants share the markup, so both get the treatment.
+   The rules above for .ceam-member-directory-card were
+   written for the old flex-row layout; the declarations
+   here override what conflicts (direction, alignment,
+   padding, image size) rather than editing them. */
+.ceam-member-directory .ceam-member-directory-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+	gap: 1.25rem;
+}
+
+.ceam-member-directory .ceam-member-directory-card {
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+	padding: 1.25rem 1rem;
+	background: #ffffff;
+	border: 2px solid var(--ceam-ink);
+	border-top: 6px solid var(--ceam-pink);
+	border-radius: 0;
+}
+
+.ceam-member-directory .ceam-member-directory-card img {
+	flex: none;
+	display: block;
+	width: 96px;
+	height: 96px;
+	max-width: 96px;
+	margin: 0 auto 0.75rem;
+	border-radius: 50%;
+	object-fit: cover;
+}
+
+.ceam-member-directory .ceam-member-directory-card h3 {
+	margin: 0 0 0.35rem;
+	text-align: center;
+}
+
+.ceam-member-directory .ceam-member-directory-bio {
+	margin: 0.35rem 0;
+}
+
+.ceam-member-directory .ceam-member-directory-card p.ceam-member-directory-characters {
+	font-size: 0.9em;
+	color: #5a5a5a;
+	margin: 0.35rem 0 0;
+}
