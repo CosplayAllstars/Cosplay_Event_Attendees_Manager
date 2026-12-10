@@ -152,6 +152,16 @@ class CEAM_Event_Admin {
 						<p class="description"><?php esc_html_e( 'Optional, for example Steyne Gardens, Worthing. Shown on the Previous events list.', 'cosplay-event-attendees-manager' ); ?></p></td>
 					</tr>
 					<tr>
+						<th scope="row"><label for="ceam-postcode"><?php esc_html_e( 'Postcode', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td><input name="postcode" id="ceam-postcode" type="text" class="regular-text" maxlength="20" value="<?php echo esc_attr( $event && isset( $event->postcode ) ? $event->postcode : '' ); ?>">
+						<p class="description"><?php esc_html_e( 'Optional. The full postcode, for example BN11 3DZ, shown on the public event page with a directions link. Leave it empty if there is no postcode; a location on its own still gets a directions link.', 'cosplay-event-attendees-manager' ); ?></p></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Activities', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><label><input name="show_activities_publicly" id="ceam-show-activities-publicly" type="checkbox" value="1" <?php checked( $event && ! empty( $event->show_activities_publicly ) ); ?>> <?php esc_html_e( 'Show activities publicly', 'cosplay-event-attendees-manager' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Off unless ticked. Ticked, this event\'s activities are listed on its public event page; unticked, they stay a members-only part of registering.', 'cosplay-event-attendees-manager' ); ?></p></td>
+					</tr>
+					<tr>
 						<th scope="row"><?php esc_html_e( 'Cover image', 'cosplay-event-attendees-manager' ); ?></th>
 						<td class="ceam-cover-image-field">
 							<input type="hidden" class="ceam-cover-image-id" name="cover_image_id" value="<?php echo esc_attr( $event && ! empty( $event->cover_image_id ) ? (int) $event->cover_image_id : 0 ); ?>">
@@ -278,6 +288,8 @@ class CEAM_Event_Admin {
 									|
 									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-event-gallery', 'event_id' => $listed_event->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Gallery', 'cosplay-event-attendees-manager' ); ?></a>
 									|
+									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-event-info', 'event_id' => $listed_event->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Event information', 'cosplay-event-attendees-manager' ); ?></a>
+									|
 									<?php
 									// 0.34.3: deleting an archived event is
 									// allowed from here (the owner's ruling,
@@ -319,6 +331,15 @@ class CEAM_Event_Admin {
 		$description        = isset( $_POST['description'] ) ? wp_kses_post( wp_unslash( $_POST['description'] ) ) : '';
 		$event_type         = isset( $_POST['event_type'] ) ? sanitize_text_field( wp_unslash( $_POST['event_type'] ) ) : '';
 		$location           = isset( $_POST['location'] ) ? sanitize_text_field( wp_unslash( $_POST['location'] ) ) : '';
+		// 0.50.0: the optional postcode and the public
+		// activities box. The postcode check is deliberately
+		// loose - trimmed, upper case and cut to the column,
+		// nothing more - because a venue postcode is whatever
+		// the organiser says it is, and refusing an unusual
+		// one would only stop the event saving. The box is
+		// off unless it was ticked.
+		$postcode           = isset( $_POST['postcode'] ) ? substr( strtoupper( trim( sanitize_text_field( wp_unslash( $_POST['postcode'] ) ) ) ), 0, 20 ) : '';
+		$show_activities_publicly = ! empty( $_POST['show_activities_publicly'] ) ? 1 : 0;
 		// 0.49.0: the checkbox is authoritative on the server,
 		// not just a disabled-fields convenience in the form.
 		// Ticked, exact and registration dates are forced empty
@@ -423,12 +444,23 @@ class CEAM_Event_Admin {
 			}
 		}
 
+		// 0.50.0: an existing event keeps its slug. The
+		// automatic public event page is addressed by it, so
+		// renaming an event must not move its public address
+		// out from under every link already shared. Only a new
+		// event, or one whose slug is somehow still empty, is
+		// given a fresh unique one.
+		$existing_slug = $event_id ? $wpdb->get_var( $wpdb->prepare( "SELECT slug FROM {$tables['events']} WHERE id = %d", $event_id ) ) : '';
+		$slug          = $existing_slug ? (string) $existing_slug : $this->unique_slug( $title, $event_id );
+
 		$data = array(
 			'title'              => $title,
-			'slug'               => $this->unique_slug( $title, $event_id ),
+			'slug'               => $slug,
 			'description'        => $description,
 			'event_type'         => $event_type,
 			'location'           => $location,
+			'postcode'           => $postcode,
+			'show_activities_publicly' => $show_activities_publicly,
 			'cover_image_id'     => $cover_image_id,
 			'start_date'         => $start_date,
 			'end_date'           => $end_date,
@@ -616,7 +648,9 @@ class CEAM_Event_Admin {
 	 * event's interest votes (0.43.0), the event's files
 	 * and their view logs (0.44.0 - the attachments
 	 * themselves stay in the Media Library), the event's
-	 * gallery photos (0.46.0 - the attachments stay too)
+	 * gallery photos (0.46.0 - the attachments stay too),
+	 * the event's custom information values (0.50.0 - the
+	 * shared field definitions are not event data and stay)
 	 * and finally the event itself. Imported history entries are
 	 * never touched - callers refuse events that have any.
 	 * The character catalogue, proposals, members' claimed
@@ -664,6 +698,7 @@ class CEAM_Event_Admin {
 		}
 		$ok = false !== $wpdb->delete( $tables['event_files'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
 		$ok = false !== $wpdb->delete( $tables['event_gallery'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
+		$ok = false !== $wpdb->delete( $tables['event_info_values'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
 		$ok = false !== $wpdb->delete( $tables['events'], array( 'id' => $event_id ), array( '%d' ) ) && $ok;
 
 		if ( $ok ) {
@@ -845,6 +880,11 @@ class CEAM_Event_Admin {
 	/**
 	 * Create a unique event slug.
 	 *
+	 * 0.50.0: the slug is cut to fit the varchar(200) column
+	 * with room left for the number that makes it unique, so
+	 * a very long event name can never be silently shortened
+	 * by the column into a slug another event already has.
+	 *
 	 * @param string $title Event title.
 	 * @param int    $exclude_id Existing event ID.
 	 * @return string
@@ -854,7 +894,8 @@ class CEAM_Event_Admin {
 		$tables = CEAM_Database::get_table_names();
 		$base   = sanitize_title( $title );
 		$base   = $base ? $base : 'event';
-		$slug   = $base;
+		$slug   = rtrim( substr( $base, 0, 200 ), '-' );
+		$slug   = $slug ? $slug : 'event';
 		$suffix = 2;
 
 		while ( $wpdb->get_var( $wpdb->prepare(
@@ -862,7 +903,8 @@ class CEAM_Event_Admin {
 			$slug,
 			$exclude_id
 		) ) ) {
-			$slug = $base . '-' . $suffix;
+			$tail = '-' . $suffix;
+			$slug = rtrim( substr( $base, 0, 200 - strlen( $tail ) ), '-' ) . $tail;
 			++$suffix;
 		}
 

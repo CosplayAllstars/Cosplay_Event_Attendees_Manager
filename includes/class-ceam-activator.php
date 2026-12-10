@@ -36,8 +36,18 @@ class CEAM_Activator {
 		// request, so register it here as well and flush - otherwise
 		// /members-directory/<name> would 404 until the next flush
 		// (for example, re-saving Settings → Permalinks).
+		// 0.50.0: the public event rule is in the same position, so
+		// both rules are registered before the one flush - flushing
+		// with either missing would store a rule set without it.
+		// ceam_rewrite_version is deliberately not recorded here:
+		// activation can happen before an events page exists, and
+		// the one-time flush on init records it only once the
+		// event rule can actually be registered (one extra flush
+		// on the next request when it already can).
 		$portal = new CEAM_Member_Portal();
 		$portal->register_member_rewrite_rules();
+		$public = new CEAM_Public();
+		$public->register_event_rewrite_rules();
 		flush_rewrite_rules();
 	}
 }

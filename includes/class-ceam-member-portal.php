@@ -2207,11 +2207,14 @@ class CEAM_Member_Portal {
 	 * nicename; otherwise the older ?ceam_member_id= form, which keeps
 	 * working.
 	 *
+	 * Public since 0.50.0: an event's public page links its
+	 * confirmed characters' public members through it.
+	 *
 	 * @param int    $user_id       WordPress user ID.
 	 * @param string $user_nicename URL slug (user_nicename), or ''.
 	 * @return string
 	 */
-	private static function get_member_detail_url( $user_id, $user_nicename = '' ) {
+	public static function get_member_detail_url( $user_id, $user_nicename = '' ) {
 		$base = self::get_directory_url();
 		if ( '' !== $user_nicename && '' !== get_option( 'permalink_structure' ) ) {
 			return trailingslashit( $base ) . $user_nicename . '/';

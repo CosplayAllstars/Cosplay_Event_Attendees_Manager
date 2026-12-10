@@ -12,6 +12,35 @@ if ( ! defined( 'ABSPATH' ) ) {
 class CEAM_Public {
 
 	/**
+	 * The published page carrying [ceam_events_public], cached
+	 * for this request (0.50.0). False means "not looked up
+	 * yet"; null means "looked up, there is none".
+	 *
+	 * @var WP_Post|null|false
+	 */
+	private static $events_public_page = false;
+
+	/**
+	 * Public events resolved by slug this request (0.50.0),
+	 * slug => event row or null. Nulls are cached too, so an
+	 * unknown slug is only queried once however many hooks
+	 * ask about it.
+	 *
+	 * @var array
+	 */
+	private static $resolved_public_events = array();
+
+	/**
+	 * Whether this request was handed back to a real child
+	 * page of the events page (0.50.0). The slug can still
+	 * be sitting in the raw GET parameters then, and nothing
+	 * may pick it up again and 404 the real page.
+	 *
+	 * @var bool
+	 */
+	private static $real_child_page_protected = false;
+
+	/**
 	 * Register public hooks.
 	 *
 	 * @return void
@@ -23,6 +52,355 @@ class CEAM_Public {
 		add_action( 'init', array( $this, 'handle_registration' ) );
 		add_action( 'init', array( $this, 'handle_event_vote' ) );
 		add_action( 'wp_ajax_ceam_submit_registration', array( $this, 'handle_registration_ajax' ) );
+		// 0.50.0: each public event gets its own page under
+		// the events page. The one-time flush runs late on
+		// init (99), after the member directory rule has been
+		// registered at the default priority as well:
+		// flushing before that rule exists on this request
+		// would store a rule set without it.
+		add_action( 'init', array( $this, 'register_event_rewrite_rules' ) );
+		add_action( 'init', array( $this, 'maybe_flush_event_rewrite_rules' ), 99 );
+		add_filter( 'query_vars', array( $this, 'add_event_query_var' ) );
+		add_filter( 'request', array( $this, 'protect_real_child_pages' ) );
+		add_action( 'template_redirect', array( $this, 'handle_public_event_request' ) );
+		add_filter( 'document_title_parts', array( $this, 'public_event_title_parts' ) );
+	}
+
+	/**
+	 * The published page carrying [ceam_events_public]
+	 * (0.50.0), or null when no published page carries it.
+	 *
+	 * Found by content, lowest ID first - the same lookup
+	 * the member directory and CEAM_Login_Box use, so the
+	 * events page keeps working if it is renamed and no
+	 * slug is hard-coded here. Cached for the request: the
+	 * rewrite rule, the request filter and every event link
+	 * all ask for it.
+	 *
+	 * @return WP_Post|null
+	 */
+	private static function get_events_public_page() {
+		if ( false !== self::$events_public_page ) {
+			return self::$events_public_page;
+		}
+		global $wpdb;
+		$like    = '%' . $wpdb->esc_like( '[ceam_events_public' ) . '%';
+		$page_id = (int) $wpdb->get_var( $wpdb->prepare(
+			"SELECT ID FROM {$wpdb->posts} WHERE post_type = 'page' AND post_status = 'publish' AND post_content LIKE %s ORDER BY ID ASC LIMIT 1",
+			$like
+		) );
+		self::$events_public_page = $page_id ? get_post( $page_id ) : null;
+		return self::$events_public_page;
+	}
+
+	/**
+	 * URL of the public events page (0.50.0).
+	 *
+	 * When no published page carries the shortcode the
+	 * shortcode can still be rendering somewhere (a draft
+	 * preview, say), so the current page is the fallback
+	 * base and the home page the last resort; no rewrite
+	 * rule is registered in that state, so event links take
+	 * the query form.
+	 *
+	 * @return string
+	 */
+	private static function get_events_public_url() {
+		$page = self::get_events_public_page();
+		if ( $page ) {
+			$url = get_permalink( $page->ID );
+			if ( $url ) {
+				return $url;
+			}
+		}
+		$current = get_permalink();
+		return $current ? $current : home_url( '/' );
+	}
+
+	/**
+	 * URL of one public event's own page (0.50.0).
+	 *
+	 * The pretty form, /events/<slug>/ under wherever the
+	 * events page lives, when that page is found and the
+	 * site uses pretty permalinks; otherwise the
+	 * ?ceam_event_slug=<slug> query form, which the
+	 * shortcode reads either way.
+	 *
+	 * @param object $event Event row.
+	 * @return string
+	 */
+	public static function get_public_event_url( $event ) {
+		$base = self::get_events_public_url();
+		$slug = isset( $event->slug ) ? trim( (string) $event->slug ) : '';
+		if ( '' === $slug ) {
+			return $base;
+		}
+		if ( self::get_events_public_page() && '' !== get_option( 'permalink_structure' ) ) {
+			return trailingslashit( $base ) . rawurlencode( $slug ) . '/';
+		}
+		return add_query_arg( 'ceam_event_slug', $slug, $base );
+	}
+
+	/**
+	 * Register the pretty event-URL rewrite rule (0.50.0).
+	 *
+	 * <events page path>/<slug>/ resolves to the events
+	 * page with the ceam_event_slug query var. The rule is
+	 * built from the page's full path (get_page_uri()), not
+	 * just its own slug, so an events page nested under a
+	 * parent still routes, and the path is preg_quoted
+	 * before it goes into the pattern. The rule sits at the
+	 * top, like the member directory's; a real child page
+	 * of the events page is handed back to WordPress by
+	 * protect_real_child_pages() below, so the top rule
+	 * never hijacks one. Nothing is registered on plain
+	 * permalinks, where path rules cannot apply, or while
+	 * no published page carries the shortcode.
+	 *
+	 * @return void
+	 */
+	public function register_event_rewrite_rules() {
+		if ( '' === get_option( 'permalink_structure' ) ) {
+			return;
+		}
+		$page = self::get_events_public_page();
+		if ( ! $page ) {
+			return;
+		}
+		$path = trim( (string) get_page_uri( $page ), '/' );
+		if ( '' === $path ) {
+			return;
+		}
+		add_rewrite_rule( '^' . preg_quote( $path, '/' ) . '/([^/]+)/?$', 'index.php?pagename=' . $path . '&ceam_event_slug=$matches[1]', 'top' );
+	}
+
+	/**
+	 * Flush the rewrite rules once for 0.50.0 (0.50.0).
+	 *
+	 * Updating the plugin by replacing its files does not
+	 * re-run the activation hook, so the first init that
+	 * finds ceam_rewrite_version behind flushes - late on
+	 * init, once the event rule above and the member
+	 * directory rule are both registered on this request -
+	 * and records the version, so it never flushes again
+	 * for this release. While permalinks are plain or no
+	 * published page carries the shortcode there is no
+	 * event rule to store, so nothing is flushed and the
+	 * version is left behind: the flush then happens on
+	 * the first request where the rule can be registered,
+	 * instead of being spent before it exists.
+	 *
+	 * @return void
+	 */
+	public function maybe_flush_event_rewrite_rules() {
+		if ( '0.50.0' === get_option( 'ceam_rewrite_version' ) ) {
+			return;
+		}
+		if ( '' === get_option( 'permalink_structure' ) || ! self::get_events_public_page() ) {
+			return;
+		}
+		flush_rewrite_rules();
+		update_option( 'ceam_rewrite_version', '0.50.0' );
+	}
+
+	/**
+	 * Expose the event-slug query var to WordPress (0.50.0).
+	 *
+	 * @param array $vars Registered query vars.
+	 * @return array
+	 */
+	public function add_event_query_var( $vars ) {
+		$vars[] = 'ceam_event_slug';
+		return $vars;
+	}
+
+	/**
+	 * Give a real child page of the events page back to
+	 * WordPress (0.50.0).
+	 *
+	 * The event rule is a top rule, so /events/<anything>/
+	 * arrives here as the events page plus a slug - even
+	 * when <anything> is a genuine WordPress page sitting
+	 * under the events page. When the slug names such a
+	 * page, pagename is restored to that page's full path
+	 * and the event var is dropped, so WordPress serves
+	 * the real page (or its own 404 or preview handling
+	 * for an unpublished one) and no event is ever looked
+	 * up. Only a request the rule shaped - the events
+	 * page's own path as pagename, with a slug - is
+	 * touched; the plain-permalink query form and every
+	 * other request pass through unchanged.
+	 *
+	 * @param array $query_vars The request's query vars.
+	 * @return array
+	 */
+	public function protect_real_child_pages( $query_vars ) {
+		if ( empty( $query_vars['ceam_event_slug'] ) || ! is_scalar( $query_vars['ceam_event_slug'] ) || empty( $query_vars['pagename'] ) ) {
+			return $query_vars;
+		}
+		$page = self::get_events_public_page();
+		if ( ! $page ) {
+			return $query_vars;
+		}
+		$host_path = trim( (string) get_page_uri( $page ), '/' );
+		if ( '' === $host_path || trim( (string) $query_vars['pagename'], '/' ) !== $host_path ) {
+			return $query_vars;
+		}
+		$slug = sanitize_title( (string) $query_vars['ceam_event_slug'] );
+		if ( '' === $slug ) {
+			return $query_vars;
+		}
+		$child = get_page_by_path( $host_path . '/' . $slug );
+		if ( ! $child ) {
+			return $query_vars;
+		}
+		$query_vars['pagename'] = trim( (string) get_page_uri( $child ), '/' );
+		unset( $query_vars['ceam_event_slug'] );
+		self::$real_child_page_protected = true;
+		return $query_vars;
+	}
+
+	/**
+	 * The event slug this request asks for (0.50.0), or ''.
+	 *
+	 * The registered query var first (the pretty rule and
+	 * the query form both land there), with the raw GET
+	 * parameter as a fallback for any context where the
+	 * query var has not been parsed.
+	 *
+	 * @return string
+	 */
+	private static function requested_event_slug() {
+		if ( self::$real_child_page_protected ) {
+			return '';
+		}
+		$slug = get_query_var( 'ceam_event_slug' );
+		if ( ! is_scalar( $slug ) || '' === (string) $slug ) {
+			$slug = isset( $_GET['ceam_event_slug'] ) && is_scalar( $_GET['ceam_event_slug'] ) ? wp_unslash( $_GET['ceam_event_slug'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only routing parameter, sanitised below.
+		}
+		return sanitize_title( (string) $slug );
+	}
+
+	/**
+	 * The public event a slug names (0.50.0), or null.
+	 *
+	 * Exactly the events the public list shows: open,
+	 * closed or archived, with a real start date. A draft,
+	 * an undated (unplanned) event, a zero start date and
+	 * an unknown slug all resolve to null alike, so the
+	 * 404 they get gives nothing away about which it was.
+	 * Cached per slug for the request.
+	 *
+	 * @param string $slug Sanitised event slug.
+	 * @return object|null Event row, or null.
+	 */
+	private static function resolve_public_event( $slug ) {
+		if ( '' === $slug ) {
+			return null;
+		}
+		if ( array_key_exists( $slug, self::$resolved_public_events ) ) {
+			return self::$resolved_public_events[ $slug ];
+		}
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$event  = $wpdb->get_row( $wpdb->prepare(
+			"SELECT * FROM {$tables['events']} WHERE slug = %s AND status IN ('open','closed','archived') AND start_date IS NOT NULL AND start_date <> '0000-00-00' LIMIT 1",
+			$slug
+		) );
+		self::$resolved_public_events[ $slug ] = $event ? $event : null;
+		return self::$resolved_public_events[ $slug ];
+	}
+
+	/**
+	 * Whether WordPress resolved this request to the
+	 * published events page itself (0.50.0). The 404,
+	 * no-cache and document-title handling is scoped by
+	 * this, so an event slug pasted onto any other address
+	 * can never hijack that page.
+	 *
+	 * @return bool
+	 */
+	private static function is_events_page_request() {
+		$page = self::get_events_public_page();
+		return $page && (int) get_queried_object_id() === (int) $page->ID;
+	}
+
+	/**
+	 * Answer an event-page request before the template is
+	 * chosen (0.50.0).
+	 *
+	 * Only a request carrying an event slug is touched, so
+	 * the events list, its search and the rest of the site
+	 * are never affected. A slug that resolves to no
+	 * public event - unknown, draft or unplanned - is a
+	 * real 404: the query is set to 404 so the theme's
+	 * 404 template answers, with the status header and
+	 * no-cache headers to match. A resolved event whose
+	 * information fields include restricted values (the
+	 * ones only some visitors may see) is sent no-cache,
+	 * so a page cache never stores one visitor's version
+	 * and serves it to the next. While the database is not
+	 * ready nothing is decided here; the shortcode shows
+	 * its unavailable message instead.
+	 *
+	 * @return void
+	 */
+	public function handle_public_event_request() {
+		$slug = self::requested_event_slug();
+		if ( '' === $slug || ! self::is_events_page_request() || CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
+			return;
+		}
+		$event = self::resolve_public_event( $slug );
+		if ( ! $event ) {
+			global $wp_query;
+			if ( $wp_query ) {
+				$wp_query->set_404();
+			}
+			status_header( 404 );
+			nocache_headers();
+			return;
+		}
+		if ( CEAM_Event_Info::has_restricted_values( (int) $event->id ) ) {
+			nocache_headers();
+		}
+	}
+
+	/**
+	 * The event's own name as the document title on its
+	 * page (0.50.0), instead of the events page's title.
+	 *
+	 * @param array $parts Document title parts.
+	 * @return array
+	 */
+	public function public_event_title_parts( $parts ) {
+		$slug = self::requested_event_slug();
+		if ( '' === $slug || ! self::is_events_page_request() || CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
+			return $parts;
+		}
+		$event = self::resolve_public_event( $slug );
+		if ( $event ) {
+			$parts['title'] = $event->title;
+		}
+		return $parts;
+	}
+
+	/**
+	 * Whether an event is past on the public pages
+	 * (0.50.0, the public list's rule shared with the
+	 * event's own page): an archived event is always past,
+	 * whatever its dates say; any other event is past once
+	 * its end date - or its start date, when it has no end
+	 * date - is before today.
+	 *
+	 * @param object $event Event row.
+	 * @return bool
+	 */
+	private static function public_event_is_past( $event ) {
+		if ( 'archived' === $event->status ) {
+			return true;
+		}
+		$last_date = ! empty( $event->end_date ) ? $event->end_date : $event->start_date;
+		return $last_date < current_time( 'Y-m-d' );
 	}
 
 	/**
@@ -80,17 +458,35 @@ class CEAM_Public {
 	 */
 	private function event_row_meta( $event ) {
 		$parts = array();
-		if ( ! empty( $event->start_date ) ) {
-			$dates = date_i18n( get_option( 'date_format' ), strtotime( $event->start_date . ' 12:00:00' ) );
-			if ( ! empty( $event->end_date ) && $event->end_date !== $event->start_date ) {
-				$dates .= ' ' . __( 'to', 'cosplay-event-attendees-manager' ) . ' ' . date_i18n( get_option( 'date_format' ), strtotime( $event->end_date . ' 12:00:00' ) );
-			}
+		$dates = $this->event_dates_text( $event );
+		if ( '' !== $dates ) {
 			$parts[] = $dates;
 		}
 		if ( ! empty( $event->location ) ) {
 			$parts[] = $event->location;
 		}
 		return implode( ' · ', $parts );
+	}
+
+	/**
+	 * An event's dates alone (0.50.0, split out of
+	 * event_row_meta() for the event's own page, where the
+	 * dates and the venue are separate lines): "29 August
+	 * 2027 to 30 August 2027", one date for a one-day
+	 * event, and '' for an undated one.
+	 *
+	 * @param object $event Event row.
+	 * @return string Plain text (escaped by the caller).
+	 */
+	private function event_dates_text( $event ) {
+		if ( empty( $event->start_date ) ) {
+			return '';
+		}
+		$dates = date_i18n( get_option( 'date_format' ), strtotime( $event->start_date . ' 12:00:00' ) );
+		if ( ! empty( $event->end_date ) && $event->end_date !== $event->start_date ) {
+			$dates .= ' ' . __( 'to', 'cosplay-event-attendees-manager' ) . ' ' . date_i18n( get_option( 'date_format' ), strtotime( $event->end_date . ' 12:00:00' ) );
+		}
+		return $dates;
 	}
 
 	/**
@@ -499,12 +895,15 @@ class CEAM_Public {
 	 * join the Past section in 0.34.2): [ceam_events_public].
 	 *
 	 * The public counterpart of the member registration list
-	 * above, for a public events page any visitor can read -
-	 * the site has none today (/events/ is a 404). There is
-	 * deliberately no login gate and no member-only data: no
-	 * registration buttons, no status chips, and the event
-	 * names are plain text, so nothing here points a visitor
-	 * at the members-only registration page to dead-end.
+	 * above, for a public events page any visitor can read.
+	 * There is deliberately no login gate and no member-only
+	 * data. 0.50.0: the list is a master list of cards, each
+	 * with a Read More link to the event's own page, and the
+	 * same shortcode renders that page when the request
+	 * carries an event slug (render_public_event_detail()
+	 * below) - the description, gallery and the rest moved
+	 * there, so nothing on a card points a visitor at the
+	 * members-only registration page to dead-end.
 	 *
 	 * Published events are listed, and the archived ones
 	 * too, in the Past section. Every row needs a start
@@ -525,9 +924,10 @@ class CEAM_Public {
 	 * when it has no end date - is before today; past events
 	 * sit under their own "Past events" heading, most recent
 	 * first across the published and archived rows together,
-	 * each clearly marked as past. An archived row with no
-	 * usable start date sorts to the end of the Past section
-	 * rather than disturbing the dated order. Past events
+	 * each clearly marked as past. 0.50.0: a stored zero
+	 * start date is excluded with the undated events, the
+	 * same test the event's own page resolves by, so every
+	 * card links to a page that answers. Past events
 	 * stay listed and searchable rather than being hidden
 	 * (the owner's decision, 2026-12-09). The search box
 	 * mirrors the member directory's: a GET parameter
@@ -543,11 +943,27 @@ class CEAM_Public {
 			return '<div class="ceam-events-public"><p>' . esc_html__( 'The events list is temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) . '</p></div>';
 		}
 
+		// 0.50.0: an event slug means the event's own page,
+		// decided before the list's search is even read. A
+		// slug that resolves to no public event has already
+		// been answered with a real 404 on template_redirect;
+		// if the shortcode is reached anyway, the answer is
+		// the same generic not found for an unknown, draft or
+		// unplanned event alike.
+		$slug = self::requested_event_slug();
+		if ( '' !== $slug ) {
+			$event = self::resolve_public_event( $slug );
+			if ( ! $event ) {
+				return '<div class="ceam-events-public ceam-event-detail ceam-event-not-found"><p>' . esc_html__( 'Event not found.', 'cosplay-event-attendees-manager' ) . '</p>' . $this->events_back_link() . '</div>';
+			}
+			return $this->render_public_event_detail( $event );
+		}
+
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		$search = isset( $_GET['ceam_event_search'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_event_search'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only search filter, the same pattern as the member directory's ceam_member_search.
 
-		$sql    = "SELECT * FROM {$tables['events']} WHERE (status IN ('open','closed','archived') AND start_date IS NOT NULL)";
+		$sql    = "SELECT * FROM {$tables['events']} WHERE (status IN ('open','closed','archived') AND start_date IS NOT NULL AND start_date <> '0000-00-00')";
 		$args   = array();
 		if ( '' !== $search ) {
 			$like   = '%' . $wpdb->esc_like( $search ) . '%';
@@ -557,19 +973,15 @@ class CEAM_Public {
 		$sql   .= ' ORDER BY start_date ASC, id ASC';
 		$events = $args ? $wpdb->get_results( $wpdb->prepare( $sql, $args ) ) : $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- the no-search query has no placeholders; the search query is prepared above.
 
-		$today    = current_time( 'Y-m-d' );
 		$upcoming = array();
 		$past     = array();
 		foreach ( (array) $events as $event ) {
 			// An archived event is always past on this
 			// public list, whatever its dates say (0.34.2):
-			// it never joins the upcoming list.
-			if ( 'archived' === $event->status ) {
-				$past[] = $event;
-				continue;
-			}
-			$last_date = ! empty( $event->end_date ) ? $event->end_date : $event->start_date;
-			if ( $last_date < $today ) {
+			// it never joins the upcoming list. The rule is
+			// public_event_is_past(), shared with the event's
+			// own page (0.50.0).
+			if ( self::public_event_is_past( $event ) ) {
 				$past[] = $event;
 			} else {
 				$upcoming[] = $event;
@@ -580,8 +992,7 @@ class CEAM_Public {
 		// first across the published and archived rows
 		// together, ordered by start date with the newest
 		// row first on a tie (the order 0.34.0 got by
-		// reversing the query order); a row with no usable
-		// start date (a stored zero date) sinks to the end.
+		// reversing the query order).
 		usort(
 			$past,
 			function ( $a, $b ) {
@@ -607,16 +1018,20 @@ class CEAM_Public {
 
 		if ( ! empty( $upcoming ) ) {
 			$output .= '<h2 class="ceam-title">' . esc_html__( 'Upcoming events', 'cosplay-event-attendees-manager' ) . '</h2>';
+			$output .= '<div class="ceam-event-grid ceam-event-grid--upcoming">';
 			foreach ( $upcoming as $event ) {
 				$output .= $this->public_event_row( $event, false );
 			}
+			$output .= '</div>';
 		}
 
 		if ( ! empty( $past ) ) {
 			$output .= '<h2 class="ceam-title">' . esc_html__( 'Past events', 'cosplay-event-attendees-manager' ) . '</h2>';
+			$output .= '<div class="ceam-event-grid ceam-event-grid--past">';
 			foreach ( $past as $event ) {
 				$output .= $this->public_event_row( $event, true );
 			}
+			$output .= '</div>';
 		}
 
 		$output .= '</div>';
@@ -624,20 +1039,16 @@ class CEAM_Public {
 	}
 
 	/**
-	 * One event's row in the public list (0.34.0): the Layout
-	 * A row head the member registration list uses - the name
-	 * as a plain-text heading, then the dates-and-venue line
-	 * from event_row_meta() - plus the description where the
-	 * event carries one, rendered exactly as the member list
-	 * renders it. No status chip and no button: those are
-	 * member-only. A past event's row carries a modifier
-	 * class (the stylesheet mutes it) and a "Past event"
-	 * label, so it reads as finished at a glance.
-	 *
-	 * 0.46.0: the row also carries the event's cover
-	 * image (where one is set) at its top, and its
-	 * gallery strip - the approved photos, each
-	 * credited - under the description.
+	 * One event's card in the public list (0.34.0, a card
+	 * since 0.50.0): the cover image where one is set, the
+	 * name as a plain-text heading, the dates-and-venue line
+	 * from event_row_meta(), and a Read More link to the
+	 * event's own page. Strictly that - the description,
+	 * gallery, postcode and event type live on the event's
+	 * page now, and there is no excerpt. No status chip:
+	 * those are member-only. A past event's card carries a
+	 * modifier class (the stylesheet mutes it) and a "Past
+	 * event" label, so it reads as finished at a glance.
 	 *
 	 * @param object $event   Event row.
 	 * @param bool   $is_past Whether the event is past.
@@ -658,15 +1069,231 @@ class CEAM_Public {
 			$html .= '<p class="ceam-event-row-meta">' . esc_html( $meta ) . '</p>';
 		}
 		$html .= '</div>';
+		$html .= '<p class="ceam-event-actions"><a class="ceam-event-read-more" href="' . esc_url( self::get_public_event_url( $event ) ) . '" aria-label="' . esc_attr( sprintf( /* translators: %s: event name. */ __( 'Read More about %s', 'cosplay-event-attendees-manager' ), $event->title ) ) . '">' . esc_html__( 'Read More', 'cosplay-event-attendees-manager' ) . '</a></p>';
+		$html .= '</div>';
+		return $html;
+	}
+
+	/**
+	 * The way back to the events list (0.50.0), shown at
+	 * the top and foot of an event's page.
+	 *
+	 * @return string HTML.
+	 */
+	private function events_back_link() {
+		return '<p class="ceam-event-back"><a class="ceam-event-back-link" href="' . esc_url( self::get_events_public_url() ) . '">' . esc_html__( 'Back to Events', 'cosplay-event-attendees-manager' ) . '</a></p>';
+	}
+
+	/**
+	 * One public event's own page (0.50.0).
+	 *
+	 * The cover, the name, a "Past event" label where the
+	 * event is finished, the dates, the venue and postcode
+	 * with a directions link, the event type, the full
+	 * description, the event's information fields
+	 * (CEAM_Event_Info, which decides for itself which
+	 * values this visitor may see), the activities where
+	 * the event shows them publicly, the confirmed
+	 * characters, and the approved gallery. Event files
+	 * never appear here: they stay member-only.
+	 *
+	 * An upcoming open event ends with a link to the
+	 * registration page, deep-linked to this event's row
+	 * there. The registration window is not second-guessed
+	 * here - an open event whose window has not opened or
+	 * has closed still links, and the registration page
+	 * explains the state, as it already does for its own
+	 * rows. A closed, past or archived event gets no link.
+	 *
+	 * @param object $event Event row, already resolved as
+	 *                      public.
+	 * @return string HTML.
+	 */
+	private function render_public_event_detail( $event ) {
+		$is_past  = self::public_event_is_past( $event );
+		$location = isset( $event->location ) ? trim( (string) $event->location ) : '';
+		$postcode = isset( $event->postcode ) ? trim( (string) $event->postcode ) : '';
+
+		$html  = '<div class="ceam-events-public ceam-event-detail">';
+		$html .= $this->events_back_link();
+		$html .= CEAM_Event_Gallery::render_cover_image( $event );
+		$html .= '<h2 class="ceam-title">' . esc_html( $event->title ) . '</h2>';
+		if ( $is_past ) {
+			$html .= '<p class="ceam-event-row-status"><span class="ceam-event-past-label">' . esc_html__( 'Past event', 'cosplay-event-attendees-manager' ) . '</span></p>';
+		}
+		$dates = $this->event_dates_text( $event );
+		if ( '' !== $dates ) {
+			$html .= '<p class="ceam-event-detail-dates">' . esc_html( $dates ) . '</p>';
+		}
+		if ( '' !== $location || '' !== $postcode ) {
+			$venue = implode( ', ', array_filter( array( $location, $postcode ) ) );
+			$html .= '<p class="ceam-event-detail-location">' . esc_html( $venue ) . '</p>';
+			$destination = trim( $location . ' ' . $postcode );
+			$html       .= '<p class="ceam-event-directions"><a class="ceam-event-directions-link" href="' . esc_url( 'https://www.google.com/maps/dir/?api=1&destination=' . rawurlencode( $destination ) ) . '" target="_blank" rel="noopener noreferrer">' . esc_html__( 'Get directions', 'cosplay-event-attendees-manager' ) . '</a></p>';
+		}
+		$event_type = isset( $event->event_type ) ? trim( (string) $event->event_type ) : '';
+		if ( '' !== $event_type ) {
+			$html .= '<p class="ceam-event-detail-type">' . esc_html( sprintf( /* translators: %s: the event's type, as typed in admin. */ __( 'Event type: %s', 'cosplay-event-attendees-manager' ), $event_type ) ) . '</p>';
+		}
 		if ( $event->description ) {
 			$html .= '<div class="ceam-event-description">' . wp_kses_post( wpautop( $event->description ) ) . '</div>';
 		}
-		// 0.46.0: the event's gallery strip - its
-		// approved photos, each credited to the member
-		// who submitted it. Nothing renders when the
-		// event has no approved photos.
+		$html .= CEAM_Event_Info::render_for_event( $event );
+		if ( ! empty( $event->show_activities_publicly ) ) {
+			$html .= $this->public_event_activities( $event );
+		}
+		$html .= $this->public_event_characters( $event );
+		// The approved gallery strip, each photo credited -
+		// the same helper the public list used before
+		// 0.50.0. Nothing renders with no approved photos.
 		$html .= CEAM_Event_Gallery::render_public_gallery( (int) $event->id );
+		if ( ! $is_past && 'open' === $event->status ) {
+			$registration_url = CEAM_Login_Box::page_url_for_shortcode( 'ceam_event_registration' );
+			if ( $registration_url ) {
+				$registration_url = add_query_arg( 'event', (int) $event->id, $registration_url ) . '#ceam-event-' . (int) $event->id;
+				$html            .= '<p class="ceam-event-register"><a class="ceam-event-read-more ceam-event-register-link" href="' . esc_url( $registration_url ) . '">' . esc_html__( 'Register for this event', 'cosplay-event-attendees-manager' ) . '</a></p>';
+			}
+		}
+		$html .= $this->events_back_link();
 		$html .= '</div>';
+		return $html;
+	}
+
+	/**
+	 * An event's activities on its public page (0.50.0),
+	 * for an event that shows them publicly: its active
+	 * slots in date, sort and ID order, grouped under their
+	 * day, each as the slot name (and its activity, where
+	 * one is set) with its times where it carries them.
+	 * Nothing renders when the event has no active slots.
+	 *
+	 * @param object $event Event row.
+	 * @return string HTML (possibly empty).
+	 */
+	private function public_event_activities( $event ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$slots  = $wpdb->get_results( $wpdb->prepare(
+			"SELECT * FROM {$tables['slots']} WHERE event_id = %d AND status = 'active' ORDER BY slot_date ASC, sort_order ASC, id ASC",
+			(int) $event->id
+		) );
+		if ( empty( $slots ) ) {
+			return '';
+		}
+		$html         = '<section class="ceam-event-activities-public"><h3 class="ceam-event-activities-title">' . esc_html__( 'Activities', 'cosplay-event-attendees-manager' ) . '</h3>';
+		$current_date = null;
+		foreach ( $slots as $slot ) {
+			if ( $slot->slot_date !== $current_date ) {
+				if ( null !== $current_date ) {
+					$html .= '</ul></div>';
+				}
+				$current_date = $slot->slot_date;
+				$html        .= '<div class="ceam-event-activities-day"><h4 class="ceam-event-activities-date">' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $slot->slot_date . ' 12:00:00' ) ) ) . '</h4><ul class="ceam-event-activities-list">';
+			}
+			$name = $slot->slot_name;
+			if ( ! empty( $slot->activity ) ) {
+				$name .= ' (' . $slot->activity . ')';
+			}
+			$times = '';
+			if ( ! empty( $slot->start_time ) && ! empty( $slot->end_time ) ) {
+				$times = substr( $slot->start_time, 0, 5 ) . ' ' . __( 'to', 'cosplay-event-attendees-manager' ) . ' ' . substr( $slot->end_time, 0, 5 );
+			} elseif ( ! empty( $slot->start_time ) ) {
+				$times = substr( $slot->start_time, 0, 5 );
+			} elseif ( ! empty( $slot->end_time ) ) {
+				$times = substr( $slot->end_time, 0, 5 );
+			}
+			$html .= '<li class="ceam-event-activity"><span class="ceam-event-activity-name">' . esc_html( $name ) . '</span>' . ( '' !== $times ? ' <span class="ceam-event-activity-time">' . esc_html( $times ) . '</span>' : '' ) . '</li>';
+		}
+		$html .= '</ul></div></section>';
+		return $html;
+	}
+
+	/**
+	 * The confirmed characters on an event's public page
+	 * (0.50.0).
+	 *
+	 * Confirmed character registrations only - staff hold
+	 * no character, and a pending or cancelled registration
+	 * is not a promise - through their active daily
+	 * allocations, grouped under their day in date,
+	 * character name and user order. The catalogue row is
+	 * taken whatever its status, so a past event still
+	 * names a character since archived from the catalogue.
+	 *
+	 * Who is inside the costume follows the member's own
+	 * profile visibility, exactly. A public, active member
+	 * is named, linked to their profile, with their
+	 * Facebook and Instagram links where they have set
+	 * them, and the character carries the member's personal
+	 * name for it where they have one. Everyone else - a
+	 * private or members-only profile, no profile at all,
+	 * an inactive member, a deleted account - is the master
+	 * character and the day alone: no name, no link, no
+	 * social links, no personal name. Email addresses and
+	 * towns are never read here at all.
+	 *
+	 * The section always renders, with a plain line while
+	 * nobody is confirmed yet.
+	 *
+	 * @param object $event Event row.
+	 * @return string HTML.
+	 */
+	private function public_event_characters( $event ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$rows   = $wpdb->get_results( $wpdb->prepare(
+			"SELECT da.allocation_date, da.user_id, c.character_name, u.ID AS wp_user_id, u.display_name, u.user_nicename, um_visibility.meta_value AS profile_visibility, um_status.meta_value AS member_status, mc.personal_name
+			FROM {$tables['daily_allocations']} da
+			INNER JOIN {$tables['registrations']} r ON r.id = da.registration_id AND r.event_id = da.event_id AND r.user_id = da.user_id
+			INNER JOIN {$tables['characters']} c ON c.id = da.character_id
+			LEFT JOIN {$wpdb->users} u ON u.ID = da.user_id
+			LEFT JOIN {$wpdb->usermeta} um_visibility ON um_visibility.user_id = da.user_id AND um_visibility.meta_key = 'ceam_profile_visibility'
+			LEFT JOIN {$wpdb->usermeta} um_status ON um_status.user_id = da.user_id AND um_status.meta_key = 'ceam_member_status'
+			LEFT JOIN {$tables['member_characters']} mc ON mc.user_id = da.user_id AND mc.character_id = da.character_id
+			WHERE da.event_id = %d AND da.status = 'active' AND r.status = 'confirmed' AND r.attendee_role = 'character'
+			ORDER BY da.allocation_date ASC, c.character_name ASC, da.user_id ASC",
+			(int) $event->id
+		) );
+
+		$html = '<section class="ceam-event-characters-public"><h3 class="ceam-event-characters-title">' . esc_html__( 'Confirmed characters', 'cosplay-event-attendees-manager' ) . '</h3>';
+		if ( empty( $rows ) ) {
+			return $html . '<p class="ceam-event-characters-empty">' . esc_html__( 'No confirmed characters yet.', 'cosplay-event-attendees-manager' ) . '</p></section>';
+		}
+		$social_labels = CEAM_Member_Portal::get_social_link_definitions();
+		$current_date  = null;
+		foreach ( $rows as $row ) {
+			if ( $row->allocation_date !== $current_date ) {
+				if ( null !== $current_date ) {
+					$html .= '</ul></div>';
+				}
+				$current_date = $row->allocation_date;
+				$html        .= '<div class="ceam-event-characters-day"><h4 class="ceam-event-characters-date">' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $row->allocation_date . ' 12:00:00' ) ) ) . '</h4><ul class="ceam-event-characters-list">';
+			}
+			$is_public = ! empty( $row->wp_user_id ) && 'public' === $row->profile_visibility && 'inactive' !== $row->member_status;
+			$name      = $row->character_name;
+			if ( $is_public && isset( $row->personal_name ) && '' !== trim( (string) $row->personal_name ) ) {
+				$name = trim( (string) $row->personal_name );
+			}
+			$html .= '<li class="ceam-event-character"><span class="ceam-event-character-name">' . esc_html( $name ) . '</span>';
+			if ( $is_public && '' !== trim( (string) $row->display_name ) ) {
+				$profile_url = CEAM_Member_Portal::get_member_detail_url( (int) $row->user_id, isset( $row->user_nicename ) ? (string) $row->user_nicename : '' );
+				$html       .= ' <span class="ceam-event-character-member"><a class="ceam-event-character-profile-link" href="' . esc_url( $profile_url ) . '">' . esc_html( $row->display_name ) . '</a></span>';
+				$links       = CEAM_Member_Portal::get_member_social_links( (int) $row->user_id );
+				$social      = '';
+				foreach ( array( 'facebook', 'instagram' ) as $network ) {
+					if ( empty( $links[ $network ] ) ) {
+						continue;
+					}
+					$label   = isset( $social_labels[ $network ] ) ? $social_labels[ $network ] : $network;
+					$social .= ( '' !== $social ? ' ' : '' ) . '<a class="ceam-social-link ceam-event-character-social-link" href="' . esc_url( $links[ $network ] ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $label ) . '</a>';
+				}
+				if ( '' !== $social ) {
+					$html .= ' <span class="ceam-event-character-social">' . $social . '</span>';
+				}
+			}
+			$html .= '</li>';
+		}
+		$html .= '</ul></div></section>';
 		return $html;
 	}
 

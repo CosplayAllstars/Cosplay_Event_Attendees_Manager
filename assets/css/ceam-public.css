@@ -3446,3 +3446,126 @@
 	font-size: 0.9em;
 	color: #5a5a5a;
 }
+
+
+/* Automatic event pages and alternating cards (0.50.0).
+   The Character Directory treatment exactly: first card a
+   blue top bar, second pink, and so on. Each list is its own
+   card-only container, so searches (server-side) restart at
+   blue and Past can never inherit Upcoming parity. Past stays
+   cream with an ink bar; only its cover is faded, so its text
+   and Read More button stay fully legible. */
+.ceam-events-public .ceam-event-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 1.25em;
+	margin: 1.5em 0;
+}
+.ceam-events-public .ceam-event-grid > .ceam-event-row {
+	margin: 0;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	overflow-wrap: anywhere;
+	border-top-color: var(--ceam-blue);
+}
+.ceam-events-public .ceam-event-grid--upcoming .ceam-event-row:nth-child(even),
+.ceam-member-directory .ceam-member-directory-card:nth-child(even),
+.ceam-groups-public .ceam-group-card:nth-child(even),
+.ceam-member-help .ceam-help-item:nth-child(even) {
+	border-top-color: var(--ceam-pink);
+}
+.ceam-member-directory .ceam-member-directory-card,
+.ceam-groups-public .ceam-group-card,
+.ceam-member-help .ceam-help-item {
+	border-top-color: var(--ceam-blue);
+}
+.ceam-events-public .ceam-event-grid--past .ceam-event-row--past {
+	background: var(--ceam-cream);
+	border-top-color: var(--ceam-ink);
+	opacity: 1;
+}
+.ceam-events-public .ceam-event-row--past .ceam-event-cover img {
+	opacity: 0.75;
+}
+.ceam-events-public .ceam-event-actions {
+	margin: auto 0 0;
+	padding-top: 1em;
+}
+.ceam-events-public .ceam-event-read-more {
+	display: inline-block;
+	background: var(--ceam-pink-deep);
+	color: #ffffff;
+	border: 0;
+	border-radius: 0;
+	padding: 0.6em 1.3em;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	line-height: 1.4;
+	text-decoration: none;
+	cursor: pointer;
+}
+.ceam-events-public .ceam-event-read-more:hover {
+	background: #9e1464;
+	color: #ffffff;
+}
+.ceam-events-public :focus-visible,
+.ceam-groups-public :focus-visible,
+.ceam-member-help :focus-visible {
+	outline: 3px solid var(--ceam-pink-deep);
+	outline-offset: 2px;
+}
+.ceam-event-detail .ceam-event-info,
+.ceam-event-detail .ceam-event-activities-public,
+.ceam-event-detail .ceam-event-characters-public {
+	margin: 1.5em 0;
+}
+.ceam-event-detail h3 {
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.02em;
+	color: var(--ceam-ink);
+}
+.ceam-event-info-list {
+	display: grid;
+	grid-template-columns: minmax(0, 14rem) minmax(0, 1fr);
+	gap: 0.4em 1.25em;
+}
+.ceam-event-info-label {
+	font-weight: 800;
+}
+.ceam-event-info-value {
+	margin: 0;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+.ceam-event-info-value p {
+	margin: 0 0 0.6em;
+}
+.ceam-event-activities-list,
+.ceam-event-characters-list {
+	margin: 0.4em 0 1em;
+	padding-left: 1.25em;
+}
+.ceam-event-activity-time,
+.ceam-event-character-member,
+.ceam-event-character-social {
+	margin-left: 0.6em;
+}
+.ceam-event-character-social a {
+	margin-right: 0.6em;
+	font-weight: 700;
+}
+@media (max-width: 768px) {
+	.ceam-events-public .ceam-event-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.ceam-event-info-list {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0.1em;
+	}
+	.ceam-event-info-value {
+		margin-bottom: 0.7em;
+	}
+}
