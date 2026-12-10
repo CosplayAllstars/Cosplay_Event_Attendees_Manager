@@ -19,6 +19,7 @@ class CEAM_Event_Fields_Admin {
 		add_action( 'admin_post_ceam_toggle_event_field', array( $this, 'toggle' ) );
 		add_action( 'wp_ajax_ceam_reorder_event_fields', array( $this, 'reorder_ajax' ) );
 		add_action( 'admin_post_ceam_move_event_field', array( $this, 'move_field' ) );
+		add_action( 'admin_post_ceam_delete_event_field', array( $this, 'delete_field' ) );
 	}
 	public function menu() {
 		add_submenu_page( 'ceam-dashboard', __( 'Registration questions', 'cosplay-event-attendees-manager' ), __( 'Registration questions', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-event-fields', array( $this, 'page' ) );
@@ -122,7 +123,7 @@ class CEAM_Event_Fields_Admin {
 		$event_id=isset($_GET['event_id'])?absint($_GET['event_id']):(!empty($events)?(int)$events[0]->id:0);
 		$edit_id=isset($_GET['edit'])?absint($_GET['edit']):0;
 		$edit=$edit_id?$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['event_fields']} WHERE id=%d AND event_id=%d",$edit_id,$event_id)):null;
-		$fields=$event_id?$wpdb->get_results($wpdb->prepare("SELECT * FROM {$t['event_fields']} WHERE event_id=%d ORDER BY sort_order,id",$event_id)):array();
+		$fields=$event_id?$wpdb->get_results($wpdb->prepare("SELECT f.*, (SELECT COUNT(*) FROM {$t['field_responses']} r WHERE r.event_field_id = f.id) AS response_count FROM {$t['event_fields']} f WHERE f.event_id=%d ORDER BY f.sort_order,f.id",$event_id)):array();
 		// 0.48.0: positions are the actual 1..N places in the
 		// ORDER BY sort_order, id list above, never the raw stored
 		// values, which may have gaps, duplicates or zeroes. A new
@@ -138,6 +139,10 @@ class CEAM_Event_Fields_Admin {
 		$form_position  = $edit && isset( $positions[ (int) $edit->id ] ) ? $positions[ (int) $edit->id ] : count( $fields ) + 1;
 		$form_max       = $edit ? max( 1, count( $fields ) ) : count( $fields ) + 1;
 		$frozen         = $event_id ? CEAM_Archive::event_is_frozen( $event_id ) : false;
+		// 0.48.1: question deletion is refused for an archived
+		// event whether or not the freeze setting is on, so the
+		// page needs the status itself, not only the freeze test.
+		$event_status   = $event_id ? $wpdb->get_var( $wpdb->prepare( "SELECT status FROM {$t['events']} WHERE id = %d", $event_id ) ) : '';
 		$reorder_context = $this->reorder_context( $event_id, $field_ids );
 		echo '<div class="wrap"><h1>'.esc_html__('Event registration questions','cosplay-event-attendees-manager').'</h1>';
 		if ( isset( $_GET['saved'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a display-only notice flag after a nonce-checked save.
@@ -151,6 +156,12 @@ class CEAM_Event_Fields_Admin {
 		}
 		if ( isset( $_GET['reorder_frozen'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a display-only notice flag after a refused move.
 			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( CEAM_Archive::frozen_message() ) . '</p></div>';
+		}
+		if ( isset( $_GET['question_deleted'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a display-only notice flag after a nonce-checked delete.
+			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Inactive question and its responses deleted. The remaining questions were renumbered.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+		}
+		if ( isset( $_GET['question_delete_blocked'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a display-only notice flag after a refused delete.
+			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__( 'The question was not deleted and nothing was changed. Only an inactive question on an event that is not archived or frozen can be deleted.', 'cosplay-event-attendees-manager' ) . '</p></div>';
 		}
 		if(!$events){echo '<p>'.esc_html__('Create an event before adding registration questions.','cosplay-event-attendees-manager').'</p></div>';return;}
 		echo '<form method="get"><input type="hidden" name="page" value="ceam-event-fields"><label>'.esc_html__('Event','cosplay-event-attendees-manager').' <select name="event_id" onchange="this.form.submit()">';
@@ -196,12 +207,29 @@ class CEAM_Event_Fields_Admin {
 					'enabled'      => ! $frozen,
 				)
 			);
-			echo '<tr' . ( $reorderable ? ' class="ceam-reorder-item" data-ceam-reorder-id="' . esc_attr( (int) $field->id ) . '"' : '' ) . '><td>' . esc_html( $field->field_label ) . '</td><td>' . esc_html( $types[ $field->field_type ] ?? $field->field_type ) . '</td><td>' . ( $field->is_required ? esc_html__( 'Yes', 'cosplay-event-attendees-manager' ) : esc_html__( 'No', 'cosplay-event-attendees-manager' ) ) . '</td><td>' . $controls . '</td><td>' . ( $field->is_active ? esc_html__( 'Active', 'cosplay-event-attendees-manager' ) : esc_html__( 'Inactive', 'cosplay-event-attendees-manager' ) ) . '</td><td><a href="' . esc_url( admin_url( 'admin.php?page=ceam-event-fields&event_id=' . $event_id . '&edit=' . $field->id ) ) . '">' . esc_html__( 'Edit', 'cosplay-event-attendees-manager' ) . '</a> | <a href="' . esc_url( $toggle ) . '">' . ( $field->is_active ? esc_html__( 'Deactivate', 'cosplay-event-attendees-manager' ) : esc_html__( 'Activate', 'cosplay-event-attendees-manager' ) ) . '</a></td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $controls comes from the shared helper, which escapes its own output.
+			// 0.48.1: Delete exists only for an inactive question
+			// on an event that is neither archived nor frozen. An
+			// active question must be deactivated first, which is
+			// the deliberate first step, and the server rechecks
+			// everything under lock either way.
+			$delete_form = '';
+			if ( ! $field->is_active && ! $frozen && 'archived' !== $event_status ) {
+				$delete_form  = '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin-top:6px">';
+				$delete_form .= '<input type="hidden" name="action" value="ceam_delete_event_field">';
+				$delete_form .= '<input type="hidden" name="event_id" value="' . absint( $event_id ) . '">';
+				$delete_form .= '<input type="hidden" name="field_id" value="' . absint( $field->id ) . '">';
+				$delete_form .= wp_nonce_field( 'ceam_delete_event_field_' . absint( $field->id ), '_wpnonce', true, false );
+				$delete_form .= '<button type="submit" class="button button-small ceam-confirm-submit" data-ceam-confirm-label="' . esc_attr__( 'Click again to delete question and responses', 'cosplay-event-attendees-manager' ) . '">' . esc_html__( 'Delete question', 'cosplay-event-attendees-manager' ) . '</button>';
+				$delete_form .= '<p class="description">' . esc_html( sprintf( __( 'Permanently removes this inactive question and its %d response(s).', 'cosplay-event-attendees-manager' ), (int) $field->response_count ) ) . '</p></form>';
+			}
+			echo '<tr' . ( $reorderable ? ' class="ceam-reorder-item" data-ceam-reorder-id="' . esc_attr( (int) $field->id ) . '"' : '' ) . '><td>' . esc_html( $field->field_label ) . '</td><td>' . esc_html( $types[ $field->field_type ] ?? $field->field_type ) . '</td><td>' . ( $field->is_required ? esc_html__( 'Yes', 'cosplay-event-attendees-manager' ) : esc_html__( 'No', 'cosplay-event-attendees-manager' ) ) . '</td><td>' . $controls . '</td><td>' . ( $field->is_active ? esc_html__( 'Active', 'cosplay-event-attendees-manager' ) : esc_html__( 'Inactive', 'cosplay-event-attendees-manager' ) ) . '</td><td><a href="' . esc_url( admin_url( 'admin.php?page=ceam-event-fields&event_id=' . $event_id . '&edit=' . $field->id ) ) . '">' . esc_html__( 'Edit', 'cosplay-event-attendees-manager' ) . '</a> | <a href="' . esc_url( $toggle ) . '">' . ( $field->is_active ? esc_html__( 'Deactivate', 'cosplay-event-attendees-manager' ) : esc_html__( 'Activate', 'cosplay-event-attendees-manager' ) ) . '</a>' . $delete_form . '</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- $controls comes from the shared helper and $delete_form is built above from escaped parts.
 		}
 		if ( ! $fields ) {
 			echo '<tr><td colspan="6">' . esc_html__( 'No questions have been created for this event.', 'cosplay-event-attendees-manager' ) . '</td></tr>';
 		}
-		echo '</tbody></table></div>';
+		echo '</tbody></table>';
+		echo CEAM_Mail::confirm_submit_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed script, no user data.
+		echo '</div>';
 	}
 	/**
 	 * Save a dragged question order for one event (0.48.0).
@@ -347,4 +375,58 @@ class CEAM_Event_Fields_Admin {
 		if($row){$wpdb->update($t['event_fields'],array('is_active'=>$row->is_active?0:1,'updated_at'=>current_time('mysql')),array('id'=>$id));}
 		wp_safe_redirect(admin_url('admin.php?page=ceam-event-fields&event_id='.$event_id));exit;
 	}
+	/**
+	 * Delete one inactive registration question and its
+	 * responses (0.48.1 cleanup tool).
+	 *
+	 * Deactivation stays the normal way to take a question off
+	 * a form; this POST is only for clearing a question that is
+	 * already inactive, such as a test question. It is
+	 * administrator-only, nonce-checked and confirmed in two
+	 * steps on the page. The locking follows the 0.48.0 reorder
+	 * writers exactly: one transaction, the event row locked
+	 * first and its questions second, so a delete can never
+	 * interleave with a save or a reorder. The locked event
+	 * status and question row are then rechecked, so a stale
+	 * page cannot delete a question that has since been
+	 * reactivated, or any question on an event that has since
+	 * been archived. An archived event is refused whether or
+	 * not the freeze setting is on, which covers the frozen
+	 * case as well. Responses go first, then the question, and
+	 * the remaining questions are renumbered 1..N in their
+	 * existing order before the commit.
+	 *
+	 * @return void
+	 */
+	public function delete_field() {
+		$this->access();
+		$event_id = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
+		$field_id = isset( $_POST['field_id'] ) ? absint( $_POST['field_id'] ) : 0;
+		check_admin_referer( 'ceam_delete_event_field_' . $field_id );
+		global $wpdb;
+		$t = CEAM_Database::get_table_names();
+		$wpdb->query( 'START TRANSACTION' );
+		$event = $event_id ? $wpdb->get_row( $wpdb->prepare( "SELECT id, status FROM {$t['events']} WHERE id = %d FOR UPDATE", $event_id ) ) : null;
+		if ( ! $event ) {
+			$wpdb->query( 'ROLLBACK' );
+			wp_die( esc_html__( 'Invalid event.', 'cosplay-event-attendees-manager' ) );
+		}
+		$current = $this->ordered_field_ids( $event_id, true );
+		$field   = $field_id ? $wpdb->get_row( $wpdb->prepare( "SELECT id, is_active FROM {$t['event_fields']} WHERE id = %d AND event_id = %d FOR UPDATE", $field_id, $event_id ) ) : null;
+		if ( 'archived' === $event->status || CEAM_Archive::event_is_frozen( $event_id ) || ! $field || $field->is_active || ! in_array( $field_id, $current, true ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			$this->redirect_to_page( $event_id, array( 'question_delete_blocked' => 1 ) );
+		}
+		$wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$t['field_responses']} WHERE event_field_id = %d FOR UPDATE", $field_id ) );
+		$ok        = false !== $wpdb->delete( $t['field_responses'], array( 'event_field_id' => $field_id ), array( '%d' ) );
+		$deleted   = $ok ? $wpdb->delete( $t['event_fields'], array( 'id' => $field_id, 'event_id' => $event_id, 'is_active' => 0 ), array( '%d', '%d', '%d' ) ) : false;
+		$remaining = array_values( array_diff( $current, array( $field_id ) ) );
+		if ( ! $ok || 1 !== $deleted || ! CEAM_Reorder::renumber_database( $t['event_fields'], $remaining, array( 'event_id' => $event_id ) ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			wp_die( esc_html__( 'The question could not be deleted. Nothing was changed.', 'cosplay-event-attendees-manager' ) );
+		}
+		$wpdb->query( 'COMMIT' );
+		$this->redirect_to_page( $event_id, array( 'question_deleted' => 1 ) );
+	}
+
 }

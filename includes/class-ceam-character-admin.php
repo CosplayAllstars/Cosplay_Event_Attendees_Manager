@@ -22,6 +22,7 @@ class CEAM_Character_Admin {
 		add_action( 'admin_post_ceam_save_character', array( $this, 'save_character' ) );
 		add_action( 'admin_post_ceam_delete_character', array( $this, 'delete_character' ) );
 		add_action( 'admin_post_ceam_archive_character', array( $this, 'archive_character' ) );
+		add_action( 'admin_post_ceam_cleanup_delete_character', array( $this, 'cleanup_delete_character' ) );
 	}
 
 	/**
@@ -184,7 +185,10 @@ class CEAM_Character_Admin {
 				(SELECT COUNT(*) FROM {$tables['allocations']} a WHERE a.character_id = c.id) AS legacy_allocation_count,
 				(SELECT COUNT(*) FROM {$tables['slot_character_rules']} r WHERE r.character_id = c.id) AS rule_count,
 				(SELECT COUNT(*) FROM {$tables['member_characters']} mc WHERE mc.character_id = c.id) AS member_count,
-				(SELECT COUNT(*) FROM {$tables['proposals']} p WHERE p.approved_character_id = c.id) AS proposal_count
+				(SELECT COUNT(*) FROM {$tables['proposals']} p WHERE p.approved_character_id = c.id) AS proposal_count,
+				(SELECT COUNT(*) FROM {$tables['daily_allocations']} da WHERE da.character_id = c.id AND da.status = 'inactive') AS inactive_allocation_count,
+				(SELECT COUNT(*) FROM {$tables['daily_allocations']} da WHERE da.character_id = c.id AND da.status NOT IN ('active', 'inactive')) AS unknown_allocation_count,
+				(SELECT COUNT(*) FROM {$tables['history']} h WHERE h.character_id = c.id) AS history_count
 			FROM {$tables['characters']} c
 			WHERE " . implode( ' AND ', $where ) . "
 			ORDER BY c.status ASC, c.franchise ASC, c.character_name ASC";
@@ -418,7 +422,7 @@ class CEAM_Character_Admin {
 					<?php else : ?>
 						<?php foreach ( $characters as $listed ) : ?>
 							<tr>
-								<td><?php echo $listed->image_attachment_id ? wp_get_attachment_image( (int) $listed->image_attachment_id, array( 50, 50 ), false, array( 'alt' => '' ) ) : '&mdash;'; ?></td>
+								<td><?php echo $listed->image_attachment_id ? wp_get_attachment_image( (int) $listed->image_attachment_id, array( 50, 50 ), false, array( 'alt' => '' ) ) : '-'; ?></td>
 								<td><strong><?php echo esc_html( $listed->character_name ); ?></strong></td>
 								<td><?php echo esc_html( $listed->franchise ); ?></td>
 								<td><?php echo esc_html( $this->format_allocation( $listed->allocation_type, $listed->allocation_limit ) ); ?></td>
@@ -438,8 +442,30 @@ class CEAM_Character_Admin {
 									<?php if ( 'active' === $listed->status ) : ?>
 										| <a class="ceam-confirm-link" data-ceam-confirm-label="<?php esc_attr_e( 'Confirm archive?', 'cosplay-event-attendees-manager' ); ?>" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_archive_character&character_id=' . absint( $listed->id ) ), 'ceam_archive_character_' . absint( $listed->id ) ) ); ?>"><?php esc_html_e( 'Archive', 'cosplay-event-attendees-manager' ); ?></a>
 									<?php endif; ?>
-									<?php if ( 0 === (int) $listed->allocation_count && 0 === (int) $listed->legacy_allocation_count && 0 === (int) $listed->rule_count && 0 === (int) $listed->member_count && 0 === (int) $listed->proposal_count ) : ?>
+									<?php
+									// 0.48.1: the ordinary Delete stays for a
+									// character nothing refers to. An archived
+									// character with associations gets the
+									// separate cleanup form below, and only
+									// when nothing live or unclassifiable
+									// blocks it. The server rechecks all of
+									// this under lock; these counts are only
+									// what the page was loaded with.
+									$ceam_cleanup_associations = (int) $listed->inactive_allocation_count + (int) $listed->rule_count + (int) $listed->member_count + (int) $listed->proposal_count + (int) $listed->history_count;
+									$ceam_cleanup_blockers     = (int) $listed->allocation_count + (int) $listed->legacy_allocation_count + (int) $listed->unknown_allocation_count;
+									?>
+									<?php if ( 0 === $ceam_cleanup_associations && 0 === $ceam_cleanup_blockers ) : ?>
 										| <a class="ceam-confirm-link" data-ceam-confirm-label="<?php esc_attr_e( 'Confirm delete?', 'cosplay-event-attendees-manager' ); ?>" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_delete_character&character_id=' . absint( $listed->id ) ), 'ceam_delete_character_' . absint( $listed->id ) ) ); ?>"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></a>
+									<?php elseif ( 'archived' === $listed->status && 0 === $ceam_cleanup_blockers ) : ?>
+										<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin-top:6px">
+											<input type="hidden" name="action" value="ceam_cleanup_delete_character">
+											<input type="hidden" name="character_id" value="<?php echo esc_attr( $listed->id ); ?>">
+											<?php wp_nonce_field( 'ceam_cleanup_delete_character_' . absint( $listed->id ) ); ?>
+											<button type="submit" class="button button-small ceam-confirm-submit" data-ceam-confirm-label="<?php esc_attr_e( 'Click again to delete character and associations', 'cosplay-event-attendees-manager' ); ?>"><?php esc_html_e( 'Cleanup delete', 'cosplay-event-attendees-manager' ); ?></button>
+											<p class="description"><?php echo esc_html( sprintf( __( 'Permanently removes this archived character, %1$d member claim(s) including personal character details, %2$d slot rule(s), %3$d inactive allocation(s) and %4$d linked proposal(s). %5$d imported history entr(ies) stay, unlinked from the character. Members and media are not deleted.', 'cosplay-event-attendees-manager' ), (int) $listed->member_count, (int) $listed->rule_count, (int) $listed->inactive_allocation_count, (int) $listed->proposal_count, (int) $listed->history_count ) ); ?></p>
+										</form>
+									<?php elseif ( 'archived' === $listed->status ) : ?>
+										<p class="description"><?php echo esc_html( sprintf( __( 'Cleanup unavailable: %1$d live allocation(s), %2$d legacy allocation(s) and %3$d allocation(s) with an unrecognised status.', 'cosplay-event-attendees-manager' ), (int) $listed->allocation_count, (int) $listed->legacy_allocation_count, (int) $listed->unknown_allocation_count ) ); ?></p>
 									<?php endif; ?>
 								</td>
 							</tr>
@@ -447,6 +473,7 @@ class CEAM_Character_Admin {
 					<?php endif; ?>
 				</tbody>
 			</table>
+			<?php echo CEAM_Mail::confirm_submit_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed script, no user data. ?>
 		</div>
 		<?php
 	}
@@ -464,6 +491,8 @@ class CEAM_Character_Admin {
 			'archived'        => array( 'success', __( 'Character archived. Existing allocation history has been retained.', 'cosplay-event-attendees-manager' ) ),
 			'cap_reached'     => array( 'error', __( 'The active character-entry limit for this name and franchise has been reached. Increase the cap or archive an existing entry before adding another.', 'cosplay-event-attendees-manager' ) ),
 			'delete_blocked'  => array( 'error', __( 'This character cannot be deleted because allocations, slot rules, member claims or approved proposals refer to it. Archive it instead.', 'cosplay-event-attendees-manager' ) ),
+			'cleanup_deleted' => array( 'success', __( 'Archived character and its associations deleted. Imported history entries were kept and unlinked.', 'cosplay-event-attendees-manager' ) ),
+			'cleanup_blocked' => array( 'error', __( 'Cleanup delete was refused and nothing was changed. It is available only for an archived character with no live, legacy or unrecognised-status allocations.', 'cosplay-event-attendees-manager' ) ),
 			'error'           => array( 'error', __( 'The character could not be saved or deleted. Check the details and try again.', 'cosplay-event-attendees-manager' ) ),
 		);
 
@@ -637,17 +666,117 @@ class CEAM_Character_Admin {
 		// orphaning those rows (there are no foreign keys). It now
 		// covers every table that references a character, matching
 		// CEAM_Character_Proposals::remove_catalogue_character().
-		$has_daily_allocation = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['daily_allocations']} WHERE character_id = %d AND status = 'active' LIMIT 1", $character_id ) );
+		$has_daily_allocation = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['daily_allocations']} WHERE character_id = %d LIMIT 1", $character_id ) );
 		$has_rule       = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['slot_character_rules']} WHERE character_id = %d LIMIT 1", $character_id ) );
 		$has_proposal   = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['proposals']} WHERE approved_character_id = %d LIMIT 1", $character_id ) );
 		$has_member     = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['member_characters']} WHERE character_id = %d LIMIT 1", $character_id ) );
 
-		if ( $has_allocation || $has_daily_allocation || $has_rule || $has_proposal || $has_member ) {
+		$has_history    = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['history']} WHERE character_id = %d LIMIT 1", $character_id ) );
+
+		if ( $has_allocation || $has_daily_allocation || $has_rule || $has_proposal || $has_member || $has_history ) {
 			$this->redirect( 'delete_blocked' );
 		}
 
 		$result = $wpdb->delete( $tables['characters'], array( 'id' => $character_id ), array( '%d' ) );
 		$this->redirect( false === $result ? 'error' : 'deleted' );
+	}
+
+	/**
+	 * Permanently delete one archived character and its
+	 * associations (0.48.1 cleanup tool).
+	 *
+	 * The ordinary Delete above stays the route for a character
+	 * nothing refers to. This separate POST exists for archived
+	 * test or duplicate records that still carry claims and the
+	 * like, which the ordinary Delete can never clear. It is
+	 * administrator-only, nonce-checked and confirmed in two
+	 * steps on the page, and the server trusts none of the
+	 * counts the page was loaded with: inside one transaction
+	 * the character row and every referring row are locked and
+	 * rechecked.
+	 *
+	 * Refused outright, with nothing changed: a missing or
+	 * active character, any active daily allocation, any daily
+	 * allocation whose status is neither of the two the plugin
+	 * writes (active and inactive), and any row at all in the
+	 * legacy allocations table. Nothing writes that table any
+	 * more, so its statuses cannot be classified safely and a
+	 * legacy row blocks cleanup rather than being guessed at.
+	 *
+	 * Every table that can refer to a character is handled:
+	 * inactive daily allocations, slot character rules, member
+	 * claims (the claim row also holds the member's personal
+	 * name, image and bio for the character) and proposals
+	 * approved into the character are deleted; imported history
+	 * entries are kept exactly as they are except that their
+	 * character link is set to 0, because the entry carries its
+	 * own character name and franchise text. No option stores a
+	 * character ID; the one related option, the hidden-proposal
+	 * list, has any deleted proposal IDs taken out of it after
+	 * the commit. WordPress users, member profiles and Media
+	 * Library attachments are never deleted.
+	 *
+	 * @return void
+	 */
+	public function cleanup_delete_character() {
+		$this->check_access();
+		$character_id = isset( $_POST['character_id'] ) ? absint( $_POST['character_id'] ) : 0;
+		check_admin_referer( 'ceam_cleanup_delete_character_' . $character_id );
+
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$wpdb->query( 'START TRANSACTION' );
+		$character = $character_id ? $wpdb->get_row( $wpdb->prepare( "SELECT id, status FROM {$tables['characters']} WHERE id = %d FOR UPDATE", $character_id ) ) : null;
+		if ( ! $character || 'archived' !== $character->status ) {
+			$wpdb->query( 'ROLLBACK' );
+			$this->redirect( 'cleanup_blocked' );
+		}
+
+		// Lock every referring row before judging any of them,
+		// in one fixed table order, so a concurrent change queues
+		// behind this transaction instead of slipping between a
+		// check and a delete.
+		$daily     = $wpdb->get_results( $wpdb->prepare( "SELECT id, status FROM {$tables['daily_allocations']} WHERE character_id = %d FOR UPDATE", $character_id ) );
+		$legacy    = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$tables['allocations']} WHERE character_id = %d FOR UPDATE", $character_id ) );
+		$rules     = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$tables['slot_character_rules']} WHERE character_id = %d FOR UPDATE", $character_id ) );
+		$claims    = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$tables['member_characters']} WHERE character_id = %d FOR UPDATE", $character_id ) );
+		$proposals = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$tables['proposals']} WHERE approved_character_id = %d FOR UPDATE", $character_id ) );
+		$history   = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$tables['history']} WHERE character_id = %d FOR UPDATE", $character_id ) );
+		foreach ( $daily as $allocation ) {
+			if ( 'inactive' !== $allocation->status ) {
+				$wpdb->query( 'ROLLBACK' );
+				$this->redirect( 'cleanup_blocked' );
+			}
+		}
+		if ( $legacy ) {
+			$wpdb->query( 'ROLLBACK' );
+			$this->redirect( 'cleanup_blocked' );
+		}
+
+		$ok = true;
+		$ok = false !== $wpdb->delete( $tables['daily_allocations'], array( 'character_id' => $character_id, 'status' => 'inactive' ), array( '%d', '%s' ) ) && $ok;
+		$ok = false !== $wpdb->delete( $tables['slot_character_rules'], array( 'character_id' => $character_id ), array( '%d' ) ) && $ok;
+		$ok = false !== $wpdb->delete( $tables['member_characters'], array( 'character_id' => $character_id ), array( '%d' ) ) && $ok;
+		$ok = false !== $wpdb->delete( $tables['proposals'], array( 'approved_character_id' => $character_id ), array( '%d' ) ) && $ok;
+		// History is the imported record, not an association to
+		// throw away: unlink it and change nothing else on it.
+		$ok = false !== $wpdb->update( $tables['history'], array( 'character_id' => 0 ), array( 'character_id' => $character_id ), array( '%d' ), array( '%d' ) ) && $ok;
+		$deleted = $ok ? $wpdb->delete( $tables['characters'], array( 'id' => $character_id, 'status' => 'archived' ), array( '%d', '%s' ) ) : false;
+		if ( ! $ok || 1 !== $deleted ) {
+			$wpdb->query( 'ROLLBACK' );
+			$this->redirect( 'error' );
+		}
+		$wpdb->query( 'COMMIT' );
+
+		// After the commit only, so a rollback can never leave
+		// the option pointing at proposals that still exist.
+		if ( $proposals ) {
+			$hidden = get_option( 'ceam_proposals_hidden', array() );
+			if ( is_array( $hidden ) ) {
+				update_option( 'ceam_proposals_hidden', array_values( array_diff( array_map( 'absint', $hidden ), array_map( 'absint', $proposals ) ) ) );
+			}
+		}
+		$this->redirect( 'cleanup_deleted' );
 	}
 
 	/**
