@@ -69,11 +69,20 @@ class CEAM_Database {
 			KEY event_slot_order (event_id,sort_order)
 		) $charset_collate;";
 
+		// 0.41.0: registrations gain attendee_role - whether
+		// the member attends as a character ('character', the
+		// default, and what every existing row means) or as
+		// staff ('staff': spotter, photographer or event
+		// team). A staff registration holds no character
+		// allocations. dbDelta adds the column to existing
+		// installs on upgrade (schema 1.2.0); no existing
+		// data changes.
 		$sql[] = "CREATE TABLE {$tables['registrations']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			event_id bigint(20) unsigned NOT NULL,
 			user_id bigint(20) unsigned NOT NULL,
 			status varchar(30) NOT NULL DEFAULT 'confirmed',
+			attendee_role varchar(20) NOT NULL DEFAULT 'character',
 			member_notes text NULL,
 			admin_notes text NULL,
 			created_at datetime NOT NULL,
