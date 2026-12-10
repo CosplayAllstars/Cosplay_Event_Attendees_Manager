@@ -3648,3 +3648,104 @@
 		margin-left: 0;
 	}
 }
+
+/* Edit Profile field spacing (0.51.1). The markup puts a
+   line break after each block or flex label and before its
+   block helper text. In Astra that break becomes a whole
+   blank line, so a label sat far from its own field and
+   could look attached to the field above. The break is
+   only a separator here: hide direct paragraph breaks in
+   the profile forms, keep labels immediately above their
+   controls, and let paragraph or grid spacing separate
+   complete field groups. Checkbox option rows in the
+   character, group and gallery lists have no for attribute
+   and are deliberately untouched. */
+.ceam-member-profile form p > br {
+	display: none;
+}
+
+.ceam-member-profile form p > label[for] {
+	display: block !important;
+	margin: 0 0 0.3em;
+	padding: 0;
+	font-weight: 700;
+	line-height: 1.35;
+}
+
+/* Personal character labels wrap their text, file or bio
+   control. The generic fieldset flex rule was intended for
+   checkbox rows, not these stacked fields. */
+.ceam-member-profile .ceam-character-personal p > label:has(> input[type="text"]),
+.ceam-member-profile .ceam-character-personal p > label:has(> input[type="file"]),
+.ceam-member-profile .ceam-character-personal p > label:has(> textarea) {
+	display: block !important;
+	margin: 0;
+	padding: 0;
+	font-weight: 700;
+	line-height: 1.35;
+}
+
+.ceam-member-profile form input[type="text"],
+.ceam-member-profile form input[type="search"],
+.ceam-member-profile form input[type="date"],
+.ceam-member-profile form input[type="file"],
+.ceam-member-profile form input[type="url"],
+.ceam-member-profile form select,
+.ceam-member-profile form textarea {
+	margin: 0;
+}
+
+.ceam-member-profile form small {
+	margin-top: 0.35em;
+}
+
+/* Fieldset paragraphs are grid items. Removing Astra's
+   paragraph margins makes the grid gap the one clear space
+   between complete label-and-field groups. */
+.ceam-member-profile fieldset > p {
+	margin: 0;
+	min-width: 0;
+}
+
+.ceam-member-profile fieldset.ceam-social-links {
+	gap: 1em 1.5em;
+}
+
+.ceam-member-profile fieldset.ceam-social-links input[type="text"] {
+	max-width: 100%;
+}
+
+.ceam-member-profile fieldset.ceam-social-links > p:last-child {
+	grid-column: 1 / -1;
+}
+
+.ceam-member-profile fieldset.ceam-social-links > p:last-child small {
+	margin-top: 0;
+}
+
+.ceam-member-profile fieldset.ceam-character-picker {
+	gap: 0.85em;
+}
+
+.ceam-member-profile .ceam-character-personal p {
+	margin: 0 0 0.9em;
+}
+
+.ceam-member-profile .ceam-character-personal p:last-child {
+	margin-bottom: 0;
+}
+
+/* Gallery thumbnails, upload field and helper are a sequence,
+   not unrelated halves of the generic two-column fieldset. */
+.ceam-member-profile fieldset.ceam-gallery-picker {
+	grid-template-columns: minmax(0, 1fr);
+	gap: 0.65em;
+}
+
+.ceam-member-profile .ceam-gallery-picker .ceam-gallery-edit-list {
+	margin-bottom: 0;
+}
+
+.ceam-member-profile .ceam-gallery-picker small {
+	margin-top: 0;
+}

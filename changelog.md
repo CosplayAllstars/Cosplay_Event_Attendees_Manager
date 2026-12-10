@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.51.1 - 2026-12-10
+
+Point release: Edit Profile label and field spacing, after the owner found social-link labels sitting far above their fields and looking attached to the field above. Styling only: fields, names, values, wording, behaviour and data are unchanged, admin is untouched, and there is no database change or new setting - the schema stays 1.7.0.
+
+- The cause was the line break after each block or flex label becoming a whole blank line in Astra, with theme paragraph margins then compressing the space between complete field groups. Those separator breaks are hidden in the profile forms, labels sit immediately above their controls, and paragraph or grid spacing now separates each complete group.
+- The same treatment covers the main profile fields, social links, character search and franchise filter, personal character name, photo and bio, gallery upload and the Suggest a group form. Social links stay two columns on desktop and one column on narrow screens, with their helper text full width. The gallery is one clear sequence rather than unrelated halves of a grid. Character, group and gallery checkbox rows and visible keyboard focus are unchanged.
+
 ## 0.51.0 - 2026-12-10
 
 Feature release: Duplicate event, the last of the agreed event builds - copy last year's event as a draft instead of setting it up again by hand. No database change - the schema stays 1.7.0 - and no new setting: what a copy keeps and what it never keeps are structural rules, and the setup screen states them before anything is copied.
