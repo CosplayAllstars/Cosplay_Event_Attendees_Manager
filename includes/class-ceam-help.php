@@ -1,6 +1,6 @@
 <?php
 /**
- * Member Help (0.39.0).
+ * Member Help (0.39.0, admin-editable list 0.39.1).
  *
  * A [ceam_member_help] shortcode rendering a frequently asked
  * questions accordion for members, plus the shared "Need help?"
@@ -10,12 +10,28 @@
  * The accordion uses native <details>/<summary> elements, so
  * it works with no JavaScript at all and is keyboard and
  * screen-reader accessible as the platform provides it. The
- * questions and answers are defined in code (get_faqs()) and
- * pass through the 'ceam_member_help_faqs' filter before
- * rendering, so the list can be extended or reworded without
- * editing this class. The wording is deliberately plain:
- * short sentences, no jargon, one idea per sentence - the
- * membership includes people with dyslexia, ADHD and autism.
+ * wording is deliberately plain: short sentences, no jargon,
+ * one idea per sentence - the membership includes people with
+ * dyslexia, ADHD and autism.
+ *
+ * The question list (0.39.1): the eleven built-in questions
+ * live in code (default_faqs()). An administrator can edit,
+ * add, reorder and delete questions on this class's own
+ * Member Help screen under Event Attendees; the edited list
+ * is stored as one option (ceam_member_help_faqs), an ordered
+ * array of question/answer pairs. The effective list is the
+ * stored one when the option holds a non-empty array, and
+ * the built-in defaults otherwise - so a fresh install, and
+ * any site that has never saved an edit, renders exactly the
+ * built-in eleven. Every handler starts from the effective
+ * list and saves the whole list, so the first save of any
+ * kind stores the built-in questions with that one change
+ * applied and no default is ever lost by editing just one.
+ * "Reset to the built-in questions" deletes the option and
+ * the defaults return. Whichever list is in force still
+ * passes through the 'ceam_member_help_faqs' filter before
+ * rendering, as it did in 0.39.0. No new table - the schema
+ * stays 1.1.0.
  *
  * The address of the page carrying the shortcode is a
  * Settings value (ceam_member_help_url), not a page the
@@ -38,13 +54,31 @@ class CEAM_Help {
 	/** Option holding the Member Help page address (empty = no help lines). */
 	const HELP_URL_OPTION = 'ceam_member_help_url';
 
+	/** Option holding the administrator-edited FAQ list (absent = built-in defaults). */
+	const FAQS_OPTION = 'ceam_member_help_faqs';
+
 	/**
-	 * Register the [ceam_member_help] shortcode.
+	 * Register the [ceam_member_help] shortcode, the Member
+	 * Help admin screen and its handlers.
 	 *
 	 * @return void
 	 */
 	public function init() {
 		add_shortcode( 'ceam_member_help', array( $this, 'render_member_help' ) );
+		add_action( 'admin_menu', array( $this, 'add_menu' ) );
+		add_action( 'admin_post_ceam_help_save_faq', array( $this, 'handle_save_faq' ) );
+		add_action( 'admin_post_ceam_help_move_faq', array( $this, 'handle_move_faq' ) );
+		add_action( 'admin_post_ceam_help_delete_faq', array( $this, 'handle_delete_faq' ) );
+		add_action( 'admin_post_ceam_help_reset_faqs', array( $this, 'handle_reset_faqs' ) );
+	}
+
+	/**
+	 * Add the Member Help screen under Event Attendees.
+	 *
+	 * @return void
+	 */
+	public function add_menu() {
+		add_submenu_page( 'ceam-dashboard', __( 'Member Help', 'cosplay-event-attendees-manager' ), __( 'Member Help', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-member-help', array( $this, 'render_admin' ) );
 	}
 
 	/**
@@ -79,8 +113,13 @@ class CEAM_Help {
 		return '<p class="ceam-help-link">' . esc_html__( 'Need help? See the', 'cosplay-event-attendees-manager' ) . ' <a href="' . esc_url( $url ) . '">' . esc_html__( 'Member Help page', 'cosplay-event-attendees-manager' ) . '</a>.</p>';
 	}
 
+	// ---------------------------------------------------------------
+	// The question list
+	// ---------------------------------------------------------------
+
 	/**
-	 * The frequently asked questions, in display order.
+	 * The built-in frequently asked questions, in display
+	 * order: the 0.39.0 set, unchanged.
 	 *
 	 * Each entry is a question and an answer. Answers are
 	 * short plain-language text; simple inline markup
@@ -89,7 +128,7 @@ class CEAM_Help {
 	 *
 	 * @return array List of array( question, answer ).
 	 */
-	public static function get_faqs() {
+	public static function default_faqs() {
 		return array(
 			array(
 				'question' => __( 'How do I log in?', 'cosplay-event-attendees-manager' ),
@@ -139,6 +178,61 @@ class CEAM_Help {
 	}
 
 	/**
+	 * The stored FAQ list, normalised, or null when no usable
+	 * list is stored.
+	 *
+	 * The option is written only by this class's handlers,
+	 * already sanitised, but the read still checks the shape:
+	 * anything that is not an array of question/answer pairs
+	 * with both parts non-empty is dropped, and a stored value
+	 * with nothing usable in it counts as not stored at all.
+	 *
+	 * @return array|null List of array( question, answer ), or null.
+	 */
+	private static function stored_faqs() {
+		$stored = get_option( self::FAQS_OPTION, null );
+		if ( ! is_array( $stored ) || ! $stored ) {
+			return null;
+		}
+		$faqs = array();
+		foreach ( $stored as $item ) {
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+			$question = isset( $item['question'] ) ? (string) $item['question'] : '';
+			$answer   = isset( $item['answer'] ) ? (string) $item['answer'] : '';
+			if ( '' === trim( $question ) || '' === trim( $answer ) ) {
+				continue;
+			}
+			$faqs[] = array( 'question' => $question, 'answer' => $answer );
+		}
+		return $faqs ? $faqs : null;
+	}
+
+	/**
+	 * Whether the list currently in force is a stored,
+	 * administrator-edited one (as opposed to the built-in
+	 * defaults).
+	 *
+	 * @return bool
+	 */
+	public static function has_stored_faqs() {
+		return null !== self::stored_faqs();
+	}
+
+	/**
+	 * The effective frequently asked questions, in display
+	 * order: the stored list when one is saved, the built-in
+	 * defaults otherwise.
+	 *
+	 * @return array List of array( question, answer ).
+	 */
+	public static function get_faqs() {
+		$stored = self::stored_faqs();
+		return null !== $stored ? $stored : self::default_faqs();
+	}
+
+	/**
 	 * The [ceam_member_help] shortcode: the FAQ accordion.
 	 *
 	 * Native <details>/<summary> elements only - no JavaScript
@@ -163,5 +257,332 @@ class CEAM_Help {
 			$out .= '<details class="ceam-help-item"><summary>' . esc_html( $faq['question'] ) . '</summary><div class="ceam-help-answer">' . wp_kses_post( wpautop( (string) $faq['answer'] ) ) . '</div></details>';
 		}
 		return $out . '</div>';
+	}
+
+	// ---------------------------------------------------------------
+	// Member Help screen
+	// ---------------------------------------------------------------
+
+	/**
+	 * Notice text for a message key.
+	 *
+	 * @param string $key Message key from the URL.
+	 * @return string
+	 */
+	private function message( $key ) {
+		$messages = array(
+			'faq_saved'     => __( 'Question saved.', 'cosplay-event-attendees-manager' ),
+			'faq_deleted'   => __( 'Question deleted.', 'cosplay-event-attendees-manager' ),
+			'faq_moved'     => __( 'Question moved.', 'cosplay-event-attendees-manager' ),
+			'faqs_reset'    => __( 'FAQs reset to the built-in questions.', 'cosplay-event-attendees-manager' ),
+			'faq_invalid'   => __( 'That question could not be saved. A question needs both a question and an answer.', 'cosplay-event-attendees-manager' ),
+			'faq_not_found' => __( 'That question no longer exists.', 'cosplay-event-attendees-manager' ),
+		);
+		return isset( $messages[ $key ] ) ? $messages[ $key ] : '';
+	}
+
+	/**
+	 * Redirect back to the Member Help screen with a message.
+	 *
+	 * @param string $key Message key.
+	 * @return void
+	 */
+	private function redirect( $key ) {
+		wp_safe_redirect( add_query_arg( array( 'page' => 'ceam-member-help', 'ceam_help_message' => $key ), admin_url( 'admin.php' ) ) );
+		exit;
+	}
+
+	/**
+	 * Capability + nonce + database gate for the handlers,
+	 * following the Awards screen's shape.
+	 *
+	 * @param string $nonce_action Nonce action to verify.
+	 * @return void
+	 */
+	private function access( $nonce_action ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+		}
+		check_admin_referer( $nonce_action );
+		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
+			wp_die( esc_html__( 'The database is not ready.', 'cosplay-event-attendees-manager' ) );
+		}
+	}
+
+	/**
+	 * Render the Member Help screen: the question list and the
+	 * add/edit form, then the reset action. A delete request
+	 * swaps the list for that question's confirmation, in the
+	 * Awards screen's pattern.
+	 *
+	 * @return void
+	 */
+	public function render_admin() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+		}
+		wp_enqueue_style( 'ceam-admin' );
+		$msg    = isset( $_GET['ceam_help_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_help_message'] ) ) : '';
+		$faqs   = self::get_faqs();
+		$stored = self::has_stored_faqs();
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Member Help', 'cosplay-event-attendees-manager' ); ?></h1>
+			<?php if ( $msg && $this->message( $msg ) ) : ?>
+				<div class="notice notice-info"><p><?php echo esc_html( $this->message( $msg ) ); ?></p></div>
+			<?php endif; ?>
+			<?php
+			$delete_index = isset( $_GET['ceam_help_delete'] ) ? (int) $_GET['ceam_help_delete'] : -1;
+			if ( $delete_index >= 0 && isset( $faqs[ $delete_index ] ) ) {
+				$this->render_delete_confirm( $delete_index, $faqs[ $delete_index ] );
+			} else {
+				$this->render_list( $faqs, $stored );
+				$this->render_form( $faqs );
+				$this->render_reset( $stored );
+			}
+			?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * The question list: one row per question, in order, with
+	 * its Edit, Move up, Move down and Delete actions.
+	 *
+	 * @param array $faqs   The effective FAQ list.
+	 * @param bool  $stored Whether the list is a stored one.
+	 * @return void
+	 */
+	private function render_list( $faqs, $stored ) {
+		?>
+		<p><?php esc_html_e( 'These questions appear on the Member Help page, in this order. Answers may use simple formatting such as <strong>bold</strong>.', 'cosplay-event-attendees-manager' ); ?></p>
+		<?php if ( $stored ) : ?>
+			<p><?php esc_html_e( 'This list has been edited and saved. Use "Reset to the built-in questions" below to go back to the original questions.', 'cosplay-event-attendees-manager' ); ?></p>
+		<?php else : ?>
+			<p><?php esc_html_e( 'This is the built-in list - nothing has been edited yet. The first change you save stores the whole list, built-in questions included, so editing one question never loses the others.', 'cosplay-event-attendees-manager' ); ?></p>
+		<?php endif; ?>
+		<table class="widefat striped">
+			<thead><tr><th scope="col"><?php esc_html_e( 'Question', 'cosplay-event-attendees-manager' ); ?></th><th scope="col"><?php esc_html_e( 'Actions', 'cosplay-event-attendees-manager' ); ?></th></tr></thead>
+			<tbody>
+			<?php $last = count( $faqs ) - 1; ?>
+			<?php foreach ( $faqs as $index => $faq ) : ?>
+				<tr>
+					<td><?php echo esc_html( $faq['question'] ); ?></td>
+					<td>
+						<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-member-help', 'ceam_help_edit' => $index ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Edit', 'cosplay-event-attendees-manager' ); ?></a>
+						<?php if ( $index > 0 ) : ?>
+							| <?php $this->move_button( $index, 'up', __( 'Move up', 'cosplay-event-attendees-manager' ) ); ?>
+						<?php endif; ?>
+						<?php if ( $index < $last ) : ?>
+							| <?php $this->move_button( $index, 'down', __( 'Move down', 'cosplay-event-attendees-manager' ) ); ?>
+						<?php endif; ?>
+						| <a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-member-help', 'ceam_help_delete' => $index ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></a>
+					</td>
+				</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
+	}
+
+	/**
+	 * One Move up / Move down button: a small inline POST form,
+	 * so a move is a nonce-protected action like the others.
+	 *
+	 * @param int    $index     List position of the question.
+	 * @param string $direction 'up' or 'down'.
+	 * @param string $label     Button text.
+	 * @return void
+	 */
+	private function move_button( $index, $direction, $label ) {
+		?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline">
+			<input type="hidden" name="action" value="ceam_help_move_faq">
+			<input type="hidden" name="ceam_help_index" value="<?php echo esc_attr( $index ); ?>">
+			<input type="hidden" name="ceam_help_direction" value="<?php echo esc_attr( $direction ); ?>">
+			<?php wp_nonce_field( 'ceam_help_move_faq' ); ?>
+			<button type="submit" class="button-link"><?php echo esc_html( $label ); ?></button>
+		</form>
+		<?php
+	}
+
+	/**
+	 * The add/edit form. With an edit position in the URL the
+	 * form is prefilled with that question and saving updates
+	 * it in place; otherwise the form adds a new question at
+	 * the end of the list.
+	 *
+	 * @param array $faqs The effective FAQ list.
+	 * @return void
+	 */
+	private function render_form( $faqs ) {
+		$edit_index = isset( $_GET['ceam_help_edit'] ) ? (int) $_GET['ceam_help_edit'] : -1;
+		$editing    = $edit_index >= 0 && isset( $faqs[ $edit_index ] );
+		$question   = $editing ? $faqs[ $edit_index ]['question'] : '';
+		$answer     = $editing ? $faqs[ $edit_index ]['answer'] : '';
+		?>
+		<h2><?php echo $editing ? esc_html__( 'Edit question', 'cosplay-event-attendees-manager' ) : esc_html__( 'Add a question', 'cosplay-event-attendees-manager' ); ?></h2>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="ceam_help_save_faq">
+			<?php if ( $editing ) : ?>
+				<input type="hidden" name="ceam_help_index" value="<?php echo esc_attr( $edit_index ); ?>">
+			<?php endif; ?>
+			<?php wp_nonce_field( 'ceam_help_save_faq' ); ?>
+			<table class="form-table">
+				<tr><th scope="row"><label for="ceam_help_question"><?php esc_html_e( 'Question', 'cosplay-event-attendees-manager' ); ?></label></th><td><input id="ceam_help_question" name="ceam_help_question" type="text" value="<?php echo esc_attr( $question ); ?>" class="large-text"></td></tr>
+				<tr><th scope="row"><label for="ceam_help_answer"><?php esc_html_e( 'Answer', 'cosplay-event-attendees-manager' ); ?></label></th><td><textarea id="ceam_help_answer" name="ceam_help_answer" rows="6" class="large-text"><?php echo esc_textarea( $answer ); ?></textarea><p class="description"><?php esc_html_e( 'Keep answers short and plain: short sentences, no jargon, one idea per sentence. Simple formatting such as <strong>bold</strong> is allowed.', 'cosplay-event-attendees-manager' ); ?></p></td></tr>
+			</table>
+			<p><?php submit_button( $editing ? __( 'Save question', 'cosplay-event-attendees-manager' ) : __( 'Add question', 'cosplay-event-attendees-manager' ), 'primary', 'submit', false ); ?><?php if ( $editing ) : ?> <a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-member-help' ) ); ?>"><?php esc_html_e( 'Cancel', 'cosplay-event-attendees-manager' ); ?></a><?php endif; ?></p>
+		</form>
+		<?php
+	}
+
+	/**
+	 * The delete confirmation for one question.
+	 *
+	 * Deleting is a two-step action - the list's Delete link
+	 * arms this screen, and only the button here commits - in
+	 * the Awards screen's confirmation pattern. The copy names
+	 * the question being deleted before the administrator
+	 * commits.
+	 *
+	 * @param int   $index List position of the question.
+	 * @param array $faq   The question and answer.
+	 * @return void
+	 */
+	private function render_delete_confirm( $index, $faq ) {
+		?>
+		<h2><?php esc_html_e( 'Delete this question', 'cosplay-event-attendees-manager' ); ?></h2>
+		<div class="notice notice-error inline"><p><?php
+			// translators: %s: the question text.
+			echo esc_html( sprintf( __( 'Deleting the question "%s" cannot be undone.', 'cosplay-event-attendees-manager' ), $faq['question'] ) );
+		?></p></div>
+		<ul>
+			<li><?php esc_html_e( 'It will no longer appear on the Member Help page.', 'cosplay-event-attendees-manager' ); ?></li>
+			<li><?php esc_html_e( 'Every other question stays, in the same order.', 'cosplay-event-attendees-manager' ); ?></li>
+		</ul>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="ceam_help_delete_faq">
+			<input type="hidden" name="ceam_help_index" value="<?php echo esc_attr( $index ); ?>">
+			<?php wp_nonce_field( 'ceam_help_delete_faq_' . $index ); ?>
+			<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Yes, delete this question', 'cosplay-event-attendees-manager' ); ?></button> <a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-member-help' ) ); ?>"><?php esc_html_e( 'Cancel', 'cosplay-event-attendees-manager' ); ?></a></p>
+		</form>
+		<?php
+	}
+
+	/**
+	 * The reset action: shown only while a stored list exists
+	 * to clear.
+	 *
+	 * @param bool $stored Whether the list is a stored one.
+	 * @return void
+	 */
+	private function render_reset( $stored ) {
+		if ( ! $stored ) {
+			return;
+		}
+		?>
+		<hr>
+		<h2><?php esc_html_e( 'Reset', 'cosplay-event-attendees-manager' ); ?></h2>
+		<p><?php esc_html_e( 'Reset removes every edit and brings back the original built-in questions, in their original order and wording.', 'cosplay-event-attendees-manager' ); ?></p>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="ceam_help_reset_faqs">
+			<?php wp_nonce_field( 'ceam_help_reset_faqs' ); ?>
+			<p><?php submit_button( __( 'Reset to the built-in questions', 'cosplay-event-attendees-manager' ), 'secondary', 'submit', false ); ?></p>
+		</form>
+		<?php
+	}
+
+	// ---------------------------------------------------------------
+	// Handlers
+	// ---------------------------------------------------------------
+
+	/**
+	 * Add a question, or save an edited question in place.
+	 *
+	 * The two forms on the Member Help screen share this
+	 * handler: a position in the post means edit that item
+	 * (its place in the order is unchanged); no position means
+	 * append at the end. Either way the handler starts from
+	 * the effective list and saves the whole list, so the
+	 * first save stores the built-in questions too.
+	 *
+	 * @return void
+	 */
+	public function handle_save_faq() {
+		$this->access( 'ceam_help_save_faq' );
+		$question = isset( $_POST['ceam_help_question'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_help_question'] ) ) : '';
+		$answer   = isset( $_POST['ceam_help_answer'] ) ? wp_kses_post( wp_unslash( $_POST['ceam_help_answer'] ) ) : '';
+		if ( '' === $question || '' === trim( wp_strip_all_tags( $answer ) ) ) {
+			$this->redirect( 'faq_invalid' );
+		}
+		$faqs  = self::get_faqs();
+		$index = isset( $_POST['ceam_help_index'] ) ? (int) $_POST['ceam_help_index'] : -1;
+		$item  = array( 'question' => $question, 'answer' => $answer );
+		if ( $index >= 0 ) {
+			if ( ! isset( $faqs[ $index ] ) ) {
+				$this->redirect( 'faq_not_found' );
+			}
+			$faqs[ $index ] = $item;
+		} else {
+			$faqs[] = $item;
+		}
+		update_option( self::FAQS_OPTION, array_values( $faqs ) );
+		$this->redirect( 'faq_saved' );
+	}
+
+	/**
+	 * Move a question one place up or down: swap it with its
+	 * neighbour and save the whole list.
+	 *
+	 * @return void
+	 */
+	public function handle_move_faq() {
+		$this->access( 'ceam_help_move_faq' );
+		$faqs      = self::get_faqs();
+		$index     = isset( $_POST['ceam_help_index'] ) ? (int) $_POST['ceam_help_index'] : -1;
+		$direction = isset( $_POST['ceam_help_direction'] ) ? sanitize_key( wp_unslash( $_POST['ceam_help_direction'] ) ) : '';
+		if ( ! isset( $faqs[ $index ] ) ) {
+			$this->redirect( 'faq_not_found' );
+		}
+		$swap = 'up' === $direction ? $index - 1 : ( 'down' === $direction ? $index + 1 : -1 );
+		if ( ! isset( $faqs[ $swap ] ) ) {
+			$this->redirect( 'faq_not_found' );
+		}
+		$held           = $faqs[ $index ];
+		$faqs[ $index ] = $faqs[ $swap ];
+		$faqs[ $swap ]  = $held;
+		update_option( self::FAQS_OPTION, array_values( $faqs ) );
+		$this->redirect( 'faq_moved' );
+	}
+
+	/**
+	 * Delete one question and save the rest of the list, in
+	 * the same order.
+	 *
+	 * @return void
+	 */
+	public function handle_delete_faq() {
+		$index = isset( $_POST['ceam_help_index'] ) ? (int) $_POST['ceam_help_index'] : -1;
+		$this->access( 'ceam_help_delete_faq_' . $index );
+		$faqs = self::get_faqs();
+		if ( ! isset( $faqs[ $index ] ) ) {
+			$this->redirect( 'faq_not_found' );
+		}
+		unset( $faqs[ $index ] );
+		update_option( self::FAQS_OPTION, array_values( $faqs ) );
+		$this->redirect( 'faq_deleted' );
+	}
+
+	/**
+	 * Reset the list: delete the stored option, so the
+	 * built-in questions return exactly as shipped.
+	 *
+	 * @return void
+	 */
+	public function handle_reset_faqs() {
+		$this->access( 'ceam_help_reset_faqs' );
+		delete_option( self::FAQS_OPTION );
+		$this->redirect( 'faqs_reset' );
 	}
 }
