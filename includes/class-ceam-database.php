@@ -41,6 +41,13 @@ class CEAM_Database {
 		// and only ever set while both exact dates are empty, so
 		// existing rows need no data change. dbDelta adds it to
 		// existing installs (schema 1.6.0).
+		// 0.50.0: events gain postcode and
+		// show_activities_publicly for the automatic public
+		// event page. The postcode is optional and empty by
+		// default, and activities stay off the public page
+		// until an administrator ticks the box for that event.
+		// dbDelta adds both columns to existing installs
+		// (schema 1.7.0); no existing event changes meaning.
 		$sql[] = "CREATE TABLE {$tables['events']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			title varchar(200) NOT NULL,
@@ -48,6 +55,8 @@ class CEAM_Database {
 			description longtext NULL,
 			event_type varchar(100) NOT NULL DEFAULT '',
 			location varchar(200) NOT NULL DEFAULT '',
+			postcode varchar(20) NOT NULL DEFAULT '',
+			show_activities_publicly tinyint(1) NOT NULL DEFAULT 0,
 			cover_image_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			start_date date NULL,
 			end_date date NULL,
@@ -361,6 +370,46 @@ class CEAM_Database {
 			KEY status (status)
 		) $charset_collate;";
 
+		// 0.50.0: custom event information. The fields table
+		// holds the administrator's own field definitions, shared
+		// by every event (nothing is seeded: a site that defines
+		// no fields simply shows no Event information section).
+		// Each definition carries its type, the access level a
+		// new value starts with, its place in the one manual
+		// order (inactive fields keep a place) and whether it is
+		// active. The values table holds at most one value per
+		// event and field, with the access level chosen for that
+		// event, so the same field can be public on one event and
+		// registered-only on another. A blank value is no row at
+		// all. Both tables are new, so there is no data to
+		// migrate (schema 1.7.0).
+		$sql[] = "CREATE TABLE {$tables['event_info_fields']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			label varchar(200) NOT NULL,
+			field_type varchar(20) NOT NULL DEFAULT 'text',
+			default_access varchar(20) NOT NULL DEFAULT 'members',
+			sort_order int(11) NOT NULL DEFAULT 0,
+			is_active tinyint(1) NOT NULL DEFAULT 1,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY field_order (sort_order),
+			KEY is_active (is_active)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['event_info_values']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			event_id bigint(20) unsigned NOT NULL,
+			field_id bigint(20) unsigned NOT NULL,
+			field_value longtext NULL,
+			access_level varchar(20) NOT NULL DEFAULT 'members',
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY event_field (event_id,field_id),
+			KEY field_id (field_id)
+		) $charset_collate;";
+
 		$sql[] = "CREATE TABLE {$tables['event_fields']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			event_id bigint(20) unsigned NOT NULL,
@@ -480,9 +529,80 @@ class CEAM_Database {
 			return;
 		}
 
+		// 0.50.0: the automatic public event page is addressed
+		// by the event slug, so any event still carrying an
+		// empty slug (the column is unique, so there can be at
+		// most one, but the routine does not rely on that) is
+		// given a unique one here, once the tables above are
+		// verified and before the new schema version is
+		// stamped. A failure leaves the old version stamped,
+		// so the next load tries the upgrade again rather than
+		// running on half of it.
+		if ( ! self::backfill_event_slugs( $tables['events'] ) ) {
+			update_option(
+				'ceam_db_error',
+				__( 'An event with no web address (slug) could not be given one, so the database upgrade was not finished. Check the error log and reload.', 'cosplay-event-attendees-manager' )
+			);
+			return;
+		}
+
 		delete_option( 'ceam_db_error' );
 		update_option( 'ceam_db_version', CEAM_DB_VERSION );
 		update_option( 'ceam_version', CEAM_VERSION );
+	}
+
+	/**
+	 * Give every event with an empty slug a unique one
+	 * (0.50.0).
+	 *
+	 * The slug comes from the event name, or "event" when the
+	 * name leaves nothing usable, with a number added until it
+	 * is free. It is cut to fit the varchar(200) column with
+	 * room left for that number, so a very long name can never
+	 * produce a slug the column would silently shorten into a
+	 * duplicate. Slugs already in use are read once and every
+	 * slug handed out here joins the set, compared in lower
+	 * case because the column's collation may be case
+	 * insensitive. An event that already has a slug is never
+	 * touched: its public address must not move.
+	 *
+	 * @param string $events_table Events table name.
+	 * @return bool Whether every empty slug was filled.
+	 */
+	private static function backfill_event_slugs( $events_table ) {
+		global $wpdb;
+
+		$empty = $wpdb->get_results( "SELECT id, title FROM {$events_table} WHERE slug = '' ORDER BY id ASC" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table name comes from CEAM_Database itself.
+		if ( ! $empty ) {
+			return true;
+		}
+		$taken = array();
+		foreach ( (array) $wpdb->get_col( "SELECT slug FROM {$events_table} WHERE slug != ''" ) as $slug ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table name comes from CEAM_Database itself.
+			$taken[ strtolower( (string) $slug ) ] = true;
+		}
+		foreach ( $empty as $event ) {
+			$base = sanitize_title( (string) $event->title );
+			$base = $base ? $base : 'event';
+			$slug = rtrim( substr( $base, 0, 200 ), '-' );
+			$slug = $slug ? $slug : 'event';
+			$suffix = 2;
+			while ( isset( $taken[ strtolower( $slug ) ] ) ) {
+				$tail = '-' . $suffix;
+				$slug = rtrim( substr( $base, 0, 200 - strlen( $tail ) ), '-' ) . $tail;
+				++$suffix;
+			}
+			// The empty slug is in the WHERE as a second guard,
+			// so a slug set by anything else in the meantime is
+			// left exactly as it is.
+			$updated = $wpdb->update( $events_table, array( 'slug' => $slug ), array( 'id' => (int) $event->id, 'slug' => '' ), array( '%s' ), array( '%d', '%s' ) );
+			if ( false === $updated ) {
+				return false;
+			}
+			if ( $updated ) {
+				$taken[ strtolower( $slug ) ] = true;
+			}
+		}
+		return true;
 	}
 
 	/**
@@ -512,6 +632,8 @@ class CEAM_Database {
 			'event_files'      => $wpdb->prefix . 'ceam_event_files',
 			'event_file_views' => $wpdb->prefix . 'ceam_event_file_views',
 			'event_gallery'    => $wpdb->prefix . 'ceam_event_gallery',
+			'event_info_fields' => $wpdb->prefix . 'ceam_event_info_fields',
+			'event_info_values' => $wpdb->prefix . 'ceam_event_info_values',
 			'mail_log'         => $wpdb->prefix . 'ceam_mail_log',
 			'history'          => $wpdb->prefix . 'ceam_history_entries',
 		);
