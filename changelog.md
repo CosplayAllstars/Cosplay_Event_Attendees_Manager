@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.51.0 - 2026-12-10
+
+Feature release: Duplicate event, the last of the agreed event builds - copy last year's event as a draft instead of setting it up again by hand. No database change - the schema stays 1.7.0 - and no new setting: what a copy keeps and what it never keeps are structural rules, and the setup screen states them before anything is copied.
+
+- Every event in the admin Events list gains a Duplicate action, archived and frozen events included, because duplicating only reads the source. The setup screen summarises the source and its counts, asks for the new name (filled in as the source name plus "(copy)") and, for a dated event, the new start date. A planned or undated source asks for an optional new planned month, filled in from the source for review, and invents no exact dates.
+- The copy is always a draft with its own web address from the new name, numbered if that address is taken. Dated copies keep their duration: the end date, every activity date and the registration opening and closing dates move by the same number of days, keeping their wall-clock times even across a clock change, ready to check on the edit screen the duplicate lands on.
+- Copied: description, type, location, postcode, cover image and the Show activities publicly setting; activities with their times, order and status; activity character rules, pointed at the copied activities; registration questions in order with their options, required and active state; and custom event information values with each value's own access setting, against the same shared field definitions.
+- Never copied: registrations, question responses, character allocations, interest votes, imported history, event files or their view log, gallery photos, mail log rows or the mailshot sent record. The automatic new-event email is not sent either - the copy is a draft for review, and the manual Mailshot button remains the way to announce it.
+- The whole copy is one transaction, with the source event and every copied row locked event-first as the other event writers lock. Invalid legacy data - an unusable date, an activity outside the event dates or hanging off an undated event, a rule or information value pointing at a record that no longer exists - rolls everything back with a plain notice rather than leaving half a copy. A cover attachment that has been deleted since the source was saved starts the copy with no cover.
+
 ## 0.50.3 - 2026-12-10
 
 Point release: View event on the members' Upcoming Events month view now opens the event's own automatic page, at the owner's request now those pages exist. No database change - the schema stays 1.7.0 - and no new setting.

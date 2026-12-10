@@ -20,6 +20,7 @@ class CEAM_Event_Admin {
 		add_action( 'admin_menu', array( $this, 'add_menu_page' ) );
 		add_action( 'admin_post_ceam_save_event', array( $this, 'save_event' ) );
 		add_action( 'admin_post_ceam_delete_event', array( $this, 'delete_event' ) );
+		add_action( 'admin_post_ceam_duplicate_event', array( $this, 'duplicate_event' ) );
 		add_action( 'admin_post_ceam_event_mailshot', array( $this, 'mailshot_event' ) );
 		add_action( 'admin_post_ceam_event_mailshot_test', array( $this, 'mailshot_test_event' ) );
 		add_action( 'admin_post_ceam_reset_event_data', array( $this, 'reset_event_data' ) );
@@ -53,6 +54,15 @@ class CEAM_Event_Admin {
 
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
 			echo '<div class="wrap"><div class="notice notice-error"><p>' . esc_html__( 'The plugin database is not ready. Check the Event Attendees dashboard for installation details.', 'cosplay-event-attendees-manager' ) . '</p></div></div>';
+			return;
+		}
+
+		// 0.51.0: Duplicate has its own setup screen on this
+		// same Events page, so the admin hub, capability and
+		// database checks above all apply exactly as they do
+		// to the list.
+		if ( isset( $_GET['duplicate_event_id'] ) ) {
+			$this->render_duplicate_page( absint( $_GET['duplicate_event_id'] ) );
 			return;
 		}
 
@@ -90,6 +100,8 @@ class CEAM_Event_Admin {
 
 			<?php if ( isset( $_GET['ceam_message'] ) && 'saved' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Event saved.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'duplicated' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Event duplicated as a draft. Check the dates and details below, then open it when it is ready. No registrations, votes, history, files, gallery photos or mailshot record were copied, and nobody was emailed.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'deleted' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Event deleted, together with its activities, registrations and question responses.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'delete_blocked' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
@@ -281,6 +293,8 @@ class CEAM_Event_Admin {
 								</td>
 								<td>
 									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-events', 'event_id' => $listed_event->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Edit', 'cosplay-event-attendees-manager' ); ?></a>
+									|
+									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-events', 'duplicate_event_id' => $listed_event->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Duplicate', 'cosplay-event-attendees-manager' ); ?></a>
 									|
 									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-slots', 'event_id' => $listed_event->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Manage activities', 'cosplay-event-attendees-manager' ); ?></a>
 									|
@@ -889,7 +903,7 @@ class CEAM_Event_Admin {
 	 * @param int    $exclude_id Existing event ID.
 	 * @return string
 	 */
-	private function unique_slug( $title, $exclude_id = 0 ) {
+	private function unique_slug( $title, $exclude_id = 0, $for_update = false ) {
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		$base   = sanitize_title( $title );
@@ -898,8 +912,14 @@ class CEAM_Event_Admin {
 		$slug   = $slug ? $slug : 'event';
 		$suffix = 2;
 
+		// 0.51.0: Duplicate checks inside its transaction with
+		// a locking read, which sees the latest committed rows
+		// rather than the transaction snapshot. The unique slug
+		// key remains the final guard, and the caller retries
+		// with a fresh slug if another copy won the race.
+		$lock = $for_update ? ' FOR UPDATE' : '';
 		while ( $wpdb->get_var( $wpdb->prepare(
-			"SELECT id FROM {$tables['events']} WHERE slug = %s AND id != %d LIMIT 1",
+			"SELECT id FROM {$tables['events']} WHERE slug = %s AND id != %d LIMIT 1" . $lock, // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- the only appended part is a fixed FOR UPDATE or nothing.
 			$slug,
 			$exclude_id
 		) ) ) {
@@ -957,6 +977,534 @@ class CEAM_Event_Admin {
 		}
 
 		return $this->format_display_date( $start ? $start : $end );
+	}
+
+	/**
+	 * Render the Duplicate event setup screen (0.51.0).
+	 *
+	 * A plain WordPress form, never a one-click copy: the
+	 * administrator sees what the source carries, gives the
+	 * copy its name and, for a dated event, the new start
+	 * date everything else shifts by. An archived or frozen
+	 * event is a perfectly good source - last year's carnival
+	 * is the main case - because duplicating only reads it.
+	 * A planned or undated source asks for an optional new
+	 * planned month instead and invents no exact dates.
+	 *
+	 * @param int $source_id Source event ID.
+	 * @return void
+	 */
+	private function render_duplicate_page( $source_id ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$source = $source_id ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['events']} WHERE id = %d", $source_id ) ) : null;
+		wp_enqueue_style( 'ceam-admin' );
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Duplicate event', 'cosplay-event-attendees-manager' ); ?></h1>
+			<?php
+			if ( ! $source ) {
+				?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'That event could not be found, so there is nothing to duplicate.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<p><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-events' ) ); ?>"><?php esc_html_e( 'Back to Events', 'cosplay-event-attendees-manager' ); ?></a></p>
+				</div>
+				<?php
+				return;
+			}
+
+			$messages = array(
+				'duplicate_title'   => __( 'Give the copy an event name of no more than 200 characters. Nothing was copied.', 'cosplay-event-attendees-manager' ),
+				'duplicate_date'    => __( 'Choose a real new start date for the copy. Nothing was copied.', 'cosplay-event-attendees-manager' ),
+				'duplicate_month'   => __( 'The planned month was not a real month. Nothing was copied - choose a month and year, or leave it empty.', 'cosplay-event-attendees-manager' ),
+				'duplicate_invalid' => __( 'The source event carries a date or linked record the plugin cannot copy safely, for example an activity outside the event dates or a rule pointing at a character that no longer exists. Nothing was copied - check the source event and its activities, then try again.', 'cosplay-event-attendees-manager' ),
+				'duplicate_failed'  => __( 'The event could not be duplicated. Nothing was copied - please check the error log and try again.', 'cosplay-event-attendees-manager' ),
+			);
+			$message  = isset( $_GET['ceam_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) : '';
+			if ( isset( $messages[ $message ] ) ) {
+				echo '<div class="notice notice-error"><p>' . esc_html( $messages[ $message ] ) . '</p></div>';
+			}
+
+			$dated        = ! empty( $source->start_date ) || ! empty( $source->end_date );
+			$statuses     = $this->get_statuses();
+			$slot_ids     = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$tables['slots']} WHERE event_id = %d", $source_id ) ) );
+			$rule_count   = 0;
+			if ( $slot_ids ) {
+				$in         = implode( ',', $slot_ids );
+				$rule_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['slot_character_rules']} WHERE slot_id IN ({$in})" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- integer IDs from the database, imploded.
+			}
+			$question_count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tables['event_fields']} WHERE event_id = %d", $source_id ) );
+			$info_count     = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tables['event_info_values']} WHERE event_id = %d", $source_id ) );
+
+			// A refused POST comes back with what was typed, so
+			// a correction never means starting again.
+			$title = isset( $_GET['duplicate_title'] ) ? sanitize_text_field( wp_unslash( $_GET['duplicate_title'] ) ) : '';
+			if ( '' === $title ) {
+				$suffix = __( ' (copy)', 'cosplay-event-attendees-manager' );
+				$title  = $this->cut_text( (string) $source->title, 200 - $this->text_length( $suffix ) ) . $suffix;
+			}
+			$new_date  = isset( $_GET['duplicate_start_date'] ) ? sanitize_text_field( wp_unslash( $_GET['duplicate_start_date'] ) ) : '';
+			$new_month = isset( $_GET['duplicate_planned_month'] ) ? sanitize_text_field( wp_unslash( $_GET['duplicate_planned_month'] ) ) : ( ! empty( $source->planned_month ) ? substr( (string) $source->planned_month, 0, 7 ) : '' );
+			?>
+			<p>
+				<?php
+				echo esc_html( sprintf(
+					/* translators: 1: source event name, 2: its dates, 3: its status. */
+					__( 'Copying %1$s (%2$s, %3$s). The source event is only read and is never changed, archived and frozen events included.', 'cosplay-event-attendees-manager' ),
+					$source->title,
+					$this->format_event_dates( $source->start_date, $source->end_date, 0, isset( $source->planned_month ) ? $source->planned_month : null ),
+					isset( $statuses[ $source->status ] ) ? $statuses[ $source->status ] : $source->status
+				) );
+				?>
+			</p>
+			<p>
+				<?php
+				echo esc_html( sprintf(
+					/* translators: 1: activities, 2: activity character rules, 3: registration questions, 4: event information values. */
+					__( 'The draft copy keeps the event details, cover image and public activities setting, plus %1$d activities, %2$d activity character rules, %3$d registration questions and %4$d event information values with their access settings. It never copies registrations, responses, allocations, votes, imported history, files, gallery photos, logs or the mailshot record, and nobody is emailed.', 'cosplay-event-attendees-manager' ),
+					count( $slot_ids ),
+					$rule_count,
+					$question_count,
+					$info_count
+				) );
+				?>
+			</p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="ceam_duplicate_event">
+				<input type="hidden" name="source_event_id" value="<?php echo absint( $source_id ); ?>">
+				<?php wp_nonce_field( 'ceam_duplicate_event_' . $source_id, 'ceam_duplicate_nonce' ); ?>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><label for="ceam-duplicate-title"><?php esc_html_e( 'New event name', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td><input name="title" id="ceam-duplicate-title" type="text" class="regular-text" required maxlength="200" value="<?php echo esc_attr( $title ); ?>">
+						<p class="description"><?php esc_html_e( 'The copy gets its own web address from this name, numbered if that address is already taken.', 'cosplay-event-attendees-manager' ); ?></p></td>
+					</tr>
+					<?php if ( $dated ) : ?>
+						<tr>
+							<th scope="row"><label for="ceam-duplicate-start-date"><?php esc_html_e( 'New start date', 'cosplay-event-attendees-manager' ); ?></label></th>
+							<td><input name="start_date" id="ceam-duplicate-start-date" type="date" required value="<?php echo esc_attr( $new_date ); ?>">
+							<p class="description"><?php esc_html_e( 'The end date, every activity date and the registration opening and closing dates move by the same number of days, keeping their times. The copy is a draft, so check them before opening it. A copy dated in the past can be archived by the usual auto-archive check.', 'cosplay-event-attendees-manager' ); ?></p></td>
+						</tr>
+					<?php else : ?>
+						<tr>
+							<th scope="row"><label for="ceam-duplicate-planned-month"><?php esc_html_e( 'New planned month', 'cosplay-event-attendees-manager' ); ?></label></th>
+							<td><input name="planned_month" id="ceam-duplicate-planned-month" type="month" value="<?php echo esc_attr( $new_month ); ?>">
+							<p class="description"><?php esc_html_e( 'Optional, and filled in from the source for review. The copy stays planned with no exact dates until you set them.', 'cosplay-event-attendees-manager' ); ?></p></td>
+						</tr>
+					<?php endif; ?>
+				</table>
+				<?php submit_button( __( 'Duplicate as draft', 'cosplay-event-attendees-manager' ) ); ?>
+				<a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-events' ) ); ?>"><?php esc_html_e( 'Cancel', 'cosplay-event-attendees-manager' ); ?></a>
+			</form>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Duplicate one event as a draft (0.51.0).
+	 *
+	 * Everything template-like is copied in one transaction:
+	 * the event row's details (description, type, location,
+	 * postcode, cover attachment and Show activities
+	 * publicly), its activities, the activities' character
+	 * rules through an old-to-new activity map, its
+	 * registration questions in their stored order with
+	 * options, required and active state, and its custom
+	 * event information values with each value's own access
+	 * level (the definitions are shared and are not copied).
+	 * Nothing that happened is copied: no registrations,
+	 * responses, allocations of either kind, votes, imported
+	 * history, files or their view log, gallery photos, mail
+	 * log rows or the mailshot sent record, which lives in
+	 * its own option keyed by event ID and simply has no row
+	 * for the new event. The automatic new-event email is
+	 * deliberately not sent: the copy is a draft for review.
+	 *
+	 * The source event row and every row being copied are
+	 * read FOR UPDATE, event first as the other event writers
+	 * lock, so the copy is of one consistent state and a
+	 * frozen source is still only read. Any invalid legacy
+	 * record - an unusable date, an activity outside the
+	 * event dates or hanging off an undated event, a rule or
+	 * information value pointing at a record that no longer
+	 * exists - rolls the whole thing back with a plain
+	 * notice rather than leaving half a copy.
+	 *
+	 * @return void
+	 */
+	public function duplicate_event() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+		}
+		$source_id = isset( $_POST['source_event_id'] ) ? absint( $_POST['source_event_id'] ) : 0;
+		check_admin_referer( 'ceam_duplicate_event_' . $source_id, 'ceam_duplicate_nonce' );
+		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
+			wp_die( esc_html__( 'The plugin database is not ready. Check the Event Attendees dashboard for installation details.', 'cosplay-event-attendees-manager' ) );
+		}
+
+		$title     = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
+		$raw_date  = isset( $_POST['start_date'] ) ? sanitize_text_field( wp_unslash( $_POST['start_date'] ) ) : '';
+		$raw_month = isset( $_POST['planned_month'] ) ? sanitize_text_field( wp_unslash( $_POST['planned_month'] ) ) : '';
+		if ( '' === $title || $this->text_length( $title ) > 200 ) {
+			$this->duplicate_redirect( $source_id, 'duplicate_title', $title, $raw_date, $raw_month );
+		}
+
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+			$this->duplicate_redirect( $source_id, 'duplicate_failed', $title, $raw_date, $raw_month );
+		}
+		$fail = function ( $code ) use ( $wpdb, $source_id, $title, $raw_date, $raw_month ) {
+			$wpdb->query( 'ROLLBACK' );
+			$this->duplicate_redirect( $source_id, $code, $title, $raw_date, $raw_month );
+		};
+
+		$source = $source_id ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['events']} WHERE id = %d FOR UPDATE", $source_id ) ) : null;
+		if ( ! $source ) {
+			$wpdb->query( 'ROLLBACK' );
+			$this->redirect( 'error' );
+		}
+
+		$start = $this->stored_date( $source->start_date );
+		$end   = $this->stored_date( $source->end_date );
+		if ( false === $start || false === $end || ( $start && $end && $end < $start ) ) {
+			$fail( 'duplicate_invalid' );
+		}
+
+		$slots     = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tables['slots']} WHERE event_id = %d ORDER BY sort_order ASC, slot_date ASC, id ASC FOR UPDATE", $source_id ) );
+		$questions = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tables['event_fields']} WHERE event_id = %d ORDER BY sort_order ASC, id ASC FOR UPDATE", $source_id ) );
+		$info      = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tables['event_info_values']} WHERE event_id = %d ORDER BY field_id ASC FOR UPDATE", $source_id ) );
+		$rules     = array();
+		$slot_ids  = array();
+		foreach ( $slots as $slot ) {
+			$slot_ids[] = (int) $slot->id;
+		}
+		if ( $slot_ids ) {
+			$in    = implode( ',', $slot_ids );
+			$rules = $wpdb->get_results( "SELECT * FROM {$tables['slot_character_rules']} WHERE slot_id IN ({$in}) ORDER BY slot_id ASC, character_id ASC FOR UPDATE" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- integer IDs from the database, imploded.
+		}
+
+		// A rule or value pointing at a record that has gone
+		// is not copied silently and not dropped silently:
+		// the administrator is told the source needs checking.
+		if ( ! $this->records_exist( $tables['characters'], $rules, 'character_id' ) || ! $this->records_exist( $tables['event_info_fields'], $info, 'field_id' ) ) {
+			$fail( 'duplicate_invalid' );
+		}
+
+		$source_start       = $start;
+		$source_end         = $end;
+		$planned_month      = null;
+		$registration_open  = null;
+		$registration_close = null;
+		$delta              = 0;
+		if ( $start || $end ) {
+			$new_start = $this->sanitize_date( $raw_date );
+			if ( ! $new_start ) {
+				$fail( 'duplicate_date' );
+			}
+			// The ordinary event has both dates. A legacy
+			// one-date event keeps its shape: the one date it
+			// has is the anchor the new date replaces.
+			$delta              = $this->days_between( $start ? $start : $end, $new_start );
+			$start              = $start ? $this->shift_date( $start, $delta ) : null;
+			$end                = $end ? $this->shift_date( $end, $delta ) : null;
+			$registration_open  = $this->shift_stored_datetime( $source->registration_open, $delta );
+			$registration_close = $this->shift_stored_datetime( $source->registration_close, $delta );
+			if ( false === $registration_open || false === $registration_close || ( $registration_open && $registration_close && $registration_close < $registration_open ) ) {
+				$fail( 'duplicate_invalid' );
+			}
+		} else {
+			// Planned events have no activities by invariant
+			// and no registration dates; an activity here is
+			// legacy data with no date to shift from.
+			if ( $slots ) {
+				$fail( 'duplicate_invalid' );
+			}
+			$planned_month = $this->sanitize_planned_month( $raw_month );
+			if ( false === $planned_month ) {
+				$fail( 'duplicate_month' );
+			}
+		}
+
+		// Validate and shift every activity before writing
+		// anything, so an unusable one costs no partial copy
+		// even on a table engine without transactions.
+		$slot_dates = array();
+		foreach ( $slots as $slot ) {
+			$date = $this->stored_date( $slot->slot_date );
+			if ( ! $date || ( $source_start && $date < $source_start ) || ( $source_end && $date > $source_end ) || ! $this->stored_time( $slot->start_time ) || ! $this->stored_time( $slot->end_time ) ) {
+				$fail( 'duplicate_invalid' );
+			}
+			$slot_dates[ (int) $slot->id ] = $this->shift_date( $date, $delta );
+		}
+
+		$cover = (int) $source->cover_image_id;
+		if ( $cover && ( 'attachment' !== get_post_type( $cover ) || ! wp_attachment_is_image( $cover ) ) ) {
+			// The attachment has gone since the source was
+			// saved. The copy starts with no cover rather than
+			// a reference its own edit screen would refuse.
+			$cover = 0;
+		}
+		$now  = current_time( 'mysql' );
+		$data = array(
+			'title'                    => $title,
+			'description'              => $source->description,
+			'event_type'               => (string) $source->event_type,
+			'location'                 => (string) $source->location,
+			'postcode'                 => (string) $source->postcode,
+			'show_activities_publicly' => ! empty( $source->show_activities_publicly ) ? 1 : 0,
+			'cover_image_id'           => $cover,
+			'start_date'               => $start,
+			'end_date'                 => $end,
+			'planned_month'            => $planned_month,
+			'registration_open'        => $registration_open,
+			'registration_close'       => $registration_close,
+			'status'                   => 'draft',
+			'created_by'               => get_current_user_id(),
+			'created_at'               => $now,
+			'updated_at'               => $now,
+		);
+
+		// The unique slug key is the final guard. If another
+		// administrator's copy took the slug between the
+		// locking check and the insert, the failed statement
+		// alone rolls back and a fresh slug is tried; any
+		// other insert failure ends the duplicate.
+		$new_id = 0;
+		for ( $attempt = 0; $attempt < 5 && ! $new_id; $attempt++ ) {
+			$data['slug'] = $this->unique_slug( $title, 0, true );
+			if ( false !== $wpdb->insert( $tables['events'], $data ) ) {
+				$new_id = (int) $wpdb->insert_id;
+			} elseif ( ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['events']} WHERE slug = %s LIMIT 1 FOR UPDATE", $data['slug'] ) ) ) {
+				break;
+			}
+		}
+		if ( ! $new_id ) {
+			$fail( 'duplicate_failed' );
+		}
+
+		$slot_map = array();
+		foreach ( $slots as $slot ) {
+			$ok = $wpdb->insert( $tables['slots'], array(
+				'event_id'   => $new_id,
+				'slot_name'  => (string) $slot->slot_name,
+				'slot_date'  => $slot_dates[ (int) $slot->id ],
+				'activity'   => $slot->activity,
+				'start_time' => $slot->start_time,
+				'end_time'   => $slot->end_time,
+				'sort_order' => (int) $slot->sort_order,
+				'status'     => (string) $slot->status,
+				'created_at' => $now,
+				'updated_at' => $now,
+			) );
+			if ( false === $ok ) {
+				$fail( 'duplicate_failed' );
+			}
+			$slot_map[ (int) $slot->id ] = (int) $wpdb->insert_id;
+		}
+		foreach ( $rules as $rule ) {
+			$ok = $wpdb->insert( $tables['slot_character_rules'], array(
+				'slot_id'          => $slot_map[ (int) $rule->slot_id ],
+				'character_id'     => (int) $rule->character_id,
+				'allocation_type'  => (string) $rule->allocation_type,
+				'allocation_limit' => null === $rule->allocation_limit ? null : (int) $rule->allocation_limit,
+				'is_wanted'        => null === $rule->is_wanted ? null : (int) $rule->is_wanted,
+				'status'           => (string) $rule->status,
+				'created_at'       => $now,
+				'updated_at'       => $now,
+			) );
+			if ( false === $ok ) {
+				$fail( 'duplicate_failed' );
+			}
+		}
+		foreach ( $questions as $question ) {
+			$ok = $wpdb->insert( $tables['event_fields'], array(
+				'event_id'      => $new_id,
+				'field_label'   => (string) $question->field_label,
+				'field_key'     => (string) $question->field_key,
+				'field_type'    => (string) $question->field_type,
+				'field_options' => $question->field_options,
+				'is_required'   => (int) $question->is_required,
+				'sort_order'    => (int) $question->sort_order,
+				'is_active'     => (int) $question->is_active,
+				'created_at'    => $now,
+				'updated_at'    => $now,
+			) );
+			if ( false === $ok ) {
+				$fail( 'duplicate_failed' );
+			}
+		}
+		foreach ( $info as $value ) {
+			$ok = $wpdb->insert( $tables['event_info_values'], array(
+				'event_id'     => $new_id,
+				'field_id'     => (int) $value->field_id,
+				'field_value'  => $value->field_value,
+				'access_level' => (string) $value->access_level,
+				'created_at'   => $now,
+				'updated_at'   => $now,
+			) );
+			if ( false === $ok ) {
+				$fail( 'duplicate_failed' );
+			}
+		}
+
+		if ( false === $wpdb->query( 'COMMIT' ) ) {
+			$fail( 'duplicate_failed' );
+		}
+		wp_safe_redirect( add_query_arg( array( 'page' => 'ceam-events', 'event_id' => $new_id, 'ceam_message' => 'duplicated' ), admin_url( 'admin.php' ) ) );
+		exit;
+	}
+
+	/**
+	 * Whether every record a set of rows points at exists
+	 * (0.51.0), read FOR UPDATE inside the duplicate
+	 * transaction so a pointed-at record cannot be deleted
+	 * between the check and the copy.
+	 *
+	 * @param string $table  Table the rows point at.
+	 * @param array  $rows   Rows carrying the reference.
+	 * @param string $column Reference column on those rows.
+	 * @return bool
+	 */
+	private function records_exist( $table, $rows, $column ) {
+		global $wpdb;
+		$ids = array();
+		foreach ( $rows as $row ) {
+			$ids[ (int) $row->$column ] = true;
+		}
+		if ( ! $ids ) {
+			return true;
+		}
+		if ( isset( $ids[0] ) ) {
+			return false;
+		}
+		$in    = implode( ',', array_keys( $ids ) );
+		$found = $wpdb->get_col( "SELECT id FROM {$table} WHERE id IN ({$in}) FOR UPDATE" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- own table name and integer IDs from the database, imploded.
+		return count( $found ) === count( $ids );
+	}
+
+	/**
+	 * A stored date, checked (0.51.0): empty and the zero
+	 * date are no date, a real Y-m-d date passes as itself,
+	 * anything else is invalid legacy data.
+	 *
+	 * @param string|null $value Stored value.
+	 * @return string|null|false
+	 */
+	private function stored_date( $value ) {
+		$value = trim( (string) $value );
+		if ( '' === $value || '0000-00-00' === $value ) {
+			return null;
+		}
+		$date = DateTime::createFromFormat( '!Y-m-d', $value );
+		return $date && $date->format( 'Y-m-d' ) === $value ? $value : false;
+	}
+
+	/**
+	 * Whether a stored activity time is usable (0.51.0):
+	 * empty, or a real time of day.
+	 *
+	 * @param string|null $value Stored value.
+	 * @return bool
+	 */
+	private function stored_time( $value ) {
+		$value = trim( (string) $value );
+		return '' === $value || (bool) preg_match( '/^([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9])?$/', $value );
+	}
+
+	/**
+	 * Whole days from one Y-m-d date to another (0.51.0),
+	 * signed, worked out in UTC so a clock change between
+	 * the two dates can never make it a day out.
+	 *
+	 * @param string $from Y-m-d date.
+	 * @param string $to   Y-m-d date.
+	 * @return int
+	 */
+	private function days_between( $from, $to ) {
+		$utc = new DateTimeZone( 'UTC' );
+		$a   = DateTime::createFromFormat( '!Y-m-d', $from, $utc );
+		$b   = DateTime::createFromFormat( '!Y-m-d', $to, $utc );
+		return (int) round( ( $b->getTimestamp() - $a->getTimestamp() ) / DAY_IN_SECONDS );
+	}
+
+	/**
+	 * One Y-m-d date moved by a signed number of days
+	 * (0.51.0).
+	 *
+	 * @param string $date  Y-m-d date.
+	 * @param int    $delta Days to move.
+	 * @return string
+	 */
+	private function shift_date( $date, $delta ) {
+		$moved = DateTime::createFromFormat( '!Y-m-d', $date, new DateTimeZone( 'UTC' ) );
+		$moved->modify( ( $delta >= 0 ? '+' : '' ) . $delta . ' days' );
+		return $moved->format( 'Y-m-d' );
+	}
+
+	/**
+	 * A stored registration datetime moved by whole days
+	 * (0.51.0), keeping its wall-clock time exactly: only
+	 * the date part moves, so a clock change never turns a
+	 * 09:00 opening into 08:00 or 10:00.
+	 *
+	 * @param string|null $value Stored Y-m-d H:i:s value.
+	 * @param int         $delta Days to move.
+	 * @return string|null|false Moved datetime, null when empty, false when invalid.
+	 */
+	private function shift_stored_datetime( $value, $delta ) {
+		$value = trim( (string) $value );
+		if ( '' === $value || '0000-00-00 00:00:00' === $value ) {
+			return null;
+		}
+		if ( ! preg_match( '/^(\d{4}-\d{2}-\d{2}) (([01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9])$/', $value, $parts ) || ! $this->stored_date( $parts[1] ) ) {
+			return false;
+		}
+		return $this->shift_date( $parts[1], $delta ) . ' ' . $parts[2];
+	}
+
+	/**
+	 * Character length of text (0.51.0), multibyte aware
+	 * where the host allows it.
+	 *
+	 * @param string $text Text.
+	 * @return int
+	 */
+	private function text_length( $text ) {
+		return function_exists( 'mb_strlen' ) ? mb_strlen( $text ) : strlen( $text );
+	}
+
+	/**
+	 * Text cut to a character length (0.51.0).
+	 *
+	 * @param string $text   Text.
+	 * @param int    $length Characters to keep.
+	 * @return string
+	 */
+	private function cut_text( $text, $length ) {
+		return function_exists( 'mb_substr' ) ? mb_substr( $text, 0, $length ) : substr( $text, 0, $length );
+	}
+
+	/**
+	 * Back to the Duplicate setup screen with a notice and
+	 * what was typed (0.51.0).
+	 *
+	 * @param int    $source_id Source event ID.
+	 * @param string $message   Message key.
+	 * @param string $title     Typed name.
+	 * @param string $date      Typed start date.
+	 * @param string $month     Typed planned month.
+	 * @return void
+	 */
+	private function duplicate_redirect( $source_id, $message, $title, $date, $month ) {
+		wp_safe_redirect( add_query_arg( array(
+			'page'                    => 'ceam-events',
+			'duplicate_event_id'      => $source_id,
+			'ceam_message'            => $message,
+			'duplicate_title'         => $title,
+			'duplicate_start_date'    => $date,
+			'duplicate_planned_month' => $month,
+		), admin_url( 'admin.php' ) ) );
+		exit;
 	}
 
 	/**
