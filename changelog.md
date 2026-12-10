@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.47.1 - 2026-12-10
+
+Point release: a fix for the member event-gallery submission result notice (0.46.0) being effectively invisible. Two PHP files (`includes/class-ceam-event-gallery.php`, `includes/class-ceam-public.php`), plus the main plugin file for the version. No database change - the schema stays 1.5.0 - and nothing else changes: the submission handler, the approval flow, the result messages and the transient they ride on are exactly as they were.
+
+- The problem: when a member submits a photo to an event gallery from the Event Registration page, the submission works and the photo lands as pending in admin - but the confirmation notice is rendered only inside that event's block on the registration page, and the registration list shows its events collapsed. After submitting, the member lands back on the collapsed list and sees no confirmation at all, so the submission looks as if it went nowhere.
+- The fix: the gallery result notice is now also rendered at the top of the Event Registration page, before the list - the same treatment the voting result has always had at the top of the month view. The notice markup is built by one shared helper in the gallery class, used by both the new page-top rendering and the existing in-block one, and the transient is consumed by whichever renders first, so the notice still shows exactly once and never twice. The page-top rendering is not limited to the result's own event, so a refusal left before any event's block could render (for example an early refusal, or an event that has since left the list) still shows its notice at the top.
+- My Event Registrations carries no gallery submission form, so it needs no change and is untouched.
+
 ## 0.47.0 - 2026-12-10
 
 Admin tidy-up (the owner's decision, 2026-12-09): the plugin's admin becomes one hub with tabs, laid out as a step-by-step process in the order an admin works through setting up and running the plugin. This is navigation and presentation only - one PHP file (`includes/class-ceam-admin.php`), plus the main plugin file for the version. No database change - the schema stays 1.5.0 - and no new settings. No screen changes its address, form, handler, nonce or behaviour, and the WordPress submenu under Event Attendees is exactly as it was: every screen is still reachable the old way too.
