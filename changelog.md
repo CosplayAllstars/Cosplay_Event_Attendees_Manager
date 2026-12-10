@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.48.1 - 2026-12-10
+
+Point release: two administrator cleanup tools for records the ordinary screens could never clear, approved by the owner after the live test-data purge left two archived characters blocked by one member claim each and two inactive test questions with no delete route. No database change - the schema stays 1.5.0 - and no new setting: these are structural safety rules, not behaviour that could plausibly differ per site. Plain WordPress admin throughout, and both tools are POSTs with a nonce and the plugin's two-step in-page confirmation.
+
+- Characters: the ordinary Delete stays for a character nothing refers to, and now counts inactive allocations and imported history links as references too. An archived character with associations gets a separate Cleanup delete form stating exactly what will go, shown only when nothing blocks it; an archived character that is blocked says why instead. The server rechecks everything under lock in one transaction and refuses a missing or active character, any live daily allocation, any daily allocation with a status the plugin does not write, and any legacy allocation row at all, because nothing writes that table any more and its statuses cannot be classified safely. Inactive daily allocations, slot character rules, member claims including the personal character details held on the claim row, and proposals approved into the character are deleted; imported history entries are kept and simply unlinked, the hidden-proposal list is tidied after the commit, and members, profiles and media are never deleted.
+- Registration questions: an inactive question on an event that is neither archived nor frozen can be deleted with its responses, with the response count stated on the form. Active questions have no delete control and must be deactivated first. The transaction and locking follow the 0.48.0 reorder writers - event row first, its questions second - the locked event status and question are rechecked so a stale page cannot delete a reactivated question or one on a since-archived event, and the remaining questions are renumbered 1..N in their existing order.
+
 ## 0.48.0 - 2026-12-10
 
 Feature release: one shared administrator reorder standard, applied to exactly four lists whose manual order was already stored. No database change - the schema stays 1.5.0 - and no new settings: this is structural admin behaviour, plain WordPress styling throughout.
