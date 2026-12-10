@@ -3130,3 +3130,29 @@
 .ceam-member-help .ceam-help-answer p:last-child {
 	margin-bottom: 0;
 }
+
+/* Franchise-first character picker (0.40.0): the entries
+   sit in franchise groups under headings, with a franchise
+   selector beside the search box. The selector matches the
+   search box's measure; the group wrapper carries the
+   [hidden] rule (with !important, mirroring the entry rule
+   above - a display set elsewhere must not resurrect a
+   filtered-out group), and the heading takes the profile's
+   heading treatment. The entry cards and their grid are the
+   0.36.1 rules above, unchanged - each group simply has
+   its own list. */
+.ceam-member-profile .ceam-character-picker .ceam-character-franchise-filter {
+	width: 100%;
+	max-width: 32rem;
+}
+
+.ceam-member-profile .ceam-character-picker .ceam-character-group[hidden] {
+	display: none !important;
+}
+
+.ceam-member-profile .ceam-character-group-heading {
+	margin: 0.9em 0 0.5em;
+	font-size: 1.05em;
+	font-weight: 700;
+	color: var(--ceam-ink);
+}

@@ -156,10 +156,16 @@ class CEAM_Character_Proposals {
 	 * equal when looking for a catalogue character a proposal
 	 * might duplicate.
 	 *
+	 * 0.40.0: made public - the member character picker matches
+	 * imported history names against the catalogue with this
+	 * same normalisation, so a history name can never create a
+	 * second catalogue record for a character the catalogue
+	 * already holds under a differently punctuated spelling.
+	 *
 	 * @param string $name Raw name.
 	 * @return string Normalised name.
 	 */
-	private static function normalise_name($name) {
+	public static function normalise_name($name) {
 		$name = strtolower( (string) $name );
 		$name = preg_replace( '/[^\p{L}\p{N}]+/u', ' ', $name );
 		$name = preg_replace( '/\s+/', ' ', (string) $name );
