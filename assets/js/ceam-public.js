@@ -280,26 +280,72 @@
 	// entry wrapper (the checkbox label plus the member's
 	// personal-fields block for a held character), so the
 	// filter hides whole entries, personal fields included.
+	// 0.40.0: the picker is franchise-first - entries sit in
+	// franchise groups, with a franchise selector beside the
+	// search - and the two filters combine under one rule: an
+	// entry is visible when it passes the franchise filter
+	// AND the search, except that a ticked entry is always
+	// visible under both, so a filter can never hide a
+	// character the member has claimed (unticking it while
+	// filtered re-evaluates and may then hide it). A group
+	// heading shows only while one of its entries is
+	// visible. With no JavaScript the full grouped list
+	// shows and everything still submits.
+	function applyPickerFilters(picker) {
+		var search = picker.querySelector('.ceam-character-search');
+		var term = search ? (search.value || '').toLocaleLowerCase() : '';
+		var select = picker.querySelector('.ceam-character-franchise-filter');
+		var franchise = select ? select.value : '';
+		var visible = 0;
+		picker.querySelectorAll('.ceam-character-group').forEach(function (group) {
+			var groupVisible = 0;
+			group.querySelectorAll('.ceam-character-entry').forEach(function (entry) {
+				var box = entry.querySelector('input[type="checkbox"]');
+				var ticked = !!(box && box.checked);
+				var franchisePass = !franchise || group.getAttribute('data-franchise') === franchise;
+				var searchPass = !term || (entry.dataset.search || '').indexOf(term) !== -1;
+				var show = (franchisePass || ticked) && (searchPass || ticked);
+				entry.hidden = !show;
+				if (show) {
+					groupVisible++;
+				}
+			});
+			group.hidden = groupVisible === 0;
+			visible += groupVisible;
+		});
+		var empty = picker.querySelector('.ceam-character-picker-empty');
+		if (empty) {
+			empty.hidden = visible !== 0;
+		}
+	}
+
 	document.addEventListener('input', function (event) {
 		if (!event.target.matches('.ceam-character-picker .ceam-character-search')) {
 			return;
 		}
 		var picker = event.target.closest('.ceam-character-picker');
-		if (!picker) {
+		if (picker) {
+			applyPickerFilters(picker);
+		}
+	});
+
+	document.addEventListener('change', function (event) {
+		var target = event.target;
+		if (!target.matches) {
 			return;
 		}
-		var term = (event.target.value || '').toLocaleLowerCase();
-		var visible = 0;
-		picker.querySelectorAll('.ceam-character-entry').forEach(function (entry) {
-			var show = !term || (entry.dataset.search || '').indexOf(term) !== -1;
-			entry.hidden = !show;
-			if (show) {
-				visible++;
+		if (target.matches('.ceam-character-picker .ceam-character-franchise-filter')) {
+			var franchisePicker = target.closest('.ceam-character-picker');
+			if (franchisePicker) {
+				applyPickerFilters(franchisePicker);
 			}
-		});
-		var empty = picker.querySelector('.ceam-character-picker-empty');
-		if (empty) {
-			empty.hidden = visible !== 0;
+			return;
+		}
+		if (target.matches('.ceam-character-picker input[type="checkbox"]')) {
+			var tickPicker = target.closest('.ceam-character-picker');
+			if (tickPicker) {
+				applyPickerFilters(tickPicker);
+			}
 		}
 	});
 

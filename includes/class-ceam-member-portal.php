@@ -565,6 +565,312 @@ class CEAM_Member_Portal {
 	}
 
 	/**
+	 * Build the franchise-first groups for the character
+	 * picker (0.40.0).
+	 *
+	 * The active catalogue is grouped by franchise: one group
+	 * per franchise (alphabetical by label, the first-seen
+	 * casing as the label), characters alphabetical inside
+	 * their group, and characters with no franchise under
+	 * "Other characters". The list is then extended with the
+	 * distinct character names that appear in the imported
+	 * history (ceam_history_entries) but match no active
+	 * catalogue character - the owner decided on 2026-12-10
+	 * that those characters are claimable too. A name that
+	 * matches an archived catalogue record is offered as that
+	 * record, in the record's own franchise group, carrying
+	 * the record's ID as an 'archived:<id>' value; a name
+	 * with no catalogue record at all is offered by name only
+	 * ('new:<name>'), in a final "More characters from past
+	 * events" group. Names are matched with the proposals'
+	 * duplicate-check normalisation
+	 * (CEAM_Character_Proposals::normalise_name() - case- and
+	 * punctuation-insensitive), so a history spelling can
+	 * never shadow a catalogue character. An archived record
+	 * that is Reserved for someone else is not offered:
+	 * import entries are never Reserved, and offering one
+	 * would promise a claim the save must refuse.
+	 *
+	 * Nothing is created or reactivated here - records are
+	 * only made real by a save that ticks the entry (see
+	 * resolve_import_character_ids()).
+	 *
+	 * Every entry is a catalogue-shaped row carrying two
+	 * extra properties: picker_kind ('active', 'archived' or
+	 * 'new') and picker_value (the checkbox value).
+	 *
+	 * @param array $characters Active catalogue rows.
+	 * @param int   $user_id    Member the picker is for.
+	 * @return array Ordered groups: each an array with key,
+	 *               label and entries.
+	 */
+	private static function build_character_picker_groups( $characters, $user_id ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+
+		$named_groups = array();
+		$other_group  = null;
+		$past_group   = null;
+
+		foreach ( (array) $characters as $character ) {
+			$character->picker_kind  = 'active';
+			$character->picker_value = (string) (int) $character->id;
+			$franchise = trim( (string) $character->franchise );
+			if ( '' === $franchise ) {
+				if ( null === $other_group ) {
+					$other_group = array( 'key' => '__other__', 'label' => __( 'Other characters', 'cosplay-event-attendees-manager' ), 'entries' => array() );
+				}
+				$other_group['entries'][] = $character;
+				continue;
+			}
+			$franchise_key = strtolower( $franchise );
+			if ( ! isset( $named_groups[ $franchise_key ] ) ) {
+				$named_groups[ $franchise_key ] = array( 'key' => $franchise_key, 'label' => $franchise, 'entries' => array() );
+			}
+			$named_groups[ $franchise_key ]['entries'][] = $character;
+		}
+
+		// The import extension: distinct history names that
+		// match no active catalogue character.
+		$active_names = array();
+		foreach ( (array) $characters as $character ) {
+			$active_names[ CEAM_Character_Proposals::normalise_name( $character->character_name ) ] = true;
+		}
+		$archived_by_name = array();
+		$archived_rows = $wpdb->get_results( "SELECT id, character_name, franchise, description, image_attachment_id, is_reserved, reserved_user_id, status FROM {$tables['characters']} WHERE status = 'archived' ORDER BY id ASC" );
+		foreach ( (array) $archived_rows as $archived_row ) {
+			$archived_key = CEAM_Character_Proposals::normalise_name( $archived_row->character_name );
+			if ( '' !== $archived_key && ! isset( $archived_by_name[ $archived_key ] ) ) {
+				$archived_by_name[ $archived_key ] = $archived_row;
+			}
+		}
+		$history_names = $wpdb->get_col( "SELECT DISTINCT character_name FROM {$tables['history']} WHERE TRIM(character_name) <> '' ORDER BY character_name ASC" );
+		$seen_history = array();
+		foreach ( (array) $history_names as $history_name ) {
+			$display_name = trim( (string) $history_name );
+			$history_key  = CEAM_Character_Proposals::normalise_name( $display_name );
+			if ( '' === $history_key || isset( $seen_history[ $history_key ] ) ) {
+				continue;
+			}
+			$seen_history[ $history_key ] = true;
+			if ( isset( $active_names[ $history_key ] ) ) {
+				continue;
+			}
+			if ( isset( $archived_by_name[ $history_key ] ) ) {
+				$entry = $archived_by_name[ $history_key ];
+				if ( CEAM_Character_Admin::reserved_blocked_for( $entry, $user_id ) ) {
+					continue;
+				}
+				$entry->picker_kind  = 'archived';
+				$entry->picker_value = 'archived:' . (int) $entry->id;
+				$franchise = trim( (string) $entry->franchise );
+				if ( '' === $franchise ) {
+					if ( null === $other_group ) {
+						$other_group = array( 'key' => '__other__', 'label' => __( 'Other characters', 'cosplay-event-attendees-manager' ), 'entries' => array() );
+					}
+					$other_group['entries'][] = $entry;
+				} else {
+					$franchise_key = strtolower( $franchise );
+					if ( ! isset( $named_groups[ $franchise_key ] ) ) {
+						$named_groups[ $franchise_key ] = array( 'key' => $franchise_key, 'label' => $franchise, 'entries' => array() );
+					}
+					$named_groups[ $franchise_key ]['entries'][] = $entry;
+				}
+				continue;
+			}
+			$entry = new stdClass();
+			$entry->id                  = 0;
+			$entry->character_name      = $display_name;
+			$entry->franchise           = '';
+			$entry->description         = '';
+			$entry->image_attachment_id = 0;
+			$entry->is_reserved         = 0;
+			$entry->reserved_user_id    = 0;
+			$entry->picker_kind         = 'new';
+			$entry->picker_value        = 'new:' . $display_name;
+			if ( null === $past_group ) {
+				$past_group = array( 'key' => '__past__', 'label' => __( 'More characters from past events', 'cosplay-event-attendees-manager' ), 'entries' => array() );
+			}
+			$past_group['entries'][] = $entry;
+		}
+
+		$groups = array_values( $named_groups );
+		usort( $groups, function ( $a, $b ) { return strcasecmp( $a['label'], $b['label'] ); } );
+		if ( null !== $other_group ) {
+			$groups[] = $other_group;
+		}
+		if ( null !== $past_group ) {
+			$groups[] = $past_group;
+		}
+		foreach ( $groups as $group_index => $group ) {
+			$entries = $group['entries'];
+			usort( $entries, function ( $a, $b ) {
+				$by_name = strcasecmp( (string) $a->character_name, (string) $b->character_name );
+				if ( 0 !== $by_name ) {
+					return $by_name;
+				}
+				return (int) $a->id - (int) $b->id;
+			} );
+			$groups[ $group_index ]['entries'] = $entries;
+		}
+		return $groups;
+	}
+
+	/**
+	 * The import-list selections submitted with the profile
+	 * form (0.40.0): the ceam_import_character_ids values,
+	 * sanitised, empties dropped. Import entries sit on their
+	 * own field so a value can never be mistaken for an
+	 * active catalogue ID by the absint handling the plain
+	 * ceam_character_ids field goes through.
+	 *
+	 * @return array Submitted import values ('archived:<id>'
+	 *               and 'new:<name>' strings).
+	 */
+	private static function submitted_import_character_values() {
+		if ( ! isset( $_POST['ceam_import_character_ids'] ) ) {
+			return array();
+		}
+		$values = array();
+		foreach ( (array) wp_unslash( $_POST['ceam_import_character_ids'] ) as $value ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each value is sanitised in the loop.
+			$value = sanitize_text_field( $value );
+			if ( '' !== $value ) {
+				$values[] = $value;
+			}
+		}
+		return $values;
+	}
+
+	/**
+	 * Turn the picker's import-list selections into catalogue
+	 * character IDs (0.40.0).
+	 *
+	 * Runs before save_member_characters(), which then treats
+	 * the returned IDs exactly like any other ticked active
+	 * character - including its Reserved refusal, which is
+	 * why a selection that turns out to be Reserved for
+	 * someone else is dropped here rather than reactivated.
+	 * An 'archived:<id>' selection reactivates that record
+	 * (its other fields are kept); a 'new:<name>' selection
+	 * goes through claim_import_character_by_name(), which
+	 * finds the record a previous claim may already have
+	 * made before creating anything, so two members claiming
+	 * the same import character share the one record.
+	 *
+	 * @param array $values  Submitted import values.
+	 * @param int   $user_id Member claiming the characters.
+	 * @return array Catalogue character IDs, all active.
+	 */
+	public static function resolve_import_character_ids( $values, $user_id ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$ids    = array();
+		foreach ( (array) $values as $value ) {
+			$value = trim( (string) $value );
+			if ( 0 === strpos( $value, 'archived:' ) ) {
+				$character_id = absint( substr( $value, 9 ) );
+				if ( ! $character_id ) {
+					continue;
+				}
+				$row = $wpdb->get_row( $wpdb->prepare( "SELECT id, status, is_reserved, reserved_user_id FROM {$tables['characters']} WHERE id = %d", $character_id ) );
+				if ( ! $row ) {
+					continue;
+				}
+				if ( 'active' === $row->status ) {
+					$ids[] = $character_id;
+					continue;
+				}
+				if ( 'archived' !== $row->status || CEAM_Character_Admin::reserved_blocked_for( $row, $user_id ) ) {
+					continue;
+				}
+				$wpdb->update( $tables['characters'], array( 'status' => 'active', 'updated_at' => current_time( 'mysql' ) ), array( 'id' => $character_id ) );
+				$ids[] = $character_id;
+			} elseif ( 0 === strpos( $value, 'new:' ) ) {
+				$name = trim( sanitize_text_field( substr( $value, 4 ) ) );
+				if ( '' === $name ) {
+					continue;
+				}
+				$character_id = self::claim_import_character_by_name( $name, $user_id );
+				if ( $character_id ) {
+					$ids[] = $character_id;
+				}
+			}
+		}
+		return array_values( array_unique( $ids ) );
+	}
+
+	/**
+	 * Find or create the catalogue record for an import-list
+	 * name (0.40.0).
+	 *
+	 * The lookup runs over the whole catalogue under the
+	 * proposals' duplicate-check normalisation: an active
+	 * match is returned as it stands (a previous claim - this
+	 * member's or another's - already made the character
+	 * real, and no second record may be created), an archived
+	 * match is reactivated and returned, and only a name with
+	 * no record at all is inserted, as a new active character
+	 * with an empty franchise for an administrator to flesh
+	 * out in the catalogue later. A match that is Reserved
+	 * for someone else returns 0: the claim is refused, and
+	 * an archived record stays archived.
+	 *
+	 * @param string $name    Character name from the import list.
+	 * @param int    $user_id Member claiming the character.
+	 * @return int Catalogue character ID, or 0 when refused.
+	 */
+	private static function claim_import_character_by_name( $name, $user_id ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$target = CEAM_Character_Proposals::normalise_name( $name );
+		if ( '' === $target ) {
+			return 0;
+		}
+		$archived_match = null;
+		foreach ( (array) $wpdb->get_results( "SELECT id, character_name, status, is_reserved, reserved_user_id FROM {$tables['characters']} ORDER BY id ASC" ) as $row ) {
+			if ( CEAM_Character_Proposals::normalise_name( $row->character_name ) !== $target ) {
+				continue;
+			}
+			if ( 'active' === $row->status ) {
+				if ( CEAM_Character_Admin::reserved_blocked_for( $row, $user_id ) ) {
+					continue;
+				}
+				return (int) $row->id;
+			}
+			if ( 'archived' === $row->status && null === $archived_match ) {
+				$archived_match = $row;
+			}
+		}
+		if ( null !== $archived_match ) {
+			if ( CEAM_Character_Admin::reserved_blocked_for( $archived_match, $user_id ) ) {
+				return 0;
+			}
+			$wpdb->update( $tables['characters'], array( 'status' => 'active', 'updated_at' => current_time( 'mysql' ) ), array( 'id' => (int) $archived_match->id ) );
+			return (int) $archived_match->id;
+		}
+		$now      = current_time( 'mysql' );
+		$inserted = $wpdb->insert(
+			$tables['characters'],
+			array(
+				'character_name'      => $name,
+				'franchise'           => '',
+				'description'         => '',
+				'image_attachment_id' => 0,
+				'allocation_type'     => 'single',
+				'allocation_limit'    => 1,
+				'is_wanted'           => 0,
+				'is_reserved'         => 0,
+				'reserved_user_id'    => 0,
+				'status'              => 'active',
+				'created_at'          => $now,
+				'updated_at'          => $now,
+			),
+			array( '%s', '%s', '%s', '%d', '%s', '%d', '%d', '%d', '%d', '%s', '%s', '%s' )
+		);
+		return $inserted ? (int) $wpdb->insert_id : 0;
+	}
+
+	/**
 	 * Save a member's personal versions of their characters
 	 * (0.36.0): their own name, photo and short bio against
 	 * each character they hold.
@@ -794,7 +1100,7 @@ class CEAM_Member_Portal {
 			'town'       => isset( $_POST['ceam_town_city'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_town_city'] ) ) : '',
 			'postcode'   => isset( $_POST['ceam_postcode_area'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_postcode_area'] ) ) : '',
 			'biography'  => isset( $_POST['ceam_biography'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ceam_biography'] ) ) : '',
-			'characters' => isset( $_POST['ceam_character_ids'] ) ? array_filter( array_map( 'absint', (array) wp_unslash( $_POST['ceam_character_ids'] ) ) ) : array(),
+			'characters' => array_merge( isset( $_POST['ceam_character_ids'] ) ? array_filter( array_map( 'absint', (array) wp_unslash( $_POST['ceam_character_ids'] ) ) ) : array(), self::submitted_import_character_values() ),
 		);
 		foreach ( $mandatory as $field ) {
 			if ( empty( $field_values[ $field ] ) ) {
@@ -872,6 +1178,16 @@ class CEAM_Member_Portal {
 		}
 
 		$character_ids = isset( $_POST['ceam_character_ids'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['ceam_character_ids'] ) ) : array();
+		// 0.40.0: characters picked from the import list are
+		// resolved to catalogue IDs before the claim save -
+		// reactivating an archived record or creating a new
+		// one - so the diff in save_member_characters() then
+		// treats them exactly like any other ticked active
+		// character.
+		$import_character_values = self::submitted_import_character_values();
+		if ( $import_character_values ) {
+			$character_ids = array_merge( $character_ids, self::resolve_import_character_ids( $import_character_values, $user_id ) );
+		}
 		$group_ids     = isset( $_POST['ceam_group_ids'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['ceam_group_ids'] ) ) : array();
 		$save_ok = self::save_member_characters( $user_id, $character_ids );
 		$character_upload_error = false;
@@ -1016,6 +1332,10 @@ class CEAM_Member_Portal {
 		foreach ( $wpdb->get_results( $wpdb->prepare( "SELECT character_id, personal_name, personal_image_id, personal_bio FROM {$tables['member_characters']} WHERE user_id = %d", $user_id ) ) as $personal_row ) {
 			$personal[ (int) $personal_row->character_id ] = $personal_row;
 		}
+		// 0.40.0: the picker is franchise-first and extended
+		// with the claimable import-list characters - see
+		// build_character_picker_groups().
+		$picker_groups = self::build_character_picker_groups( $characters, $user_id );
 		// 0.37.0: the "My other groups" picker lists the
 		// approved cosplay groups (CEAM_Groups owns the
 		// records); the member's current links decide the
@@ -1097,8 +1417,15 @@ class CEAM_Member_Portal {
 				<fieldset class="ceam-character-picker"><legend><?php esc_html_e( 'Characters I can portray', 'cosplay-event-attendees-manager' ); ?></legend>
 					<?php // 0.24.0 (Stage 7, Q1): a search box filters the checkbox list client-side (ceam-public.js matches on the name and franchise in each row's data-search), and each row shows the catalogue thumbnail, so a member can find one character in a large catalogue without scrolling the whole list. The checkboxes themselves are unchanged, so saving works exactly as before. ?>
 					<p><label for="ceam_character_search"><?php esc_html_e( 'Search characters', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_character_search" class="ceam-character-search" type="search" placeholder="<?php esc_attr_e( 'Type a character or franchise name…', 'cosplay-event-attendees-manager' ); ?>"></p>
+					<?php // 0.40.0: the franchise selector - a display filter only (it has no name attribute, so it never submits), shown when there is more than one group to filter between. The script combines it with the search: a ticked character stays visible under both filters, so a filter can never hide a character the member has claimed. ?>
+					<?php if ( count( $picker_groups ) > 1 ) : ?>
+					<p><label for="ceam_character_franchise"><?php esc_html_e( 'Franchise', 'cosplay-event-attendees-manager' ); ?></label><br><select id="ceam_character_franchise" class="ceam-character-franchise-filter"><option value=""><?php esc_html_e( 'All franchises', 'cosplay-event-attendees-manager' ); ?></option><?php foreach ( $picker_groups as $picker_group_option ) : ?><option value="<?php echo esc_attr( $picker_group_option['key'] ); ?>"><?php echo esc_html( $picker_group_option['label'] ); ?></option><?php endforeach; ?></select></p>
+					<?php endif; ?>
+					<?php foreach ( $picker_groups as $picker_group ) : ?>
+					<div class="ceam-character-group" data-franchise="<?php echo esc_attr( $picker_group['key'] ); ?>">
+					<h4 class="ceam-character-group-heading"><?php echo esc_html( $picker_group['label'] ); ?></h4>
 					<div class="ceam-character-picker-list">
-					<?php foreach ( $characters as $character ) : ?><?php
+					<?php foreach ( $picker_group['entries'] as $character ) : ?><?php
 					// 0.28.0: a Reserved character shows in the list
 					// labelled Reserved, but only its assigned member
 					// gets a working checkbox. A member who already
@@ -1107,8 +1434,16 @@ class CEAM_Member_Portal {
 					// paired with a hidden input so the claim is
 					// still submitted with the form and survives
 					// the save (Simon's Q2).
-					$reserved_blocked = CEAM_Character_Admin::reserved_blocked_for( $character, $user_id );
-					$is_held = in_array( $character->id, $selected, false );
+					// 0.40.0: import entries (picker_kind
+					// 'archived' or 'new') take the simpler
+					// branch after the personal-row line: they
+					// are never Reserved, and they carry no
+					// personal panel until the character has
+					// been claimed and the form reloads with it
+					// as a normal active entry.
+					$is_import_entry = 'active' !== $character->picker_kind;
+					$reserved_blocked = $is_import_entry ? false : CEAM_Character_Admin::reserved_blocked_for( $character, $user_id );
+					$is_held = $is_import_entry && 'new' === $character->picker_kind ? false : in_array( $character->id, $selected, false );
 					// 0.36.0: each row is wrapped in an entry div
 					// (the picker search hides the whole entry,
 					// personal fields included), and a character
@@ -1119,8 +1454,15 @@ class CEAM_Member_Portal {
 					// never for the whole catalogue; the template
 					// after the list lets the script build the
 					// same block for a newly ticked character.
-					$personal_row = $is_held && isset( $personal[ (int) $character->id ] ) ? $personal[ (int) $character->id ] : null;
-					?><div class="ceam-character-entry" data-search="<?php echo esc_attr( strtolower( $character->character_name . ' ' . $character->franchise ) ); ?>" data-master-name="<?php echo esc_attr( $character->character_name ); ?>"><label class="ceam-character-option"><?php if ( $reserved_blocked && ! $is_held ) : ?><input type="checkbox" disabled> <?php elseif ( $reserved_blocked && $is_held ) : ?><input type="checkbox" checked disabled><input type="hidden" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>"> <?php else : ?><input type="checkbox" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>" <?php checked( $is_held ); ?>> <?php endif; ?><?php if ( $character->image_attachment_id ) : ?><?php echo wp_get_attachment_image( (int) $character->image_attachment_id, array( 40, 40 ), false, array( 'class' => 'ceam-character-thumb', 'alt' => '' ) ); ?> <?php endif; ?><?php echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ); ?><?php if ( $reserved_blocked ) : ?> <span class="ceam-reserved-tag"><?php esc_html_e( 'Reserved', 'cosplay-event-attendees-manager' ); ?></span><?php endif; ?></label><?php if ( $personal_row ) : ?>
+					$personal_row = ! $is_import_entry && $is_held && isset( $personal[ (int) $character->id ] ) ? $personal[ (int) $character->id ] : null;
+					if ( $is_import_entry ) :
+					// 0.40.0: an import entry is a plain picker
+					// checkbox on its own field, so the save can
+					// tell it apart from an active catalogue ID.
+					// Ticking it claims the character: the save
+					// reactivates or creates the catalogue
+					// record first (resolve_import_character_ids()).
+					?><div class="ceam-character-entry" data-search="<?php echo esc_attr( strtolower( $character->character_name . ' ' . $character->franchise ) ); ?>" data-master-name="<?php echo esc_attr( $character->character_name ); ?>"><label class="ceam-character-option"><input type="checkbox" name="ceam_import_character_ids[]" value="<?php echo esc_attr( $character->picker_value ); ?>" <?php checked( $is_held ); ?>> <?php if ( $character->image_attachment_id ) : ?><?php echo wp_get_attachment_image( (int) $character->image_attachment_id, array( 40, 40 ), false, array( 'class' => 'ceam-character-thumb', 'alt' => '' ) ); ?> <?php endif; ?><?php echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ); ?></label></div><?php else : ?><div class="ceam-character-entry" data-search="<?php echo esc_attr( strtolower( $character->character_name . ' ' . $character->franchise ) ); ?>" data-master-name="<?php echo esc_attr( $character->character_name ); ?>"><label class="ceam-character-option"><?php if ( $reserved_blocked && ! $is_held ) : ?><input type="checkbox" disabled> <?php elseif ( $reserved_blocked && $is_held ) : ?><input type="checkbox" checked disabled><input type="hidden" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>"> <?php else : ?><input type="checkbox" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>" <?php checked( $is_held ); ?>> <?php endif; ?><?php if ( $character->image_attachment_id ) : ?><?php echo wp_get_attachment_image( (int) $character->image_attachment_id, array( 40, 40 ), false, array( 'class' => 'ceam-character-thumb', 'alt' => '' ) ); ?> <?php endif; ?><?php echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ); ?><?php if ( $reserved_blocked ) : ?> <span class="ceam-reserved-tag"><?php esc_html_e( 'Reserved', 'cosplay-event-attendees-manager' ); ?></span><?php endif; ?></label><?php if ( $personal_row ) : ?>
 					<div class="ceam-character-personal" data-personal-for="<?php echo esc_attr( $character->id ); ?>">
 						<p><label><?php esc_html_e( 'Your name for this character', 'cosplay-event-attendees-manager' ); ?><br><input type="text" name="ceam_personal_name[<?php echo esc_attr( $character->id ); ?>]" value="<?php echo esc_attr( (string) $personal_row->personal_name ); ?>" maxlength="200" placeholder="<?php echo esc_attr( $character->character_name ); ?>"></label><br><small><?php esc_html_e( 'Your own name for this character - a TK number, for example. Leave blank to use the catalogue name.', 'cosplay-event-attendees-manager' ); ?></small></p>
 						<?php $effective_image_id = (int) $personal_row->personal_image_id ? (int) $personal_row->personal_image_id : (int) $character->image_attachment_id; ?>
@@ -1129,8 +1471,10 @@ class CEAM_Member_Portal {
 						<?php if ( (int) $personal_row->personal_image_id ) : ?><p><label><input type="checkbox" name="ceam_character_image_clear[<?php echo esc_attr( $character->id ); ?>]" value="1"> <?php esc_html_e( 'Use the catalogue photo instead of mine', 'cosplay-event-attendees-manager' ); ?></label></p><?php endif; ?>
 						<p><label><?php esc_html_e( 'Your bio for this character', 'cosplay-event-attendees-manager' ); ?><br><textarea name="ceam_personal_bio[<?php echo esc_attr( $character->id ); ?>]" rows="3" placeholder="<?php echo esc_attr( wp_strip_all_tags( (string) $character->description ) ); ?>"><?php echo esc_textarea( (string) $personal_row->personal_bio ); ?></textarea></label><br><small><?php esc_html_e( 'A short bio in your own words. Leave blank to use the catalogue description.', 'cosplay-event-attendees-manager' ); ?></small></p>
 					</div>
-					<?php endif; ?></div><?php endforeach; ?>
+					<?php endif; ?></div><?php endif; ?><?php endforeach; ?>
 					</div>
+					</div>
+					<?php endforeach; ?>
 					<p class="ceam-character-picker-empty" hidden><?php esc_html_e( 'No characters match your search.', 'cosplay-event-attendees-manager' ); ?></p>
 					<?php // 0.36.0: the personal-fields block for a character ticked during this visit, cloned by ceam-public.js (the __ID__ tokens and the name placeholder are filled in from the row). Without JavaScript there is no block for a new character: the member saves, and the reloaded form carries the block for the now-held character. ?>
 					<template id="ceam-character-personal-template">
