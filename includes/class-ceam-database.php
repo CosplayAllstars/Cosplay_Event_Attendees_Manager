@@ -290,6 +290,40 @@ class CEAM_Database {
 			KEY user_id (user_id)
 		) $charset_collate;";
 
+		// 0.44.0: files attached to an event (information
+		// packs, site plans and the like). ceam_event_files
+		// holds one row per file: the media library
+		// attachment it points at, its display title and the
+		// all_members flag - a file is available only to
+		// members registered for its event unless the flag
+		// opens it to all members. ceam_event_file_views is
+		// the view log: one row per member per delivery of a
+		// file, written by the download endpoint before the
+		// file is streamed. Both tables are new, so there is
+		// no data to migrate (schema 1.4.0).
+		$sql[] = "CREATE TABLE {$tables['event_files']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			event_id bigint(20) unsigned NOT NULL,
+			attachment_id bigint(20) unsigned NOT NULL,
+			title varchar(200) NOT NULL DEFAULT '',
+			all_members tinyint(1) NOT NULL DEFAULT 0,
+			uploaded_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY event_id (event_id),
+			KEY attachment_id (attachment_id)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['event_file_views']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			file_id bigint(20) unsigned NOT NULL,
+			user_id bigint(20) unsigned NOT NULL,
+			viewed_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY file_id (file_id),
+			KEY user_id (user_id)
+		) $charset_collate;";
+
 		$sql[] = "CREATE TABLE {$tables['event_fields']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			event_id bigint(20) unsigned NOT NULL,
@@ -438,6 +472,8 @@ class CEAM_Database {
 			'groups'           => $wpdb->prefix . 'ceam_groups',
 			'member_groups'    => $wpdb->prefix . 'ceam_member_groups',
 			'event_votes'      => $wpdb->prefix . 'ceam_event_votes',
+			'event_files'      => $wpdb->prefix . 'ceam_event_files',
+			'event_file_views' => $wpdb->prefix . 'ceam_event_file_views',
 			'mail_log'         => $wpdb->prefix . 'ceam_mail_log',
 			'history'          => $wpdb->prefix . 'ceam_history_entries',
 		);
