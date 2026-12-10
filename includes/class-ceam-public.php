@@ -709,7 +709,8 @@ class CEAM_Public {
 	 * its result in a per-user transient the month view
 	 * renders on the next page load - the handler then
 	 * redirects back to the page the form was sent
-	 * from. One vote per member per event: casting
+	 * from, using the URL the form itself carries
+	 * (0.45.1). One vote per member per event: casting
 	 * inserts the member's row (the table's unique key
 	 * makes a duplicate impossible), withdrawing
 	 * deletes only their own row. A vote is accepted
@@ -787,13 +788,24 @@ class CEAM_Public {
 
 	/**
 	 * Redirect back to the page the vote form was sent
-	 * from (0.43.0), falling back to the home page when
-	 * no referer was sent.
+	 * from (0.43.0). The form carries that page's URL
+	 * in a hidden field, and the redirect uses it once
+	 * validated as a same-site URL (0.45.1) - relying
+	 * on the Referer header alone proved unreliable
+	 * and sent members to the home page instead. The
+	 * referer, then the home page, remain the fallbacks
+	 * when the field is missing or fails validation.
 	 *
 	 * @return void
 	 */
 	private function redirect_back_from_vote() {
-		$target = wp_get_referer();
+		$target = '';
+		if ( isset( $_POST['ceam_vote_return'] ) ) {
+			$target = wp_validate_redirect( esc_url_raw( wp_unslash( $_POST['ceam_vote_return'] ) ), '' );
+		}
+		if ( ! $target ) {
+			$target = wp_get_referer();
+		}
 		wp_safe_redirect( $target ? $target : home_url( '/' ) );
 		exit;
 	}
@@ -804,7 +816,10 @@ class CEAM_Public {
 	 * and the member's own state - an "I would come to
 	 * this" button, or "You said you would come" with a
 	 * Withdraw button. A small POST form per event, no
-	 * JavaScript, in the suggestion form's shape.
+	 * JavaScript, in the suggestion form's shape. The
+	 * form also carries the current page's URL in a
+	 * hidden field, so the handler can redirect back
+	 * to this page (0.45.1).
 	 *
 	 * @param object $event     Event row.
 	 * @param int    $count     The event's current vote count.
@@ -822,11 +837,25 @@ class CEAM_Public {
 			$count_text = __( 'No members yet', 'cosplay-event-attendees-manager' );
 		}
 
+		// The URL of the page being rendered, carried in
+		// a hidden field so the handler can send the
+		// member back here without relying on the
+		// Referer header (0.45.1) - the login box's
+		// pattern for the current page's URL.
+		$return_url = home_url( '/' );
+		if ( isset( $_SERVER['REQUEST_URI'] ) ) {
+			$current = esc_url_raw( home_url( wp_unslash( $_SERVER['REQUEST_URI'] ) ) );
+			if ( $current ) {
+				$return_url = $current;
+			}
+		}
+
 		$html  = '<div class="ceam-month-event-vote">';
 		$html .= '<span class="ceam-month-event-vote-count">' . esc_html( $count_text ) . '</span> ';
 		$html .= '<form class="ceam-event-vote-form" method="post">'
 			. wp_nonce_field( 'ceam_event_vote', 'ceam_event_vote_nonce', true, false )
-			. '<input type="hidden" name="ceam_event_id" value="' . absint( $event->id ) . '">';
+			. '<input type="hidden" name="ceam_event_id" value="' . absint( $event->id ) . '">'
+			. '<input type="hidden" name="ceam_vote_return" value="' . esc_url( $return_url ) . '">';
 		if ( $has_voted ) {
 			$html .= '<span class="ceam-month-event-vote-state">' . esc_html__( 'You said you would come', 'cosplay-event-attendees-manager' ) . '</span> ';
 			$html .= '<button type="submit" name="ceam_event_vote" value="withdraw">' . esc_html__( 'Withdraw', 'cosplay-event-attendees-manager' ) . '</button>';
