@@ -707,6 +707,23 @@ class CEAM_Public {
 	}
 
 	/**
+	 * A stored planned month as its YYYY-MM box key (0.49.0),
+	 * or '' when there is none. The event save only ever writes
+	 * the first of a real month; anything else in the column is
+	 * treated as no month rather than trusted.
+	 *
+	 * @param string|null $value Stored planned_month.
+	 * @return string YYYY-MM, or ''.
+	 */
+	private static function planned_month_key( $value ) {
+		if ( ! $value ) {
+			return '';
+		}
+		$month = DateTime::createFromFormat( '!Y-m-d', (string) $value );
+		return $month && $month->format( 'Y-m-d' ) === (string) $value ? $month->format( 'Y-m' ) : '';
+	}
+
+	/**
 	 * How many members would come to an event (0.43.0).
 	 *
 	 * @param int $event_id Event ID.
@@ -919,9 +936,13 @@ class CEAM_Public {
 	 * and My Registrations links already do; if the site
 	 * has no such page, the lines carry no link).
 	 *
-	 * Unplanned events (no dates at all) are never
-	 * public, but members can see them here, so they
-	 * close the view in a "Dates to be confirmed" box:
+	 * Unplanned events (no exact dates) are never
+	 * public, but members can see them here. 0.49.0: one
+	 * with a current or future planned month sits in that
+	 * month's box after the dated events, labelled "Exact
+	 * dates to be confirmed"; one with no month, or a
+	 * planned month that has passed, closes the view in a
+	 * "Dates to be confirmed" box:
 	 * name and location only, no dates and no
 	 * registration link, because there is nothing to
 	 * register for until dates are set. Under each one
@@ -984,52 +1005,96 @@ class CEAM_Public {
 			return $output . '</div>';
 		}
 
-		$current_month = '';
-		foreach ( (array) $dated as $event ) {
-			$month_key = substr( (string) $event->start_date, 0, 7 );
-			if ( $month_key !== $current_month ) {
-				if ( '' !== $current_month ) {
-					$output .= '</ul></div>';
-				}
-				$current_month = $month_key;
-				$output .= '<div class="ceam-month-box"><h2 class="ceam-title">' . esc_html( date_i18n( 'F Y', strtotime( $event->start_date . ' 12:00:00' ) ) ) . '</h2><ul class="ceam-month-events">';
-			}
-			$output .= '<li class="ceam-month-event">';
-			$output .= '<span class="ceam-month-event-name">' . esc_html( $event->title ) . '</span>';
-			$meta = $this->event_row_meta( $event );
-			if ( '' !== $meta ) {
-				$output .= ' <span class="ceam-month-event-meta">' . esc_html( $meta ) . '</span>';
-			}
-			if ( $registration_url ) {
-				$output .= ' <a class="ceam-month-event-link" href="' . esc_url( $registration_url . '#ceam-event-' . absint( $event->id ) ) . '">' . esc_html__( 'View event', 'cosplay-event-attendees-manager' ) . '</a>';
-			}
-			$output .= '</li>';
-		}
-		if ( '' !== $current_month ) {
-			$output .= '</ul></div>';
-		}
-
+		// 0.49.0: vote counts and the viewing member's own
+		// votes for every unplanned event, wherever it sits,
+		// in one query each (0.43.0).
+		$vote_counts = array();
+		$my_votes    = array();
 		if ( ! empty( $unplanned ) ) {
-			// Vote counts and the viewing member's own
-			// votes for these events, in one query each
-			// (0.43.0).
 			$unplanned_ids = array_map( 'absint', wp_list_pluck( $unplanned, 'id' ) );
 			$id_list       = implode( ',', $unplanned_ids );
-			$vote_counts   = array();
 			foreach ( (array) $wpdb->get_results( "SELECT event_id, COUNT(*) AS votes FROM {$tables['event_votes']} WHERE event_id IN ({$id_list}) GROUP BY event_id" ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- integer IDs from the database, imploded.
 				$vote_counts[ (int) $row->event_id ] = (int) $row->votes;
 			}
-			$my_votes = array();
 			foreach ( (array) $wpdb->get_col( $wpdb->prepare( "SELECT event_id FROM {$tables['event_votes']} WHERE user_id = %d AND event_id IN ({$id_list})", get_current_user_id() ) ) as $voted_id ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- integer IDs from the database, imploded; the user ID is prepared.
 				$my_votes[ (int) $voted_id ] = true;
 			}
+		}
 
+		// 0.49.0: dated events and planned-month events share
+		// a month box. The current month is the site timezone's
+		// month (current_time), so an event planned for this
+		// month stays in this month's box all month. A planned
+		// month that has passed, and an event with no month at
+		// all, close the view in Dates to be confirmed, so
+		// neither ever disappears.
+		$this_month = current_time( 'Y-m' );
+		$boxes      = array();
+		foreach ( (array) $dated as $event ) {
+			$month_key = substr( (string) $event->start_date, 0, 7 );
+			if ( ! isset( $boxes[ $month_key ] ) ) {
+				$boxes[ $month_key ] = array( 'dated' => array(), 'planned' => array() );
+			}
+			$boxes[ $month_key ]['dated'][] = $event;
+		}
+		$unconfirmed = array();
+		foreach ( (array) $unplanned as $event ) {
+			$month_key = self::planned_month_key( isset( $event->planned_month ) ? $event->planned_month : null );
+			if ( '' !== $month_key && $month_key >= $this_month ) {
+				if ( ! isset( $boxes[ $month_key ] ) ) {
+					$boxes[ $month_key ] = array( 'dated' => array(), 'planned' => array() );
+				}
+				$boxes[ $month_key ]['planned'][] = $event;
+			} else {
+				$unconfirmed[] = $event;
+			}
+		}
+		ksort( $boxes );
+
+		foreach ( $boxes as $month_key => $box ) {
+			$output .= '<div class="ceam-month-box"><h2 class="ceam-title">' . esc_html( date_i18n( 'F Y', strtotime( $month_key . '-01 12:00:00' ) ) ) . '</h2><ul class="ceam-month-events">';
+			// Dated events first, in date order from the query.
+			foreach ( $box['dated'] as $event ) {
+				$output .= '<li class="ceam-month-event">';
+				$output .= '<span class="ceam-month-event-name">' . esc_html( $event->title ) . '</span>';
+				$meta = $this->event_row_meta( $event );
+				if ( '' !== $meta ) {
+					$output .= ' <span class="ceam-month-event-meta">' . esc_html( $meta ) . '</span>';
+				}
+				if ( $registration_url ) {
+					$output .= ' <a class="ceam-month-event-link" href="' . esc_url( $registration_url . '#ceam-event-' . absint( $event->id ) ) . '">' . esc_html__( 'View event', 'cosplay-event-attendees-manager' ) . '</a>';
+				}
+				$output .= '</li>';
+			}
+			// Then planned events, alphabetical from the query,
+			// labelled and carrying the existing vote control.
+			// No registration link: there is nothing to register
+			// for until exact dates are set.
+			foreach ( $box['planned'] as $event ) {
+				$output .= '<li class="ceam-month-event"><span class="ceam-month-event-name">' . esc_html( $event->title ) . '</span>';
+				$output .= ' <span class="ceam-month-event-meta">' . esc_html__( 'Exact dates to be confirmed', 'cosplay-event-attendees-manager' ) . ( ! empty( $event->location ) ? ' - ' . esc_html( $event->location ) : '' ) . '</span>';
+				$output .= $this->event_vote_line( $event, isset( $vote_counts[ (int) $event->id ] ) ? $vote_counts[ (int) $event->id ] : 0, ! empty( $my_votes[ (int) $event->id ] ) );
+				$output .= '</li>';
+			}
+			$output .= '</ul></div>';
+		}
+
+		if ( ! empty( $unconfirmed ) ) {
 			$output .= '<div class="ceam-month-box ceam-month-box--unplanned"><h2 class="ceam-title">' . esc_html__( 'Dates to be confirmed', 'cosplay-event-attendees-manager' ) . '</h2>';
 			$output .= '<p class="ceam-month-note">' . esc_html__( 'Registration opens once dates are set.', 'cosplay-event-attendees-manager' ) . '</p>';
 			$output .= '<ul class="ceam-month-events">';
-			foreach ( $unplanned as $event ) {
+			foreach ( $unconfirmed as $event ) {
 				$output .= '<li class="ceam-month-event"><span class="ceam-month-event-name">' . esc_html( $event->title ) . '</span>';
-				if ( ! empty( $event->location ) ) {
+				$month_key = self::planned_month_key( isset( $event->planned_month ) ? $event->planned_month : null );
+				if ( '' !== $month_key ) {
+					// A planned month that has passed still names
+					// its month here, rather than disappearing.
+					$output .= ' <span class="ceam-month-event-meta">' . esc_html( sprintf(
+						/* translators: %s: planned month and year, for example December 2027. */
+						__( 'Planned: %s', 'cosplay-event-attendees-manager' ),
+						date_i18n( 'F Y', strtotime( $month_key . '-01 12:00:00' ) )
+					) ) . ( ! empty( $event->location ) ? ' - ' . esc_html( $event->location ) : '' ) . '</span>';
+				} elseif ( ! empty( $event->location ) ) {
 					$output .= ' <span class="ceam-month-event-meta">' . esc_html( $event->location ) . '</span>';
 				}
 				$output .= $this->event_vote_line( $event, isset( $vote_counts[ (int) $event->id ] ) ? $vote_counts[ (int) $event->id ] : 0, ! empty( $my_votes[ (int) $event->id ] ) );
