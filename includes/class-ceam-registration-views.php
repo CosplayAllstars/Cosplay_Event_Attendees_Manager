@@ -57,6 +57,10 @@ class CEAM_Registration_Views {
 		$filter=isset($_GET['ceam_reg_event'])?absint($_GET['ceam_reg_event']):0;$sort=isset($_GET['ceam_reg_sort'])?sanitize_key(wp_unslash($_GET['ceam_reg_sort'])):'date';if(!in_array($sort,array('date','title','status'),true))$sort='date';
 		if($sort==='title')usort($rows,function($a,$b){return strcasecmp($a->title,$b->title);});if($sort==='status')usort($rows,function($a,$b){return strcasecmp($a->status,$b->status);});
 		$out='<div class="ceam-my-registrations">';
+		// 0.39.0: the "Need help?" line at the top of the
+		// list; renders nothing while the Member Help page
+		// URL setting is empty.
+		$out .= CEAM_Help::render_help_link();
 		if ( 'success' === $withdraw_result ) $out .= '<div class="ceam-notice ceam-notice-success" role="status"><p>' . esc_html__( 'You have withdrawn from this event.', 'cosplay-event-attendees-manager' ) . '</p></div>';
 		if ( 'error' === $withdraw_result ) $out .= '<div class="ceam-notice ceam-notice-error" role="alert"><p>' . esc_html__( 'Your withdrawal could not be completed. Please try again or contact an administrator.', 'cosplay-event-attendees-manager' ) . '</p></div>';
 		if ( 'too_late' === $withdraw_result ) $out .= '<div class="ceam-notice ceam-notice-error" role="alert"><p>' . esc_html__( 'This event has started, so you can no longer withdraw online. Please contact an administrator if you need to withdraw.', 'cosplay-event-attendees-manager' ) . '</p></div>';

@@ -3075,3 +3075,58 @@
 	color: #5a5a5a;
 	margin: 0.35rem 0 0;
 }
+
+/* Member Help and the directory card overflow fix (0.39.0).
+   The overflow fix: a grid item's automatic minimum size is
+   its content's minimum size, so a member whose display name
+   is one long unbroken word forced their card wider than its
+   grid track and the name and bio text spilled over the
+   neighbouring card (seen live on a phone). min-width: 0 on
+   the cards lets them keep to their track, and overflow-wrap
+   on the heading and text wraps long words inside the card.
+   Nothing else about the cards changes. The help rules style
+   the [ceam_member_help] accordion (native details/summary,
+   so no JavaScript is involved) and the "Need help?" line
+   the member-facing screens show while a Member Help page
+   address is set in Settings. */
+.ceam-member-directory .ceam-member-directory-grid > .ceam-member-directory-card {
+	min-width: 0;
+}
+
+.ceam-member-directory .ceam-member-directory-card h3,
+.ceam-member-directory .ceam-member-directory-card h3 a,
+.ceam-member-directory .ceam-member-directory-card p {
+	overflow-wrap: anywhere;
+}
+
+.ceam-help-link {
+	font-size: 0.9em;
+	color: #5a5a5a;
+	text-align: right;
+	margin: 0 0 1em;
+}
+
+.ceam-member-help .ceam-help-item {
+	background: #ffffff;
+	border: 2px solid var(--ceam-ink);
+	border-top: 6px solid var(--ceam-pink);
+	padding: 0.9rem 1rem;
+	margin: 0 0 1rem;
+}
+
+.ceam-member-help .ceam-help-item summary {
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.ceam-member-help .ceam-help-answer {
+	margin-top: 0.6rem;
+}
+
+.ceam-member-help .ceam-help-answer p {
+	margin: 0 0 0.6rem;
+}
+
+.ceam-member-help .ceam-help-answer p:last-child {
+	margin-bottom: 0;
+}
