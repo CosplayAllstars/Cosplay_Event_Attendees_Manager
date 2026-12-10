@@ -75,6 +75,13 @@ class CEAM_Event_Admin {
 			$cover_url = wp_get_attachment_image_url( (int) $event->cover_image_id, 'medium' );
 		}
 
+		// 0.49.0: an existing event with no exact dates loads
+		// with "Exact dates not known yet" ticked, whether or
+		// not it has a planned month. A new event starts with
+		// the ordinary exact-date fields.
+		$exact_dates_unknown = $event && empty( $event->start_date ) && empty( $event->end_date );
+		$planned_month_value = $event && ! empty( $event->planned_month ) ? substr( (string) $event->planned_month, 0, 7 ) : '';
+
 		wp_enqueue_style( 'ceam-admin' );
 		wp_enqueue_media();
 		?>
@@ -91,6 +98,14 @@ class CEAM_Event_Admin {
 				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be deleted. Nothing was changed - please check the error log and try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'date_range_conflict' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The event dates were not changed because one or more activities would fall outside the new date range. Edit those activities first, then update the event dates.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'planned_activities' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The event was not changed to planned dates because it still has activities. Remove those activities first, then save the event again.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'planned_registrations' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The event was not changed to planned dates because it still has registrations or character allocations. Remove those records first, then save the event again.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'planned_history' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The event was not changed to planned dates because it has imported history entries attached. Imported history keeps its dated event.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'planned_month_error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The planned month was not a real month. Nothing was changed - choose a month and year, or leave it empty.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be saved. Check the details and try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'frozen' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
@@ -151,25 +166,34 @@ class CEAM_Event_Admin {
 						</td>
 					</tr>
 					<tr>
+						<th scope="row"><?php esc_html_e( 'Event dates', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><label><input name="exact_dates_unknown" id="ceam-exact-dates-unknown" type="checkbox" value="1" <?php checked( $exact_dates_unknown ); ?>> <?php esc_html_e( 'Exact dates not known yet', 'cosplay-event-attendees-manager' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Tick this for a planned event. The exact and registration dates are cleared, the event is never shown to the public, and members can vote on it until exact dates are set.', 'cosplay-event-attendees-manager' ); ?></p></td>
+					</tr>
+					<tr id="ceam-planned-month-row"<?php echo $exact_dates_unknown ? '' : ' style="display:none;"'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed attribute or nothing. ?>>
+						<th scope="row"><label for="ceam-planned-month"><?php esc_html_e( 'Planned month', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td><input name="planned_month" id="ceam-planned-month" type="month" value="<?php echo esc_attr( $planned_month_value ); ?>" <?php disabled( ! $exact_dates_unknown ); ?>>
+						<p class="description"><?php esc_html_e( 'Optional. With a month, members see the event in that month on Coming Up, labelled Exact dates to be confirmed. Leave it empty if even the month is not known yet.', 'cosplay-event-attendees-manager' ); ?></p></td>
+					</tr>
+					<tr>
 						<th scope="row"><label for="ceam-start-date"><?php esc_html_e( 'Start date', 'cosplay-event-attendees-manager' ); ?></label></th>
-						<td><input name="start_date" id="ceam-start-date" type="date" value="<?php echo esc_attr( $event ? $event->start_date : '' ); ?>">
-						<p class="description"><?php esc_html_e( 'Leave both dates empty for an unplanned event. It is never shown to the public; members see it under Dates to be confirmed.', 'cosplay-event-attendees-manager' ); ?></p></td>
+						<td><input name="start_date" id="ceam-start-date" type="date" value="<?php echo esc_attr( $event ? $event->start_date : '' ); ?>" <?php disabled( $exact_dates_unknown ); ?>></td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="ceam-end-date"><?php esc_html_e( 'End date', 'cosplay-event-attendees-manager' ); ?></label></th>
-						<td><input name="end_date" id="ceam-end-date" type="date" value="<?php echo esc_attr( $event ? $event->end_date : '' ); ?>"></td>
+						<td><input name="end_date" id="ceam-end-date" type="date" value="<?php echo esc_attr( $event ? $event->end_date : '' ); ?>" <?php disabled( $exact_dates_unknown ); ?>></td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="ceam-registration-open"><?php esc_html_e( 'Registration opens', 'cosplay-event-attendees-manager' ); ?></label></th>
 						<td>
-							<input name="registration_open" id="ceam-registration-open" type="datetime-local" value="<?php echo esc_attr( $this->mysql_to_datetime_local( $event ? $event->registration_open : '' ) ); ?>">
+							<input name="registration_open" id="ceam-registration-open" type="datetime-local" value="<?php echo esc_attr( $this->mysql_to_datetime_local( $event ? $event->registration_open : '' ) ); ?>" <?php disabled( $exact_dates_unknown ); ?>>
 							<p class="description"><?php esc_html_e( 'Optional. Uses the WordPress site timezone.', 'cosplay-event-attendees-manager' ); ?></p>
 						</td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="ceam-registration-close"><?php esc_html_e( 'Registration closes', 'cosplay-event-attendees-manager' ); ?></label></th>
 						<td>
-							<input name="registration_close" id="ceam-registration-close" type="datetime-local" value="<?php echo esc_attr( $this->mysql_to_datetime_local( $event ? $event->registration_close : '' ) ); ?>">
+							<input name="registration_close" id="ceam-registration-close" type="datetime-local" value="<?php echo esc_attr( $this->mysql_to_datetime_local( $event ? $event->registration_close : '' ) ); ?>" <?php disabled( $exact_dates_unknown ); ?>>
 							<p class="description"><?php esc_html_e( 'Optional. Uses the WordPress site timezone.', 'cosplay-event-attendees-manager' ); ?></p>
 						</td>
 					</tr>
@@ -214,7 +238,7 @@ class CEAM_Event_Admin {
 								<td><strong><?php echo esc_html( $listed_event->title ); ?></strong></td>
 								<td><?php echo absint( $listed_event->id ); ?></td>
 								<td><code>[ceam_event_characters event_id="<?php echo absint( $listed_event->id ); ?>"]</code></td>
-								<td><?php echo esc_html( $this->format_event_dates( $listed_event->start_date, $listed_event->end_date, (int) $listed_event->id ) ); ?></td>
+								<td><?php echo esc_html( $this->format_event_dates( $listed_event->start_date, $listed_event->end_date, (int) $listed_event->id, isset( $listed_event->planned_month ) ? $listed_event->planned_month : null ) ); ?></td>
 								<td><?php echo esc_html( $this->get_statuses()[ $listed_event->status ] ?? $listed_event->status ); ?></td>
 								<td>
 									<?php
@@ -274,6 +298,7 @@ class CEAM_Event_Admin {
 			</table>
 			<script>document.addEventListener("click",function(e){var link=e.target.closest(".ceam-confirm-link");if(!link){return;}if(link.getAttribute("data-ceam-armed")==="1"){return;}e.preventDefault();link.setAttribute("data-ceam-armed","1");link.textContent=link.getAttribute("data-ceam-confirm-label")||"Confirm?";});</script>
 			<script>document.addEventListener("click",function(e){var btn=e.target.closest(".ceam-cover-image-select");if(btn){e.preventDefault();if(typeof wp==="undefined"||!wp.media)return;var field=btn.closest(".ceam-cover-image-field");var frame=wp.media({title:<?php echo wp_json_encode( __( 'Select a cover image', 'cosplay-event-attendees-manager' ) ); ?>,button:{text:<?php echo wp_json_encode( __( 'Use this image', 'cosplay-event-attendees-manager' ) ); ?>},library:{type:"image"},multiple:false});frame.on("select",function(){var att=frame.state().get("selection").first().toJSON();field.querySelector(".ceam-cover-image-id").value=att.id;var url=(att.sizes&&att.sizes.medium)?att.sizes.medium.url:att.url;var preview=field.querySelector(".ceam-cover-image-preview");preview.innerHTML="";var img=document.createElement("img");img.src=url;img.alt="";img.style.maxWidth="300px";img.style.height="auto";img.style.display="block";img.style.marginBottom="8px";preview.appendChild(img);var remove=field.querySelector(".ceam-cover-image-remove");if(remove){remove.disabled=false;}});frame.open();return;}var removeBtn=e.target.closest(".ceam-cover-image-remove");if(removeBtn){e.preventDefault();var rField=removeBtn.closest(".ceam-cover-image-field");rField.querySelector(".ceam-cover-image-id").value="0";rField.querySelector(".ceam-cover-image-preview").innerHTML="";removeBtn.disabled=true;}});</script>
+			<script>document.addEventListener("DOMContentLoaded",function(){var box=document.getElementById("ceam-exact-dates-unknown");if(!box){return;}var monthRow=document.getElementById("ceam-planned-month-row");var month=document.getElementById("ceam-planned-month");var exact=["ceam-start-date","ceam-end-date","ceam-registration-open","ceam-registration-close"].map(function(id){return document.getElementById(id);});function sync(){exact.forEach(function(field){if(field){field.disabled=box.checked;}});if(month){month.disabled=!box.checked;}if(monthRow){monthRow.style.display=box.checked?"":"none";}}box.addEventListener("change",sync);sync();});</script>
 		</div>
 		<?php
 	}
@@ -294,10 +319,29 @@ class CEAM_Event_Admin {
 		$description        = isset( $_POST['description'] ) ? wp_kses_post( wp_unslash( $_POST['description'] ) ) : '';
 		$event_type         = isset( $_POST['event_type'] ) ? sanitize_text_field( wp_unslash( $_POST['event_type'] ) ) : '';
 		$location           = isset( $_POST['location'] ) ? sanitize_text_field( wp_unslash( $_POST['location'] ) ) : '';
-		$start_date         = $this->sanitize_date( $_POST['start_date'] ?? '' );
-		$end_date           = $this->sanitize_date( $_POST['end_date'] ?? '' );
-		$registration_open  = $this->sanitize_datetime_local( $_POST['registration_open'] ?? '' );
-		$registration_close = $this->sanitize_datetime_local( $_POST['registration_close'] ?? '' );
+		// 0.49.0: the checkbox is authoritative on the server,
+		// not just a disabled-fields convenience in the form.
+		// Ticked, exact and registration dates are forced empty
+		// without even validating anything a stale or scriptless
+		// form posted for them, and the optional planned month
+		// is validated. Unticked, the planned month is cleared.
+		$exact_dates_unknown = ! empty( $_POST['exact_dates_unknown'] );
+		$planned_month       = null;
+		if ( $exact_dates_unknown ) {
+			$start_date         = null;
+			$end_date           = null;
+			$registration_open  = null;
+			$registration_close = null;
+			$planned_month      = $this->sanitize_planned_month( isset( $_POST['planned_month'] ) ? wp_unslash( $_POST['planned_month'] ) : '' );
+			if ( false === $planned_month ) {
+				$this->redirect( 'planned_month_error' );
+			}
+		} else {
+			$start_date         = $this->sanitize_date( $_POST['start_date'] ?? '' );
+			$end_date           = $this->sanitize_date( $_POST['end_date'] ?? '' );
+			$registration_open  = $this->sanitize_datetime_local( $_POST['registration_open'] ?? '' );
+			$registration_close = $this->sanitize_datetime_local( $_POST['registration_close'] ?? '' );
+		}
 		$status             = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : 'draft';
 		$event_id           = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
 		// 0.46.0: the cover image - a Media Library image
@@ -340,6 +384,30 @@ class CEAM_Event_Admin {
 		$tables = CEAM_Database::get_table_names();
 		$now    = current_time( 'mysql' );
 
+		// 0.49.0: converting a dated event back to planned is
+		// refused while dated records still hang off it, rather
+		// than leaving hidden activities, registrations,
+		// allocations or imported history behind an undated
+		// event. An event that is already undated can still have
+		// its planned month edited. Votes, registration
+		// questions, files and gallery photos carry no exact
+		// date of their own, so they do not block the change and
+		// are kept.
+		if ( $event_id && $exact_dates_unknown ) {
+			$existing = $wpdb->get_row( $wpdb->prepare( "SELECT start_date, end_date FROM {$tables['events']} WHERE id = %d", $event_id ) );
+			if ( $existing && ( ! empty( $existing->start_date ) || ! empty( $existing->end_date ) ) ) {
+				if ( $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['slots']} WHERE event_id = %d LIMIT 1", $event_id ) ) ) {
+					$this->redirect( 'planned_activities' );
+				}
+				if ( $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['registrations']} WHERE event_id = %d LIMIT 1", $event_id ) ) || $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['daily_allocations']} WHERE event_id = %d LIMIT 1", $event_id ) ) ) {
+					$this->redirect( 'planned_registrations' );
+				}
+				if ( $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['history']} WHERE event_id = %d LIMIT 1", $event_id ) ) ) {
+					$this->redirect( 'planned_history' );
+				}
+			}
+		}
+
 		// Reject event date changes that would leave existing activities out of range.
 		if ( $event_id ) {
 			$outside_activities = (int) $wpdb->get_var(
@@ -364,6 +432,7 @@ class CEAM_Event_Admin {
 			'cover_image_id'     => $cover_image_id,
 			'start_date'         => $start_date,
 			'end_date'           => $end_date,
+			'planned_month'      => $planned_month,
 			'registration_open'  => $registration_open,
 			'registration_close' => $registration_close,
 			'status'             => $status,
@@ -701,6 +770,29 @@ class CEAM_Event_Admin {
 	}
 
 	/**
+	 * Validate a planned-month input (0.49.0).
+	 *
+	 * The month picker submits YYYY-MM. It must be a real
+	 * calendar month and round-trip exactly, so 2027-13 and
+	 * similar are refused rather than rolled over. Storage is
+	 * the first of the month, YYYY-MM-01.
+	 *
+	 * @param string $value Submitted value.
+	 * @return string|null|false Y-m-01 date, null when empty, false when invalid.
+	 */
+	private function sanitize_planned_month( $value ) {
+		$value = sanitize_text_field( $value );
+		if ( '' === $value ) {
+			return null;
+		}
+		if ( ! preg_match( '/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/', $value ) ) {
+			return false;
+		}
+		$month = DateTime::createFromFormat( '!Y-m', $value );
+		return $month && $month->format( 'Y-m' ) === $value ? $month->format( 'Y-m-01' ) : false;
+	}
+
+	/**
 	 * Format a stored date for display as DD-MM-YYYY.
 	 *
 	 * Storage stays Y-m-d; only the admin display changes
@@ -792,11 +884,22 @@ class CEAM_Event_Admin {
 	 * @param string|null $start    Start date.
 	 * @param string|null $end      End date.
 	 * @param int         $event_id Event ID (for the interest count).
+	 * @param string|null $planned_month Planned month (Y-m-01), if any.
 	 * @return string
 	 */
-	private function format_event_dates( $start, $end, $event_id = 0 ) {
+	private function format_event_dates( $start, $end, $event_id = 0, $planned_month = null ) {
 		if ( ! $start && ! $end ) {
 			$text = __( 'No date yet', 'cosplay-event-attendees-manager' );
+			// 0.49.0: a planned month names the month instead,
+			// with the same interested count after it.
+			$planned = $planned_month ? DateTime::createFromFormat( '!Y-m-d', (string) $planned_month ) : false;
+			if ( $planned && $planned->format( 'Y-m-d' ) === (string) $planned_month ) {
+				$text = sprintf(
+					/* translators: %s: planned month and year, for example December 2027. */
+					__( 'Planned: %s', 'cosplay-event-attendees-manager' ),
+					date_i18n( 'F Y', strtotime( $planned_month . ' 12:00:00' ) )
+				);
+			}
 			if ( $event_id && CEAM_DB_VERSION === get_option( 'ceam_db_version' ) ) {
 				$text .= ' - ' . sprintf(
 					/* translators: %d: number of interested members. */

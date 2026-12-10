@@ -35,6 +35,12 @@ class CEAM_Database {
 		// edit screen (0 = no cover, and every display then
 		// renders exactly as before). dbDelta adds the column
 		// to existing installs (schema 1.5.0).
+		// 0.49.0: events gain planned_month - for an event whose
+		// exact dates are not known yet, the month it is planned
+		// for, stored as the first of that month. It is nullable
+		// and only ever set while both exact dates are empty, so
+		// existing rows need no data change. dbDelta adds it to
+		// existing installs (schema 1.6.0).
 		$sql[] = "CREATE TABLE {$tables['events']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			title varchar(200) NOT NULL,
@@ -45,6 +51,7 @@ class CEAM_Database {
 			cover_image_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			start_date date NULL,
 			end_date date NULL,
+			planned_month date NULL,
 			registration_open datetime NULL,
 			registration_close datetime NULL,
 			status varchar(20) NOT NULL DEFAULT 'draft',
