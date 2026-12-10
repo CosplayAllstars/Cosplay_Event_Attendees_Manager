@@ -211,6 +211,14 @@ class CEAM_Public {
 		}
 
 		$output  = '<div class="ceam-registration">';
+		// 0.47.1: a gallery submission result (0.46.0) is
+		// rendered at the top of the page as well as in
+		// the event's own block - the list shows its
+		// events collapsed, so the in-block notice alone
+		// was effectively invisible after submitting.
+		// The helper consumes the transient, so the
+		// notice still shows exactly once.
+		$output .= CEAM_Event_Gallery::render_result_notice_for_current_user();
 		// 0.39.0: the "Need help?" line at the top of the
 		// list; renders nothing while the Member Help page
 		// URL setting is empty.
