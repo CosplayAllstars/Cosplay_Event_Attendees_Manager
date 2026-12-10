@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.52.0 - 2026-12-10
+
+Feature release: character-card automation, template A as approved by the owner. Schema 1.8.0: events gain a Character cards flag, off by default, and a cards table records active and superseded cards. No global setting: the per-event tick is the control, and the template, shared moves and card IDs are structural.
+
+- Sunday to the following Monday only, refused plainly for any other shape because the CA IDs are defined for those days. Confirmed character registrations with active daily allocations only; staff, pending and withdrawn have no active card. Same character both days is one unsuffixed card using the Sunday photo, different characters get S and M cards, and one day gets its suffix.
+- 750 x 1050 PNG fronts in GD: blue and pink comic background, gold keyline, HP 100, Photo Pose 30, Carnival Spirit 50, member, personal or catalogue character name, franchise, short personal bio or the fixed Cosplay Allstars line, card ID, day and event. Bangers and Noto Sans are bundled with their licence; no external service.
+- A real costume photo for the date, else the personal character photo, is required. Catalogue name-cards and the awaiting image are never used. Missing or tiny photos are flagged and excluded from print files; low resolution prints with a warning.
+- Plain admin Character cards screen with counts, contact sheet, batches of 20, admin focal point and zoom, per-card regeneration, and an active ZIP with a CSV manifest. The ZIP refuses to look complete while photo-ready cards still need generating. ZipArchive is used where present, otherwise WordPress PclZip.
+- Cards reconcile from current allocations whenever viewed or exported: changed and withdrawn cards become superseded and leave active downloads and exports. Files have unguessable names in protected storage outside the Media Library and are served only to an administrator or the owning member. Members download their own confirmed, photo-ready cards from My Event Registrations.
+- Duplicate event copies the cards tick only when the new dates are Sunday to Monday, and never copies cards. Event deletion and the event-data reset remove card rows and files. A print freeze is deliberately deferred; the export completeness guard is the first-build safeguard.
+
 ## 0.51.1 - 2026-12-10
 
 Point release: Edit Profile label and field spacing, after the owner found social-link labels sitting far above their fields and looking attached to the field above. Styling only: fields, names, values, wording, behaviour and data are unchanged, admin is untouched, and there is no database change or new setting - the schema stays 1.7.0.

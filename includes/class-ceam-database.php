@@ -57,6 +57,7 @@ class CEAM_Database {
 			location varchar(200) NOT NULL DEFAULT '',
 			postcode varchar(20) NOT NULL DEFAULT '',
 			show_activities_publicly tinyint(1) NOT NULL DEFAULT 0,
+			character_cards_enabled tinyint(1) NOT NULL DEFAULT 0,
 			cover_image_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			start_date date NULL,
 			end_date date NULL,
@@ -498,6 +499,41 @@ class CEAM_Database {
 			KEY entry_year (entry_year)
 		) $charset_collate;";
 
+		// 0.52.0: character cards, off per event by default.
+		// Active rows are reconciled from confirmed daily
+		// allocations; changed or withdrawn cards stay as
+		// superseded history and leave every active export.
+		// Files are unguessable PNGs in protected storage,
+		// never Media Library attachments (schema 1.8.0).
+		$sql[] = "CREATE TABLE {$tables['character_cards']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			event_id bigint(20) unsigned NOT NULL,
+			registration_id bigint(20) unsigned NOT NULL,
+			user_id bigint(20) unsigned NOT NULL,
+			character_id bigint(20) unsigned NOT NULL,
+			card_id varchar(20) NOT NULL,
+			day_key varchar(20) NOT NULL,
+			allocation_dates varchar(50) NOT NULL DEFAULT '',
+			source_attachment_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			status varchar(20) NOT NULL DEFAULT 'active',
+			readiness varchar(20) NOT NULL DEFAULT 'missing',
+			warning text NULL,
+			fingerprint varchar(64) NOT NULL DEFAULT '',
+			generated_fingerprint varchar(64) NOT NULL DEFAULT '',
+			file_name varchar(100) NOT NULL DEFAULT '',
+			focal_x int(11) NOT NULL DEFAULT 50,
+			focal_y int(11) NOT NULL DEFAULT 35,
+			zoom int(11) NOT NULL DEFAULT 100,
+			generated_at datetime NULL,
+			superseded_at datetime NULL,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY event_status (event_id,status),
+			KEY registration_id (registration_id),
+			KEY user_id (user_id)
+		) $charset_collate;";
+
 		foreach ( $sql as $statement ) {
 			dbDelta( $statement );
 		}
@@ -636,6 +672,7 @@ class CEAM_Database {
 			'event_info_values' => $wpdb->prefix . 'ceam_event_info_values',
 			'mail_log'         => $wpdb->prefix . 'ceam_mail_log',
 			'history'          => $wpdb->prefix . 'ceam_history_entries',
+			'character_cards'  => $wpdb->prefix . 'ceam_character_cards',
 		);
 	}
 }

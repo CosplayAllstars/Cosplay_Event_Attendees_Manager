@@ -96,6 +96,7 @@ class CEAM_Registration_Views {
 		// counts as registered, so only the event's
 		// all-members files would show).
 		$out .= CEAM_Event_Files::render_event_files_for_member( (int) $r->eid, $uid );
+		$out .= CEAM_Character_Cards::render_member_cards( (int) $r->eid, $uid );
 		// 0.20.0: an Amend link on cards the member can still
 		// change (confirmed or pending, while the registration
 		// window is open), jumping to that event's form. Withdrawn
