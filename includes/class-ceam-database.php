@@ -273,6 +273,23 @@ class CEAM_Database {
 			KEY group_id (group_id)
 		) $charset_collate;";
 
+		// 0.43.0: members' interest votes on unplanned
+		// events - one row per member per event ("I would
+		// come to this"), cast from the month view's Dates
+		// to be confirmed box. The unique key makes a
+		// duplicate vote impossible, and withdrawing
+		// deletes the member's own row. A new table, so
+		// there is no data to migrate (schema 1.3.0).
+		$sql[] = "CREATE TABLE {$tables['event_votes']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			event_id bigint(20) unsigned NOT NULL,
+			user_id bigint(20) unsigned NOT NULL,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY event_user (event_id,user_id),
+			KEY user_id (user_id)
+		) $charset_collate;";
+
 		$sql[] = "CREATE TABLE {$tables['event_fields']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			event_id bigint(20) unsigned NOT NULL,
@@ -420,6 +437,7 @@ class CEAM_Database {
 			'member_characters' => $wpdb->prefix . 'ceam_member_characters',
 			'groups'           => $wpdb->prefix . 'ceam_groups',
 			'member_groups'    => $wpdb->prefix . 'ceam_member_groups',
+			'event_votes'      => $wpdb->prefix . 'ceam_event_votes',
 			'mail_log'         => $wpdb->prefix . 'ceam_mail_log',
 			'history'          => $wpdb->prefix . 'ceam_history_entries',
 		);

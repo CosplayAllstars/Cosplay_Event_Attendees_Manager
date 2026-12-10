@@ -21,6 +21,7 @@ class CEAM_Public {
 		add_shortcode( 'ceam_events_public', array( $this, 'render_events_public' ) );
 		add_shortcode( 'ceam_events_by_month', array( $this, 'render_events_by_month' ) );
 		add_action( 'init', array( $this, 'handle_registration' ) );
+		add_action( 'init', array( $this, 'handle_event_vote' ) );
 		add_action( 'wp_ajax_ceam_submit_registration', array( $this, 'handle_registration_ajax' ) );
 	}
 
@@ -631,6 +632,205 @@ class CEAM_Public {
 	}
 
 	/**
+	 * Whether an event can be voted on (0.43.0).
+	 *
+	 * Voting attaches to unplanned events only (the
+	 * owner's decision, 2026-12-09): the event has no
+	 * dates at all and is published - the events table's
+	 * 'open' or 'closed' states. A dated, draft or
+	 * archived event is never votable, so giving an
+	 * event its dates closes its voting by itself.
+	 *
+	 * @param object $event Event row.
+	 * @return bool
+	 */
+	public static function event_is_votable( $event ) {
+		if ( ! $event ) {
+			return false;
+		}
+		return self::event_date_is_empty( isset( $event->start_date ) ? $event->start_date : null )
+			&& self::event_date_is_empty( isset( $event->end_date ) ? $event->end_date : null )
+			&& in_array( isset( $event->status ) ? $event->status : '', array( 'open', 'closed' ), true );
+	}
+
+	/**
+	 * Whether an event date value counts as "no date"
+	 * (0.43.0): dates are only ever written through the
+	 * event save's sanitiser, which stores null for an
+	 * empty field; the empty string and the zero date
+	 * are treated the same way, defensively.
+	 *
+	 * @param string|null $value Date value from an event row.
+	 * @return bool
+	 */
+	private static function event_date_is_empty( $value ) {
+		return null === $value || '' === $value || '0000-00-00' === $value;
+	}
+
+	/**
+	 * How many members would come to an event (0.43.0).
+	 *
+	 * @param int $event_id Event ID.
+	 * @return int
+	 */
+	public static function event_vote_count( $event_id ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tables['event_votes']} WHERE event_id = %d", $event_id ) );
+	}
+
+	/**
+	 * Whether a member has said they would come to an
+	 * event (0.43.0).
+	 *
+	 * @param int $event_id Event ID.
+	 * @param int $user_id  WordPress user ID.
+	 * @return bool
+	 */
+	public static function user_has_event_vote( $event_id, $user_id ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['event_votes']} WHERE event_id = %d AND user_id = %d LIMIT 1", $event_id, $user_id ) );
+	}
+
+	/**
+	 * Handle a member's vote on an unplanned event
+	 * (0.43.0).
+	 *
+	 * The group suggestion handler's pattern: the
+	 * handler runs on init, checks the nonce, and leaves
+	 * its result in a per-user transient the month view
+	 * renders on the next page load - the handler then
+	 * redirects back to the page the form was sent
+	 * from. One vote per member per event: casting
+	 * inserts the member's row (the table's unique key
+	 * makes a duplicate impossible), withdrawing
+	 * deletes only their own row. A vote is accepted
+	 * only for a votable event - unplanned and
+	 * published; anything else is refused with a plain
+	 * notice, and the stored votes of an event that has
+	 * since been given dates are kept, just unreachable
+	 * from the form.
+	 *
+	 * @return void
+	 */
+	public function handle_event_vote() {
+		if ( ! isset( $_POST['ceam_event_vote'] ) || ! is_user_logged_in() ) {
+			return;
+		}
+		if ( ! isset( $_POST['ceam_event_vote_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['ceam_event_vote_nonce'] ) ), 'ceam_event_vote' ) ) {
+			return;
+		}
+		$user_id  = get_current_user_id();
+		$event_id = isset( $_POST['ceam_event_id'] ) ? absint( $_POST['ceam_event_id'] ) : 0;
+		$action   = sanitize_text_field( wp_unslash( $_POST['ceam_event_vote'] ) );
+
+		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
+			$this->leave_vote_result( $user_id, 'error', __( 'Voting is unavailable at the moment. Please try again later.', 'cosplay-event-attendees-manager' ) );
+			$this->redirect_back_from_vote();
+		}
+
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$event  = $event_id ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['events']} WHERE id = %d", $event_id ) ) : null;
+
+		if ( ! self::event_is_votable( $event ) ) {
+			$this->leave_vote_result( $user_id, 'error', __( 'That event cannot be voted on - voting is only open while an event has no dates.', 'cosplay-event-attendees-manager' ) );
+			$this->redirect_back_from_vote();
+		}
+
+		if ( 'withdraw' === $action ) {
+			$wpdb->delete( $tables['event_votes'], array( 'event_id' => $event_id, 'user_id' => $user_id ), array( '%d', '%d' ) );
+			$this->leave_vote_result( $user_id, 'success', __( 'Your vote has been withdrawn.', 'cosplay-event-attendees-manager' ) );
+		} elseif ( 'cast' === $action ) {
+			if ( self::user_has_event_vote( $event_id, $user_id ) ) {
+				$this->leave_vote_result( $user_id, 'success', __( 'You have already said you would come to this event.', 'cosplay-event-attendees-manager' ) );
+			} else {
+				$ok = $wpdb->insert(
+					$tables['event_votes'],
+					array(
+						'event_id'   => $event_id,
+						'user_id'    => $user_id,
+						'created_at' => current_time( 'mysql' ),
+					),
+					array( '%d', '%d', '%s' )
+				);
+				$this->leave_vote_result( $user_id, $ok ? 'success' : 'error', $ok ? __( 'Thank you - your interest has been noted.', 'cosplay-event-attendees-manager' ) : __( 'Your vote could not be saved. Please try again.', 'cosplay-event-attendees-manager' ) );
+			}
+		} else {
+			$this->leave_vote_result( $user_id, 'error', __( 'That vote did not look right. Please try again.', 'cosplay-event-attendees-manager' ) );
+		}
+		$this->redirect_back_from_vote();
+	}
+
+	/**
+	 * Leave a vote result in the member's transient for
+	 * the month view to render (0.43.0), as the group
+	 * suggestion handler leaves its result for the
+	 * suggestion form.
+	 *
+	 * @param int    $user_id Member's user ID.
+	 * @param string $type    'success' or 'error'.
+	 * @param string $message Plain-text message.
+	 * @return void
+	 */
+	private function leave_vote_result( $user_id, $type, $message ) {
+		set_transient( 'ceam_event_vote_result_' . $user_id, array( 'type' => $type, 'message' => $message ), 60 );
+	}
+
+	/**
+	 * Redirect back to the page the vote form was sent
+	 * from (0.43.0), falling back to the home page when
+	 * no referer was sent.
+	 *
+	 * @return void
+	 */
+	private function redirect_back_from_vote() {
+		$target = wp_get_referer();
+		wp_safe_redirect( $target ? $target : home_url( '/' ) );
+		exit;
+	}
+
+	/**
+	 * The vote line under one unplanned event in the
+	 * month view (0.43.0): how many members would come,
+	 * and the member's own state - an "I would come to
+	 * this" button, or "You said you would come" with a
+	 * Withdraw button. A small POST form per event, no
+	 * JavaScript, in the suggestion form's shape.
+	 *
+	 * @param object $event     Event row.
+	 * @param int    $count     The event's current vote count.
+	 * @param bool   $has_voted Whether the viewing member has voted.
+	 * @return string HTML.
+	 */
+	private function event_vote_line( $event, $count, $has_voted ) {
+		if ( $count > 0 ) {
+			$count_text = sprintf(
+				/* translators: %d: number of members who would come. */
+				_n( '%d member would come', '%d members would come', $count, 'cosplay-event-attendees-manager' ),
+				$count
+			);
+		} else {
+			$count_text = __( 'No members yet', 'cosplay-event-attendees-manager' );
+		}
+
+		$html  = '<div class="ceam-month-event-vote">';
+		$html .= '<span class="ceam-month-event-vote-count">' . esc_html( $count_text ) . '</span> ';
+		$html .= '<form class="ceam-event-vote-form" method="post">'
+			. wp_nonce_field( 'ceam_event_vote', 'ceam_event_vote_nonce', true, false )
+			. '<input type="hidden" name="ceam_event_id" value="' . absint( $event->id ) . '">';
+		if ( $has_voted ) {
+			$html .= '<span class="ceam-month-event-vote-state">' . esc_html__( 'You said you would come', 'cosplay-event-attendees-manager' ) . '</span> ';
+			$html .= '<button type="submit" name="ceam_event_vote" value="withdraw">' . esc_html__( 'Withdraw', 'cosplay-event-attendees-manager' ) . '</button>';
+		} else {
+			$html .= '<button type="submit" name="ceam_event_vote" value="cast">' . esc_html__( 'I would come to this', 'cosplay-event-attendees-manager' ) . '</button>';
+		}
+		$html .= '</form></div>';
+		return $html;
+	}
+
+	/**
 	 * Render the members' month-by-month events view
 	 * (0.42.0): [ceam_events_by_month].
 	 *
@@ -652,12 +852,15 @@ class CEAM_Public {
 	 * has no such page, the lines carry no link).
 	 *
 	 * Unplanned events (no dates at all) are never
-	 * public, but members can see them here - voting on
-	 * them arrives in the next release - so they close
-	 * the view in a "Dates to be confirmed" box: name and
-	 * location only, no dates and no registration link,
-	 * because there is nothing to register for until
-	 * dates are set. Draft and archived events never
+	 * public, but members can see them here, so they
+	 * close the view in a "Dates to be confirmed" box:
+	 * name and location only, no dates and no
+	 * registration link, because there is nothing to
+	 * register for until dates are set. Under each one
+	 * sits its vote line (0.43.0): how many members
+	 * would come, and the member's own "I would come to
+	 * this" button - or their voted state with a
+	 * Withdraw button. Draft and archived events never
 	 * appear in this view.
 	 *
 	 * @return string HTML.
@@ -695,6 +898,19 @@ class CEAM_Public {
 
 		$output = '<div class="ceam-events-by-month">';
 
+		// The result of the member's last vote, left in a
+		// transient by handle_event_vote() (0.43.0), as the
+		// group suggestion form renders its result.
+		$vote_msg = get_transient( 'ceam_event_vote_result_' . get_current_user_id() );
+		if ( $vote_msg ) {
+			delete_transient( 'ceam_event_vote_result_' . get_current_user_id() );
+			$type  = is_array( $vote_msg ) && isset( $vote_msg['type'] ) ? $vote_msg['type'] : 'info';
+			$text  = is_array( $vote_msg ) && isset( $vote_msg['message'] ) ? $vote_msg['message'] : $vote_msg;
+			$class = 'error' === $type ? 'ceam-notice-error' : 'ceam-notice-success';
+			$role  = 'error' === $type ? 'alert' : 'status';
+			$output .= '<div class="ceam-notice ' . $class . '" role="' . $role . '"><p>' . esc_html( $text ) . '</p></div>';
+		}
+
 		if ( empty( $dated ) && empty( $unplanned ) ) {
 			$output .= '<p>' . esc_html__( 'No upcoming events are listed yet.', 'cosplay-event-attendees-manager' ) . '</p>';
 			return $output . '</div>';
@@ -726,6 +942,20 @@ class CEAM_Public {
 		}
 
 		if ( ! empty( $unplanned ) ) {
+			// Vote counts and the viewing member's own
+			// votes for these events, in one query each
+			// (0.43.0).
+			$unplanned_ids = array_map( 'absint', wp_list_pluck( $unplanned, 'id' ) );
+			$id_list       = implode( ',', $unplanned_ids );
+			$vote_counts   = array();
+			foreach ( (array) $wpdb->get_results( "SELECT event_id, COUNT(*) AS votes FROM {$tables['event_votes']} WHERE event_id IN ({$id_list}) GROUP BY event_id" ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- integer IDs from the database, imploded.
+				$vote_counts[ (int) $row->event_id ] = (int) $row->votes;
+			}
+			$my_votes = array();
+			foreach ( (array) $wpdb->get_col( $wpdb->prepare( "SELECT event_id FROM {$tables['event_votes']} WHERE user_id = %d AND event_id IN ({$id_list})", get_current_user_id() ) ) as $voted_id ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- integer IDs from the database, imploded; the user ID is prepared.
+				$my_votes[ (int) $voted_id ] = true;
+			}
+
 			$output .= '<div class="ceam-month-box ceam-month-box--unplanned"><h2 class="ceam-title">' . esc_html__( 'Dates to be confirmed', 'cosplay-event-attendees-manager' ) . '</h2>';
 			$output .= '<p class="ceam-month-note">' . esc_html__( 'Registration opens once dates are set.', 'cosplay-event-attendees-manager' ) . '</p>';
 			$output .= '<ul class="ceam-month-events">';
@@ -734,6 +964,7 @@ class CEAM_Public {
 				if ( ! empty( $event->location ) ) {
 					$output .= ' <span class="ceam-month-event-meta">' . esc_html( $event->location ) . '</span>';
 				}
+				$output .= $this->event_vote_line( $event, isset( $vote_counts[ (int) $event->id ] ) ? $vote_counts[ (int) $event->id ] : 0, ! empty( $my_votes[ (int) $event->id ] ) );
 				$output .= '</li>';
 			}
 			$output .= '</ul></div>';
