@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.50.1 - 2026-12-10
+
+Point release: the public event rewrite rule now heals itself, after the live 0.50.0 update left every pretty /events/EVENT-NAME/ address returning 404 while the query form worked, until Settings, Permalinks was saved unchanged by hand. No database change - the schema stays 1.7.0 - and no new setting: this is structural routing.
+
+- The fault: 0.50.0 flushed the rewrite rules once on init and stamped its rewrite version immediately. A flush asked for before wp_loaded stores nothing - core defers it to wp_loaded and returns - so the stamp was written for a flush that had not happened yet. If that request ended before wp_loaded, or the deferred flush was overwritten by a later rule set built without the event rule, no request ever flushed again.
+- The fix no longer trusts a stamp. On wp_loaded, after the event and member directory rules are both registered and late enough that core stores a flush synchronously, the stored rewrite_rules option is checked for the exact expected event pattern and target, built by the same helper that registers the rule. Present: nothing is flushed. Missing: one flush, the stored rules are read back, and success is stamped only if the rule is really there. A later overwritten rule set, or an events page that moves, heals the same way.
+- If a flush still cannot produce the rule, for example another plugin filtering it out, nothing is stamped and the same missing pattern is retried at most once an hour, so a broken site never flushes on every request. Plain permalinks and no events page expect no rule and are left alone. Real child pages, the query fallback and the generic 404s are unchanged.
+
 ## 0.50.0 - 2026-12-10
 
 Feature release: an automatic public page for every public event, reusable custom event information fields, and the Character Directory alternating card borders carried through the public card lists. Schema 1.7.0: events gain an optional postcode and a Show activities publicly flag (off by default), and two tables hold event information field definitions and per-event values. No global setting: the per-event activities tick and each value's access level are the controls, and the rest is structural.

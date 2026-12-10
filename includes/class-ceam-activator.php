@@ -41,9 +41,8 @@ class CEAM_Activator {
 		// with either missing would store a rule set without it.
 		// ceam_rewrite_version is deliberately not recorded here:
 		// activation can happen before an events page exists, and
-		// the one-time flush on init records it only once the
-		// event rule can actually be registered (one extra flush
-		// on the next request when it already can).
+		// the 0.50.1 stored-rule check on wp_loaded stamps it only
+		// once the exact event rule is really in the stored rules.
 		$portal = new CEAM_Member_Portal();
 		$portal->register_member_rewrite_rules();
 		$public = new CEAM_Public();

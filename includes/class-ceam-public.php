@@ -53,13 +53,16 @@ class CEAM_Public {
 		add_action( 'init', array( $this, 'handle_event_vote' ) );
 		add_action( 'wp_ajax_ceam_submit_registration', array( $this, 'handle_registration_ajax' ) );
 		// 0.50.0: each public event gets its own page under
-		// the events page. The one-time flush runs late on
-		// init (99), after the member directory rule has been
-		// registered at the default priority as well:
-		// flushing before that rule exists on this request
-		// would store a rule set without it.
+		// the events page. 0.50.1: the stored-rule check runs
+		// on wp_loaded, not init - core defers a flush asked
+		// for before wp_loaded, so the old one-time flush could
+		// be stamped done without ever being stored (see
+		// maybe_flush_event_rewrite_rules()). By wp_loaded the
+		// event and member directory rules are both registered
+		// on this request, and priority 20 also sits after any
+		// flush core itself deferred to wp_loaded.
 		add_action( 'init', array( $this, 'register_event_rewrite_rules' ) );
-		add_action( 'init', array( $this, 'maybe_flush_event_rewrite_rules' ), 99 );
+		add_action( 'wp_loaded', array( $this, 'maybe_flush_event_rewrite_rules' ), 20 );
 		add_filter( 'query_vars', array( $this, 'add_event_query_var' ) );
 		add_filter( 'request', array( $this, 'protect_real_child_pages' ) );
 		add_action( 'template_redirect', array( $this, 'handle_public_event_request' ) );
@@ -142,65 +145,147 @@ class CEAM_Public {
 	}
 
 	/**
+	 * The exact pretty event-URL rule this site should store
+	 * (0.50.1), or null when there should be none.
+	 *
+	 * One builder for registering the rule and for checking
+	 * the stored rule set, so the check can never look for a
+	 * different pattern or target from the one registration
+	 * writes. The rule is built from the events page's full
+	 * path (get_page_uri()), not just its own slug, so an
+	 * events page nested under a parent still routes, and
+	 * the path is preg_quoted before it goes into the
+	 * pattern. Null on plain permalinks, where path rules
+	 * cannot apply, while no published page carries the
+	 * shortcode, or while that page has no path.
+	 *
+	 * @return array|null Pattern and target, or null.
+	 */
+	private static function expected_event_rewrite_rule() {
+		if ( '' === get_option( 'permalink_structure' ) ) {
+			return null;
+		}
+		$page = self::get_events_public_page();
+		if ( ! $page ) {
+			return null;
+		}
+		$path = trim( (string) get_page_uri( $page ), '/' );
+		if ( '' === $path ) {
+			return null;
+		}
+		return array(
+			'pattern' => '^' . preg_quote( $path, '/' ) . '/([^/]+)/?$',
+			'target'  => 'index.php?pagename=' . $path . '&ceam_event_slug=$matches[1]',
+		);
+	}
+
+	/**
 	 * Register the pretty event-URL rewrite rule (0.50.0).
 	 *
 	 * <events page path>/<slug>/ resolves to the events
-	 * page with the ceam_event_slug query var. The rule is
-	 * built from the page's full path (get_page_uri()), not
-	 * just its own slug, so an events page nested under a
-	 * parent still routes, and the path is preg_quoted
-	 * before it goes into the pattern. The rule sits at the
-	 * top, like the member directory's; a real child page
-	 * of the events page is handed back to WordPress by
+	 * page with the ceam_event_slug query var. The rule sits
+	 * at the top, like the member directory's; a real child
+	 * page of the events page is handed back to WordPress by
 	 * protect_real_child_pages() below, so the top rule
-	 * never hijacks one. Nothing is registered on plain
-	 * permalinks, where path rules cannot apply, or while
-	 * no published page carries the shortcode.
+	 * never hijacks one.
 	 *
 	 * @return void
 	 */
 	public function register_event_rewrite_rules() {
-		if ( '' === get_option( 'permalink_structure' ) ) {
+		$rule = self::expected_event_rewrite_rule();
+		if ( ! $rule ) {
 			return;
 		}
-		$page = self::get_events_public_page();
-		if ( ! $page ) {
-			return;
-		}
-		$path = trim( (string) get_page_uri( $page ), '/' );
-		if ( '' === $path ) {
-			return;
-		}
-		add_rewrite_rule( '^' . preg_quote( $path, '/' ) . '/([^/]+)/?$', 'index.php?pagename=' . $path . '&ceam_event_slug=$matches[1]', 'top' );
+		add_rewrite_rule( $rule['pattern'], $rule['target'], 'top' );
 	}
 
 	/**
-	 * Flush the rewrite rules once for 0.50.0 (0.50.0).
+	 * Whether the stored rewrite rules carry a rule exactly
+	 * (0.50.1): same pattern, same target.
 	 *
-	 * Updating the plugin by replacing its files does not
-	 * re-run the activation hook, so the first init that
-	 * finds ceam_rewrite_version behind flushes - late on
-	 * init, once the event rule above and the member
-	 * directory rule are both registered on this request -
-	 * and records the version, so it never flushes again
-	 * for this release. While permalinks are plain or no
-	 * published page carries the shortcode there is no
-	 * event rule to store, so nothing is flushed and the
-	 * version is left behind: the flush then happens on
-	 * the first request where the rule can be registered,
-	 * instead of being spent before it exists.
+	 * The rewrite_rules option is autoloaded, so this is an
+	 * in-memory array lookup, not a query. Anything that is
+	 * not an array - false while the option has never been
+	 * stored, an empty string while core has cleared it -
+	 * simply does not carry the rule.
+	 *
+	 * @param array $rule Expected pattern and target.
+	 * @return bool
+	 */
+	private static function stored_rewrite_rules_carry( $rule ) {
+		$stored = get_option( 'rewrite_rules' );
+		return is_array( $stored ) && isset( $stored[ $rule['pattern'] ] ) && $rule['target'] === $stored[ $rule['pattern'] ];
+	}
+
+	/**
+	 * Make sure the event rule is actually stored (0.50.1).
+	 *
+	 * 0.50.0 flushed once on init:99 and stamped
+	 * ceam_rewrite_version straight away. That was the bug
+	 * the live update hit: WP_Rewrite::flush_rules() called
+	 * before wp_loaded does not store anything - it defers itself to wp_loaded and
+	 * returns - so the stamp was written for a flush that
+	 * had not happened yet. If that first request then ended
+	 * before wp_loaded (an early exit or redirect during the
+	 * update), or the deferred flush was overwritten by a
+	 * later rule set built without this rule, the version
+	 * said done, no request ever flushed again, and every
+	 * pretty event address 404ed while the query form
+	 * worked, until Settings, Permalinks was saved by hand.
+	 *
+	 * So this no longer trusts a stamp. On wp_loaded - after
+	 * the event and member directory rules are registered on
+	 * this request, so a flush here keeps both, and late
+	 * enough that core stores the flush synchronously
+	 * instead of deferring it - the stored rule set is
+	 * checked for the exact expected event pattern and
+	 * target. Present: nothing is flushed, the success stamp
+	 * is recorded if it is behind, and any failure record is
+	 * cleared. Missing: one flush, then the stored rules are
+	 * read back, and success is stamped only if the rule is
+	 * really there. That also heals a rule set overwritten
+	 * later, and an events page that moves, because the
+	 * expected pattern moves with it.
+	 *
+	 * If a flush still cannot produce the rule - another
+	 * plugin filtering it out of rewrite_rules_array, say -
+	 * nothing is stamped, and the failed pattern and time are
+	 * recorded so the same missing rule is retried at most
+	 * once an hour instead of flushing on every request. A
+	 * different pattern is never throttled by an old failure.
+	 * Plain permalinks and no events page expect no rule, so
+	 * nothing is checked, flushed or stamped.
 	 *
 	 * @return void
 	 */
 	public function maybe_flush_event_rewrite_rules() {
-		if ( '0.50.0' === get_option( 'ceam_rewrite_version' ) ) {
+		$rule = self::expected_event_rewrite_rule();
+		if ( ! $rule ) {
 			return;
 		}
-		if ( '' === get_option( 'permalink_structure' ) || ! self::get_events_public_page() ) {
-			return;
+		if ( ! self::stored_rewrite_rules_carry( $rule ) ) {
+			$failure = get_option( 'ceam_rewrite_flush_failure' );
+			if ( is_array( $failure ) && isset( $failure['pattern'], $failure['time'] ) && $rule['pattern'] === $failure['pattern'] && time() >= (int) $failure['time'] && time() - (int) $failure['time'] < HOUR_IN_SECONDS ) {
+				return;
+			}
+			flush_rewrite_rules();
+			if ( ! self::stored_rewrite_rules_carry( $rule ) ) {
+				update_option(
+					'ceam_rewrite_flush_failure',
+					array(
+						'pattern' => $rule['pattern'],
+						'time'    => time(),
+					)
+				);
+				return;
+			}
 		}
-		flush_rewrite_rules();
-		update_option( 'ceam_rewrite_version', '0.50.0' );
+		if ( '0.50.1' !== get_option( 'ceam_rewrite_version' ) ) {
+			update_option( 'ceam_rewrite_version', '0.50.1' );
+		}
+		if ( false !== get_option( 'ceam_rewrite_flush_failure' ) ) {
+			delete_option( 'ceam_rewrite_flush_failure' );
+		}
 	}
 
 	/**
