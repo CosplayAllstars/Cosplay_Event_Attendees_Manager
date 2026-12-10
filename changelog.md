@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.50.2 - 2026-12-10
+
+Point release: Coming Up styling, at the owner's request from the live page, where every month box carried the same pink top border, View event was a plain underlined link and the vote control was the theme's small button. Styling only: destinations, voting, data and wording are unchanged, admin is untouched, and there is no database change - the schema stays 1.7.0 - and no new setting.
+
+- Month boxes take the Character Directory treatment exactly: first box a blue top bar, second pink, and so on. The boxes now sit in their own wrapper, so the alternation counts boxes only - a vote result notice above them can never shift the sequence, and the closing Dates to be confirmed box, inside the same wrapper, takes its turn after the month boxes.
+- View event links and the I would come to this and Withdraw buttons take the existing Read More deep-pink button treatment: flat, sharp corners, white bold uppercase text, no underline, the same darker hover, and a visible keyboard focus outline. View event keeps clear of the dates-and-venue text and may wrap under it; the vote line is a wrapping row, so the count, the voted state and the button are never cramped together on a narrow screen.
+
 ## 0.50.1 - 2026-12-10
 
 Point release: the public event rewrite rule now heals itself, after the live 0.50.0 update left every pretty /events/EVENT-NAME/ address returning 404 while the query form worked, until Settings, Permalinks was saved unchanged by hand. No database change - the schema stays 1.7.0 - and no new setting: this is structural routing.

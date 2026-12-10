@@ -1763,6 +1763,13 @@ class CEAM_Public {
 		}
 		ksort( $boxes );
 
+		// 0.50.2: the boxes sit in their own wrapper, so the
+		// alternating blue/pink top borders count boxes only.
+		// A vote result notice above them can never shift the
+		// sequence, and Dates to be confirmed, inside the same
+		// wrapper, takes its turn after the month boxes.
+		$output .= '<div class="ceam-month-boxes">';
+
 		foreach ( $boxes as $month_key => $box ) {
 			$output .= '<div class="ceam-month-box"><h2 class="ceam-title">' . esc_html( date_i18n( 'F Y', strtotime( $month_key . '-01 12:00:00' ) ) ) . '</h2><ul class="ceam-month-events">';
 			// Dated events first, in date order from the query.
@@ -1815,7 +1822,7 @@ class CEAM_Public {
 			$output .= '</ul></div>';
 		}
 
-		$output .= '</div>';
+		$output .= '</div></div>';
 		return $output;
 	}
 
