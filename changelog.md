@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.43.1 - 2026-12-10
+
+Fix release: the GitHub updates setting on the Settings screen could never be saved. One file (`includes/class-ceam-admin.php`), plus the main plugin file for the version. No database change - the schema stays 1.3.0.
+
+- The bug: on the Settings screen, the main settings form closes after its Save Changes button, and the "Plugin updates" section (the heading, its description, the hidden field and the "Check GitHub for plugin updates" checkbox) was printed after that form - and after the separate "Send a test email" form - outside any form at all. A field outside a form is never submitted, so clicking Save Changes never carried the checkbox's value and the `ceam_github_updates_enabled` option could never be changed from this screen. On a site where the option had been saved as "no", the plugin's GitHub updater was silently disabled and no update was ever offered.
+- The fix: the whole "Plugin updates" section now sits inside the main settings form, immediately before the Save Changes button, with its markup otherwise unchanged. The "Send a test email" form and everything else on the screen are untouched, and a sweep of the rest of the screen confirmed this checkbox was the only settings field outside the form.
+- Nothing else changes: the updater itself, its 12-hour cache and every other setting behave exactly as before - the setting simply saves now.
+
 ## 0.43.0 - 2026-12-10
 
 Feature release: event voting (the owner's decision, 2026-12-09) - members can say "I would come to this" on an unplanned event, so interest in a proposed event is visible before any dates are set. Four files (`includes/class-ceam-database.php`, `includes/class-ceam-public.php`, `includes/class-ceam-event-admin.php`, one block appended to `assets/css/ceam-public.css`), plus the main plugin file for the versions. This is a schema change: a new votes table, and the database version moves to 1.3.0. No new settings: what can be voted on and what a vote means are the owner's agreed design.
