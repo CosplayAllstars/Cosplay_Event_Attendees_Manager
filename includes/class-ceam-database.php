@@ -30,6 +30,11 @@ class CEAM_Database {
 		// shown on the Previous events list (name, type, location,
 		// date, notes - the notes are the existing description).
 		// dbDelta adds both columns to existing installs.
+		// 0.46.0: events gain cover_image_id - the event's cover
+		// image, a Media Library attachment chosen on the event
+		// edit screen (0 = no cover, and every display then
+		// renders exactly as before). dbDelta adds the column
+		// to existing installs (schema 1.5.0).
 		$sql[] = "CREATE TABLE {$tables['events']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			title varchar(200) NOT NULL,
@@ -37,6 +42,7 @@ class CEAM_Database {
 			description longtext NULL,
 			event_type varchar(100) NOT NULL DEFAULT '',
 			location varchar(200) NOT NULL DEFAULT '',
+			cover_image_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			start_date date NULL,
 			end_date date NULL,
 			registration_open datetime NULL,
@@ -324,6 +330,30 @@ class CEAM_Database {
 			KEY user_id (user_id)
 		) $charset_collate;";
 
+		// 0.46.0: the event photo gallery. One row per photo
+		// in an event's gallery: the Media Library attachment
+		// it points at, who submitted it (the credit every
+		// display carries) and its status - 'approved' photos
+		// show on the public events list; a member's
+		// submission lands as 'pending' until an administrator
+		// approves it, while an administrator's own additions
+		// are approved at once. The photo itself stays in the
+		// Media Library, as every attachment in this plugin
+		// does. A new table, so there is no data to migrate
+		// (schema 1.5.0).
+		$sql[] = "CREATE TABLE {$tables['event_gallery']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			event_id bigint(20) unsigned NOT NULL,
+			attachment_id bigint(20) unsigned NOT NULL,
+			submitted_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			status varchar(20) NOT NULL DEFAULT 'approved',
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY event_id (event_id),
+			KEY attachment_id (attachment_id),
+			KEY status (status)
+		) $charset_collate;";
+
 		$sql[] = "CREATE TABLE {$tables['event_fields']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			event_id bigint(20) unsigned NOT NULL,
@@ -474,6 +504,7 @@ class CEAM_Database {
 			'event_votes'      => $wpdb->prefix . 'ceam_event_votes',
 			'event_files'      => $wpdb->prefix . 'ceam_event_files',
 			'event_file_views' => $wpdb->prefix . 'ceam_event_file_views',
+			'event_gallery'    => $wpdb->prefix . 'ceam_event_gallery',
 			'mail_log'         => $wpdb->prefix . 'ceam_mail_log',
 			'history'          => $wpdb->prefix . 'ceam_history_entries',
 		);

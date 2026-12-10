@@ -3383,3 +3383,66 @@
 	object-fit: cover;
 	border: 2px solid var(--ceam-ink);
 }
+
+/* Event cover images and galleries (0.46.0): the cover
+   sits at the top of an event's card on the public list
+   and in the registration list, full width of the card -
+   it is a WordPress resized size, never the original.
+   The public gallery strip is a wrapping row of
+   thumbnail figures under the event's description, each
+   captioned with its "Photo by" credit. The member
+   upload form sits beside the event files list in the
+   registration rows, in the same spacing. */
+.ceam-event-cover {
+	margin: 0 0 0.75em;
+}
+
+.ceam-event-cover img {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.ceam-event-gallery {
+	margin: 1em 0 0.5em;
+}
+
+.ceam-event-gallery-title {
+	margin: 0 0 0.5em;
+}
+
+.ceam-event-gallery-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75em;
+}
+
+.ceam-event-gallery-item {
+	margin: 0;
+	width: 150px;
+}
+
+.ceam-event-gallery-item img {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.ceam-event-gallery-credit {
+	margin-top: 0.3em;
+	font-size: 0.85em;
+	color: #5a5a5a;
+}
+
+.ceam-event-gallery-form {
+	margin: 1em 0 0.5em;
+}
+
+.ceam-event-gallery-form-title {
+	margin: 0 0 0.35em;
+}
+
+.ceam-event-gallery-guidance {
+	font-size: 0.9em;
+	color: #5a5a5a;
+}
