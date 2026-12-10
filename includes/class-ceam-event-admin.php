@@ -69,7 +69,14 @@ class CEAM_Event_Admin {
 
 		$events = $wpdb->get_results( "SELECT * FROM {$tables['events']} ORDER BY start_date DESC, id DESC" );
 
+		// 0.46.0: the cover image preview on the edit form.
+		$cover_url = '';
+		if ( $event && ! empty( $event->cover_image_id ) ) {
+			$cover_url = wp_get_attachment_image_url( (int) $event->cover_image_id, 'medium' );
+		}
+
 		wp_enqueue_style( 'ceam-admin' );
+		wp_enqueue_media();
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Events', 'cosplay-event-attendees-manager' ); ?></h1>
@@ -128,6 +135,20 @@ class CEAM_Event_Admin {
 						<th scope="row"><label for="ceam-location"><?php esc_html_e( 'Location', 'cosplay-event-attendees-manager' ); ?></label></th>
 						<td><input name="location" id="ceam-location" type="text" class="regular-text" maxlength="200" value="<?php echo esc_attr( $event ? $event->location : '' ); ?>">
 						<p class="description"><?php esc_html_e( 'Optional, for example Steyne Gardens, Worthing. Shown on the Previous events list.', 'cosplay-event-attendees-manager' ); ?></p></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Cover image', 'cosplay-event-attendees-manager' ); ?></th>
+						<td class="ceam-cover-image-field">
+							<input type="hidden" class="ceam-cover-image-id" name="cover_image_id" value="<?php echo esc_attr( $event && ! empty( $event->cover_image_id ) ? (int) $event->cover_image_id : 0 ); ?>">
+							<div class="ceam-cover-image-preview">
+								<?php if ( $cover_url ) : ?>
+									<img src="<?php echo esc_url( $cover_url ); ?>" alt="" style="max-width:300px;height:auto;display:block;margin-bottom:8px;">
+								<?php endif; ?>
+							</div>
+							<button type="button" class="button ceam-cover-image-select"><?php esc_html_e( 'Select cover image', 'cosplay-event-attendees-manager' ); ?></button>
+							<button type="button" class="button ceam-cover-image-remove" <?php disabled( ! $cover_url ); ?>><?php esc_html_e( 'Remove cover image', 'cosplay-event-attendees-manager' ); ?></button>
+							<p class="description"><?php esc_html_e( 'Best size: 1200 x 675 px, JPG, under 300 KB. Shown at the top of the event\'s card on the public events list and in the member registration list. The image remains in the Media Library if removed from this event.', 'cosplay-event-attendees-manager' ); ?></p>
+						</td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="ceam-start-date"><?php esc_html_e( 'Start date', 'cosplay-event-attendees-manager' ); ?></label></th>
@@ -231,6 +252,8 @@ class CEAM_Event_Admin {
 									|
 									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-event-files', 'event_id' => $listed_event->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Files', 'cosplay-event-attendees-manager' ); ?></a>
 									|
+									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-event-gallery', 'event_id' => $listed_event->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Gallery', 'cosplay-event-attendees-manager' ); ?></a>
+									|
 									<?php
 									// 0.34.3: deleting an archived event is
 									// allowed from here (the owner's ruling,
@@ -250,6 +273,7 @@ class CEAM_Event_Admin {
 				</tbody>
 			</table>
 			<script>document.addEventListener("click",function(e){var link=e.target.closest(".ceam-confirm-link");if(!link){return;}if(link.getAttribute("data-ceam-armed")==="1"){return;}e.preventDefault();link.setAttribute("data-ceam-armed","1");link.textContent=link.getAttribute("data-ceam-confirm-label")||"Confirm?";});</script>
+			<script>document.addEventListener("click",function(e){var btn=e.target.closest(".ceam-cover-image-select");if(btn){e.preventDefault();if(typeof wp==="undefined"||!wp.media)return;var field=btn.closest(".ceam-cover-image-field");var frame=wp.media({title:<?php echo wp_json_encode( __( 'Select a cover image', 'cosplay-event-attendees-manager' ) ); ?>,button:{text:<?php echo wp_json_encode( __( 'Use this image', 'cosplay-event-attendees-manager' ) ); ?>},library:{type:"image"},multiple:false});frame.on("select",function(){var att=frame.state().get("selection").first().toJSON();field.querySelector(".ceam-cover-image-id").value=att.id;var url=(att.sizes&&att.sizes.medium)?att.sizes.medium.url:att.url;var preview=field.querySelector(".ceam-cover-image-preview");preview.innerHTML="";var img=document.createElement("img");img.src=url;img.alt="";img.style.maxWidth="300px";img.style.height="auto";img.style.display="block";img.style.marginBottom="8px";preview.appendChild(img);var remove=field.querySelector(".ceam-cover-image-remove");if(remove){remove.disabled=false;}});frame.open();return;}var removeBtn=e.target.closest(".ceam-cover-image-remove");if(removeBtn){e.preventDefault();var rField=removeBtn.closest(".ceam-cover-image-field");rField.querySelector(".ceam-cover-image-id").value="0";rField.querySelector(".ceam-cover-image-preview").innerHTML="";removeBtn.disabled=true;}});</script>
 		</div>
 		<?php
 	}
@@ -276,6 +300,14 @@ class CEAM_Event_Admin {
 		$registration_close = $this->sanitize_datetime_local( $_POST['registration_close'] ?? '' );
 		$status             = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : 'draft';
 		$event_id           = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
+		// 0.46.0: the cover image - a Media Library image
+		// attachment, or 0 for none. Anything else the
+		// picker could not have produced refuses the save,
+		// as the group logo save refuses it.
+		$cover_image_id     = isset( $_POST['cover_image_id'] ) ? absint( $_POST['cover_image_id'] ) : 0;
+		if ( $cover_image_id && ( 'attachment' !== get_post_type( $cover_image_id ) || ! wp_attachment_is_image( $cover_image_id ) ) ) {
+			$this->redirect( 'error' );
+		}
 
 		// 0.26.0 (Stage 8, Q10): a frozen archived event refuses
 		// every save except the one that un-archives it - a save
@@ -329,6 +361,7 @@ class CEAM_Event_Admin {
 			'description'        => $description,
 			'event_type'         => $event_type,
 			'location'           => $location,
+			'cover_image_id'     => $cover_image_id,
 			'start_date'         => $start_date,
 			'end_date'           => $end_date,
 			'registration_open'  => $registration_open,
@@ -513,8 +546,9 @@ class CEAM_Event_Admin {
 	 * rules, the activities, the event's questions, the
 	 * event's interest votes (0.43.0), the event's files
 	 * and their view logs (0.44.0 - the attachments
-	 * themselves stay in the Media Library) and finally
-	 * the event itself. Imported history entries are
+	 * themselves stay in the Media Library), the event's
+	 * gallery photos (0.46.0 - the attachments stay too)
+	 * and finally the event itself. Imported history entries are
 	 * never touched - callers refuse events that have any.
 	 * The character catalogue, proposals, members' claimed
 	 * characters and the sent-mail log are not event data
@@ -560,6 +594,7 @@ class CEAM_Event_Admin {
 			$ok = false !== $wpdb->query( "DELETE FROM {$tables['event_file_views']} WHERE file_id IN ({$file_in})" ) && $ok; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- integer IDs from the database, imploded.
 		}
 		$ok = false !== $wpdb->delete( $tables['event_files'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
+		$ok = false !== $wpdb->delete( $tables['event_gallery'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
 		$ok = false !== $wpdb->delete( $tables['events'], array( 'id' => $event_id ), array( '%d' ) ) && $ok;
 
 		if ( $ok ) {
