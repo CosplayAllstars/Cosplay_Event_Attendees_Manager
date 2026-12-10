@@ -827,12 +827,19 @@ class CEAM_Member_Portal {
 			return 0;
 		}
 		$archived_match = null;
+		$blocked_active = false;
 		foreach ( (array) $wpdb->get_results( "SELECT id, character_name, status, is_reserved, reserved_user_id FROM {$tables['characters']} ORDER BY id ASC" ) as $row ) {
 			if ( CEAM_Character_Proposals::normalise_name( $row->character_name ) !== $target ) {
 				continue;
 			}
 			if ( 'active' === $row->status ) {
 				if ( CEAM_Character_Admin::reserved_blocked_for( $row, $user_id ) ) {
+					// A Reserved namesake blocks the name
+					// itself for this member: the claim is
+					// refused outright below, never routed
+					// around the Reserved record by
+					// reactivating or creating another.
+					$blocked_active = true;
 					continue;
 				}
 				return (int) $row->id;
@@ -840,6 +847,9 @@ class CEAM_Member_Portal {
 			if ( 'archived' === $row->status && null === $archived_match ) {
 				$archived_match = $row;
 			}
+		}
+		if ( $blocked_active ) {
+			return 0;
 		}
 		if ( null !== $archived_match ) {
 			if ( CEAM_Character_Admin::reserved_blocked_for( $archived_match, $user_id ) ) {
