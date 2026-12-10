@@ -597,3 +597,39 @@
 		}
 	});
 })();
+
+(function () {
+	'use strict';
+
+	// 0.41.0: the registration form's "How are you attending?"
+	// role question. While "As staff" is chosen, the form's
+	// character parts are hidden - the per-date character
+	// pickers (.ceam-character-choice) and the costume photo
+	// controls (.ceam-costume-photo), which belong to
+	// attending as a character. Activity selection and the
+	// event's own questions stay visible either way. The
+	// state is applied on load (an existing staff
+	// registration opens with its character fields already
+	// hidden) and on every change of the radios. With no
+	// JavaScript nothing is hidden, and the save still
+	// stores no characters for a staff registration - the
+	// server ignores the picks (see handle_registration()).
+	function applyRole(form) {
+		var checked = form.querySelector('input[type="radio"][name^="ceam_attendee_role"]:checked');
+		var staff = !!checked && checked.value === 'staff';
+		form.querySelectorAll('.ceam-character-choice, .ceam-costume-photo').forEach(function (el) {
+			el.hidden = staff;
+		});
+	}
+	document.querySelectorAll('.ceam-registration-form').forEach(applyRole);
+	document.addEventListener('change', function (event) {
+		var radio = event.target;
+		if (!radio.matches || !radio.matches('.ceam-registration-form input[type="radio"][name^="ceam_attendee_role"]')) {
+			return;
+		}
+		var form = radio.closest('.ceam-registration-form');
+		if (form) {
+			applyRole(form);
+		}
+	});
+})();

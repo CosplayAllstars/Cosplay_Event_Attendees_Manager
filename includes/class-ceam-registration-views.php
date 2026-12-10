@@ -50,7 +50,7 @@ class CEAM_Registration_Views {
 		if ( ! is_user_logged_in() ) return CEAM_Login_Box::render( __( 'Please log in to view your registrations.', 'cosplay-event-attendees-manager' ) );
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) return '<p>' . esc_html__( 'Registration data is unavailable.', 'cosplay-event-attendees-manager' ) . '</p>';
 		global $wpdb; $t=CEAM_Database::get_table_names(); $uid=get_current_user_id();
-		$rows=$wpdb->get_results($wpdb->prepare("SELECT r.id rid,r.status,e.id eid,e.title,e.start_date,e.registration_open,e.registration_close FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id=r.event_id WHERE r.user_id=%d ORDER BY e.start_date,e.title",$uid));
+		$rows=$wpdb->get_results($wpdb->prepare("SELECT r.id rid,r.status,r.attendee_role,e.id eid,e.title,e.start_date,e.registration_open,e.registration_close FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id=r.event_id WHERE r.user_id=%d ORDER BY e.start_date,e.title",$uid));
 		$this->assets();
 		$withdraw_result = get_transient( 'ceam_withdraw_result_' . get_current_user_id() );
 		if ( $withdraw_result ) delete_transient( 'ceam_withdraw_result_' . get_current_user_id() );
@@ -83,7 +83,11 @@ class CEAM_Registration_Views {
 		// asked for (its allocation is inactive until approved).
 		$days=array();foreach($slots as $s){if(!isset($days[$s->slot_date]))$days[$s->slot_date]=array('character'=>'','activities'=>array());$lab=$s->slot_name;if($s->activity)$lab.=' ('.$s->activity.')';if($s->start_time)$lab.=' '.substr($s->start_time,0,5).($s->end_time?' to '.substr($s->end_time,0,5):'');$days[$s->slot_date]['activities'][]=array('label'=>$lab,'costume_image_id'=>(int)$s->costume_image_id);if(''===$days[$s->slot_date]['character']&&$s->character_name)$days[$s->slot_date]['character']=$s->character_name.($s->franchise?' ('.$s->franchise.')':'');}
 		$out.='<ul class="ceam-registration-days">';
-		foreach($days as $date=>$day){$ch=$day['character']?$day['character']:__('Character not selected','cosplay-event-attendees-manager');$out.='<li><strong>'.esc_html(date_i18n(get_option('date_format'),strtotime($date.' 12:00:00'))).':</strong> <span class="ceam-slot-character">'.esc_html__('Character:','cosplay-event-attendees-manager').' '.esc_html($ch).'</span><ul>';foreach($day['activities'] as $activity){$out.='<li>'.esc_html($activity['label']);if($activity['costume_image_id'])$out.='<br>'.wp_get_attachment_image($activity['costume_image_id'],'thumbnail',false,array('class'=>'ceam-costume-thumb','alt'=>''));$out.='</li>';}$out.='</ul></li>';}
+		// 0.41.0: a staff registration lists no characters -
+		// each day reads "Attending as staff" where the
+		// character would otherwise be named.
+		$is_staff_registration = isset( $r->attendee_role ) && 'staff' === $r->attendee_role;
+		foreach($days as $date=>$day){$ch=$day['character']?$day['character']:__('Character not selected','cosplay-event-attendees-manager');$character_line=$is_staff_registration?esc_html__('Attending as staff','cosplay-event-attendees-manager'):esc_html__('Character:','cosplay-event-attendees-manager').' '.esc_html($ch);$out.='<li><strong>'.esc_html(date_i18n(get_option('date_format'),strtotime($date.' 12:00:00'))).':</strong> <span class="ceam-slot-character">'.$character_line.'</span><ul>';foreach($day['activities'] as $activity){$out.='<li>'.esc_html($activity['label']);if($activity['costume_image_id'])$out.='<br>'.wp_get_attachment_image($activity['costume_image_id'],'thumbnail',false,array('class'=>'ceam-costume-thumb','alt'=>''));$out.='</li>';}$out.='</ul></li>';}
 		$out.='</ul>';
 		// 0.20.0: an Amend link on cards the member can still
 		// change (confirmed or pending, while the registration
