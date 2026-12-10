@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.45.1 - 2026-12-10
+
+Point release: a fix for event voting (0.43.0) sending members to the home page after they voted. One PHP file (`includes/class-ceam-public.php`), plus the main plugin file for the version. No database change - the schema stays 1.4.0 - and nothing else about voting changes: the rules, the counts, the wording and the admin display are exactly as they were.
+
+- The problem: after handling a vote, the plugin redirected the member back using only the Referer header, falling back to the home page when no referer was sent. In the live test every vote and withdraw click landed the member on the home page instead of back on the page they had voted on - the vote itself recorded correctly, and the result notice still showed once the member found their way back, but the return journey was broken wherever the browser did not send a usable referer.
+- The fix: the vote form in the month view's "Dates to be confirmed" box now carries the URL of the page it is rendered on in a hidden field - the current request's address, built the way the shared login box builds it, so it is the page the member is viewing wherever the shortcode sits. The handler reads that field and redirects there once WordPress has validated it as a same-site address. If the field is missing or fails validation, the old behaviour remains as the fallback: the referer if there is one, then the home page. The result notice is unchanged - it still rides the member's transient and shows at the top of the month view the member now lands back on.
+
 ## 0.45.0 - 2026-12-10
 
 Feature release: profile photo galleries and profile social links (the owner's decisions, 2026-12-09) - a member can build a photo gallery on their profile and link their pages on other networks, under the owner's display rule for the links: "No link, no image" - a network the member has not filled in shows nothing at all, and every link that does show uses one generic icon, never a network's own logo. Two files (`includes/class-ceam-member-portal.php`, one block appended to `assets/css/ceam-public.css`), plus the main plugin file for the version. No database change - both features are user meta, so the schema stays 1.4.0 - and no new settings: the networks offered, the generic icon and the gallery cap are the owner's agreed design.
