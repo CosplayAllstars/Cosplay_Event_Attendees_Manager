@@ -227,7 +227,7 @@ class CEAM_Public {
 			// before the row head, which shows its status chip.
 			// (The pre-fill comment stays with the reads below.)
 			$existing_registration = $wpdb->get_row( $wpdb->prepare(
-				"SELECT id, status, member_notes FROM {$tables['registrations']} WHERE event_id = %d AND user_id = %d AND status IN ('confirmed','pending_approval')",
+				"SELECT id, status, member_notes, attendee_role FROM {$tables['registrations']} WHERE event_id = %d AND user_id = %d AND status IN ('confirmed','pending_approval')",
 				$event->id,
 				get_current_user_id()
 			) );
@@ -253,6 +253,22 @@ class CEAM_Public {
 			$output .= '<form method="post" class="ceam-registration-form" enctype="multipart/form-data">';
 			$output .= wp_nonce_field( 'ceam_member_registration', 'ceam_registration_nonce', true, false );
 			$output .= '<input type="hidden" name="ceam_events[]" value="' . absint( $event->id ) . '">';
+
+			// 0.41.0: the role question sits at the top of the
+			// form. A member attends as a character (the
+			// default, and the only way before this release)
+			// or as staff - spotter, photographer or event
+			// team. The saved role is preselected when
+			// amending; the script hides the form's character
+			// fields while "As staff" is chosen, and the save
+			// stores no character allocations for a staff
+			// registration whatever is submitted (see
+			// handle_registration()).
+			$existing_attendee_role = $existing_registration && isset( $existing_registration->attendee_role ) && 'staff' === $existing_registration->attendee_role ? 'staff' : 'character';
+			$output .= '<fieldset class="ceam-attendee-role"><legend>' . esc_html__( 'How are you attending?', 'cosplay-event-attendees-manager' ) . '</legend>';
+			$output .= '<label class="ceam-role-option"><input type="radio" name="ceam_attendee_role[' . absint( $event->id ) . ']" value="character" ' . checked( $existing_attendee_role, 'character', false ) . '> ' . esc_html__( 'As a character', 'cosplay-event-attendees-manager' ) . '</label>';
+			$output .= '<label class="ceam-role-option"><input type="radio" name="ceam_attendee_role[' . absint( $event->id ) . ']" value="staff" ' . checked( $existing_attendee_role, 'staff', false ) . '> ' . esc_html__( 'As staff - spotter, photographer or event team', 'cosplay-event-attendees-manager' ) . '</label>';
+			$output .= '</fieldset>';
 
 			// 0.20.0: pre-fill covers confirmed and pending_approval
 			// registrations, so a member can see and amend what they
@@ -825,6 +841,7 @@ class CEAM_Public {
 
 		$slots_input = isset( $_POST['ceam_slots'] ) ? (array) wp_unslash( $_POST['ceam_slots'] ) : array();
 		$chars_input = isset( $_POST['ceam_characters'] ) ? (array) wp_unslash( $_POST['ceam_characters'] ) : array();
+		$roles_input = isset( $_POST['ceam_attendee_role'] ) ? (array) wp_unslash( $_POST['ceam_attendee_role'] ) : array();
 		$notes_input = isset( $_POST['ceam_member_notes'] ) ? (array) wp_unslash( $_POST['ceam_member_notes'] ) : array();
 		$costume_remove_input = isset( $_POST['ceam_costume_remove'] ) ? (array) wp_unslash( $_POST['ceam_costume_remove'] ) : array();
 
@@ -842,6 +859,14 @@ class CEAM_Public {
 		$costume_uploads = array();
 		if ( self::costume_photos_enabled() && ! empty( $_FILES['ceam_costume_image'] ) ) {
 			foreach ( $event_ids as $upload_event_id ) {
+				// 0.41.0: a staff registration holds no costume
+				// photos either (they are part of attending as
+				// a character), so its uploads are not even
+				// processed - nothing is written to the Media
+				// Library for a form saved as staff.
+				if ( isset( $roles_input[ $upload_event_id ] ) && 'staff' === $roles_input[ $upload_event_id ] ) {
+					continue;
+				}
 				$upload_slots = isset( $slots_input[ $upload_event_id ] ) ? array_values( array_unique( array_filter( array_map( 'absint', (array) $slots_input[ $upload_event_id ] ) ) ) ) : array();
 				foreach ( $upload_slots as $upload_slot_id ) {
 					$uploaded_id = $this->handle_costume_upload( $upload_event_id, $upload_slot_id );
@@ -956,9 +981,22 @@ class CEAM_Public {
 			$existing_status = $existing_registration ? $existing_registration->status : '';
 			$new_status      = ( 'confirmed' === $existing_status ) ? 'confirmed' : 'pending_approval';
 			$member_notes    = isset( $notes_input[ $event_id ] ) ? sanitize_textarea_field( $notes_input[ $event_id ] ) : '';
+			// 0.41.0: the member's role for this event. A staff
+			// registration carries no characters: the validation
+			// loop below and the allocation writes at the end
+			// both run over $character_dates, which is empty
+			// for staff, so character picks submitted with a
+			// staff save are ignored - and the rebuild's
+			// delete further down has already cleared any
+			// allocations the registration previously held.
+			// Anything other than the exact 'staff' value is a
+			// character registration, as before this release.
+			$attendee_role   = isset( $roles_input[ $event_id ] ) && 'staff' === $roles_input[ $event_id ] ? 'staff' : 'character';
+			$is_staff        = 'staff' === $attendee_role;
 			$date_characters = array();
+			$character_dates = $is_staff ? array() : $slots_by_date;
 
-			foreach ( $slots_by_date as $date => $date_slots ) {
+			foreach ( $character_dates as $date => $date_slots ) {
 				$character_id = isset( $chars_input[ $event_id ][ $date ] ) ? absint( $chars_input[ $event_id ][ $date ] ) : 0;
 				if ( ! $character_id ) {
 					$error = __( 'Choose one character for every date on which you are attending.', 'cosplay-event-attendees-manager' );
@@ -1068,9 +1106,9 @@ class CEAM_Public {
 			if ( $registration_id ) {
 				$wpdb->update(
 					$tables['registrations'],
-					array( 'status' => $new_status, 'member_notes' => $member_notes, 'updated_at' => $now ),
+					array( 'status' => $new_status, 'member_notes' => $member_notes, 'attendee_role' => $attendee_role, 'updated_at' => $now ),
 					array( 'id' => $registration_id ),
-					array( '%s', '%s', '%s' ),
+					array( '%s', '%s', '%s', '%s' ),
 					array( '%d' )
 				);
 				$wpdb->delete( $tables['registration_slots'], array( 'registration_id' => $registration_id ), array( '%d' ) );
@@ -1079,14 +1117,15 @@ class CEAM_Public {
 				$inserted = $wpdb->insert(
 					$tables['registrations'],
 					array(
-						'event_id'     => $event_id,
-						'user_id'      => $user_id,
-						'status'       => $new_status,
-						'member_notes' => $member_notes,
-						'created_at'   => $now,
-						'updated_at'   => $now,
+						'event_id'      => $event_id,
+						'user_id'       => $user_id,
+						'status'        => $new_status,
+						'member_notes'  => $member_notes,
+						'attendee_role' => $attendee_role,
+						'created_at'    => $now,
+						'updated_at'    => $now,
 					),
-					array( '%d', '%d', '%s', '%s', '%s', '%s' )
+					array( '%d', '%d', '%s', '%s', '%s', '%s', '%s' )
 				);
 				if ( false === $inserted ) {
 					$error = __( 'The registration could not be created. No changes have been saved.', 'cosplay-event-attendees-manager' );
@@ -1110,6 +1149,14 @@ class CEAM_Public {
 				if ( isset( $costume_uploads[ $event_id ][ (int) $slot->id ] ) ) {
 					$costume_image_id = $costume_uploads[ $event_id ][ (int) $slot->id ];
 				}
+				// 0.41.0: a staff registration stores no costume
+				// photo links either - the photos are part of
+				// attending as a character. The files stay in
+				// the Media Library, exactly as a Remove
+				// behaves; only the link is dropped.
+				if ( $is_staff ) {
+					$costume_image_id = 0;
+				}
 				$inserted = $wpdb->insert(
 					$tables['registration_slots'],
 					array(
@@ -1128,7 +1175,10 @@ class CEAM_Public {
 				}
 			}
 
-			foreach ( $slots_by_date as $date => $date_slots ) {
+			// 0.41.0: for a staff registration $character_dates
+			// is empty, so this loop writes no allocations -
+			// the staff member attends without a character.
+			foreach ( $character_dates as $date => $date_slots ) {
 				$character_id = absint( $chars_input[ $event_id ][ $date ] );
 				// 0.20.0: only a confirmed registration holds an active
 				// allocation. A pending registration records the
@@ -1215,14 +1265,20 @@ class CEAM_Public {
 	 * @param string $status Resulting registration status.
 	 * @param array  $slots_by_date Slots grouped by date.
 	 * @param array  $date_characters Character row per date.
+	 * @param string $attendee_role Attendee role (0.41.0): a
+	 *                              'staff' registration's dates
+	 *                              read "Attending as staff".
 	 * @return string
 	 */
-	private function build_registration_summary( $event, $status, $slots_by_date, $date_characters ) {
+	private function build_registration_summary( $event, $status, $slots_by_date, $date_characters, $attendee_role = 'character' ) {
 		$html  = '<div class="ceam-registration-summary"><h3>' . esc_html( $event->title ) . '</h3>';
 		$html .= '<p><strong>' . esc_html( CEAM_Registration_Views::status_label( $status ) ) . '</strong></p>';
 		foreach ( $slots_by_date as $date => $date_slots ) {
 			$character = isset( $date_characters[ $date ] ) ? $date_characters[ $date ] : null;
-			$character_label = $character ? $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) : __( 'Character not selected', 'cosplay-event-attendees-manager' );
+			// 0.41.0: a staff registration has no character on
+			// any date by design, so its summary line says so
+			// instead of reading "Character not selected".
+			$character_label = 'staff' === $attendee_role ? __( 'Attending as staff', 'cosplay-event-attendees-manager' ) : ( $character ? $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) : __( 'Character not selected', 'cosplay-event-attendees-manager' ) );
 			$html .= '<p><strong>' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $date . ' 12:00:00' ) ) ) . ':</strong> ' . esc_html( $character_label ) . '</p><ul>';
 			foreach ( $date_slots as $slot ) {
 				$label = $slot->slot_name;
@@ -1266,7 +1322,7 @@ class CEAM_Public {
 		$tables = CEAM_Database::get_table_names();
 		$registrations = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT r.id AS registration_id, r.status AS registration_status, e.*
+				"SELECT r.id AS registration_id, r.status AS registration_status, r.attendee_role AS attendee_role, e.*
 				FROM {$tables['registrations']} r
 				JOIN {$tables['events']} e ON e.id = r.event_id
 				WHERE r.user_id = %d AND r.status <> 'withdrawn'
@@ -1328,7 +1384,7 @@ class CEAM_Public {
 					$date_characters[ $allocation->allocation_date ] = $allocation;
 				}
 			}
-			$html .= $this->build_registration_summary( $registration, $registration->registration_status, $slots_by_date, $date_characters );
+			$html .= $this->build_registration_summary( $registration, $registration->registration_status, $slots_by_date, $date_characters, isset( $registration->attendee_role ) ? $registration->attendee_role : 'character' );
 		}
 		return $html;
 	}
