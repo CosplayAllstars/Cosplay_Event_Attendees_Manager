@@ -3156,3 +3156,40 @@
 	font-weight: 700;
 	color: var(--ceam-ink);
 }
+
+/* Staff registration (0.41.0): the "How are you attending?"
+   role question at the top of each event registration form.
+   The fieldset takes the day section's card treatment, with
+   the blue rule swapped for pink - it is the form's first
+   choice, not a day. The two [hidden] rules carry
+   !important (mirroring the picker rules above): while "As
+   staff" is chosen the script hides the form's character
+   pickers and costume photo controls, and a display set
+   elsewhere must not resurrect them. */
+.ceam-registration .ceam-attendee-role {
+	margin: 1em 0;
+	padding: 1em 1em 0.75em;
+	background: #ffffff;
+	border: 2px solid var(--ceam-ink);
+	border-left: 6px solid var(--ceam-pink-deep);
+	border-radius: 0;
+}
+
+.ceam-registration .ceam-attendee-role > legend {
+	padding: 0 0.35em;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	color: var(--ceam-ink);
+}
+
+.ceam-registration .ceam-role-option {
+	display: block;
+	margin: 0.35em 0;
+	cursor: pointer;
+}
+
+.ceam-registration .ceam-character-choice[hidden],
+.ceam-registration .ceam-costume-photo[hidden] {
+	display: none !important;
+}
