@@ -61,6 +61,9 @@ class CEAM_Admin {
 	public function init() {
 		add_action( 'admin_menu', array( $this, 'add_menu_page' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
+		// 0.47.0: the shared hub tab bar, printed above
+		// every CEAM admin screen by render_admin_tabs().
+		add_action( 'all_admin_notices', array( $this, 'render_admin_tabs' ) );
 		$this->events->init();
 		$this->slots->init();
 		$this->characters->init();
@@ -91,6 +94,186 @@ class CEAM_Admin {
 			'ceam-settings',
 			array( $this, 'render_settings' )
 		);
+	}
+
+	/**
+	 * The hub steps, in the order an admin works through
+	 * them (0.47.0).
+	 *
+	 * One entry per step of the admin tidy-up: the step's
+	 * own screen slug, the label the admin team sees for
+	 * that screen in the menu today, and a one-line
+	 * description of what the admin does there. The list
+	 * drives both the shared tab bar
+	 * (render_admin_tabs()) and the step-by-step overview
+	 * on the dashboard (render_dashboard()).
+	 *
+	 * @return array[] List of steps, each with 'key',
+	 *                 'slug', 'label' and 'description'.
+	 */
+	public static function get_hub_steps() {
+		return array(
+			array(
+				'key'         => 'overview',
+				'slug'        => 'ceam-dashboard',
+				'label'       => __( 'Overview', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'Start here: this page, with the record counts, the event overview and the reset tool.', 'cosplay-event-attendees-manager' ),
+			),
+			array(
+				'key'         => 'settings',
+				'slug'        => 'ceam-settings',
+				'label'       => __( 'Settings', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'Set the plugin-wide choices: mandatory profile fields, member profile defaults, and the catalogue, finder, email and update settings.', 'cosplay-event-attendees-manager' ),
+			),
+			array(
+				'key'         => 'email',
+				'slug'        => 'ceam-email-templates',
+				'label'       => __( 'Email templates', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'Edit the wording of the emails the plugin sends; announcements and the sent-mail log are in the same menu.', 'cosplay-event-attendees-manager' ),
+			),
+			array(
+				'key'         => 'events',
+				'slug'        => 'ceam-events',
+				'label'       => __( 'Events', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'Create and manage events. Each event\'s Activities, Registration questions, Event files, Event gallery and Activity character rules are reached from the Events list.', 'cosplay-event-attendees-manager' ),
+			),
+			array(
+				'key'         => 'registrations',
+				'slug'        => 'ceam-registrations',
+				'label'       => __( 'Registrations', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'Review, approve and manage members\' event registrations.', 'cosplay-event-attendees-manager' ),
+			),
+			array(
+				'key'         => 'members',
+				'slug'        => 'ceam-members',
+				'label'       => __( 'Members', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'Look after the members: profiles and statuses here, with Member onboarding and the Member character finder in the same menu.', 'cosplay-event-attendees-manager' ),
+			),
+			array(
+				'key'         => 'characters',
+				'slug'        => 'ceam-characters',
+				'label'       => __( 'Characters', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'The character catalogue: add and edit the characters members can claim; the catalogue import and export tools are in the same menu.', 'cosplay-event-attendees-manager' ),
+			),
+			array(
+				'key'         => 'proposals',
+				'slug'        => 'ceam-proposals',
+				'label'       => __( 'Character proposals', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'Moderate the new characters members propose for the catalogue.', 'cosplay-event-attendees-manager' ),
+			),
+			array(
+				'key'         => 'groups',
+				'slug'        => 'ceam-groups',
+				'label'       => __( 'Groups', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'The cosplay groups directory: approve the groups members suggest and manage the groups they can join.', 'cosplay-event-attendees-manager' ),
+			),
+			array(
+				'key'         => 'awards',
+				'slug'        => 'ceam-awards',
+				'label'       => __( 'Awards', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'Define the award badges and import the awards members have earned.', 'cosplay-event-attendees-manager' ),
+			),
+			array(
+				'key'         => 'help',
+				'slug'        => 'ceam-member-help',
+				'label'       => __( 'Member Help', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'Edit the questions and answers shown on the members\' help page.', 'cosplay-event-attendees-manager' ),
+			),
+			array(
+				'key'         => 'history',
+				'slug'        => 'ceam-history',
+				'label'       => __( 'History entries', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'The imported participation history; previous (archived) events and the historical import are in the same menu.', 'cosplay-event-attendees-manager' ),
+			),
+			array(
+				'key'         => 'reports',
+				'slug'        => 'ceam-reports',
+				'label'       => __( 'Reports', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'Planning summaries, event comparisons and the CSV exports.', 'cosplay-event-attendees-manager' ),
+			),
+		);
+	}
+
+	/**
+	 * Which hub step a CEAM admin screen belongs to
+	 * (0.47.0).
+	 *
+	 * Every screen registered under the Event Attendees
+	 * menu maps to exactly one step: a screen that is not
+	 * itself a step (an event's Activities, for example)
+	 * belongs to its parent step, so its tab is the one
+	 * shown active. Returns null for anything that is not
+	 * a CEAM screen, which is how the tab bar keeps itself
+	 * off the rest of the WordPress admin.
+	 *
+	 * @param string $page The admin page slug (the "page"
+	 *                     query argument).
+	 * @return string|null The step key, or null.
+	 */
+	private static function hub_step_key_for_page( $page ) {
+		$map = array(
+			'ceam-dashboard'            => 'overview',
+			'ceam-settings'             => 'settings',
+			'ceam-email-templates'      => 'email',
+			'ceam-announcements'        => 'email',
+			'ceam-mail-log'             => 'email',
+			'ceam-events'               => 'events',
+			'ceam-slots'                => 'events',
+			'ceam-event-fields'         => 'events',
+			'ceam-event-files'          => 'events',
+			'ceam-event-gallery'        => 'events',
+			'ceam-slot-character-rules' => 'events',
+			'ceam-registrations'        => 'registrations',
+			'ceam-members'              => 'members',
+			'ceam-onboarding'           => 'members',
+			'ceam-member-finder'        => 'members',
+			'ceam-characters'           => 'characters',
+			'ceam-catalogue-tools'      => 'characters',
+			'ceam-proposals'            => 'proposals',
+			'ceam-groups'               => 'groups',
+			'ceam-awards'               => 'awards',
+			'ceam-member-help'          => 'help',
+			'ceam-history'              => 'history',
+			'ceam-history-import'       => 'history',
+			'ceam-previous-events'      => 'history',
+			'ceam-reports'              => 'reports',
+		);
+		return isset( $map[ $page ] ) ? $map[ $page ] : null;
+	}
+
+	/**
+	 * Print the shared hub tab bar above a CEAM admin
+	 * screen (0.47.0).
+	 *
+	 * Hooked to all_admin_notices, which fires at the top
+	 * of every admin screen's content, so no screen's own
+	 * render code is touched: the bar appears on CEAM
+	 * screens only (the current page slug must map to a
+	 * hub step, and the viewer must be an administrator),
+	 * with the tab for the step the screen belongs to
+	 * marked active. The tabs are plain links to the
+	 * existing screen addresses - navigation only; the
+	 * WordPress submenu is unchanged and every screen
+	 * keeps working exactly as before.
+	 *
+	 * @return void
+	 */
+	public function render_admin_tabs() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only: which screen is showing.
+		$active_key = self::hub_step_key_for_page( $page );
+		if ( null === $active_key ) {
+			return;
+		}
+		?>
+		<h2 class="nav-tab-wrapper">
+			<?php foreach ( self::get_hub_steps() as $step ) : ?>
+				<a class="nav-tab<?php echo $step['key'] === $active_key ? ' nav-tab-active' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=' . $step['slug'] ) ); ?>"><?php echo esc_html( $step['label'] ); ?></a>
+			<?php endforeach; ?>
+		</h2>
+		<?php
 	}
 
 	/**
@@ -558,6 +741,17 @@ class CEAM_Admin {
 			<?php if ( $db_error ) : ?>
 				<div class="notice notice-error inline"><p><?php echo esc_html( $db_error ); ?></p></div>
 			<?php endif; ?>
+
+			<h2><?php esc_html_e( 'Set up and run, step by step', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'The admin screens in the order you work through them, from first setup to day-to-day running. The same steps are the tabs at the top of every Event Attendees screen, and every screen is still in the menu on the left as well.', 'cosplay-event-attendees-manager' ); ?></p>
+			<table class="widefat striped" style="max-width: 900px;">
+				<thead><tr><th><?php esc_html_e( 'Step', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Screen', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'What you do there', 'cosplay-event-attendees-manager' ); ?></th><th></th></tr></thead>
+				<tbody>
+					<?php foreach ( self::get_hub_steps() as $step_number => $step ) : ?>
+						<tr><td><?php echo esc_html( number_format_i18n( $step_number + 1 ) ); ?></td><td><strong><?php echo esc_html( $step['label'] ); ?></strong></td><td><?php echo esc_html( $step['description'] ); ?></td><td><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=' . $step['slug'] ) ); ?>"><?php esc_html_e( 'Open', 'cosplay-event-attendees-manager' ); ?></a></td></tr>
+					<?php endforeach; ?>
+				</tbody>
+			</table>
 
 			<div class="notice notice-info inline">
 				<p>
