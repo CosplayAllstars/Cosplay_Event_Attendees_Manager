@@ -131,7 +131,8 @@ class CEAM_Event_Admin {
 					</tr>
 					<tr>
 						<th scope="row"><label for="ceam-start-date"><?php esc_html_e( 'Start date', 'cosplay-event-attendees-manager' ); ?></label></th>
-						<td><input name="start_date" id="ceam-start-date" type="date" value="<?php echo esc_attr( $event ? $event->start_date : '' ); ?>"></td>
+						<td><input name="start_date" id="ceam-start-date" type="date" value="<?php echo esc_attr( $event ? $event->start_date : '' ); ?>">
+						<p class="description"><?php esc_html_e( 'Leave both dates empty for an unplanned event. It is never shown to the public; members see it under Dates to be confirmed.', 'cosplay-event-attendees-manager' ); ?></p></td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="ceam-end-date"><?php esc_html_e( 'End date', 'cosplay-event-attendees-manager' ); ?></label></th>
@@ -282,6 +283,13 @@ class CEAM_Event_Admin {
 			$this->redirect( 'frozen' );
 		}
 
+		// 0.42.0: both dates empty is a valid save - the
+		// event is unplanned. sanitize_date() returns null
+		// for an empty field and false only for a value
+		// that is not a real date, so the check below
+		// already lets an undated event through; exactly
+		// one date given keeps the same behaviour as
+		// before (it saves with that one date).
 		if ( '' === $title || false === $start_date || false === $end_date || false === $registration_open || false === $registration_close || ! isset( $this->get_statuses()[ $status ] ) ) {
 			$this->redirect( 'error' );
 		}
@@ -725,13 +733,17 @@ class CEAM_Event_Admin {
 	/**
 	 * Format event dates for the list.
 	 *
+	 * 0.42.0: an event with no dates at all is unplanned,
+	 * and the list says so ("No date yet") instead of
+	 * showing a dash.
+	 *
 	 * @param string|null $start Start date.
 	 * @param string|null $end End date.
 	 * @return string
 	 */
 	private function format_event_dates( $start, $end ) {
 		if ( ! $start && ! $end ) {
-			return '-';
+			return __( 'No date yet', 'cosplay-event-attendees-manager' );
 		}
 
 		if ( $start && $end && $start !== $end ) {
