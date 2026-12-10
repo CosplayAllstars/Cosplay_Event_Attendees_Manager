@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.48.0 - 2026-12-10
+
+Feature release: one shared administrator reorder standard, applied to exactly four lists whose manual order was already stored. No database change - the schema stays 1.5.0 - and no new settings: this is structural admin behaviour, plain WordPress styling throughout.
+
+- Shared standard (`includes/class-ceam-reorder.php`, `assets/js/ceam-reorder.js`, shared admin CSS): each item has a drag handle, its actual 1..N position in a small number box, and a Move button. Dragging uses WordPress core jQuery UI Sortable and touch-punch, saves automatically by AJAX with aria-live feedback, prevents overlapping saves, and restores the previous order on failure. The position form works without JavaScript and moves by removing and inserting, never by swapping. Endpoints require manage_options and a nonce, check a fingerprint of the current scoped list, validate the exact item set, and renumber database order 1..N inside transactions where rows are involved.
+- Member Help: Move up and Move down are replaced by the standard. A new question can be inserted at a chosen position, defaulting to the end; editing keeps its place and is refused if the index-based list changed after the form loaded. Successful drags update indexes, links, hidden fields and fingerprint without reload. The first reorder stores the whole effective built-in list; reset and the front-end accordion are unchanged.
+- Registration questions: the selected event's existing questions, inactive included, use the standard. Add and edit use actual Position instead of a raw display-order value, and saving renumbers deterministically from sort_order, then ID. Frozen archived events show static numbers and refuse changes server-side.
+- Award types: existing type blocks reorder by stable award key without nested forms. New types append; renaming, icons, deletion, CSV import and members' stored keys are unchanged.
+- Activities: date stays primary, with a separate reorder list for each event date so an activity cannot be dragged into another date or event. The raw display-order input is removed. New and date-changed activities append within their date, same-date edits preserve order, allocation migration rules are unchanged, and frozen or undated events have no active reorder controls.
+- Event files, galleries, alphabetical lists and chronological lists are untouched.
+
 ## 0.47.1 - 2026-12-10
 
 Point release: a fix for the member event-gallery submission result notice (0.46.0) being effectively invisible. Two PHP files (`includes/class-ceam-event-gallery.php`, `includes/class-ceam-public.php`), plus the main plugin file for the version. No database change - the schema stays 1.5.0 - and nothing else changes: the submission handler, the approval flow, the result messages and the transient they ride on are exactly as they were.

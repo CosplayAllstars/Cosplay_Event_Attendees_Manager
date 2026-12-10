@@ -32,6 +32,14 @@
  * The types are data, not settings: they are managed on this
  * class's own Awards screen, not on the Settings screen.
  *
+ * Since 0.48.0 the Awards screen can reorder the types with the
+ * shared CEAM_Reorder controls. The order is the definition
+ * order in the same option, so no new storage is needed and the
+ * database version is unchanged: a reorder rebuilds the
+ * definitions in the final key order, leaving every key, label,
+ * icon and member's stored award keys untouched. A new type is
+ * still appended at the end.
+ *
  * @package CosplayEventAttendeesManager
  */
 
@@ -73,6 +81,8 @@ class CEAM_Awards {
 		add_action( 'admin_post_ceam_awards_save_type', array( $this, 'handle_save_type' ) );
 		add_action( 'admin_post_ceam_awards_delete_type', array( $this, 'handle_delete_type' ) );
 		add_action( 'admin_post_ceam_awards_import_csv', array( $this, 'handle_import_csv' ) );
+		add_action( 'wp_ajax_ceam_awards_reorder_types', array( $this, 'handle_reorder_types_ajax' ) );
+		add_action( 'admin_post_ceam_awards_move_type', array( $this, 'handle_move_type' ) );
 		add_shortcode( 'ceam_my_awards', array( $this, 'render_my_awards' ) );
 	}
 
@@ -347,6 +357,8 @@ class CEAM_Awards {
 			'imported'       => __( 'Awards import completed. Review the import report below.', 'cosplay-event-attendees-manager' ),
 			'bad_file'       => __( 'The CSV file could not be read or its headers were invalid. Nothing was imported.', 'cosplay-event-attendees-manager' ),
 			'file_too_large' => __( 'The CSV file is larger than the 5 MB import limit. Nothing was imported.', 'cosplay-event-attendees-manager' ),
+			'order_saved'    => __( 'Award type order saved.', 'cosplay-event-attendees-manager' ),
+			'order_stale'    => __( 'The award types have changed since this page was loaded, so the order was not changed. Please try again.', 'cosplay-event-attendees-manager' ),
 		);
 		return isset( $messages[ $key ] ) ? $messages[ $key ] : '';
 	}
@@ -390,7 +402,7 @@ class CEAM_Awards {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
 		}
-		wp_enqueue_style( 'ceam-admin' );
+		CEAM_Reorder::enqueue();
 		wp_enqueue_media();
 		$msg   = isset( $_GET['ceam_awards_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_awards_message'] ) ) : '';
 		$types = self::get_types();
@@ -429,29 +441,61 @@ class CEAM_Awards {
 	 * The award type manager: one edit block per type, then the
 	 * add form.
 	 *
+	 * The existing types are the direct items of one shared
+	 * reorder list, identified by their stable award keys. Each
+	 * block carries the shared reorder controls (whose position
+	 * form is its own form) above that type's edit form, so the
+	 * two forms are siblings and never nested. The context
+	 * fingerprint is of the current ordered keys, so a page left
+	 * open while the types change is refused rather than
+	 * overwriting the newer list.
+	 *
 	 * @param array $types Award type definitions.
 	 * @return void
 	 */
 	private function render_type_manager( $types ) {
+		$context = array( 'fingerprint' => CEAM_Reorder::fingerprint( array_keys( $types ) ) );
 		?>
 		<p><?php esc_html_e( 'Award types are shown on a member\'s profile with their icon, and are given to members as tick boxes on their record on the Members screen. Renaming a type changes only its label - members keep the award.', 'cosplay-event-attendees-manager' ); ?></p>
 		<h2><?php esc_html_e( 'Award types', 'cosplay-event-attendees-manager' ); ?></h2>
 		<?php if ( ! $types ) : ?>
 			<p><?php esc_html_e( 'No award types are defined. Add the first one below.', 'cosplay-event-attendees-manager' ); ?></p>
+		<?php else : ?>
+			<p><?php esc_html_e( 'Drag a type by its handle, or enter its position and choose Move, to change the order awards are shown in.', 'cosplay-event-attendees-manager' ); ?></p>
+			<?php echo CEAM_Reorder::status( 'ceam-awards-reorder-status' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- status line HTML built with escaped values in CEAM_Reorder. ?>
+			<div class="ceam-reorder-list"<?php echo CEAM_Reorder::list_attributes( 'ceam_awards_reorder_types', 'ceam_awards_reorder_types', $context, 'ceam-awards-reorder-status' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- attributes escaped in CEAM_Reorder. ?>>
+			<?php $position = 0; ?>
+			<?php foreach ( $types as $key => $type ) : ?>
+				<?php ++$position; ?>
+				<div class="ceam-reorder-item ceam-award-type-block" data-ceam-reorder-id="<?php echo esc_attr( $key ); ?>">
+				<h3><?php echo esc_html( $type['label'] ); ?></h3>
+				<?php
+				echo CEAM_Reorder::controls( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- controls HTML built with escaped values in CEAM_Reorder.
+					array(
+						'post_action'  => 'ceam_awards_move_type',
+						'nonce_action' => 'ceam_awards_reorder_types',
+						'item'         => $key,
+						'position'     => $position,
+						'count'        => count( $types ),
+						'label'        => $type['label'],
+						'context'      => $context,
+					)
+				);
+				?>
+				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+					<input type="hidden" name="action" value="ceam_awards_save_type">
+					<input type="hidden" name="ceam_award_key" value="<?php echo esc_attr( $key ); ?>">
+					<?php wp_nonce_field( 'ceam_awards_save_type' ); ?>
+					<table class="form-table">
+						<tr><th scope="row"><label for="ceam_award_label_<?php echo esc_attr( $key ); ?>"><?php esc_html_e( 'Name', 'cosplay-event-attendees-manager' ); ?></label></th><td><input id="ceam_award_label_<?php echo esc_attr( $key ); ?>" name="ceam_award_label" type="text" value="<?php echo esc_attr( $type['label'] ); ?>" maxlength="100" class="regular-text"></td></tr>
+						<tr><th scope="row"><?php esc_html_e( 'Icon', 'cosplay-event-attendees-manager' ); ?></th><td><?php $this->icon_field( $type['icon_id'] ); ?></td></tr>
+					</table>
+					<p><?php submit_button( __( 'Save award type', 'cosplay-event-attendees-manager' ), 'primary', 'submit', false ); ?> <a class="button" href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-awards', 'ceam_award_delete' => $key ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Delete award type', 'cosplay-event-attendees-manager' ); ?></a></p>
+				</form>
+				</div>
+			<?php endforeach; ?>
+			</div>
 		<?php endif; ?>
-		<?php foreach ( $types as $key => $type ) : ?>
-			<h3><?php echo esc_html( $type['label'] ); ?></h3>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-				<input type="hidden" name="action" value="ceam_awards_save_type">
-				<input type="hidden" name="ceam_award_key" value="<?php echo esc_attr( $key ); ?>">
-				<?php wp_nonce_field( 'ceam_awards_save_type' ); ?>
-				<table class="form-table">
-					<tr><th scope="row"><label for="ceam_award_label_<?php echo esc_attr( $key ); ?>"><?php esc_html_e( 'Name', 'cosplay-event-attendees-manager' ); ?></label></th><td><input id="ceam_award_label_<?php echo esc_attr( $key ); ?>" name="ceam_award_label" type="text" value="<?php echo esc_attr( $type['label'] ); ?>" maxlength="100" class="regular-text"></td></tr>
-					<tr><th scope="row"><?php esc_html_e( 'Icon', 'cosplay-event-attendees-manager' ); ?></th><td><?php $this->icon_field( $type['icon_id'] ); ?></td></tr>
-				</table>
-				<p><?php submit_button( __( 'Save award type', 'cosplay-event-attendees-manager' ), 'primary', 'submit', false ); ?> <a class="button" href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-awards', 'ceam_award_delete' => $key ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Delete award type', 'cosplay-event-attendees-manager' ); ?></a></p>
-			</form>
-		<?php endforeach; ?>
 		<h2><?php esc_html_e( 'Add an award type', 'cosplay-event-attendees-manager' ); ?></h2>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="ceam_awards_save_type">
@@ -609,6 +653,93 @@ class CEAM_Awards {
 			}
 		}
 		$this->redirect( 'type_deleted' );
+	}
+
+	/**
+	 * Whether a reorder request was made from a stale page: its
+	 * context fingerprint no longer matches the current ordered
+	 * award keys (a type added, deleted or reordered since the
+	 * page was loaded).
+	 *
+	 * @param array $types Current award type definitions.
+	 * @return bool
+	 */
+	private function reorder_is_stale( $types ) {
+		$context = CEAM_Reorder::context();
+		$posted  = isset( $context['fingerprint'] ) ? $context['fingerprint'] : '';
+		return ! hash_equals( CEAM_Reorder::fingerprint( array_keys( $types ) ), $posted );
+	}
+
+	/**
+	 * Store the definitions rebuilt in a final key order.
+	 *
+	 * The caller has already checked that the keys are exactly
+	 * the current set. Only the definition order in the option
+	 * changes: keys, labels, icons and members' stored award
+	 * keys are untouched.
+	 *
+	 * @param array $types        Current award type definitions.
+	 * @param array $ordered_keys Award keys in final order.
+	 * @return void
+	 */
+	private function save_type_order( $types, $ordered_keys ) {
+		$reordered = array();
+		foreach ( $ordered_keys as $key ) {
+			$reordered[ $key ] = $types[ $key ];
+		}
+		update_option( self::TYPES_OPTION, $reordered );
+	}
+
+	/**
+	 * Save a drag reorder of the award types (AJAX).
+	 *
+	 * The shared gate checks manage_options, the nonce and the
+	 * database version. A stale fingerprint is refused, and the
+	 * posted order must be exactly the current award keys: same
+	 * count, no duplicates, nothing missing and nothing extra.
+	 * Success returns the new fingerprint, which the shared
+	 * script stores before renumbering the position boxes, so a
+	 * second drag from the same page is not stale.
+	 *
+	 * @return void
+	 */
+	public function handle_reorder_types_ajax() {
+		CEAM_Reorder::ajax_access( 'ceam_awards_reorder_types' );
+		$types = self::get_types();
+		if ( $this->reorder_is_stale( $types ) ) {
+			CEAM_Reorder::ajax_error( __( 'The award types have changed since this page was loaded, so the order was not changed. Reload the page and try again.', 'cosplay-event-attendees-manager' ), 409 );
+		}
+		$ordered_keys = CEAM_Reorder::valid_order( CEAM_Reorder::posted_order(), array_keys( $types ) );
+		if ( null === $ordered_keys ) {
+			CEAM_Reorder::ajax_error( __( 'The award type order does not match the current award types, so the order was not changed. Reload the page and try again.', 'cosplay-event-attendees-manager' ), 400 );
+		}
+		$this->save_type_order( $types, $ordered_keys );
+		CEAM_Reorder::ajax_success( CEAM_Reorder::fingerprint( $ordered_keys ) );
+	}
+
+	/**
+	 * Move one award type to an actual position (the
+	 * no-JavaScript, keyboard and phone route).
+	 *
+	 * Same gate and stale check as the drag save. The shared
+	 * move removes and inserts the type, clamping the position
+	 * to the list, so everything between shifts; a key that is
+	 * not in the current types is refused as stale.
+	 *
+	 * @return void
+	 */
+	public function handle_move_type() {
+		$this->access( 'ceam_awards_reorder_types' );
+		$types = self::get_types();
+		if ( $this->reorder_is_stale( $types ) ) {
+			$this->redirect( 'order_stale' );
+		}
+		$ordered_keys = CEAM_Reorder::move( array_keys( $types ), CEAM_Reorder::posted_item(), CEAM_Reorder::posted_position() );
+		if ( null === $ordered_keys ) {
+			$this->redirect( 'order_stale' );
+		}
+		$this->save_type_order( $types, $ordered_keys );
+		$this->redirect( 'order_saved' );
 	}
 
 	// ---------------------------------------------------------------

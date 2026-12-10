@@ -33,6 +33,18 @@
  * rendering, as it did in 0.39.0. No new table - the schema
  * stays 1.1.0.
  *
+ * Reordering (0.48.0) uses the shared CEAM_Reorder standard:
+ * drag by the handle, or type an actual position and choose
+ * Move. Questions have no stored IDs, so a question is named
+ * by its list index and every reorder request carries a
+ * fingerprint of the effective question and answer content.
+ * A page left open while the list changes is refused rather
+ * than reordering the wrong questions. A new question can be
+ * inserted at an actual position (the end by default);
+ * editing keeps a question where it is. The first reorder or
+ * addition still stores the whole effective list, built-ins
+ * included, and there is no schema change.
+ *
  * The address of the page carrying the shortcode is a
  * Settings value (ceam_member_help_url), not a page the
  * plugin hunts for: the administrator creates the Member Help
@@ -68,6 +80,7 @@ class CEAM_Help {
 		add_action( 'admin_menu', array( $this, 'add_menu' ) );
 		add_action( 'admin_post_ceam_help_save_faq', array( $this, 'handle_save_faq' ) );
 		add_action( 'admin_post_ceam_help_move_faq', array( $this, 'handle_move_faq' ) );
+		add_action( 'wp_ajax_ceam_help_reorder_faqs', array( $this, 'handle_reorder_faqs' ) );
 		add_action( 'admin_post_ceam_help_delete_faq', array( $this, 'handle_delete_faq' ) );
 		add_action( 'admin_post_ceam_help_reset_faqs', array( $this, 'handle_reset_faqs' ) );
 	}
@@ -277,6 +290,7 @@ class CEAM_Help {
 			'faqs_reset'    => __( 'FAQs reset to the built-in questions.', 'cosplay-event-attendees-manager' ),
 			'faq_invalid'   => __( 'That question could not be saved. A question needs both a question and an answer.', 'cosplay-event-attendees-manager' ),
 			'faq_not_found' => __( 'That question no longer exists.', 'cosplay-event-attendees-manager' ),
+			'faq_stale'     => __( 'The questions have changed since this page was loaded, so nothing was changed. Please check the current list and try again.', 'cosplay-event-attendees-manager' ),
 		);
 		return isset( $messages[ $key ] ) ? $messages[ $key ] : '';
 	}
@@ -310,6 +324,49 @@ class CEAM_Help {
 	}
 
 	/**
+	 * The reorder context for the effective list.
+	 *
+	 * Questions are named by index, so the fingerprint covers
+	 * the whole effective question and answer content, in
+	 * order: any edit, addition, deletion, reset or reorder
+	 * since the page loaded makes its indexes unsafe to trust.
+	 *
+	 * @param array $faqs The effective FAQ list.
+	 * @return array Scalar context for CEAM_Reorder.
+	 */
+	private static function reorder_context( $faqs ) {
+		return array( 'fingerprint' => CEAM_Reorder::fingerprint( array_values( $faqs ) ) );
+	}
+
+	/**
+	 * Whether the posted reorder context still matches the
+	 * effective list.
+	 *
+	 * @param array $faqs The effective FAQ list.
+	 * @return bool
+	 */
+	private static function reorder_is_current( $faqs ) {
+		$context = CEAM_Reorder::context();
+		$current = self::reorder_context( $faqs );
+		return isset( $context['fingerprint'] ) && hash_equals( $current['fingerprint'], $context['fingerprint'] );
+	}
+
+	/**
+	 * The questions in a validated index order.
+	 *
+	 * @param array $faqs    The effective FAQ list.
+	 * @param array $indexes Every list index, in final order.
+	 * @return array
+	 */
+	private static function faqs_in_order( $faqs, $indexes ) {
+		$ordered = array();
+		foreach ( $indexes as $index ) {
+			$ordered[] = $faqs[ $index ];
+		}
+		return $ordered;
+	}
+
+	/**
 	 * Render the Member Help screen: the question list and the
 	 * add/edit form, then the reset action. A delete request
 	 * swaps the list for that question's confirmation, in the
@@ -321,7 +378,7 @@ class CEAM_Help {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
 		}
-		wp_enqueue_style( 'ceam-admin' );
+		CEAM_Reorder::enqueue();
 		$msg    = isset( $_GET['ceam_help_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_help_message'] ) ) : '';
 		$faqs   = self::get_faqs();
 		$stored = self::has_stored_faqs();
@@ -347,13 +404,21 @@ class CEAM_Help {
 
 	/**
 	 * The question list: one row per question, in order, with
-	 * its Edit, Move up, Move down and Delete actions.
+	 * the shared reorder controls and its Edit and Delete
+	 * actions.
+	 *
+	 * The table body is the shared reorder list and each row
+	 * is named by its list index. The Edit and Delete links
+	 * are marked as index links, so the shared script points
+	 * them at the question's new index after a drag save,
+	 * along with the row and its position form.
 	 *
 	 * @param array $faqs   The effective FAQ list.
 	 * @param bool  $stored Whether the list is a stored one.
 	 * @return void
 	 */
 	private function render_list( $faqs, $stored ) {
+		$context = self::reorder_context( $faqs );
 		?>
 		<p><?php esc_html_e( 'These questions appear on the Member Help page, in this order. Answers may use simple formatting such as <strong>bold</strong>.', 'cosplay-event-attendees-manager' ); ?></p>
 		<?php if ( $stored ) : ?>
@@ -361,22 +426,30 @@ class CEAM_Help {
 		<?php else : ?>
 			<p><?php esc_html_e( 'This is the built-in list - nothing has been edited yet. The first change you save stores the whole list, built-in questions included, so editing one question never loses the others.', 'cosplay-event-attendees-manager' ); ?></p>
 		<?php endif; ?>
+		<?php echo CEAM_Reorder::status( 'ceam-help-reorder-status' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- status line HTML built with escaped values in CEAM_Reorder. ?>
 		<table class="widefat striped">
-			<thead><tr><th scope="col"><?php esc_html_e( 'Question', 'cosplay-event-attendees-manager' ); ?></th><th scope="col"><?php esc_html_e( 'Actions', 'cosplay-event-attendees-manager' ); ?></th></tr></thead>
-			<tbody>
-			<?php $last = count( $faqs ) - 1; ?>
-			<?php foreach ( $faqs as $index => $faq ) : ?>
-				<tr>
+			<thead><tr><th scope="col"><?php esc_html_e( 'Position', 'cosplay-event-attendees-manager' ); ?></th><th scope="col"><?php esc_html_e( 'Question', 'cosplay-event-attendees-manager' ); ?></th><th scope="col"><?php esc_html_e( 'Actions', 'cosplay-event-attendees-manager' ); ?></th></tr></thead>
+			<tbody class="ceam-reorder-list"<?php echo CEAM_Reorder::list_attributes( 'ceam_help_reorder_faqs', 'ceam_help_reorder_faqs', $context, 'ceam-help-reorder-status', true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- attributes escaped in CEAM_Reorder. ?>>
+			<?php
+			foreach ( $faqs as $index => $faq ) :
+				$controls = CEAM_Reorder::controls(
+					array(
+						'post_action'  => 'ceam_help_move_faq',
+						'nonce_action' => 'ceam_help_move_faq',
+						'item'         => $index,
+						'position'     => $index + 1,
+						'count'        => count( $faqs ),
+						'label'        => $faq['question'],
+						'context'      => $context,
+					)
+				);
+				?>
+				<tr class="ceam-reorder-item" data-ceam-reorder-id="<?php echo esc_attr( $index ); ?>">
+					<td><?php echo $controls; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- controls HTML built with escaped values in CEAM_Reorder. ?></td>
 					<td><?php echo esc_html( $faq['question'] ); ?></td>
 					<td>
-						<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-member-help', 'ceam_help_edit' => $index ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Edit', 'cosplay-event-attendees-manager' ); ?></a>
-						<?php if ( $index > 0 ) : ?>
-							| <?php $this->move_button( $index, 'up', __( 'Move up', 'cosplay-event-attendees-manager' ) ); ?>
-						<?php endif; ?>
-						<?php if ( $index < $last ) : ?>
-							| <?php $this->move_button( $index, 'down', __( 'Move down', 'cosplay-event-attendees-manager' ) ); ?>
-						<?php endif; ?>
-						| <a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-member-help', 'ceam_help_delete' => $index ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></a>
+						<a class="ceam-reorder-index-link" data-ceam-index-param="ceam_help_edit" href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-member-help', 'ceam_help_edit' => $index ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Edit', 'cosplay-event-attendees-manager' ); ?></a>
+						| <a class="ceam-reorder-index-link" data-ceam-index-param="ceam_help_delete" href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-member-help', 'ceam_help_delete' => $index ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></a>
 					</td>
 				</tr>
 			<?php endforeach; ?>
@@ -386,31 +459,11 @@ class CEAM_Help {
 	}
 
 	/**
-	 * One Move up / Move down button: a small inline POST form,
-	 * so a move is a nonce-protected action like the others.
-	 *
-	 * @param int    $index     List position of the question.
-	 * @param string $direction 'up' or 'down'.
-	 * @param string $label     Button text.
-	 * @return void
-	 */
-	private function move_button( $index, $direction, $label ) {
-		?>
-		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline">
-			<input type="hidden" name="action" value="ceam_help_move_faq">
-			<input type="hidden" name="ceam_help_index" value="<?php echo esc_attr( $index ); ?>">
-			<input type="hidden" name="ceam_help_direction" value="<?php echo esc_attr( $direction ); ?>">
-			<?php wp_nonce_field( 'ceam_help_move_faq' ); ?>
-			<button type="submit" class="button-link"><?php echo esc_html( $label ); ?></button>
-		</form>
-		<?php
-	}
-
-	/**
 	 * The add/edit form. With an edit position in the URL the
 	 * form is prefilled with that question and saving updates
-	 * it in place; otherwise the form adds a new question at
-	 * the end of the list.
+	 * it in place, keeping its order, so it has no position
+	 * field. Otherwise the form adds a new question at the
+	 * actual position chosen, the end of the list by default.
 	 *
 	 * @param array $faqs The effective FAQ list.
 	 * @return void
@@ -426,11 +479,16 @@ class CEAM_Help {
 			<input type="hidden" name="action" value="ceam_help_save_faq">
 			<?php if ( $editing ) : ?>
 				<input type="hidden" name="ceam_help_index" value="<?php echo esc_attr( $edit_index ); ?>">
+				<?php $context = self::reorder_context( $faqs ); ?>
+				<input type="hidden" name="ceam_reorder_context[fingerprint]" value="<?php echo esc_attr( $context['fingerprint'] ); ?>">
 			<?php endif; ?>
 			<?php wp_nonce_field( 'ceam_help_save_faq' ); ?>
 			<table class="form-table">
 				<tr><th scope="row"><label for="ceam_help_question"><?php esc_html_e( 'Question', 'cosplay-event-attendees-manager' ); ?></label></th><td><input id="ceam_help_question" name="ceam_help_question" type="text" value="<?php echo esc_attr( $question ); ?>" class="large-text"></td></tr>
 				<tr><th scope="row"><label for="ceam_help_answer"><?php esc_html_e( 'Answer', 'cosplay-event-attendees-manager' ); ?></label></th><td><textarea id="ceam_help_answer" name="ceam_help_answer" rows="6" class="large-text"><?php echo esc_textarea( $answer ); ?></textarea><p class="description"><?php esc_html_e( 'Keep answers short and plain: short sentences, no jargon, one idea per sentence. Simple formatting such as <strong>bold</strong> is allowed.', 'cosplay-event-attendees-manager' ); ?></p></td></tr>
+				<?php if ( ! $editing ) : ?>
+					<tr><th scope="row"><label for="ceam_help_position"><?php esc_html_e( 'Position', 'cosplay-event-attendees-manager' ); ?></label></th><td><input id="ceam_help_position" name="ceam_reorder_position" type="number" min="1" max="<?php echo esc_attr( count( $faqs ) + 1 ); ?>" step="1" value="<?php echo esc_attr( count( $faqs ) + 1 ); ?>" class="small-text"><p class="description"><?php esc_html_e( '1 is first. Leave the default to put the new question last.', 'cosplay-event-attendees-manager' ); ?></p></td></tr>
+				<?php endif; ?>
 			</table>
 			<p><?php submit_button( $editing ? __( 'Save question', 'cosplay-event-attendees-manager' ) : __( 'Add question', 'cosplay-event-attendees-manager' ), 'primary', 'submit', false ); ?><?php if ( $editing ) : ?> <a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-member-help' ) ); ?>"><?php esc_html_e( 'Cancel', 'cosplay-event-attendees-manager' ); ?></a><?php endif; ?></p>
 		</form>
@@ -501,11 +559,14 @@ class CEAM_Help {
 	 * Add a question, or save an edited question in place.
 	 *
 	 * The two forms on the Member Help screen share this
-	 * handler: a position in the post means edit that item
-	 * (its place in the order is unchanged); no position means
-	 * append at the end. Either way the handler starts from
-	 * the effective list and saves the whole list, so the
-	 * first save stores the built-in questions too.
+	 * handler: an index in the post means edit that item (its
+	 * place in the order is unchanged); no index means insert
+	 * the new question immediately at the posted actual
+	 * position, clamped to the list, with the end as the
+	 * default for a missing or non-numeric value. Either way
+	 * the handler starts from the effective list and saves
+	 * the whole list, so the first save stores the built-in
+	 * questions too.
 	 *
 	 * @return void
 	 */
@@ -520,40 +581,78 @@ class CEAM_Help {
 		$index = isset( $_POST['ceam_help_index'] ) ? (int) $_POST['ceam_help_index'] : -1;
 		$item  = array( 'question' => $question, 'answer' => $answer );
 		if ( $index >= 0 ) {
+			// The edit form also names its question by index, so
+			// a list reordered after the form was loaded must
+			// not let the save land on a different question.
+			if ( ! self::reorder_is_current( $faqs ) ) {
+				$this->redirect( 'faq_stale' );
+			}
 			if ( ! isset( $faqs[ $index ] ) ) {
 				$this->redirect( 'faq_not_found' );
 			}
 			$faqs[ $index ] = $item;
 		} else {
-			$faqs[] = $item;
+			$faqs = CEAM_Reorder::insert( $faqs, $item, CEAM_Reorder::posted_position() );
 		}
 		update_option( self::FAQS_OPTION, array_values( $faqs ) );
 		$this->redirect( 'faq_saved' );
 	}
 
 	/**
-	 * Move a question one place up or down: swap it with its
-	 * neighbour and save the whole list.
+	 * Move a question to an actual position: remove it and
+	 * insert it there, so everything between shifts. This is
+	 * the position form's endpoint, and is never a swap.
+	 *
+	 * The posted fingerprint must still match the effective
+	 * list, because the question is named by index; a stale
+	 * page is refused with a plain notice and nothing is
+	 * saved. The whole list is saved, so the first move of
+	 * the built-in questions stores them all.
 	 *
 	 * @return void
 	 */
 	public function handle_move_faq() {
 		$this->access( 'ceam_help_move_faq' );
-		$faqs      = self::get_faqs();
-		$index     = isset( $_POST['ceam_help_index'] ) ? (int) $_POST['ceam_help_index'] : -1;
-		$direction = isset( $_POST['ceam_help_direction'] ) ? sanitize_key( wp_unslash( $_POST['ceam_help_direction'] ) ) : '';
-		if ( ! isset( $faqs[ $index ] ) ) {
+		$faqs = self::get_faqs();
+		if ( ! self::reorder_is_current( $faqs ) ) {
+			$this->redirect( 'faq_stale' );
+		}
+		$indexes = CEAM_Reorder::move( array_keys( $faqs ), CEAM_Reorder::posted_item(), CEAM_Reorder::posted_position() );
+		if ( null === $indexes ) {
 			$this->redirect( 'faq_not_found' );
 		}
-		$swap = 'up' === $direction ? $index - 1 : ( 'down' === $direction ? $index + 1 : -1 );
-		if ( ! isset( $faqs[ $swap ] ) ) {
-			$this->redirect( 'faq_not_found' );
-		}
-		$held           = $faqs[ $index ];
-		$faqs[ $index ] = $faqs[ $swap ];
-		$faqs[ $swap ]  = $held;
-		update_option( self::FAQS_OPTION, array_values( $faqs ) );
+		update_option( self::FAQS_OPTION, self::faqs_in_order( $faqs, $indexes ) );
 		$this->redirect( 'faq_moved' );
+	}
+
+	/**
+	 * Save a dragged question order.
+	 *
+	 * The posted fingerprint must still match the effective
+	 * list, and the posted order must be exactly its index
+	 * set: same count, no duplicates, nothing missing and
+	 * nothing else. Anything stale or mismatched is refused
+	 * and the shared script restores the previous order. The
+	 * whole list is saved, so the first drag of the built-in
+	 * questions stores them all, and the reply carries the
+	 * new fingerprint for the next drag or position move.
+	 *
+	 * @return void
+	 */
+	public function handle_reorder_faqs() {
+		CEAM_Reorder::ajax_access( 'ceam_help_reorder_faqs' );
+		$faqs = self::get_faqs();
+		if ( ! self::reorder_is_current( $faqs ) ) {
+			CEAM_Reorder::ajax_error( __( 'The questions have changed since this page was loaded, so the order was not changed. Please reload the page and try again.', 'cosplay-event-attendees-manager' ), 409 );
+		}
+		$indexes = CEAM_Reorder::valid_order( CEAM_Reorder::posted_order(), array_keys( $faqs ) );
+		if ( null === $indexes ) {
+			CEAM_Reorder::ajax_error( __( 'That question order does not match the current list, so the order was not changed. Please reload the page and try again.', 'cosplay-event-attendees-manager' ) );
+		}
+		$ordered = self::faqs_in_order( $faqs, $indexes );
+		update_option( self::FAQS_OPTION, $ordered );
+		$context = self::reorder_context( $ordered );
+		CEAM_Reorder::ajax_success( $context['fingerprint'] );
 	}
 
 	/**
