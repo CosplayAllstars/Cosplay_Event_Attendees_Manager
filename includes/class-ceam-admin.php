@@ -118,6 +118,13 @@ class CEAM_Admin {
 		// instead, so a cleared field now stores a real empty
 		// value and stays cleared.
 		register_setting( 'ceam_settings', 'ceam_default_member_icon_url', array( 'sanitize_callback' => array( $this, 'sanitize_default_member_icon_url' ) ) );
+		// 0.40.1: the character awaiting image URL - the same
+		// shape as the icon URL above (dedicated sanitizer, no
+		// registered 'default'), so a cleared field stores a
+		// real empty value and empty is the off state. The
+		// value is read where character images are rendered
+		// (CEAM_Member_Portal::get_character_placeholder_url()).
+		register_setting( 'ceam_settings', 'ceam_character_placeholder_url', array( 'sanitize_callback' => array( $this, 'sanitize_character_placeholder_url' ) ) );
 		// 0.22.0 (Stage 5): the finder and map settings. Each is its
 		// own ceam_finder_* option holding 'yes' or 'no', defaulting
 		// to Simon's chosen answer - except the nearby-search radius,
@@ -312,6 +319,31 @@ class CEAM_Admin {
 	}
 
 	/**
+	 * Sanitize the character awaiting image URL (0.40.1).
+	 *
+	 * The same shape as the default member icon URL
+	 * sanitizer, for the same reason: an empty value is a
+	 * deliberate state, not an error - it means "no awaiting
+	 * image", and characters with no photo keep the current
+	 * placeholder blocks and empty spaces
+	 * (CEAM_Member_Portal::get_character_placeholder_url()).
+	 * A non-empty value is validated as a URL.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return string URL, or '' when the field was cleared.
+	 */
+	public function sanitize_character_placeholder_url( $value ) {
+		if ( ! is_string( $value ) ) {
+			return '';
+		}
+		$value = trim( $value );
+		if ( '' === $value ) {
+			return '';
+		}
+		return esc_url_raw( $value );
+	}
+
+	/**
 	 * Sanitize the Member Help page URL (0.39.0).
 	 *
 	 * The same shape as the default member icon URL
@@ -396,6 +428,8 @@ class CEAM_Admin {
 				<p><label for="ceam_default_profile_visibility"><?php esc_html_e( 'Default profile visibility', 'cosplay-event-attendees-manager' ); ?></label><br><select id="ceam_default_profile_visibility" name="ceam_default_profile_visibility"><option value="private" <?php selected( $default_visibility, 'private' ); ?>><?php esc_html_e( 'Private', 'cosplay-event-attendees-manager' ); ?></option><option value="members" <?php selected( $default_visibility, 'members' ); ?>><?php esc_html_e( 'Members only', 'cosplay-event-attendees-manager' ); ?></option><option value="public" <?php selected( $default_visibility, 'public' ); ?>><?php esc_html_e( 'Public', 'cosplay-event-attendees-manager' ); ?></option></select><br><small><?php esc_html_e( 'Visibility for a profile created without an explicit choice, including profiles imported by the Peepso port. Members can still change their own visibility on My Profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<?php $default_icon_url = CEAM_Member_Portal::get_default_member_icon_url(); ?>
 				<p><label for="ceam_default_member_icon_url"><?php esc_html_e( 'Default member icon URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_default_member_icon_url" name="ceam_default_member_icon_url" type="url" value="<?php echo esc_attr( $default_icon_url ); ?>" size="80" placeholder="<?php echo esc_attr( CEAM_Member_Portal::DEFAULT_MEMBER_ICON_URL ); ?>"><br><small><?php esc_html_e( 'Shown in the member directory and on member detail pages when a member has no profile image. Leave empty to use the WordPress default avatar instead.', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( sprintf( __( 'The default icon is %s', 'cosplay-event-attendees-manager' ), CEAM_Member_Portal::DEFAULT_MEMBER_ICON_URL ) ); ?></small></p>
+				<?php $character_placeholder_url = CEAM_Member_Portal::get_character_placeholder_url(); ?>
+				<p><label for="ceam_character_placeholder_url"><?php esc_html_e( 'Character awaiting image URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_character_placeholder_url" name="ceam_character_placeholder_url" type="url" value="<?php echo esc_attr( $character_placeholder_url ); ?>" size="80"><br><small><?php esc_html_e( 'Shown wherever a character has no photo yet.', 'cosplay-event-attendees-manager' ); ?> <?php esc_html_e( 'Upload the awaiting image to the Media Library and paste its address here; replace the image or this address whenever you want a different one. Leave empty to turn it off - characters without a photo then keep the current placeholder blocks and empty spaces.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><label for="ceam_member_help_url"><?php esc_html_e( 'Member Help page URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_member_help_url" name="ceam_member_help_url" type="url" value="<?php echo esc_attr( get_option( CEAM_Help::HELP_URL_OPTION, '' ) ); ?>" size="80"><br><small><?php esc_html_e( 'The address of the page carrying the [ceam_member_help] shortcode. While an address is set, My Profile, Event Registration and My Event Registrations each show a small "Need help?" line linking to it. Leave empty to hide those lines.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<input type="hidden" name="ceam_close_account_delete_image" value="no">
 				<p><label><input type="checkbox" name="ceam_close_account_delete_image" value="yes"<?php checked( CEAM_Member_Portal::delete_profile_image_on_closure() ); ?>> <?php esc_html_e( 'Delete a member\'s profile image when their account is closed', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, as agreed (Stage 10): closing an account - by the member or by an administrator - deletes the profile image file and its Media Library record as well, so no personal data survives the closure. Untick to keep the image in the Media Library after closure, as before Stage 10.', 'cosplay-event-attendees-manager' ); ?></span></p>
