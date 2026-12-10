@@ -3569,3 +3569,82 @@
 		margin-bottom: 0.7em;
 	}
 }
+
+/* Coming Up buttons and alternating month boxes (0.50.2),
+   at the owner's request from the live page: the month boxes
+   take the Character Directory treatment exactly - first box
+   a blue top bar, second pink, and so on - and View event
+   plus the vote and withdraw controls take the Read More
+   button treatment instead of a plain underlined link and
+   the theme's small button. The boxes sit in their own
+   .ceam-month-boxes wrapper (0.50.2 markup), so nth-child
+   counts boxes only: a vote result notice above them never
+   shifts the sequence, and the closing Dates to be confirmed
+   box, inside the same wrapper, takes its turn. Styling
+   only: destinations, voting and wording are unchanged. */
+.ceam-events-by-month .ceam-month-boxes > .ceam-month-box {
+	border-top-color: var(--ceam-blue);
+}
+.ceam-events-by-month .ceam-month-boxes > .ceam-month-box:nth-child(even) {
+	border-top-color: var(--ceam-pink);
+}
+.ceam-events-by-month .ceam-month-event-link,
+.ceam-events-by-month .ceam-event-vote-form button[type="submit"] {
+	display: inline-block;
+	max-width: 100%;
+	background: var(--ceam-pink-deep);
+	color: #ffffff;
+	border: 0;
+	border-radius: 0;
+	padding: 0.6em 1.3em;
+	font-family: inherit;
+	font-size: inherit;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	line-height: 1.4;
+	text-align: center;
+	text-decoration: none;
+	cursor: pointer;
+}
+.ceam-events-by-month .ceam-month-event-link:hover,
+.ceam-events-by-month .ceam-event-vote-form button[type="submit"]:hover {
+	background: #9e1464;
+	color: #ffffff;
+	text-decoration: none;
+}
+.ceam-events-by-month :focus-visible {
+	outline: 3px solid var(--ceam-pink-deep);
+	outline-offset: 2px;
+}
+/* Room around the controls: View event keeps clear of the
+   dates-and-venue text it follows, and may wrap under it on
+   a narrow screen; the vote line is a wrapping row, so the
+   count, the voted state and the button are never cramped
+   together. */
+.ceam-events-by-month .ceam-month-event {
+	margin: 0.65em 0;
+}
+.ceam-events-by-month .ceam-month-event-link {
+	margin: 0.25em 0 0.25em 0.6em;
+	vertical-align: middle;
+}
+.ceam-events-by-month .ceam-month-event-vote {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5em 0.85em;
+	margin: 0.45em 0 0.65em;
+}
+.ceam-events-by-month .ceam-event-vote-form {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5em 0.85em;
+	margin: 0;
+}
+@media (max-width: 768px) {
+	.ceam-events-by-month .ceam-month-event-link {
+		margin-left: 0;
+	}
+}
