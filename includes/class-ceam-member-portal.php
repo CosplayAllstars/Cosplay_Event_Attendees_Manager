@@ -384,6 +384,302 @@ class CEAM_Member_Portal {
 		return '<img src="' . esc_url( $url ) . '" class="' . esc_attr( $class ) . '" alt="' . esc_attr( $alt ) . '"' . $dimensions . '>';
 	}
 
+	/** User meta (0.45.0): the member's social links - one array of URL strings keyed by network (see get_social_link_definitions()). Only networks with an address are stored. */
+	const SOCIAL_LINKS_META = 'ceam_social_links';
+
+	/** User meta (0.45.0): the member's profile gallery - an ordered list of attachment IDs. */
+	const GALLERY_META = 'ceam_profile_gallery';
+
+	/** The most photos a member's profile gallery can hold (0.45.0). */
+	const GALLERY_MAX = 12;
+
+	/**
+	 * The social networks a member can link from their
+	 * profile (0.45.0), in display order: key => label.
+	 *
+	 * The owner's rule for display is "no link, no image":
+	 * a network the member has not filled in shows nothing
+	 * at all - no icon, no placeholder - and every network
+	 * that does show uses the one generic icon
+	 * (render_social_links()), never a network's own logo.
+	 *
+	 * @return array Network key => display label.
+	 */
+	public static function get_social_link_definitions() {
+		return array(
+			'facebook'  => __( 'Facebook', 'cosplay-event-attendees-manager' ),
+			'instagram' => __( 'Instagram', 'cosplay-event-attendees-manager' ),
+			'x'         => __( 'X (Twitter)', 'cosplay-event-attendees-manager' ),
+			'tiktok'    => __( 'TikTok', 'cosplay-event-attendees-manager' ),
+			'youtube'   => __( 'YouTube', 'cosplay-event-attendees-manager' ),
+			'website'   => __( 'Website', 'cosplay-event-attendees-manager' ),
+		);
+	}
+
+	/**
+	 * A member's social links (0.45.0): the networks they
+	 * have filled in, in the definitions' order, as
+	 * key => URL. Empty when they have none - the state
+	 * the renderers test for, so no social row is shown.
+	 *
+	 * @param int $user_id User ID.
+	 * @return array Network key => URL.
+	 */
+	public static function get_member_social_links( $user_id ) {
+		$stored = get_user_meta( $user_id, self::SOCIAL_LINKS_META, true );
+		$links  = array();
+		if ( is_array( $stored ) ) {
+			foreach ( self::get_social_link_definitions() as $key => $label ) {
+				$url = isset( $stored[ $key ] ) ? trim( (string) $stored[ $key ] ) : '';
+				if ( '' !== $url ) {
+					$links[ $key ] = $url;
+				}
+			}
+		}
+		return $links;
+	}
+
+	/**
+	 * Whether one web address is genuine - the cosplay
+	 * groups' test (CEAM_Groups::is_valid_web_address(),
+	 * 0.24.0 fix round), carried here as this class's own
+	 * copy, as with the directory helpers below: after
+	 * giving a bare address a scheme, it must parse as
+	 * http or https with a host shaped like a hostname.
+	 * esc_url_raw() alone is not a test - it "rescues"
+	 * text like "not a url" into http://not%20a%20url.
+	 *
+	 * @param string $value Submitted address.
+	 * @return bool
+	 */
+	private static function is_valid_web_address( $value ) {
+		$value = trim( (string) $value );
+		if ( '' === $value ) {
+			return false;
+		}
+		if ( false === strpos( $value, '://' ) ) {
+			$value = 'https://' . $value;
+		}
+		$parts = wp_parse_url( $value );
+		if ( ! is_array( $parts ) || ! isset( $parts['scheme'] ) || ! in_array( strtolower( $parts['scheme'] ), array( 'http', 'https' ), true ) || empty( $parts['host'] ) ) {
+			return false;
+		}
+		return 1 === preg_match( '/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/i', $parts['host'] );
+	}
+
+	/**
+	 * Clean one submitted web address, exactly as the
+	 * cosplay groups' addresses are cleaned
+	 * (CEAM_Groups::clean_web_address()): empty stays
+	 * empty, a bare address gains a scheme, a genuine
+	 * address is returned through esc_url_raw(), and
+	 * anything else returns null so the caller can
+	 * refuse the save with a clear message.
+	 *
+	 * @param string $value Submitted address.
+	 * @return string|null Cleaned URL, '' for empty, null for invalid.
+	 */
+	private static function clean_web_address( $value ) {
+		$value = trim( (string) $value );
+		if ( '' === $value ) {
+			return '';
+		}
+		if ( ! self::is_valid_web_address( $value ) ) {
+			return null;
+		}
+		if ( false === strpos( $value, '://' ) ) {
+			$value = 'https://' . $value;
+		}
+		return esc_url_raw( $value );
+	}
+
+	/**
+	 * A member's gallery photo IDs (0.45.0), in the
+	 * order they show on the profile.
+	 *
+	 * Only attachments that still exist are returned:
+	 * a photo removed from the Media Library drops out
+	 * of the gallery rather than leaving a broken
+	 * frame, and the next save stores the shortened
+	 * list. Duplicates are dropped.
+	 *
+	 * @param int $user_id User ID.
+	 * @return array Attachment IDs.
+	 */
+	public static function get_member_gallery_ids( $user_id ) {
+		$stored = get_user_meta( $user_id, self::GALLERY_META, true );
+		if ( ! is_array( $stored ) ) {
+			return array();
+		}
+		$ids = array();
+		foreach ( $stored as $id ) {
+			$id = absint( $id );
+			if ( $id > 0 && 'attachment' === get_post_type( $id ) && ! in_array( $id, $ids, true ) ) {
+				$ids[] = $id;
+			}
+		}
+		return $ids;
+	}
+
+	/**
+	 * The member's social links as a row (0.45.0), for
+	 * the profile hero: one link per network the member
+	 * has filled in, and nothing at all - no row, no
+	 * placeholders - when they have filled in none (the
+	 * owner's "no link, no image" rule).
+	 *
+	 * Every link carries the same generic icon: an
+	 * inline SVG share mark in currentColor, the login
+	 * menu glyph's pattern - never a network's own
+	 * logo. The network's name is the link's text and
+	 * its title, so the row reads the same with images
+	 * or CSS unavailable.
+	 *
+	 * @param int $user_id User ID.
+	 * @return string HTML, or '' when there is nothing to show.
+	 */
+	private static function render_social_links( $user_id ) {
+		$links = self::get_member_social_links( $user_id );
+		if ( ! $links ) {
+			return '';
+		}
+		$labels = self::get_social_link_definitions();
+		$icon   = '<svg viewBox="0 0 24 24" width="18" height="18" focusable="false"><path fill="currentColor" d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92 1.61 0 2.92-1.31 2.92-2.92s-1.31-2.92-2.92-2.92z"/></svg>';
+		$out    = '<ul class="ceam-profile-social">';
+		foreach ( $links as $key => $url ) {
+			$label = isset( $labels[ $key ] ) ? $labels[ $key ] : $key;
+			$out  .= '<li><a class="ceam-social-link" href="' . esc_url( $url ) . '" target="_blank" rel="noopener noreferrer" title="' . esc_attr( $label ) . '"><span class="ceam-social-icon" aria-hidden="true">' . $icon . '</span><span class="ceam-social-name">' . esc_html( $label ) . '</span></a></li>';
+		}
+		$out .= '</ul>';
+		return $out;
+	}
+
+	/**
+	 * The member's photo gallery as a section (0.45.0),
+	 * shared by the public detail page and My Profile's
+	 * view mode: a grid of thumbnails (the medium size,
+	 * never the uploaded original), each linking to the
+	 * larger (large size) version. Renders nothing when
+	 * the member has no gallery photos.
+	 *
+	 * @param int $user_id User ID.
+	 * @return string HTML, or '' when there is nothing to show.
+	 */
+	private static function render_gallery_section( $user_id ) {
+		$ids = self::get_member_gallery_ids( $user_id );
+		if ( ! $ids ) {
+			return '';
+		}
+		$items = '';
+		foreach ( $ids as $id ) {
+			$image = wp_get_attachment_image( $id, 'medium', false, array( 'class' => 'ceam-gallery-image' ) );
+			if ( ! $image ) {
+				continue;
+			}
+			$large = wp_get_attachment_image_url( $id, 'large' );
+			if ( ! $large ) {
+				$large = wp_get_attachment_image_url( $id, 'medium' );
+			}
+			$items .= $large
+				? '<a class="ceam-gallery-item" href="' . esc_url( $large ) . '">' . $image . '</a>'
+				: '<span class="ceam-gallery-item">' . $image . '</span>';
+		}
+		if ( '' === $items ) {
+			return '';
+		}
+		return '<section class="ceam-profile-gallery"><h3>' . esc_html__( 'Gallery', 'cosplay-event-attendees-manager' ) . '</h3><div class="ceam-gallery-grid">' . $items . '</div></section>';
+	}
+
+	/**
+	 * Apply a profile save's gallery changes (0.45.0):
+	 * the removals the member ticked, then their new
+	 * uploads, in the order they were chosen.
+	 *
+	 * The uploads follow the profile image's rules
+	 * (handle_profile_image_upload()): JPG, PNG or WebP,
+	 * no larger than 5 MB each, and an upload WordPress
+	 * accepts but that is not one of those types is
+	 * deleted again. The gallery holds at most
+	 * GALLERY_MAX photos: uploads past the cap are
+	 * refused and the photos already there are kept.
+	 * Removing a photo takes it out of the gallery list
+	 * only - the attachment itself stays in the Media
+	 * Library, exactly as a replaced profile image does.
+	 * The list is written here, beside the profile image
+	 * handling, whether or not the rest of the save
+	 * succeeds. Returns true when any chosen file could
+	 * not be accepted, so the save can report it
+	 * alongside its success.
+	 *
+	 * @param int $user_id User ID.
+	 * @return bool True when an upload failed or was refused.
+	 */
+	private static function handle_gallery_update( $user_id ) {
+		$remove      = isset( $_POST['ceam_gallery_remove'] ) && is_array( $_POST['ceam_gallery_remove'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['ceam_gallery_remove'] ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each value is passed through absint above.
+		$has_uploads = ! empty( $_FILES['ceam_gallery_images']['name'] ) && is_array( $_FILES['ceam_gallery_images']['name'] ) && (bool) array_filter( $_FILES['ceam_gallery_images']['name'] );
+		if ( ! $remove && ! $has_uploads ) {
+			return false;
+		}
+		$ids = self::get_member_gallery_ids( $user_id );
+		if ( $remove ) {
+			$ids = array_values( array_diff( $ids, $remove ) );
+		}
+		$error = false;
+		if ( $has_uploads ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+			require_once ABSPATH . 'wp-admin/includes/media.php';
+			require_once ABSPATH . 'wp-admin/includes/image.php';
+			$files = $_FILES['ceam_gallery_images']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- file array entries are rebuilt below and passed to media_handle_upload(), which validates them.
+			foreach ( array_keys( $files['name'] ) as $index ) {
+				if ( '' === (string) $files['name'][ $index ] ) {
+					continue;
+				}
+				$error_code = isset( $files['error'][ $index ] ) ? (int) $files['error'][ $index ] : UPLOAD_ERR_NO_FILE;
+				if ( UPLOAD_ERR_NO_FILE === $error_code ) {
+					continue;
+				}
+				if ( count( $ids ) >= self::GALLERY_MAX || UPLOAD_ERR_OK !== $error_code || ( ! empty( $files['size'][ $index ] ) && (int) $files['size'][ $index ] > 5 * MB_IN_BYTES ) ) {
+					// Past the cap, a failed transfer, or
+					// over the size limit: the file is
+					// refused and the gallery keeps what
+					// it already holds.
+					$error = true;
+					continue;
+				}
+				// The nested file entry is rebuilt into
+				// the flat shape media_handle_upload()
+				// expects, as the character photo upload
+				// (handle_character_image_upload()) does.
+				$_FILES['ceam_gallery_file'] = array(
+					'name'     => $files['name'][ $index ],
+					'type'     => isset( $files['type'][ $index ] ) ? $files['type'][ $index ] : '',
+					'tmp_name' => isset( $files['tmp_name'][ $index ] ) ? $files['tmp_name'][ $index ] : '',
+					'error'    => $error_code,
+					'size'     => isset( $files['size'][ $index ] ) ? (int) $files['size'][ $index ] : 0,
+				);
+				$upload = media_handle_upload( 'ceam_gallery_file', 0 );
+				unset( $_FILES['ceam_gallery_file'] );
+				if ( is_wp_error( $upload ) ) {
+					$error = true;
+					continue;
+				}
+				$mime = get_post_mime_type( $upload );
+				if ( in_array( $mime, array( 'image/jpeg', 'image/png', 'image/webp' ), true ) ) {
+					$ids[] = (int) $upload;
+				} else {
+					wp_delete_attachment( $upload, true );
+					$error = true;
+				}
+			}
+		}
+		if ( $ids ) {
+			update_user_meta( $user_id, self::GALLERY_META, $ids );
+		} else {
+			delete_user_meta( $user_id, self::GALLERY_META );
+		}
+		return $error;
+	}
+
 	/**
 	 * Image for a member: their profile image, else the default icon,
 	 * else the WordPress default avatar.
@@ -1110,7 +1406,9 @@ class CEAM_Member_Portal {
 	 * image attachment is deleted too when the Stage 10 setting
 	 * says so (0.27.0, Q2 - otherwise the file would stay in the
 	 * Media Library, publicly reachable by its URL, after the
-	 * member's data was meant to be gone), then
+	 * member's data was meant to be gone), and since 0.45.0 the
+	 * member's gallery photos - their own uploads in the same
+	 * way - are deleted under the same setting; then
 	 * wp_delete_user() removes the user and all user meta. What
 	 * survives: registrations and daily allocations keep their
 	 * user_id (shown as "User N"), catalogue characters are
@@ -1139,6 +1437,14 @@ class CEAM_Member_Portal {
 			if ( $image_id > 0 ) {
 				wp_delete_attachment( $image_id, true );
 			}
+			// 0.45.0: the member's gallery photos are
+			// their own uploads in the same way, so the
+			// same setting deletes them too. (The social
+			// links and the gallery list itself are user
+			// meta, removed by wp_delete_user() below.)
+			foreach ( self::get_member_gallery_ids( $user_id ) as $gallery_id ) {
+				wp_delete_attachment( $gallery_id, true );
+			}
 		}
 		$admins = get_users( array( 'role__in' => array( 'administrator' ), 'orderby' => 'registered', 'order' => 'ASC', 'number' => 1 ) );
 		$reassign = $admins ? (int) $admins[0]->ID : 0;
@@ -1165,7 +1471,7 @@ class CEAM_Member_Portal {
 		// from an error page would otherwise keep the old error flag
 		// alongside the new success flag, and the form would show
 		// both notices at once (seen live with a birthdate error).
-		$redirect_base = remove_query_arg( array( 'ceam_profile_saved', 'ceam_profile_error', 'ceam_profile_missing', 'ceam_profile_upload_error', 'ceam_character_upload_error' ), wp_get_referer() ? wp_get_referer() : get_permalink() );
+		$redirect_base = remove_query_arg( array( 'ceam_profile_saved', 'ceam_profile_error', 'ceam_profile_missing', 'ceam_profile_upload_error', 'ceam_character_upload_error', 'ceam_gallery_error', 'ceam_social_network' ), wp_get_referer() ? wp_get_referer() : get_permalink() );
 		// Item 14: mandatory profile fields (Settings page). Nothing is saved at all if a mandatory field is missing; the member is sent back to the form with the missing fields listed.
 		$mandatory    = self::get_mandatory_profile_fields();
 		$missing      = array();
@@ -1217,7 +1523,36 @@ class CEAM_Member_Portal {
 				exit;
 			}
 		}
+		// 0.45.0: the social links are validated the same
+		// way, before anything is written - an address that
+		// is not a genuine web address refuses the whole
+		// save, naming the network in the notice. The
+		// cleaning mirrors the cosplay groups' addresses
+		// (clean_web_address()): a bare address gains
+		// https, an empty field simply clears that
+		// network's link.
+		$social_links = array();
+		$social_input = isset( $_POST['ceam_social_links'] ) && is_array( $_POST['ceam_social_links'] ) ? (array) wp_unslash( $_POST['ceam_social_links'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each value is sanitised below before use.
+		foreach ( self::get_social_link_definitions() as $social_key => $social_label ) {
+			$cleaned_social = self::clean_web_address( isset( $social_input[ $social_key ] ) ? sanitize_text_field( $social_input[ $social_key ] ) : '' );
+			if ( null === $cleaned_social ) {
+				$redirect = add_query_arg( array( 'ceam_profile_error' => 'social', 'ceam_social_network' => $social_key ), $redirect_base );
+				wp_safe_redirect( $redirect );
+				exit;
+			}
+			if ( '' !== $cleaned_social ) {
+				$social_links[ $social_key ] = $cleaned_social;
+			}
+		}
 		$upload_error = self::handle_profile_image_upload( $user_id );
+		// 0.45.0: the gallery's removals and new uploads are
+		// applied beside the profile image, in the same
+		// spirit - the gallery list is the member's own
+		// media list, written whether or not the character
+		// save below succeeds, and a refused photo is
+		// reported alongside the save like the other
+		// uploads.
+		$gallery_error = self::handle_gallery_update( $user_id );
 		update_user_meta( $user_id, 'ceam_town_city', isset( $_POST['ceam_town_city'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_town_city'] ) ) : '' );
 		// The postcode was already validated above, so by here it is either
 		// blank or a valid outward code; a valid code saves normally and
@@ -1248,6 +1583,16 @@ class CEAM_Member_Portal {
 			delete_user_meta( $user_id, CEAM_Mail::OPT_OUT_META );
 		} else {
 			update_user_meta( $user_id, CEAM_Mail::OPT_OUT_META, '1' );
+		}
+		// 0.45.0: the social links, validated and cleaned
+		// above. Only the networks with an address are
+		// stored; when none are left the meta is deleted
+		// altogether, so "no links" is one clean state
+		// the renderers test for.
+		if ( $social_links ) {
+			update_user_meta( $user_id, self::SOCIAL_LINKS_META, $social_links );
+		} else {
+			delete_user_meta( $user_id, self::SOCIAL_LINKS_META );
 		}
 
 		$character_ids = isset( $_POST['ceam_character_ids'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['ceam_character_ids'] ) ) : array();
@@ -1289,6 +1634,9 @@ class CEAM_Member_Portal {
 		}
 		if ( $character_upload_error ) {
 			$redirect = add_query_arg( 'ceam_character_upload_error', '1', $redirect );
+		}
+		if ( $gallery_error ) {
+			$redirect = add_query_arg( 'ceam_gallery_error', '1', $redirect );
 		}
 		wp_safe_redirect( $redirect );
 		exit;
@@ -1417,6 +1765,16 @@ class CEAM_Member_Portal {
 		$selected_groups = CEAM_Groups::get_member_group_ids( $user_id );
 		$visibility = get_user_meta( $user_id, 'ceam_profile_visibility', true );
 		if ( ! $visibility ) { $visibility = self::get_default_profile_visibility(); }
+		// 0.45.0: the network named by a refused social
+		// link save, for its notice below.
+		$social_error_label = '';
+		if ( isset( $_GET['ceam_profile_error'] ) && 'social' === $_GET['ceam_profile_error'] && isset( $_GET['ceam_social_network'] ) ) {
+			$social_definitions = self::get_social_link_definitions();
+			$social_error_key   = sanitize_key( wp_unslash( $_GET['ceam_social_network'] ) );
+			if ( isset( $social_definitions[ $social_error_key ] ) ) {
+				$social_error_label = $social_definitions[ $social_error_key ];
+			}
+		}
 		$missing_labels = array();
 		if ( isset( $_GET['ceam_profile_error'] ) && 'required' === $_GET['ceam_profile_error'] && isset( $_GET['ceam_profile_missing'] ) ) {
 			$labels = self::get_mandatory_profile_field_labels();
@@ -1465,15 +1823,16 @@ class CEAM_Member_Portal {
 		// mode with the form and the error notice in front of them.
 		$edit_mode = isset( $_GET['ceam_edit_profile'] ) && '1' === sanitize_text_field( wp_unslash( $_GET['ceam_edit_profile'] ) ) && ! isset( $_GET['ceam_profile_saved'] );
 		$edit_url  = add_query_arg( 'ceam_edit_profile', '1', get_permalink() );
-		$view_url  = remove_query_arg( array( 'ceam_edit_profile', 'ceam_profile_saved', 'ceam_profile_error', 'ceam_profile_missing', 'ceam_profile_upload_error', 'ceam_character_upload_error' ) );
+		$view_url  = remove_query_arg( array( 'ceam_edit_profile', 'ceam_profile_saved', 'ceam_profile_error', 'ceam_profile_missing', 'ceam_profile_upload_error', 'ceam_character_upload_error', 'ceam_gallery_error', 'ceam_social_network' ) );
 		$member    = get_userdata( $user_id );
 		$own_characters = self::get_member_character_rows( $user_id );
 		ob_start();
 		?>
 		<div class="ceam-member-profile">
-			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'required' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile was not saved. The following fields are required:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $missing_labels ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'postcode' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The postcode area you entered was not recognised, so your profile was not saved. Enter the outward code only, for example BN11.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The birthdate you entered was not recognised, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate_future' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The birthdate you entered is in the future, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile details were saved, but the character list could not be updated. Please try again.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
+			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'required' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile was not saved. The following fields are required:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $missing_labels ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'postcode' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The postcode area you entered was not recognised, so your profile was not saved. Enter the outward code only, for example BN11.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The birthdate you entered was not recognised, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate_future' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The birthdate you entered is in the future, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'social' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( sprintf( __( 'The %s address you entered was not recognised, so your profile was not saved. Enter the full web address of your page, for example https://www.facebook.com/yourpage.', 'cosplay-event-attendees-manager' ), '' !== $social_error_label ? $social_error_label : __( 'social link', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile details were saved, but the character list could not be updated. Please try again.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 			<?php if ( isset( $_GET['ceam_profile_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The profile image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 			<?php if ( isset( $_GET['ceam_character_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'A character photo could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB. Your other changes were saved.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
+			<?php if ( isset( $_GET['ceam_gallery_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'A gallery photo could not be added. Gallery photos must be JPG, PNG or WebP images no larger than 5 MB each, and a gallery holds no more than 12 photos. Your other changes were saved.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 			<?php if ( $edit_mode ) : ?>
 			<p class="ceam-profile-back-link"><a href="<?php echo esc_url( $view_url ); ?>"><?php esc_html_e( 'Back to my profile', 'cosplay-event-attendees-manager' ); ?></a></p>
 			<form method="post" enctype="multipart/form-data">
@@ -1487,6 +1846,14 @@ class CEAM_Member_Portal {
 				<p><label for="ceam_biography"><?php esc_html_e( 'Biography', 'cosplay-event-attendees-manager' ); ?></label><br><textarea id="ceam_biography" name="ceam_biography" rows="4"><?php echo esc_textarea( get_user_meta( $user_id, 'ceam_biography', true ) ); ?></textarea></p>
 				<p><label for="ceam_profile_visibility"><?php esc_html_e( 'Profile visibility', 'cosplay-event-attendees-manager' ); ?></label><br><select id="ceam_profile_visibility" name="ceam_profile_visibility"><option value="private" <?php selected( $visibility, 'private' ); ?>><?php esc_html_e( 'Private', 'cosplay-event-attendees-manager' ); ?></option><option value="members" <?php selected( $visibility, 'members' ); ?>><?php esc_html_e( 'Members only', 'cosplay-event-attendees-manager' ); ?></option><option value="public" <?php selected( $visibility, 'public' ); ?>><?php esc_html_e( 'Public', 'cosplay-event-attendees-manager' ); ?></option></select></p>
 				<p><label><input type="checkbox" name="ceam_announcement_emails" value="1" <?php checked( ! CEAM_Mail::announcements_opted_out( $user_id ) ); ?>> <?php esc_html_e( 'Email me about new events and announcements', 'cosplay-event-attendees-manager' ); ?></label><br><small><?php esc_html_e( 'Untick this if you do not want announcement emails or the automatic email when a new event is added. Emails about your own registrations, membership and character proposals are always sent.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				<fieldset class="ceam-social-links"><legend><?php esc_html_e( 'Social links', 'cosplay-event-attendees-manager' ); ?></legend>
+					<?php // 0.45.0: one field per network, filled from the member's stored links. The display rule is the owner's: a network with no address shows nothing on the profile at all, so the fields are all optional and clearing one is how a link is removed.
+					$member_social_links = self::get_member_social_links( $user_id ); ?>
+					<?php foreach ( self::get_social_link_definitions() as $social_key => $social_label ) : ?>
+					<p><label for="ceam_social_<?php echo esc_attr( $social_key ); ?>"><?php echo esc_html( $social_label ); ?></label><br><input id="ceam_social_<?php echo esc_attr( $social_key ); ?>" name="ceam_social_links[<?php echo esc_attr( $social_key ); ?>]" type="text" value="<?php echo esc_attr( isset( $member_social_links[ $social_key ] ) ? $member_social_links[ $social_key ] : '' ); ?>" placeholder="https://"></p>
+					<?php endforeach; ?>
+					<p><small><?php esc_html_e( 'The full web address of your page on each network. The ones you fill in appear on your profile; leave a field empty to show nothing for that network.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				</fieldset>
 				<fieldset class="ceam-character-picker"><legend><?php esc_html_e( 'Characters I can portray', 'cosplay-event-attendees-manager' ); ?></legend>
 					<?php // 0.24.0 (Stage 7, Q1): a search box filters the checkbox list client-side (ceam-public.js matches on the name and franchise in each row's data-search), and each row shows the catalogue thumbnail, so a member can find one character in a large catalogue without scrolling the whole list. The checkboxes themselves are unchanged, so saving works exactly as before. ?>
 					<p><label for="ceam_character_search"><?php esc_html_e( 'Search characters', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_character_search" class="ceam-character-search" type="search" placeholder="<?php esc_attr_e( 'Type a character or franchise name…', 'cosplay-event-attendees-manager' ); ?>"></p>
@@ -1570,6 +1937,23 @@ class CEAM_Member_Portal {
 					<p><?php esc_html_e( 'No groups are listed yet. If you belong to a cosplay group, suggest it below and it will appear here once an administrator has approved it.', 'cosplay-event-attendees-manager' ); ?></p>
 					<?php endif; ?>
 				</fieldset>
+				<fieldset class="ceam-gallery-picker"><legend><?php esc_html_e( 'My gallery', 'cosplay-event-attendees-manager' ); ?></legend>
+					<?php // 0.45.0: the member's gallery photos as thumbnails, each with a Remove tick box (the removal is applied by handle_gallery_update() on save), then the upload field. At the cap the upload field is replaced by the note - the save refuses further uploads in any case, and the photos already there are kept.
+					$gallery_ids = self::get_member_gallery_ids( $user_id ); ?>
+					<?php if ( $gallery_ids ) : ?>
+					<div class="ceam-gallery-edit-list">
+					<?php foreach ( $gallery_ids as $gallery_id ) : ?>
+						<div class="ceam-gallery-edit-item"><?php echo wp_get_attachment_image( $gallery_id, 'thumbnail', false, array( 'class' => 'ceam-gallery-edit-thumb', 'alt' => '' ) ); ?><label><input type="checkbox" name="ceam_gallery_remove[]" value="<?php echo esc_attr( $gallery_id ); ?>"> <?php esc_html_e( 'Remove', 'cosplay-event-attendees-manager' ); ?></label></div>
+					<?php endforeach; ?>
+					</div>
+					<?php endif; ?>
+					<?php if ( count( $gallery_ids ) >= self::GALLERY_MAX ) : ?>
+					<p><?php esc_html_e( 'Your gallery is full - it holds 12 photos. Tick Remove on a photo and save to make room for another.', 'cosplay-event-attendees-manager' ); ?></p>
+					<?php else : ?>
+					<p><label for="ceam_gallery_images"><?php esc_html_e( 'Add photos', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_gallery_images" name="ceam_gallery_images[]" type="file" accept="image/jpeg,image/png,image/webp" multiple></p>
+					<p><small><?php esc_html_e( 'JPG, PNG or WebP, each no larger than 5 MB. You can choose more than one photo at a time. Your gallery holds up to 12 photos, shown on your profile in the order they were added.', 'cosplay-event-attendees-manager' ); ?></small></p>
+					<?php endif; ?>
+				</fieldset>
 				<p><small><?php esc_html_e( 'Email address, telephone number and residential address are not published through this profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><button type="submit" class="button button-primary" name="ceam_profile_save" value="1"><?php esc_html_e( 'Save profile', 'cosplay-event-attendees-manager' ); ?></button></p>
 			</form>
@@ -1618,6 +2002,8 @@ class CEAM_Member_Portal {
 			<?php if ( $member ) : ?>
 			<?php echo self::render_about_and_facts( $member, count( $own_characters ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- section HTML built with escaped values in render_about_and_facts(). ?>
 			<?php endif; ?>
+			<?php // 0.45.0: the member's photo gallery, after the About columns; renders nothing when they have added no photos.
+			echo self::render_gallery_section( $user_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- section HTML built with escaped values in render_gallery_section(). ?>
 			<?php // 0.27.0 fix round: the member's past participation (Stage 8, Q6) lives on My Profile now, moved from My Event Registrations at Simon's request (2026-12-08); renders nothing when there is no history.
 			echo CEAM_Archive::render_member_history( $user_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- section HTML built with escaped values in CEAM_Archive. ?>
 			<?php if ( ! current_user_can( 'manage_options' ) ) : ?>
@@ -1960,7 +2346,8 @@ class CEAM_Member_Portal {
 	 * a headline naming their first character (in the profile's
 	 * franchise-then-name order), stat chips, and the awards
 	 * section - the shared CEAM_Awards renderer, unchanged - under
-	 * the chips. The image keeps the established fallbacks
+	 * the chips, with the member's social links (0.45.0) under the
+	 * awards. The image keeps the established fallbacks
 	 * (uploaded image, default member icon, WordPress avatar) via
 	 * get_member_image().
 	 *
@@ -2008,6 +2395,10 @@ class CEAM_Member_Portal {
 		// returns nothing for a member with no awards and no
 		// carnival count.
 		$out .= CEAM_Awards::render_awards_section( $member_id );
+		// 0.45.0: the member's social links, under the awards -
+		// only the networks they have filled in, each with the
+		// one generic icon; nothing at all when they have none.
+		$out .= self::render_social_links( $member_id );
 		if ( '' !== $edit_url ) {
 			$out .= '<p class="ceam-profile-edit-link"><a href="' . esc_url( $edit_url ) . '">' . esc_html__( 'Edit profile', 'cosplay-event-attendees-manager' ) . '</a></p>';
 		}
@@ -2184,6 +2575,11 @@ class CEAM_Member_Portal {
 		// to no approved group.
 		$out .= CEAM_Groups::render_member_groups_section( $member_id );
 		$out .= self::render_about_and_facts( $member, count( $characters ) );
+		// 0.45.0: the member's photo gallery, last in the
+		// layout's flow; renders nothing when they have
+		// added no photos. (Their social links ride in the
+		// hero, via render_profile_hero().)
+		$out .= self::render_gallery_section( $member_id );
 		$out .= '</article>';
 		return $out;
 	}

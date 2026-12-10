@@ -3293,3 +3293,93 @@
 .ceam-event-files-list li {
 	margin: 0.15em 0;
 }
+
+/* Profile social links and gallery (0.45.0): the social
+   row sits in the profile hero under the awards - one
+   link per network the member has filled in, each with
+   the same generic icon, so an unfilled network leaves
+   no trace at all. The gallery is a thumbnail grid in
+   the profile sections' spacing (on the detail page it
+   keeps the generic section card, as the groups section
+   does); each thumbnail is a square-cropped frame
+   linking to the larger version. The edit list mirrors
+   the grid's frames at form size. */
+.ceam-profile-social {
+	list-style: none;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5em 1.25em;
+	margin: 0.9em 0 0;
+	padding: 0;
+}
+
+.ceam-social-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4em;
+	font-weight: 700;
+	color: var(--ceam-blue-deep);
+	text-decoration: none;
+}
+
+.ceam-social-link:hover,
+.ceam-social-link:focus-visible {
+	text-decoration: underline;
+}
+
+.ceam-social-icon {
+	display: inline-flex;
+	flex: 0 0 auto;
+}
+
+.ceam-member-detail .ceam-profile-gallery,
+.ceam-member-profile .ceam-profile-gallery {
+	margin: 1.5rem 0;
+}
+
+.ceam-profile-gallery > h3 {
+	margin-top: 0;
+}
+
+.ceam-gallery-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 10rem), 1fr));
+	gap: 1rem;
+}
+
+.ceam-gallery-item {
+	display: block;
+	aspect-ratio: 1 / 1;
+	overflow: hidden;
+	background: var(--ceam-cream-light);
+	border: 2px solid var(--ceam-ink);
+}
+
+.ceam-gallery-item img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.ceam-gallery-edit-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1rem;
+	margin: 0 0 1em;
+}
+
+.ceam-gallery-edit-item {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.35em;
+}
+
+.ceam-gallery-edit-item img {
+	display: block;
+	width: 96px;
+	height: 96px;
+	object-fit: cover;
+	border: 2px solid var(--ceam-ink);
+}
