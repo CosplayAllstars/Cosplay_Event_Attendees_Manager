@@ -237,14 +237,16 @@ class CEAM_Event_Gallery {
 
 		$out = '<div class="ceam-event-gallery-form">';
 
+		// 0.47.1: the notice markup itself is built by
+		// result_notice_markup(), shared with the
+		// page-top rendering below. A result left for a
+		// DIFFERENT event is not consumed here - it
+		// stays in the transient for the page-top
+		// rendering, which takes any event's result.
 		$msg = get_transient( 'ceam_event_gallery_result_' . $user_id );
 		if ( is_array( $msg ) && isset( $msg['event_id'] ) && (int) $msg['event_id'] === $event_id ) {
 			delete_transient( 'ceam_event_gallery_result_' . $user_id );
-			$type  = isset( $msg['type'] ) ? $msg['type'] : 'info';
-			$text  = isset( $msg['message'] ) ? $msg['message'] : '';
-			$class = 'error' === $type ? 'ceam-notice-error' : 'ceam-notice-success';
-			$role  = 'error' === $type ? 'alert' : 'status';
-			$out  .= '<div class="ceam-notice ' . $class . '" role="' . $role . '"><p>' . esc_html( $text ) . '</p></div>';
+			$out .= self::result_notice_markup( $msg );
 		}
 
 		// The URL of the page being rendered, carried in
@@ -270,6 +272,65 @@ class CEAM_Event_Gallery {
 			. '<p><button type="submit" name="ceam_gallery_submit" value="1">' . esc_html__( 'Add photo to the gallery', 'cosplay-event-attendees-manager' ) . '</button></p>'
 			. '</form></div>';
 		return $out;
+	}
+
+	/**
+	 * The notice HTML for one stored submission result
+	 * (0.47.1), shared by the member gallery area above
+	 * and the page-top rendering below, so the wording
+	 * and markup of a result are defined in one place.
+	 *
+	 * @param array $msg Result array (type, message,
+	 *                   event_id) from the transient.
+	 * @return string HTML.
+	 */
+	private static function result_notice_markup( $msg ) {
+		$type  = isset( $msg['type'] ) ? $msg['type'] : 'info';
+		$text  = isset( $msg['message'] ) ? $msg['message'] : '';
+		$class = 'error' === $type ? 'ceam-notice-error' : 'ceam-notice-success';
+		$role  = 'error' === $type ? 'alert' : 'status';
+		return '<div class="ceam-notice ' . $class . '" role="' . $role . '"><p>' . esc_html( $text ) . '</p></div>';
+	}
+
+	/**
+	 * The current member's stored gallery submission
+	 * result, rendered for the TOP of the Event
+	 * Registration page (0.47.1).
+	 *
+	 * The member gallery area above renders the same
+	 * result inside the event's own block - but the
+	 * registration list shows its events collapsed, so
+	 * after submitting, a member lands back on the list
+	 * and sees no confirmation at all (live-observed on
+	 * 0.46.0). The vote handler's result is rendered at
+	 * the top of the month view for exactly this
+	 * reason; the gallery result now gets the same
+	 * treatment here. The transient is consumed, so the
+	 * notice shows exactly once: whichever of this
+	 * rendering and the in-block one runs first takes
+	 * it, and the other finds nothing. Unlike the
+	 * in-block rendering, this one is not limited to
+	 * the result's own event - a refusal left before
+	 * any event's area could render (an early refusal,
+	 * or an event that has since left the list) still
+	 * deserves its notice at the top.
+	 *
+	 * @return string HTML (possibly empty).
+	 */
+	public static function render_result_notice_for_current_user() {
+		if ( ! is_user_logged_in() ) {
+			return '';
+		}
+		$user_id = get_current_user_id();
+		if ( ! $user_id ) {
+			return '';
+		}
+		$msg = get_transient( 'ceam_event_gallery_result_' . $user_id );
+		if ( ! is_array( $msg ) || ! isset( $msg['message'] ) ) {
+			return '';
+		}
+		delete_transient( 'ceam_event_gallery_result_' . $user_id );
+		return self::result_notice_markup( $msg );
 	}
 
 	/**
