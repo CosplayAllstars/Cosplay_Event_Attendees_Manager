@@ -321,6 +321,69 @@ class CEAM_Member_Portal {
 		return trim( $url );
 	}
 
+	/** Option (0.40.1): the character awaiting image URL. Empty is the off state - there is no built-in fallback image. */
+	const CHARACTER_PLACEHOLDER_URL_OPTION = 'ceam_character_placeholder_url';
+
+	/**
+	 * The configured character awaiting image URL, or '' when
+	 * the feature is off (0.40.1).
+	 *
+	 * The owner approved a branded placeholder (blue/pink
+	 * split, yellow starburst, the group logo, "IMAGE COMING
+	 * SOON") for characters that have no photo, and wanted to
+	 * be able to swap it later without a code change - so the
+	 * image itself lives in the Media Library like the award
+	 * icons and group logos, and only its address is stored
+	 * here, in a Settings-screen field beside the default
+	 * member icon URL. Unlike the member icon there is no
+	 * shipped fallback URL: an empty value means the feature
+	 * is off and every character image renders exactly as it
+	 * did before 0.40.1.
+	 *
+	 * @return string URL or ''.
+	 */
+	public static function get_character_placeholder_url() {
+		$url = get_option( self::CHARACTER_PLACEHOLDER_URL_OPTION, '' );
+		if ( ! is_string( $url ) ) {
+			return '';
+		}
+		return trim( $url );
+	}
+
+	/**
+	 * The awaiting image as an <img> tag, or '' when the
+	 * feature is off (0.40.1).
+	 *
+	 * Built to drop into the places a catalogue character
+	 * image renders - the picker thumbnails, the personal
+	 * photo preview, the profile character cards and the
+	 * character directory cards - between the real image and
+	 * those places' existing fallbacks. The caller passes the
+	 * same class the real image carries at that site, so the
+	 * stylesheet's size and object-fit treatment crops the
+	 * (square) placeholder exactly like a photo, and the same
+	 * alt text the real image would carry there.
+	 *
+	 * @param string $class  CSS class for the tag.
+	 * @param string $alt    Alt text (the character's name, as
+	 *                       the real images carry at each site;
+	 *                       '' at the decorative picker sites).
+	 * @param int    $width  Width attribute, or 0 for none.
+	 * @param int    $height Height attribute, or 0 for none.
+	 * @return string <img> HTML, or '' when no URL is set.
+	 */
+	public static function get_character_placeholder_image( $class, $alt = '', $width = 0, $height = 0 ) {
+		$url = self::get_character_placeholder_url();
+		if ( '' === $url ) {
+			return '';
+		}
+		$dimensions = '';
+		if ( $width > 0 && $height > 0 ) {
+			$dimensions = ' width="' . esc_attr( $width ) . '" height="' . esc_attr( $height ) . '"';
+		}
+		return '<img src="' . esc_url( $url ) . '" class="' . esc_attr( $class ) . '" alt="' . esc_attr( $alt ) . '"' . $dimensions . '>';
+	}
+
 	/**
 	 * Image for a member: their profile image, else the default icon,
 	 * else the WordPress default avatar.
@@ -1472,11 +1535,11 @@ class CEAM_Member_Portal {
 					// Ticking it claims the character: the save
 					// reactivates or creates the catalogue
 					// record first (resolve_import_character_ids()).
-					?><div class="ceam-character-entry" data-search="<?php echo esc_attr( strtolower( $character->character_name . ' ' . $character->franchise ) ); ?>" data-master-name="<?php echo esc_attr( $character->character_name ); ?>"><label class="ceam-character-option"><input type="checkbox" name="ceam_import_character_ids[]" value="<?php echo esc_attr( $character->picker_value ); ?>" <?php checked( $is_held ); ?>> <?php if ( $character->image_attachment_id ) : ?><?php echo wp_get_attachment_image( (int) $character->image_attachment_id, array( 40, 40 ), false, array( 'class' => 'ceam-character-thumb', 'alt' => '' ) ); ?> <?php endif; ?><?php echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ); ?></label></div><?php else : ?><div class="ceam-character-entry" data-search="<?php echo esc_attr( strtolower( $character->character_name . ' ' . $character->franchise ) ); ?>" data-master-name="<?php echo esc_attr( $character->character_name ); ?>"><label class="ceam-character-option"><?php if ( $reserved_blocked && ! $is_held ) : ?><input type="checkbox" disabled> <?php elseif ( $reserved_blocked && $is_held ) : ?><input type="checkbox" checked disabled><input type="hidden" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>"> <?php else : ?><input type="checkbox" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>" <?php checked( $is_held ); ?>> <?php endif; ?><?php if ( $character->image_attachment_id ) : ?><?php echo wp_get_attachment_image( (int) $character->image_attachment_id, array( 40, 40 ), false, array( 'class' => 'ceam-character-thumb', 'alt' => '' ) ); ?> <?php endif; ?><?php echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ); ?><?php if ( $reserved_blocked ) : ?> <span class="ceam-reserved-tag"><?php esc_html_e( 'Reserved', 'cosplay-event-attendees-manager' ); ?></span><?php endif; ?></label><?php if ( $personal_row ) : ?>
+					?><div class="ceam-character-entry" data-search="<?php echo esc_attr( strtolower( $character->character_name . ' ' . $character->franchise ) ); ?>" data-master-name="<?php echo esc_attr( $character->character_name ); ?>"><label class="ceam-character-option"><input type="checkbox" name="ceam_import_character_ids[]" value="<?php echo esc_attr( $character->picker_value ); ?>" <?php checked( $is_held ); ?>> <?php if ( $character->image_attachment_id ) : ?><?php echo wp_get_attachment_image( (int) $character->image_attachment_id, array( 40, 40 ), false, array( 'class' => 'ceam-character-thumb', 'alt' => '' ) ); ?> <?php else : ?><?php $picker_placeholder = self::get_character_placeholder_image( 'ceam-character-thumb', '', 40, 40 ); if ( $picker_placeholder ) { echo $picker_placeholder . ' '; } ?><?php endif; ?><?php echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ); ?></label></div><?php else : ?><div class="ceam-character-entry" data-search="<?php echo esc_attr( strtolower( $character->character_name . ' ' . $character->franchise ) ); ?>" data-master-name="<?php echo esc_attr( $character->character_name ); ?>"><label class="ceam-character-option"><?php if ( $reserved_blocked && ! $is_held ) : ?><input type="checkbox" disabled> <?php elseif ( $reserved_blocked && $is_held ) : ?><input type="checkbox" checked disabled><input type="hidden" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>"> <?php else : ?><input type="checkbox" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>" <?php checked( $is_held ); ?>> <?php endif; ?><?php if ( $character->image_attachment_id ) : ?><?php echo wp_get_attachment_image( (int) $character->image_attachment_id, array( 40, 40 ), false, array( 'class' => 'ceam-character-thumb', 'alt' => '' ) ); ?> <?php else : ?><?php $picker_placeholder = self::get_character_placeholder_image( 'ceam-character-thumb', '', 40, 40 ); if ( $picker_placeholder ) { echo $picker_placeholder . ' '; } ?><?php endif; ?><?php echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ); ?><?php if ( $reserved_blocked ) : ?> <span class="ceam-reserved-tag"><?php esc_html_e( 'Reserved', 'cosplay-event-attendees-manager' ); ?></span><?php endif; ?></label><?php if ( $personal_row ) : ?>
 					<div class="ceam-character-personal" data-personal-for="<?php echo esc_attr( $character->id ); ?>">
 						<p><label><?php esc_html_e( 'Your name for this character', 'cosplay-event-attendees-manager' ); ?><br><input type="text" name="ceam_personal_name[<?php echo esc_attr( $character->id ); ?>]" value="<?php echo esc_attr( (string) $personal_row->personal_name ); ?>" maxlength="200" placeholder="<?php echo esc_attr( $character->character_name ); ?>"></label><br><small><?php esc_html_e( 'Your own name for this character - a TK number, for example. Leave blank to use the catalogue name.', 'cosplay-event-attendees-manager' ); ?></small></p>
 						<?php $effective_image_id = (int) $personal_row->personal_image_id ? (int) $personal_row->personal_image_id : (int) $character->image_attachment_id; ?>
-						<?php if ( $effective_image_id ) : ?><p class="ceam-personal-photo-preview"><?php echo wp_get_attachment_image( $effective_image_id, array( 80, 80 ), false, array( 'class' => 'ceam-personal-thumb', 'alt' => '' ) ); ?> <small><?php echo esc_html( (int) $personal_row->personal_image_id ? __( 'Your photo - this is the one your profile shows.', 'cosplay-event-attendees-manager' ) : __( 'The catalogue photo - your profile shows this one until you add your own.', 'cosplay-event-attendees-manager' ) ); ?></small></p><?php endif; ?>
+						<?php if ( $effective_image_id ) : ?><p class="ceam-personal-photo-preview"><?php echo wp_get_attachment_image( $effective_image_id, array( 80, 80 ), false, array( 'class' => 'ceam-personal-thumb', 'alt' => '' ) ); ?> <small><?php echo esc_html( (int) $personal_row->personal_image_id ? __( 'Your photo - this is the one your profile shows.', 'cosplay-event-attendees-manager' ) : __( 'The catalogue photo - your profile shows this one until you add your own.', 'cosplay-event-attendees-manager' ) ); ?></small></p><?php elseif ( $personal_placeholder = self::get_character_placeholder_image( 'ceam-personal-thumb', '', 80, 80 ) ) : ?><p class="ceam-personal-photo-preview"><?php echo $personal_placeholder; ?> <small><?php esc_html_e( 'No photo yet - your profile shows the awaiting image until you add your own.', 'cosplay-event-attendees-manager' ); ?></small></p><?php endif; ?>
 						<p><label><?php esc_html_e( 'Your photo for this character', 'cosplay-event-attendees-manager' ); ?><br><input type="file" name="ceam_character_image[<?php echo esc_attr( $character->id ); ?>]" accept="image/jpeg,image/png,image/webp"></label><br><small><?php esc_html_e( 'JPG, PNG or WebP, no larger than 5 MB. Adding a photo replaces the one your profile shows; leave empty to keep it.', 'cosplay-event-attendees-manager' ); ?></small></p>
 						<?php if ( (int) $personal_row->personal_image_id ) : ?><p><label><input type="checkbox" name="ceam_character_image_clear[<?php echo esc_attr( $character->id ); ?>]" value="1"> <?php esc_html_e( 'Use the catalogue photo instead of mine', 'cosplay-event-attendees-manager' ); ?></label></p><?php endif; ?>
 						<p><label><?php esc_html_e( 'Your bio for this character', 'cosplay-event-attendees-manager' ); ?><br><textarea name="ceam_personal_bio[<?php echo esc_attr( $character->id ); ?>]" rows="3" placeholder="<?php echo esc_attr( wp_strip_all_tags( (string) $character->description ) ); ?>"><?php echo esc_textarea( (string) $personal_row->personal_bio ); ?></textarea></label><br><small><?php esc_html_e( 'A short bio in your own words. Leave blank to use the catalogue description.', 'cosplay-event-attendees-manager' ); ?></small></p>
@@ -1974,6 +2037,12 @@ class CEAM_Member_Portal {
 	 * placeholder initial comes from the name the card is
 	 * displayed under.
 	 *
+	 * 0.40.1: between the real photo and the initial block
+	 * sits the awaiting image, when the admin has set one
+	 * (get_character_placeholder_image()) - it fills the same
+	 * image frame, so the initial block only appears on sites
+	 * that have not set an awaiting image.
+	 *
 	 * @param array $characters Rows from get_member_character_rows().
 	 * @return string HTML.
 	 */
@@ -1986,6 +2055,12 @@ class CEAM_Member_Portal {
 				$effective_name = self::effective_character_name( $character );
 				$image_id       = ! empty( $character->personal_image_id ) ? (int) $character->personal_image_id : (int) $character->image_attachment_id;
 				$image          = $image_id ? wp_get_attachment_image( $image_id, 'ceam-character-square', false, array( 'class' => 'ceam-character-image', 'alt' => esc_attr( $effective_name ) ) ) : '';
+				if ( ! $image ) {
+					// 0.40.1: the awaiting image, when the
+					// admin has set one, sits between the
+					// real photo and the initial block.
+					$image = self::get_character_placeholder_image( 'ceam-character-image', $effective_name );
+				}
 				$out           .= '<article class="ceam-character-card">';
 				if ( $image ) {
 					$out .= '<div class="ceam-character-card-image">' . $image . '</div>';
