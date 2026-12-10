@@ -89,6 +89,13 @@ class CEAM_Registration_Views {
 		$is_staff_registration = isset( $r->attendee_role ) && 'staff' === $r->attendee_role;
 		foreach($days as $date=>$day){$ch=$day['character']?$day['character']:__('Character not selected','cosplay-event-attendees-manager');$character_line=$is_staff_registration?esc_html__('Attending as staff','cosplay-event-attendees-manager'):esc_html__('Character:','cosplay-event-attendees-manager').' '.esc_html($ch);$out.='<li><strong>'.esc_html(date_i18n(get_option('date_format'),strtotime($date.' 12:00:00'))).':</strong> <span class="ceam-slot-character">'.$character_line.'</span><ul>';foreach($day['activities'] as $activity){$out.='<li>'.esc_html($activity['label']);if($activity['costume_image_id'])$out.='<br>'.wp_get_attachment_image($activity['costume_image_id'],'thumbnail',false,array('class'=>'ceam-costume-thumb','alt'=>''));$out.='</li>';}$out.='</ul></li>';}
 		$out.='</ul>';
+		// 0.44.0: the event's files, under the same access
+		// rule as everywhere (the shared helper renders
+		// nothing when this member may open none of them -
+		// a withdrawn registration, for instance, no longer
+		// counts as registered, so only the event's
+		// all-members files would show).
+		$out .= CEAM_Event_Files::render_event_files_for_member( (int) $r->eid, $uid );
 		// 0.20.0: an Amend link on cards the member can still
 		// change (confirmed or pending, while the registration
 		// window is open), jumping to that event's form. Withdrawn
