@@ -469,6 +469,10 @@ class CEAM_Admin {
 				<?php endforeach; ?>
 				<h3><?php esc_html_e( 'Email wording', 'cosplay-event-attendees-manager' ); ?></h3>
 				<p><?php esc_html_e( 'The subject and message for each member-facing email are edited on their own screen, one template at a time:', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-email-templates' ) ); ?>"><?php esc_html_e( 'Email templates', 'cosplay-event-attendees-manager' ); ?></a></p>
+			<h2><?php esc_html_e( 'Plugin updates', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Since 0.27.1 the plugin can update itself from its GitHub repository: when a newer version is published on the repository\'s main branch, it is offered on the Plugins screen and under Dashboard → Updates like any other plugin update. Branch builds are never offered - only main.', 'cosplay-event-attendees-manager' ); ?></p>
+			<input type="hidden" name="ceam_github_updates_enabled" value="no">
+			<p><label><input type="checkbox" name="ceam_github_updates_enabled" value="yes"<?php checked( CEAM_Updater::updates_enabled() ); ?>> <?php esc_html_e( 'Check GitHub for plugin updates', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php echo esc_html( sprintf( __( 'On by default. The check reads the version from %s (cached for 12 hours) and never sends any site data. Untick to stop checking; manual ZIP installs keep working either way.', 'cosplay-event-attendees-manager' ), CEAM_Updater::repo_url() ) ); ?></span></p>
 				<?php submit_button(); ?>
 			</form>
 			<h2><?php esc_html_e( 'Send a test email', 'cosplay-event-attendees-manager' ); ?></h2>
@@ -478,10 +482,6 @@ class CEAM_Admin {
 				<?php wp_nonce_field( 'ceam_send_test_email' ); ?>
 				<?php submit_button( __( 'Send test email', 'cosplay-event-attendees-manager' ), 'secondary', 'submit', false ); ?>
 			</form>
-			<h2><?php esc_html_e( 'Plugin updates', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'Since 0.27.1 the plugin can update itself from its GitHub repository: when a newer version is published on the repository\'s main branch, it is offered on the Plugins screen and under Dashboard → Updates like any other plugin update. Branch builds are never offered - only main.', 'cosplay-event-attendees-manager' ); ?></p>
-			<input type="hidden" name="ceam_github_updates_enabled" value="no">
-			<p><label><input type="checkbox" name="ceam_github_updates_enabled" value="yes"<?php checked( CEAM_Updater::updates_enabled() ); ?>> <?php esc_html_e( 'Check GitHub for plugin updates', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php echo esc_html( sprintf( __( 'On by default. The check reads the version from %s (cached for 12 hours) and never sends any site data. Untick to stop checking; manual ZIP installs keep working either way.', 'cosplay-event-attendees-manager' ), CEAM_Updater::repo_url() ) ); ?></span></p>
 			<h2><?php esc_html_e( 'Shortcodes', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'One shortcode per member page. The registration form shortcode covers every open event; there is no per-event registration shortcode.', 'cosplay-event-attendees-manager' ); ?></p>
 			<table class="widefat striped" style="max-width: 900px;">
