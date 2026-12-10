@@ -3193,3 +3193,44 @@
 .ceam-registration .ceam-costume-photo[hidden] {
 	display: none !important;
 }
+
+/* Month-by-month events view (0.42.0): the members'
+   Coming Up page - one box per month-year, plus the
+   closing "Dates to be confirmed" box for unplanned
+   events. The boxes take the event rows' card
+   treatment - ink border, pink top rule - on a white
+   fill, as they sit on the page's own background
+   rather than inside the registration list. The month
+   heading is a ceam-title h2; each event is one line:
+   the name in bold, the dates-and-venue line, and the
+   View event link to its registration row. */
+.ceam-events-by-month .ceam-month-box {
+	margin: 1.5em 0;
+	padding: 1.25em 1.25em 1em;
+	background: #ffffff;
+	border: 2px solid var(--ceam-ink);
+	border-top: 6px solid var(--ceam-pink);
+	border-radius: 0;
+}
+
+.ceam-events-by-month .ceam-month-box h2 {
+	margin: 0 0 0.6em;
+}
+
+.ceam-events-by-month .ceam-month-note {
+	margin: 0 0 0.6em;
+}
+
+.ceam-events-by-month .ceam-month-events {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.ceam-events-by-month .ceam-month-event {
+	margin: 0.45em 0;
+}
+
+.ceam-events-by-month .ceam-month-event-name {
+	font-weight: 700;
+}

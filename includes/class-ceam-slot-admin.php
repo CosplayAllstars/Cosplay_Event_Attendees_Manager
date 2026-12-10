@@ -79,6 +79,16 @@ class CEAM_Slot_Admin {
 		$slot_id = isset( $_GET['slot_id'] ) ? absint( $_GET['slot_id'] ) : 0;
 		$slot    = null;
 
+		// 0.42.0: an event with no dates at all is
+		// unplanned. Activities need a date inside the
+		// event's dates, so this screen explains that
+		// dates come first and does not offer the add/edit
+		// form; save_slot() refuses server-side too. Any
+		// activities the event already has (its dates were
+		// cleared after they were added) stay listed
+		// below, so they are not hidden from the admin.
+		$event_is_undated = empty( $event->start_date ) && empty( $event->end_date );
+
 		if ( $slot_id ) {
 			$slot = $wpdb->get_row(
 				$wpdb->prepare(
@@ -108,6 +118,10 @@ class CEAM_Slot_Admin {
 			<h1><?php esc_html_e( 'Activities', 'cosplay-event-attendees-manager' ); ?></h1>
 			<p><strong><?php esc_html_e( 'Event:', 'cosplay-event-attendees-manager' ); ?></strong> <?php echo esc_html( $event->title ); ?></p>
 
+			<?php if ( $event_is_undated ) : ?>
+				<div class="notice notice-warning inline"><p><?php esc_html_e( 'This event has no dates yet. Activities need a date, so set the event dates before adding activities.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php endif; ?>
+
 			<?php if ( isset( $_GET['ceam_message'] ) && 'saved' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Activity saved.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'deleted' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
@@ -126,12 +140,15 @@ class CEAM_Slot_Admin {
 				<div class="notice notice-error"><p><?php esc_html_e( 'Check the activity start and end times. Use the 24-hour clock, for example 09:00, or leave both blank.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'invalid_status' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'Choose a valid activity status.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'no_event_dates' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The activity was not saved: this event has no dates yet. Set the event dates first, then add activities.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'frozen' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Archive::frozen_message() ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The activity could not be saved or deleted because of a database or record error.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php endif; ?>
 
+			<?php if ( ! $event_is_undated ) : ?>
 			<h2><?php echo $slot ? esc_html__( 'Edit activity', 'cosplay-event-attendees-manager' ) : esc_html__( 'Add an activity', 'cosplay-event-attendees-manager' ); ?></h2>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="ceam_save_slot">
@@ -180,6 +197,7 @@ class CEAM_Slot_Admin {
 					<a class="button" href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-slots', 'event_id' => $event_id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Cancel', 'cosplay-event-attendees-manager' ); ?></a>
 				<?php endif; ?>
 			</form>
+			<?php endif; ?>
 
 			<hr>
 			<h2><?php esc_html_e( 'Activities for this event', 'cosplay-event-attendees-manager' ); ?></h2>
@@ -244,6 +262,12 @@ class CEAM_Slot_Admin {
 		// 0.26.0 (Stage 8, Q10): a frozen archived event's
 		// activities cannot be changed.
 		if ( CEAM_Archive::event_is_frozen( $event_id ) ) $this->redirect( $event_id, 'frozen' );
+
+		// 0.42.0: an unplanned event (no dates at all)
+		// cannot take activities yet - an activity needs a
+		// date inside the event's dates. The screen says
+		// the same; this refuses a directly posted save.
+		if ( empty( $event->start_date ) && empty( $event->end_date ) ) $this->redirect( $event_id, 'no_event_dates' );
 
 		$name = isset( $_POST['slot_name'] ) ? sanitize_text_field( wp_unslash( $_POST['slot_name'] ) ) : '';
 		$date = $this->sanitize_date( $_POST['slot_date'] ?? '' );

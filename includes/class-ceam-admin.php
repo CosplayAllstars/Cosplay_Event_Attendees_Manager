@@ -397,6 +397,7 @@ class CEAM_Admin {
 			'[ceam_member_profile]'      => __( 'Member profile editor (members only).', 'cosplay-event-attendees-manager' ),
 			'[ceam_my_registrations]'    => __( 'A member\'s own registrations (members only).', 'cosplay-event-attendees-manager' ),
 			'[ceam_event_registration]'  => __( 'Event registration form, all open events (members only).', 'cosplay-event-attendees-manager' ),
+			'[ceam_events_by_month]'    => __( 'Upcoming events grouped by month, with unplanned events as dates to be confirmed (members only).', 'cosplay-event-attendees-manager' ),
 			'[ceam_character_directory]' => __( 'Character catalogue (members only).', 'cosplay-event-attendees-manager' ),
 			'[ceam_character_proposal]'  => __( 'Character proposal form (members only).', 'cosplay-event-attendees-manager' ),
 			'[ceam_event_characters event_id="1"]' => __( 'Characters registered for one event (members only). One shortcode per event.', 'cosplay-event-attendees-manager' ),

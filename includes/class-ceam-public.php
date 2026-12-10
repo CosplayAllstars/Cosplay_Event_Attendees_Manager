@@ -19,6 +19,7 @@ class CEAM_Public {
 	public function init() {
 		add_shortcode( 'ceam_event_registration', array( $this, 'render_registration' ) );
 		add_shortcode( 'ceam_events_public', array( $this, 'render_events_public' ) );
+		add_shortcode( 'ceam_events_by_month', array( $this, 'render_events_by_month' ) );
 		add_action( 'init', array( $this, 'handle_registration' ) );
 		add_action( 'wp_ajax_ceam_submit_registration', array( $this, 'handle_registration_ajax' ) );
 	}
@@ -170,10 +171,16 @@ class CEAM_Public {
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		$now    = current_time( 'mysql' );
+		// 0.42.0: an unplanned event (both dates empty)
+		// is never listed here - there is nothing to
+		// register for until it has dates. Members see it
+		// in the month view's "Dates to be confirmed" box
+		// instead.
 		$events = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT * FROM {$tables['events']}
 				WHERE status = 'open'
+				AND (start_date IS NOT NULL OR end_date IS NOT NULL)
 				AND (registration_open IS NULL OR registration_open <= %s)
 				AND (registration_close IS NULL OR registration_close >= %s)
 				ORDER BY start_date ASC, id ASC",
@@ -207,7 +214,7 @@ class CEAM_Public {
 			$output .= $result_html;
 		}
 
-		$any_open = $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['events']} WHERE status = 'open'" );
+		$any_open = $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['events']} WHERE status = 'open' AND (start_date IS NOT NULL OR end_date IS NOT NULL)" );
 		if ( empty( $events ) && ! $any_open ) {
 			return $output . '<p>' . esc_html__( 'There are no events currently open for registration.', 'cosplay-event-attendees-manager' ) . '</div>';
 		}
@@ -434,7 +441,7 @@ class CEAM_Public {
 
 		// Item 3 (live inspection): an event whose registration window has not opened yet (or has already closed) used to vanish from this page without a word. Show it with the reason, so members can see when registration opens instead of wondering why the event is missing.
 		$rendered_ids = array_map( 'intval', wp_list_pluck( $events, 'id' ) );
-		$open_events  = $wpdb->get_results( "SELECT * FROM {$tables['events']} WHERE status = 'open' ORDER BY start_date ASC, id ASC" );
+		$open_events  = $wpdb->get_results( "SELECT * FROM {$tables['events']} WHERE status = 'open' AND (start_date IS NOT NULL OR end_date IS NOT NULL) ORDER BY start_date ASC, id ASC" );
 		foreach ( $open_events as $open_event ) {
 			if ( in_array( (int) $open_event->id, $rendered_ids, true ) ) {
 				continue;
@@ -473,15 +480,18 @@ class CEAM_Public {
 	 * at the members-only registration page to dead-end.
 	 *
 	 * Published events are listed, and the archived ones
-	 * too, in the Past section. A published event (the
-	 * events table's 'open' and 'closed' states) needs a
-	 * start date to be listed - an undated event has nothing
-	 * to list it by (undated, unplanned events are a later
-	 * feature and get their own view) - and 'draft' events
-	 * are unpublished, never shown. An 'archived' event (the
-	 * frozen historical-archive records, 0.26.0) is always
-	 * past here, whatever its dates say, and it is the one
-	 * kind of row admitted without a start date.
+	 * too, in the Past section. Every row needs a start
+	 * date to be listed - an undated event has nothing to
+	 * list it by - and 'draft' events are unpublished,
+	 * never shown. An 'archived' event (the frozen
+	 * historical-archive records, 0.26.0) is always past
+	 * here, whatever its dates say. 0.42.0: undated
+	 * (unplanned) events are never public, so they are
+	 * excluded here entirely, archived ones included -
+	 * before this release an archived row without a
+	 * start date could sink into the Past section.
+	 * Members see unplanned events instead, in the month
+	 * view's "Dates to be confirmed" box.
 	 *
 	 * Upcoming events come first, soonest first. A published
 	 * event is past once its end date - or its start date,
@@ -510,7 +520,7 @@ class CEAM_Public {
 		$tables = CEAM_Database::get_table_names();
 		$search = isset( $_GET['ceam_event_search'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_event_search'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only search filter, the same pattern as the member directory's ceam_member_search.
 
-		$sql    = "SELECT * FROM {$tables['events']} WHERE ((status IN ('open','closed') AND start_date IS NOT NULL) OR status = 'archived')";
+		$sql    = "SELECT * FROM {$tables['events']} WHERE (status IN ('open','closed','archived') AND start_date IS NOT NULL)";
 		$args   = array();
 		if ( '' !== $search ) {
 			$like   = '%' . $wpdb->esc_like( $search ) . '%';
@@ -544,8 +554,7 @@ class CEAM_Public {
 		// together, ordered by start date with the newest
 		// row first on a tie (the order 0.34.0 got by
 		// reversing the query order); a row with no usable
-		// start date - an archived record is the only kind
-		// admitted without one - sinks to the end.
+		// start date (a stored zero date) sinks to the end.
 		usort(
 			$past,
 			function ( $a, $b ) {
@@ -619,6 +628,119 @@ class CEAM_Public {
 		}
 		$html .= '</div>';
 		return $html;
+	}
+
+	/**
+	 * Render the members' month-by-month events view
+	 * (0.42.0): [ceam_events_by_month].
+	 *
+	 * The companion to the public list above: where that
+	 * list is for visitors, this one is members-only and
+	 * looks ahead, in the Event Registration view's
+	 * spirit - one box per month-year that has an event,
+	 * stating the event's name and linking to its page.
+	 * Dated future events (published - the events table's
+	 * 'open' and 'closed' states - with a start date
+	 * today or later) fill the month boxes, soonest
+	 * first. Each event is one line: its name, the
+	 * dates-and-venue line the other lists use, and a
+	 * "View event" link to the event's row on the member
+	 * registration page (the row carries the
+	 * ceam-event-<id> anchor the Amend links use, and the
+	 * page is found by its shortcode, as the dashboard
+	 * and My Registrations links already do; if the site
+	 * has no such page, the lines carry no link).
+	 *
+	 * Unplanned events (no dates at all) are never
+	 * public, but members can see them here - voting on
+	 * them arrives in the next release - so they close
+	 * the view in a "Dates to be confirmed" box: name and
+	 * location only, no dates and no registration link,
+	 * because there is nothing to register for until
+	 * dates are set. Draft and archived events never
+	 * appear in this view.
+	 *
+	 * @return string HTML.
+	 */
+	public function render_events_by_month() {
+		wp_enqueue_style( 'ceam-public' );
+		if ( ! is_user_logged_in() ) {
+			return '<div class="ceam-events-by-month">' . CEAM_Login_Box::render( __( 'Please log in to see upcoming events.', 'cosplay-event-attendees-manager' ) ) . '</div>';
+		}
+
+		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
+			return '<div class="ceam-events-by-month"><p>' . esc_html__( 'The events list is temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+		}
+
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$today  = current_time( 'Y-m-d' );
+
+		$dated = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT * FROM {$tables['events']}
+				WHERE status IN ('open','closed') AND start_date IS NOT NULL AND start_date >= %s
+				ORDER BY start_date ASC, id ASC",
+				$today
+			)
+		);
+
+		$unplanned = $wpdb->get_results(
+			"SELECT * FROM {$tables['events']}
+			WHERE status IN ('open','closed') AND start_date IS NULL AND end_date IS NULL
+			ORDER BY title ASC, id ASC"
+		);
+
+		$registration_url = CEAM_Login_Box::page_url_for_shortcode( 'ceam_event_registration' );
+
+		$output = '<div class="ceam-events-by-month">';
+
+		if ( empty( $dated ) && empty( $unplanned ) ) {
+			$output .= '<p>' . esc_html__( 'No upcoming events are listed yet.', 'cosplay-event-attendees-manager' ) . '</p>';
+			return $output . '</div>';
+		}
+
+		$current_month = '';
+		foreach ( (array) $dated as $event ) {
+			$month_key = substr( (string) $event->start_date, 0, 7 );
+			if ( $month_key !== $current_month ) {
+				if ( '' !== $current_month ) {
+					$output .= '</ul></div>';
+				}
+				$current_month = $month_key;
+				$output .= '<div class="ceam-month-box"><h2 class="ceam-title">' . esc_html( date_i18n( 'F Y', strtotime( $event->start_date . ' 12:00:00' ) ) ) . '</h2><ul class="ceam-month-events">';
+			}
+			$output .= '<li class="ceam-month-event">';
+			$output .= '<span class="ceam-month-event-name">' . esc_html( $event->title ) . '</span>';
+			$meta = $this->event_row_meta( $event );
+			if ( '' !== $meta ) {
+				$output .= ' <span class="ceam-month-event-meta">' . esc_html( $meta ) . '</span>';
+			}
+			if ( $registration_url ) {
+				$output .= ' <a class="ceam-month-event-link" href="' . esc_url( $registration_url . '#ceam-event-' . absint( $event->id ) ) . '">' . esc_html__( 'View event', 'cosplay-event-attendees-manager' ) . '</a>';
+			}
+			$output .= '</li>';
+		}
+		if ( '' !== $current_month ) {
+			$output .= '</ul></div>';
+		}
+
+		if ( ! empty( $unplanned ) ) {
+			$output .= '<div class="ceam-month-box ceam-month-box--unplanned"><h2 class="ceam-title">' . esc_html__( 'Dates to be confirmed', 'cosplay-event-attendees-manager' ) . '</h2>';
+			$output .= '<p class="ceam-month-note">' . esc_html__( 'Registration opens once dates are set.', 'cosplay-event-attendees-manager' ) . '</p>';
+			$output .= '<ul class="ceam-month-events">';
+			foreach ( $unplanned as $event ) {
+				$output .= '<li class="ceam-month-event"><span class="ceam-month-event-name">' . esc_html( $event->title ) . '</span>';
+				if ( ! empty( $event->location ) ) {
+					$output .= ' <span class="ceam-month-event-meta">' . esc_html( $event->location ) . '</span>';
+				}
+				$output .= '</li>';
+			}
+			$output .= '</ul></div>';
+		}
+
+		$output .= '</div>';
+		return $output;
 	}
 
 	/**
@@ -911,6 +1033,15 @@ class CEAM_Public {
 				( $event->registration_close && $event->registration_close < $now )
 			) {
 				$error = __( 'One of the selected events is no longer open for registration. No changes have been saved.', 'cosplay-event-attendees-manager' );
+				break;
+			}
+
+			// 0.42.0: an unplanned event (both dates empty)
+			// is not registrable. It never appears in the
+			// registration list, and a directly posted save
+			// against it is refused here too.
+			if ( empty( $event->start_date ) && empty( $event->end_date ) ) {
+				$error = __( 'One of the selected events has no dates yet, so registration is not open for it. No changes have been saved.', 'cosplay-event-attendees-manager' );
 				break;
 			}
 
