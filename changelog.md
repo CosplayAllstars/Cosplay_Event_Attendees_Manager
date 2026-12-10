@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.50.3 - 2026-12-10
+
+Point release: View event on the members' Upcoming Events month view now opens the event's own automatic page, at the owner's request now those pages exist. No database change - the schema stays 1.7.0 - and no new setting.
+
+- Dated events use exactly the same address builder as the public Events list's Read More button, so Worthing goes to /events/worthing-rotary-carnival-2027/ (or the query form on plain permalinks), where members see the full details, any event information they may see and, for an upcoming open event, the Register for this event link. Before, View event jumped straight to the event's row on Event Registration.
+- Closed dated future events link too, because they have public event pages. Planned and unplanned events are unchanged: vote only, with no View event button, because they have no public page until exact dates are set. Button styling and wording are unchanged. If a site has no published Events page, or an event somehow has no slug, the line carries no button rather than a link to the wrong place.
+
 ## 0.50.2 - 2026-12-10
 
 Point release: Coming Up styling, at the owner's request from the live page, where every month box carried the same pink top border, View event was a plain underlined link and the vote control was the theme's small button. Styling only: destinations, voting, data and wording are unchanged, admin is untouched, and there is no database change - the schema stays 1.7.0 - and no new setting.

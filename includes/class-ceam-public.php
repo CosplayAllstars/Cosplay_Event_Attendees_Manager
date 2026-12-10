@@ -1641,12 +1641,17 @@ class CEAM_Public {
 	 * today or later) fill the month boxes, soonest
 	 * first. Each event is one line: its name, the
 	 * dates-and-venue line the other lists use, and a
-	 * "View event" link to the event's row on the member
-	 * registration page (the row carries the
-	 * ceam-event-<id> anchor the Amend links use, and the
-	 * page is found by its shortcode, as the dashboard
-	 * and My Registrations links already do; if the site
-	 * has no such page, the lines carry no link).
+	 * "View event" link. 0.50.3: that link goes to the
+	 * event's own automatic page (0.50.0), built by the
+	 * same helper as the public list's Read More, instead
+	 * of the event's row on the member registration page.
+	 * The event page carries the full details, any
+	 * information this member may see and, for an upcoming
+	 * open event, the registration link. Closed dated
+	 * events have public pages too, so they link as well.
+	 * If the site has no published events page, or an
+	 * event somehow has no slug, the line carries no link
+	 * rather than a button to the wrong place.
 	 *
 	 * Unplanned events (no exact dates) are never
 	 * public, but members can see them here. 0.49.0: one
@@ -1694,8 +1699,6 @@ class CEAM_Public {
 			WHERE status IN ('open','closed') AND start_date IS NULL AND end_date IS NULL
 			ORDER BY title ASC, id ASC"
 		);
-
-		$registration_url = CEAM_Login_Box::page_url_for_shortcode( 'ceam_event_registration' );
 
 		$output = '<div class="ceam-events-by-month">';
 
@@ -1780,8 +1783,11 @@ class CEAM_Public {
 				if ( '' !== $meta ) {
 					$output .= ' <span class="ceam-month-event-meta">' . esc_html( $meta ) . '</span>';
 				}
-				if ( $registration_url ) {
-					$output .= ' <a class="ceam-month-event-link" href="' . esc_url( $registration_url . '#ceam-event-' . absint( $event->id ) ) . '">' . esc_html__( 'View event', 'cosplay-event-attendees-manager' ) . '</a>';
+				// 0.50.3: the event's own page, the same
+				// address Read More uses. The dated query
+				// selects the whole row, slug included.
+				if ( self::get_events_public_page() && ! empty( $event->slug ) ) {
+					$output .= ' <a class="ceam-month-event-link" href="' . esc_url( self::get_public_event_url( $event ) ) . '">' . esc_html__( 'View event', 'cosplay-event-attendees-manager' ) . '</a>';
 				}
 				$output .= '</li>';
 			}
