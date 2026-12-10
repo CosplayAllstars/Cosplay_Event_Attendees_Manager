@@ -193,7 +193,7 @@ class CEAM_Event_Admin {
 								<td><strong><?php echo esc_html( $listed_event->title ); ?></strong></td>
 								<td><?php echo absint( $listed_event->id ); ?></td>
 								<td><code>[ceam_event_characters event_id="<?php echo absint( $listed_event->id ); ?>"]</code></td>
-								<td><?php echo esc_html( $this->format_event_dates( $listed_event->start_date, $listed_event->end_date ) ); ?></td>
+								<td><?php echo esc_html( $this->format_event_dates( $listed_event->start_date, $listed_event->end_date, (int) $listed_event->id ) ); ?></td>
 								<td><?php echo esc_html( $this->get_statuses()[ $listed_event->status ] ?? $listed_event->status ); ?></td>
 								<td>
 									<?php
@@ -508,8 +508,9 @@ class CEAM_Event_Admin {
 	 * of the event's registrations, legacy allocations
 	 * (through their registration_slots rows), the attendance
 	 * rows, the registrations, the activities' character
-	 * rules, the activities, the event's questions and
-	 * finally the event itself. Imported history entries are
+	 * rules, the activities, the event's questions, the
+	 * event's interest votes (0.43.0) and finally the event
+	 * itself. Imported history entries are
 	 * never touched - callers refuse events that have any.
 	 * The character catalogue, proposals, members' claimed
 	 * characters and the sent-mail log are not event data
@@ -548,6 +549,7 @@ class CEAM_Event_Admin {
 		}
 		$ok = false !== $wpdb->delete( $tables['slots'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
 		$ok = false !== $wpdb->delete( $tables['event_fields'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
+		$ok = false !== $wpdb->delete( $tables['event_votes'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
 		$ok = false !== $wpdb->delete( $tables['events'], array( 'id' => $event_id ), array( '%d' ) ) && $ok;
 
 		if ( $ok ) {
@@ -737,13 +739,27 @@ class CEAM_Event_Admin {
 	 * and the list says so ("No date yet") instead of
 	 * showing a dash.
 	 *
-	 * @param string|null $start Start date.
-	 * @param string|null $end End date.
+	 * 0.43.0: an unplanned event's cell also carries its
+	 * interest count - how many members have said they
+	 * would come - so the admin can see the voting
+	 * result where the event is managed.
+	 *
+	 * @param string|null $start    Start date.
+	 * @param string|null $end      End date.
+	 * @param int         $event_id Event ID (for the interest count).
 	 * @return string
 	 */
-	private function format_event_dates( $start, $end ) {
+	private function format_event_dates( $start, $end, $event_id = 0 ) {
 		if ( ! $start && ! $end ) {
-			return __( 'No date yet', 'cosplay-event-attendees-manager' );
+			$text = __( 'No date yet', 'cosplay-event-attendees-manager' );
+			if ( $event_id && CEAM_DB_VERSION === get_option( 'ceam_db_version' ) ) {
+				$text .= ' - ' . sprintf(
+					/* translators: %d: number of interested members. */
+					__( '%d interested', 'cosplay-event-attendees-manager' ),
+					CEAM_Public::event_vote_count( $event_id )
+				);
+			}
+			return $text;
 		}
 
 		if ( $start && $end && $start !== $end ) {
