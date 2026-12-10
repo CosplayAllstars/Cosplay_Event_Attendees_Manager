@@ -133,3 +133,56 @@
 	padding: 2px 8px;
 	font-weight: 600;
 }
+
+/* Shared list reordering (0.48.0): plain WordPress admin controls.
+   The same drag handle, actual-position box and status line are used
+   by Member Help, registration questions, award types and activities. */
+.ceam-reorder-controls {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	white-space: nowrap;
+}
+
+.ceam-reorder-handle {
+	cursor: grab;
+	color: #646970;
+}
+
+.ceam-reorder-handle:active {
+	cursor: grabbing;
+}
+
+.ceam-reorder-position-form {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	margin: 0;
+}
+
+.ceam-reorder-position {
+	width: 64px;
+}
+
+.ceam-reorder-status {
+	min-height: 1.5em;
+	margin: 8px 0;
+}
+
+.ceam-reorder-status-error {
+	color: #b32d2e;
+	font-weight: 600;
+}
+
+.ceam-reorder-placeholder {
+	background: #f0f0f1;
+	outline: 1px dashed #8c8f94;
+	visibility: visible !important;
+}
+
+.ceam-award-type-block {
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	margin: 12px 0;
+	padding: 4px 16px 12px;
+}
