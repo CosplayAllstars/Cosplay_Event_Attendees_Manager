@@ -240,6 +240,13 @@ class CEAM_Public {
 				get_current_user_id()
 			) );
 
+			// 0.44.0: the event's files that this member may
+			// open (all of them when registered, the
+			// all-members ones when not), rendered by the
+			// one shared helper and placed inside the row
+			// below, whichever shape the row takes.
+			$event_files_html = CEAM_Event_Files::render_event_files_for_member( (int) $event->id, get_current_user_id() );
+
 			$is_open_row = ( $focus_event_id === (int) $event->id );
 			$output .= '<div class="ceam-event-row' . ( $is_open_row ? ' is-open' : '' ) . '" id="ceam-event-' . absint( $event->id ) . '">';
 			$output .= $this->event_row_head( $event, $existing_registration, ! empty( $slots ), $is_open_row );
@@ -250,7 +257,7 @@ class CEAM_Public {
 				// the dashboard still called its registration open.
 				// Show the event with the reason instead - in
 				// Layout A, the explanatory row with no button.
-				$output .= '<div class="ceam-event-row-body"><p>' . esc_html__( 'No activities have been published for this event yet, so registration is not available.', 'cosplay-event-attendees-manager' ) . '</p></div></div>';
+				$output .= '<div class="ceam-event-row-body"><p>' . esc_html__( 'No activities have been published for this event yet, so registration is not available.', 'cosplay-event-attendees-manager' ) . '</p>' . $event_files_html . '</div></div>';
 				continue;
 			}
 
@@ -437,7 +444,7 @@ class CEAM_Public {
 			// on the registration edit screen.
 			$output .= '<p class="ceam-event-notes"><label>' . esc_html__( 'Notes for the organiser', 'cosplay-event-attendees-manager' ) . '<br><small>' . esc_html__( 'Optional - anything the event organisers should know about this registration. Only administrators see this.', 'cosplay-event-attendees-manager' ) . '</small><br><textarea name="ceam_member_notes[' . absint( $event->id ) . ']" rows="3">' . esc_textarea( $existing_member_notes ) . '</textarea></label></p>';
 			$output .= '<p><button type="submit" name="ceam_submit_registration" value="1">' . esc_html( sprintf( __( 'Save registration for %s', 'cosplay-event-attendees-manager' ), $event->title ) ) . '</button></p>';
-			$output .= '</form></div></div>';
+			$output .= '</form>' . $event_files_html . '</div></div>';
 		}
 
 		// Item 3 (live inspection): an event whose registration window has not opened yet (or has already closed) used to vanish from this page without a word. Show it with the reason, so members can see when registration opens instead of wondering why the event is missing.
@@ -460,7 +467,7 @@ class CEAM_Public {
 			// button and no status chip (registration is not
 			// open, so a chip would mislead).
 			$open_meta = $this->event_row_meta( $open_event );
-			$output .= '<div class="ceam-event-row" id="ceam-event-' . absint( $open_event->id ) . '"><div class="ceam-event-row-head"><h3 class="ceam-event-row-title">' . esc_html( $open_event->title ) . '</h3>' . ( '' !== $open_meta ? '<p class="ceam-event-row-meta">' . esc_html( $open_meta ) . '</p>' : '' ) . '</div><div class="ceam-event-row-body"><p>' . esc_html( $reason ) . '</p></div></div>';
+			$output .= '<div class="ceam-event-row" id="ceam-event-' . absint( $open_event->id ) . '"><div class="ceam-event-row-head"><h3 class="ceam-event-row-title">' . esc_html( $open_event->title ) . '</h3>' . ( '' !== $open_meta ? '<p class="ceam-event-row-meta">' . esc_html( $open_meta ) . '</p>' : '' ) . '</div><div class="ceam-event-row-body"><p>' . esc_html( $reason ) . '</p>' . CEAM_Event_Files::render_event_files_for_member( (int) $open_event->id, get_current_user_id() ) . '</div></div>';
 		}
 
 		$output .= '</div>';

@@ -3272,3 +3272,24 @@
 .ceam-events-by-month .ceam-month-event-vote-state {
 	font-weight: 700;
 }
+
+/* Event files (0.44.0): the shared "Event files" list
+   inside an event's row on the registration page and on
+   a My Event Registrations card - a small heading and
+   one link per file the member may open. */
+.ceam-event-files {
+	margin: 1em 0 0.5em;
+}
+
+.ceam-event-files-title {
+	margin: 0 0 0.35em;
+}
+
+.ceam-event-files-list {
+	margin: 0;
+	padding-left: 1.25em;
+}
+
+.ceam-event-files-list li {
+	margin: 0.15em 0;
+}

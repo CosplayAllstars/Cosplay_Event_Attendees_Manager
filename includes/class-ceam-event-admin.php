@@ -229,6 +229,8 @@ class CEAM_Event_Admin {
 									|
 									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-slots', 'event_id' => $listed_event->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Manage activities', 'cosplay-event-attendees-manager' ); ?></a>
 									|
+									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-event-files', 'event_id' => $listed_event->id ), admin_url( 'admin.php' ) ) ); ?>"><?php esc_html_e( 'Files', 'cosplay-event-attendees-manager' ); ?></a>
+									|
 									<?php
 									// 0.34.3: deleting an archived event is
 									// allowed from here (the owner's ruling,
@@ -509,8 +511,10 @@ class CEAM_Event_Admin {
 	 * (through their registration_slots rows), the attendance
 	 * rows, the registrations, the activities' character
 	 * rules, the activities, the event's questions, the
-	 * event's interest votes (0.43.0) and finally the event
-	 * itself. Imported history entries are
+	 * event's interest votes (0.43.0), the event's files
+	 * and their view logs (0.44.0 - the attachments
+	 * themselves stay in the Media Library) and finally
+	 * the event itself. Imported history entries are
 	 * never touched - callers refuse events that have any.
 	 * The character catalogue, proposals, members' claimed
 	 * characters and the sent-mail log are not event data
@@ -550,6 +554,12 @@ class CEAM_Event_Admin {
 		$ok = false !== $wpdb->delete( $tables['slots'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
 		$ok = false !== $wpdb->delete( $tables['event_fields'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
 		$ok = false !== $wpdb->delete( $tables['event_votes'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
+		$file_ids = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$tables['event_files']} WHERE event_id = %d", $event_id ) ) );
+		if ( $file_ids ) {
+			$file_in = implode( ',', $file_ids );
+			$ok = false !== $wpdb->query( "DELETE FROM {$tables['event_file_views']} WHERE file_id IN ({$file_in})" ) && $ok; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- integer IDs from the database, imploded.
+		}
+		$ok = false !== $wpdb->delete( $tables['event_files'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
 		$ok = false !== $wpdb->delete( $tables['events'], array( 'id' => $event_id ), array( '%d' ) ) && $ok;
 
 		if ( $ok ) {
