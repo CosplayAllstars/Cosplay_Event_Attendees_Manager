@@ -1,10 +1,10 @@
 # Cosplay Event Attendees Manager - Admin How To Guide
 
-**Cosplay Allstars | CEAM 0.54.0 | Database 1.9.0 | 11 December 2026**
+**Cosplay Allstars | CEAM 0.54.1 | Database 1.9.0 | 11 December 2026**
 
-This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.54.0. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0 and for the event appearance enquiries added in 0.54.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
+This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.54.1. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 and for the uncoded normal prompts in 0.54.1, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
 
-A build being available is not by itself an instruction to put it on live, and installing 0.54.0 does not open the public enquiry form: it is off by default, and placing its shortcode and switching it on are deliberate, separate decisions (section 3.13). Report issues with the exact message, the screen you were on, and what you were trying to do.
+A build being available is not by itself an instruction to put it on live, and installing 0.54.1 does not open the public enquiry form: it is off by default, and placing its shortcode and switching it on are deliberate, separate decisions (section 3.13). Report issues with the exact message, the screen you were on, and what you were trying to do.
 
 > **Golden rules:** take a backup before imports, deletions or resets; never use the full event-data reset on live; test with clearly labelled TEST data; and if a message blocks you, read it - CEAM usually refuses to protect data, and Chapter 5 explains why and how to fix it.
 
@@ -63,7 +63,7 @@ A build being available is not by itself an instruction to put it on live, and i
 
 # 1. Overview, Settings and Members
 
-CEAM 0.54.0, database 1.9.0. **Bold** labels are plugin labels; WordPress and role labels may vary by site.
+CEAM 0.54.1, database 1.9.0. **Bold** labels are plugin labels; WordPress and role labels may vary by site.
 
 ## 1.1 What CEAM does and who can administer it
 
@@ -598,7 +598,7 @@ When in doubt, archive, reject or hide. All three can be reversed.
 
 # 3. Events, Registrations and Character Cards
 
-CEAM 0.54.0, for WordPress administrators. Labels are exact. An appearance enquiry comes before all of this (section 3.13); for the event itself, work in order: draft event, activities and rules, questions and information, files and photos, open, mailshot, approve registrations, then cards.
+CEAM 0.54.1, for WordPress administrators. Labels are exact. An appearance enquiry comes before all of this (section 3.13); for the event itself, work in order: draft event, activities and rules, questions and information, files and photos, open, mailshot, approve registrations, then cards.
 
 ## 3.1 Creating a dated event
 
@@ -1088,7 +1088,7 @@ Deleting a converted event, and the full event-data reset, unlink the enquiry in
 
 # 4. Email, History, Reports and Safety
 
-This section is for CEAM 0.54.0 with database version 1.9.0. All screens named here are under **Event Attendees** in WordPress admin unless stated otherwise, and need a WordPress administrator account (`manage_options`).
+This section is for CEAM 0.54.1 with database version 1.9.0. All screens named here are under **Event Attendees** in WordPress admin unless stated otherwise, and need a WordPress administrator account (`manage_options`).
 
 ## 4.1 Email settings, templates and announcements
 
@@ -1428,7 +1428,7 @@ Cards are off per event by default and support only a Sunday start ending the fo
 
 Every failure, refusal and warning in CEAM gets a fault code, the way production software does it. A member or administrator reads the code off the screen, and this chapter says exactly what condition produced it and what to do about it.
 
-**Status:** CEAM displays these codes at the end of the messages they belong to. The register below was extracted from the 0.52.2 code, which did not show them, with the 0.53.0 Admin Help messages and the 0.54.0 enquiry and voting messages added from their own code, so a message reported from 0.52.2 has to be matched to this chapter by its wording. From 0.53.0, match by code, which stays right even if the wording is later improved: search Admin Help for the code, or select the code in the message itself where it is shown as a link.
+**Status:** CEAM displays these codes at the end of the messages they belong to. The register below was extracted from the 0.52.2 code, which did not show them, with the 0.53.0 Admin Help messages and the 0.54.0 enquiry and voting messages added from their own code, so a message reported from 0.52.2 has to be matched to this chapter by its wording. From 0.53.0, match by code, which stays right even if the wording is later improved: search Admin Help for the code, or select the code in the message itself where it is shown as a link. Since 0.54.1, normal prompts carry no code: a login prompt, an empty or not-open state, or a standing status line shown when a page loads is not a fault, so it reads as plain wording with nothing in square brackets after it. The codes stay on real failures, warnings and refusals, including the same condition refused when an action is attempted, and a register row whose message is now only ever a normal prompt is retired, never deleted or reused.
 
 The same register ships in machine-usable form beside this file in the plugin: `ceam-fault-codes.csv` and `ceam-fault-codes.json`, with the fields code, area, severity, audience, message, condition, source_file, why, fix and status. The JSON is the copy Admin Help reads for its search and fault-code pages, so the guide and the lookup can never drift apart quietly.
 
@@ -1456,9 +1456,9 @@ The same register ships in machine-usable form beside this file in the plugin: `
 
 **Security codes stay generic on purpose.** Every permission failure shown is CEAM-GEN-001 and every nonce failure shown is CEAM-GEN-002, whichever screen or check produced it. Two nonce paths have nowhere to show a message and keep their old behaviour: a stale profile-prompt dismissal link is simply ignored, and a stale member account-closure form redirects home without closing anything. A missing, superseded, switched-off or someone else's card is one code too. The public enquiry form follows the same rule: honeypot, timing, link and rate failures are all CEAM-ENQ-003, and an unknown, expired, revoked or already-used verification link is all CEAM-ENQ-005, so neither says which check tripped or whether an email, reference or token exists. Codes must never become an oracle that tells a prober which check they passed.
 
-**What does not get a code.** Pure success messages ("Event saved."), ordinary empty states ("No groups are listed yet."), status labels such as Taken and Full in the character directory, and the two-step confirm labels on buttons ("Confirm delete?", "Click again to send the invitations"). The two-step labels are a deliberate CEAM pattern in place of browser confirm boxes: the first click arms the button and renames it, the second click does it, and clicking anywhere else or reloading disarms it. Full destructive warning screens and sections do get codes, because people ask about them. If a success message carries a part people query, such as the protected events skipped by the reset, that part is coded.
+**What does not get a code.** Pure success messages ("Event saved."), ordinary empty states ("No groups are listed yet."), status labels such as Taken and Full in the character directory, and the two-step confirm labels on buttons ("Confirm delete?", "Click again to send the invitations"). The two-step labels are a deliberate CEAM pattern in place of browser confirm boxes: the first click arms the button and renames it, the second click does it, and clicking anywhere else or reloading disarms it. Since 0.54.1 that also covers normal page-load prompts that were coded at first: the login prompts, the not-a-member-yet prompts, no events open and the registration window lines, no activities yet, the enquiry form not open, the full-gallery note, the member self-close confirmation warning, the member add-a-photo card hint and the standing withdraw-closed line. Administrator destructive warning screens and sections still get codes, because people ask about them. If a success message carries a part people query, such as the protected events skipped by the reset, that part is coded.
 
-**Reading the tables.** Message is the wording in the code - extracted from 0.52.2 for the original areas, and from their own release for Admin Help and enquiries - with variable parts in [brackets] and close variants noted after the main wording; on screen the code follows it in square brackets. Condition is the trigger in code terms, Source is where it is raised, and Why and How to fix are written for the administrator holding the report. Every row's status is active in 0.54.0.
+**Reading the tables.** Message is the wording in the code - extracted from 0.52.2 for the original areas, and from their own release for Admin Help and enquiries - with variable parts in [brackets] and close variants noted after the main wording; where a code is shown on screen, it follows the wording in square brackets. Condition is the trigger in code terms, Source is where it is raised, and Why and How to fix are written for the administrator holding the report. Every row's status was active in 0.54.0; a row is still active unless its Status line says otherwise, and the rows 0.54.1 touched say exactly where the code is still shown, or that it is retired and not displayed.
 
 ## The register
 
@@ -1519,6 +1519,7 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 15,
 - **Why:** No logged-in session
 - **How to fix:** Log in; the shared login box returns the member to the same page
 - **Source:** includes/class-ceam-login-box.php and shortcode callers
+- **Status:** active: normal login prompts are uncoded since 0.54.1; the code is shown only on the protected event-file endpoint refusal for a logged-out visitor
 
 #### CEAM-GEN-007 - Blocked - admin
 
@@ -1764,6 +1765,7 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 15,
 - **Why:** Cap reached
 - **How to fix:** Remove a photo before adding another
 - **Source:** includes/class-ceam-member-portal.php
+- **Status:** retired in 0.54.1: not displayed; the normal message is shown without a fault code, and the number is never reused
 
 #### CEAM-MEMBER-019 - Blocked - admin
 
@@ -1854,6 +1856,7 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 15,
 - **Why:** Irreversible personal-data deletion; registrations stay unlinked
 - **How to fix:** Stop unless certain; there is no undo and no export step in the plugin
 - **Source:** includes/class-ceam-member-portal.php; includes/class-ceam-members.php
+- **Status:** active: the member self-close confirmation warning is uncoded since 0.54.1; the code is shown only on the administrator account-closure confirmation
 
 ### CHAR: Characters, proposals and catalogue tools
 
@@ -1928,6 +1931,7 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 15,
 - **Why:** Account not approved yet
 - **How to fix:** Approve the member on Member onboarding, or explain the wait
 - **Source:** includes/class-ceam-character-proposals.php
+- **Status:** active: the normal page-load prompt for an account without the CA Member role yet is uncoded since 0.54.1; the code is shown only when a character proposal submission is refused
 
 #### CEAM-CHAR-009 - Blocked - member
 
@@ -2580,6 +2584,7 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 15,
 - **Why:** Not approved yet
 - **How to fix:** Approve them on Member onboarding
 - **Source:** includes/class-ceam-public.php
+- **Status:** active: the normal page-load prompt for an account without the CA Member role yet is uncoded since 0.54.1; the code is shown only when a registration submission is refused
 
 #### CEAM-REG-003 - Info - member
 
@@ -2589,6 +2594,7 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 15,
 - **Why:** Dates, status or registration window
 - **How to fix:** Check the event status and registration opening and closing dates
 - **Source:** includes/class-ceam-public.php
+- **Status:** retired in 0.54.1: not displayed; the normal message is shown without a fault code, and the number is never reused
 
 #### CEAM-REG-004 - Warning - member
 
@@ -2598,6 +2604,7 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 15,
 - **Why:** Admin opened the event before adding activities
 - **How to fix:** Add active activities, or close the event until they exist
 - **Source:** includes/class-ceam-public.php
+- **Status:** retired in 0.54.1: not displayed; the normal message is shown without a fault code, and the number is never reused
 
 #### CEAM-REG-005 - Blocked - member
 
@@ -2787,6 +2794,7 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 15,
 - **Why:** Online withdrawal closes at the start
 - **How to fix:** Admin withdraws them on the Registrations screen
 - **Source:** includes/class-ceam-registration-views.php
+- **Status:** active: the standing withdraw-closed line on My Event Registrations is uncoded since 0.54.1; the code is shown only when a withdrawal attempt is refused as too late
 
 #### CEAM-REG-026 - Blocked - member
 
@@ -3041,6 +3049,7 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 15,
 - **Why:** Catalogue and awaiting images never count for print
 - **How to fix:** Member adds a costume photo to the registration or a personal character photo
 - **Source:** includes/class-ceam-character-cards.php
+- **Status:** active: the member add-a-photo hint is uncoded since 0.54.1; the code is shown only on the administrator missing-photo warnings (the stored card warning also reaches the export manifest)
 
 #### CEAM-CARD-004 - Warning - admin
 
@@ -3748,6 +3757,7 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 15,
 - **Why:** The public form has not been opened, or has been switched off again
 - **How to fix:** Expected until the page and privacy wording are ready. Switch on Public enquiry form enabled in Settings > Event appearance enquiries only as a deliberate decision; manual enquiries in the admin work either way
 - **Source:** includes/class-ceam-enquiries.php
+- **Status:** retired in 0.54.1: not displayed; the normal message is shown without a fault code, and the number is never reused
 
 #### CEAM-ENQ-002 - Blocked - public and admin
 
@@ -3938,7 +3948,7 @@ The codes arrived in 0.53.0, built and tested away from live first. Adding a cod
 3. **One generic security pair.** Every permission failure shown is CEAM-GEN-001 and every nonce failure shown is CEAM-GEN-002, whichever screen or check produced it. Admin and AJAX nonce checks go through central helpers that verify exactly what WordPress core verifies, fire the same core actions, and then refuse with the coded generic message rather than the core expired-link screen. Member forms with a notice mechanism that used to return silently on a nonce failure now show that message, and still save nothing. The two exceptions are named in Known gaps below: the profile-prompt dismissal link and the member account-closure form show no message on a stale nonce and change nothing.
 4. **Admin Help.** The guide and register are bundled with the plugin and shown under **Event Attendees > Admin Help**, one section at a time, with a search that covers the whole guide and register and a page per fault code. Every CEAM admin screen links to its own section, and a code in a message on a CEAM admin screen links to its register entry when JavaScript is available.
 5. **Keeping code and register in step.** A new message allocates its number in the register first, in the same change as the code, with condition, source, why and fix filled in, and the guide, CSV and JSON are updated together. Codes are never reused or renumbered; a condition that stops existing keeps its row with status retired.
-6. **Status.** Every code in this register is active in 0.54.0. 0.54.0 added the ENQ area, CEAM-ENQ-001 to CEAM-ENQ-021, plus CEAM-REG-050 for the tightened planned-event vote, and reworded CEAM-GEN-015 so the reset warning says enquiries survive; no code was reused or renumbered. Anything that cannot be implemented in a later release stays in the register and is named in the release notes, not quietly dropped.
+6. **Status.** Every code in this register was active in 0.54.0. 0.54.0 added the ENQ area, CEAM-ENQ-001 to CEAM-ENQ-021, plus CEAM-REG-050 for the tightened planned-event vote, and reworded CEAM-GEN-015 so the reset warning says enquiries survive; no code was reused or renumbered. 0.54.1 uncoded the normal login, empty, status and not-open page-load prompts: CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 are retired and not displayed, and CEAM-GEN-006, CEAM-REG-002, CEAM-CHAR-008, CEAM-MEMBER-028, CEAM-REG-025 and CEAM-CARD-003 stay active only on the refusal or administrator path named in their Status line. The register still holds 271 codes, with nothing deleted, reused or renumbered. Anything that cannot be implemented in a later release stays in the register and is named in the release notes, not quietly dropped.
 
 ## Known gaps found while extracting
 
