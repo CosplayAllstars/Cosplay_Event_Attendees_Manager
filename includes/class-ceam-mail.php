@@ -341,7 +341,7 @@ class CEAM_Mail {
 		// on wp_mail/PHPMailer to do it.
 		$subject = trim( preg_replace( '/[\r\n]+/', ' ', (string) $subject ) );
 		if ( '' === $to_email || ! is_email( $to_email ) ) {
-			self::write_log( $email_type, $to_email, $to_user_id, $subject, 'skipped', __( 'No valid recipient email address.', 'cosplay-event-attendees-manager' ) );
+			self::write_log( $email_type, $to_email, $to_user_id, $subject, 'skipped', CEAM_Faults::tag( 'CEAM-MAIL-003', __( 'No valid recipient email address.', 'cosplay-event-attendees-manager' ) ) );
 			return false;
 		}
 		add_filter( 'wp_mail_from', array( __CLASS__, 'filter_from_email' ) );
@@ -355,7 +355,7 @@ class CEAM_Mail {
 			$to_user_id,
 			$subject,
 			$sent ? 'sent' : 'failed',
-			$sent ? '' : __( 'wp_mail() returned false - WordPress could not hand the message to the mail system.', 'cosplay-event-attendees-manager' )
+			$sent ? '' : CEAM_Faults::tag( 'CEAM-MAIL-002', __( 'wp_mail() returned false - WordPress could not hand the message to the mail system.', 'cosplay-event-attendees-manager' ) )
 		);
 		return (bool) $sent;
 	}
@@ -374,7 +374,7 @@ class CEAM_Mail {
 	public static function send_to_user( $email_type, $user_id, $subject, $body ) {
 		$user = get_userdata( $user_id );
 		if ( ! $user ) {
-			self::write_log( $email_type, '', $user_id, $subject, 'skipped', __( 'Recipient account no longer exists.', 'cosplay-event-attendees-manager' ) );
+			self::write_log( $email_type, '', $user_id, $subject, 'skipped', CEAM_Faults::tag( 'CEAM-MAIL-004', __( 'Recipient account no longer exists.', 'cosplay-event-attendees-manager' ) ) );
 			return false;
 		}
 		return self::send( $email_type, $user->user_email, (int) $user_id, $subject, $body );
@@ -1029,7 +1029,7 @@ class CEAM_Mail {
 	 */
 	public function handle_template_save() {
 		$this->access();
-		check_admin_referer( 'ceam_save_email_template' );
+		CEAM_Faults::check_admin_referer( 'ceam_save_email_template' );
 		$key         = isset( $_POST['ceam_template_key'] ) ? sanitize_key( wp_unslash( $_POST['ceam_template_key'] ) ) : '';
 		$definitions = self::get_template_definitions();
 		$base        = admin_url( 'admin.php?page=ceam-email-templates' );
@@ -1062,7 +1062,7 @@ class CEAM_Mail {
 	 */
 	public function handle_template_reset() {
 		$this->access();
-		check_admin_referer( 'ceam_reset_email_template' );
+		CEAM_Faults::check_admin_referer( 'ceam_reset_email_template' );
 		$key         = isset( $_POST['ceam_template_key'] ) ? sanitize_key( wp_unslash( $_POST['ceam_template_key'] ) ) : '';
 		$definitions = self::get_template_definitions();
 		$base        = admin_url( 'admin.php?page=ceam-email-templates' );
@@ -1154,7 +1154,7 @@ class CEAM_Mail {
 	 */
 	public function handle_past_participant_send() {
 		$this->access();
-		check_admin_referer( 'ceam_send_past_participant' );
+		CEAM_Faults::check_admin_referer( 'ceam_send_past_participant' );
 		$selected = isset( $_POST['ceam_pp_recipients'] ) ? array_map( 'sanitize_email', (array) wp_unslash( $_POST['ceam_pp_recipients'] ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each address is sanitised by the array_map callback.
 		$by_email = array();
 		foreach ( self::past_participant_recipients() as $recipient ) {
@@ -1194,7 +1194,7 @@ class CEAM_Mail {
 
 	private function access() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 	}
 
@@ -1206,7 +1206,7 @@ class CEAM_Mail {
 	 */
 	public function handle_test_send() {
 		$this->access();
-		check_admin_referer( 'ceam_send_test_email' );
+		CEAM_Faults::check_admin_referer( 'ceam_send_test_email' );
 		$recipient = self::get_admin_recipient();
 		$subject   = sprintf(
 			/* translators: %s: site name. */
@@ -1233,7 +1233,7 @@ class CEAM_Mail {
 	 */
 	public function handle_announcement_send() {
 		$this->access();
-		check_admin_referer( 'ceam_send_announcement' );
+		CEAM_Faults::check_admin_referer( 'ceam_send_announcement' );
 		$subject = isset( $_POST['ceam_announcement_subject'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_announcement_subject'] ) ) : '';
 		$body    = isset( $_POST['ceam_announcement_body'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ceam_announcement_body'] ) ) : '';
 		if ( '' === $subject || '' === $body || ! self::type_enabled( 'announcement' ) ) {
@@ -1253,7 +1253,7 @@ class CEAM_Mail {
 	 */
 	public function handle_log_purge() {
 		$this->access();
-		check_admin_referer( 'ceam_mail_log_purge' );
+		CEAM_Faults::check_admin_referer( 'ceam_mail_log_purge' );
 		$ids = isset( $_POST['ceam_log_ids'] ) ? array_values( array_filter( array_map( 'absint', (array) wp_unslash( $_POST['ceam_log_ids'] ) ) ) ) : array();
 		$deleted = 0;
 		if ( $ids ) {
@@ -1306,7 +1306,7 @@ class CEAM_Mail {
 			<?php elseif ( 'reset' === $notice ) : ?>
 				<div class="notice notice-success"><p><?php esc_html_e( 'Template reset to the default wording.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( 'error' === $notice ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'That template could not be found, so nothing was changed.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-010', __( 'That template could not be found, so nothing was changed.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php endif; ?>
 			<?php if ( null !== $pp_sent ) : ?>
 				<div class="notice notice-success"><p><?php echo esc_html( sprintf( _n( 'Invitation sent to %d recipient. The send is recorded in the Mail log.', 'Invitations sent to %d recipients. The sends are recorded in the Mail log.', $pp_sent, 'cosplay-event-attendees-manager' ), $pp_sent ) ); ?></p></div>
@@ -1406,12 +1406,12 @@ class CEAM_Mail {
 		<h2><?php esc_html_e( 'Send the invitation', 'cosplay-event-attendees-manager' ); ?></h2>
 		<p><?php esc_html_e( 'People from the imported history who have an email address and are not members: their entries are not linked to an account, and no account exists with their email address. The invitation is never sent automatically - tick the people to send it to and press the button. A good way to try it is to send it to one or two people first.', 'cosplay-event-attendees-manager' ); ?></p>
 		<?php if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) : ?>
-			<div class="notice notice-error inline"><p><?php esc_html_e( 'The database is not ready, so the recipient list is unavailable.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<div class="notice notice-error inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The database is not ready, so the recipient list is unavailable.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php return; ?>
 		<?php endif; ?>
 		<?php $recipients = self::past_participant_recipients(); ?>
 		<?php if ( ! $recipients ) : ?>
-			<p><?php esc_html_e( 'Nobody is waiting for an invitation: everyone in the history with an email address already has an account, or has no email address stored. An email address can be added to an entry on the History entries screen.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-011', __( 'Nobody is waiting for an invitation: everyone in the history with an email address already has an account, or has no email address stored. An email address can be added to an entry on the History entries screen.', 'cosplay-event-attendees-manager' ) ) ); ?></p>
 			<?php return; ?>
 		<?php endif; ?>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
@@ -1456,7 +1456,7 @@ class CEAM_Mail {
 			<?php if ( 'sent' === $result ) : ?>
 				<div class="notice notice-success"><p><?php echo esc_html( sprintf( __( 'Announcement sent. wp_mail() accepted %d email(s); every send is recorded in the Mail log.', 'cosplay-event-attendees-manager' ), isset( $_GET['ceam_sent_count'] ) ? absint( $_GET['ceam_sent_count'] ) : 0 ) ); ?></p></div>
 			<?php elseif ( 'error' === $result ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The announcement was not sent. Enter a subject and a message, and check that announcement emails are switched on in Settings.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-008', __( 'The announcement was not sent. Enter a subject and a message, and check that announcement emails are switched on in Settings.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php endif; ?>
 			<p><?php esc_html_e( 'Announcements go to all CA Members - not just the members registered for one event - so they work as promotion to the whole membership. Members who unticked "Email me about new events and announcements" on My Profile are never included.', 'cosplay-event-attendees-manager' ); ?></p>
 			<p>
@@ -1471,7 +1471,7 @@ class CEAM_Mail {
 				?>
 			</p>
 			<?php if ( ! $enabled ) : ?>
-				<div class="notice notice-warning inline"><p><?php esc_html_e( 'Announcement emails are switched off in Settings (Notifications), so this form cannot send. Turn them on there first.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-warning inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-009', __( 'Announcement emails are switched off in Settings (Notifications), so this form cannot send. Turn them on there first.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php else : ?>
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<input type="hidden" name="action" value="ceam_send_announcement">

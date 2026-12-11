@@ -633,11 +633,11 @@ class CEAM_Public {
 		wp_enqueue_script( 'ceam-public' );
 		wp_localize_script( 'ceam-public', 'ceamPublic', array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ) ) );
 		if ( ! is_user_logged_in() ) {
-			return '<div class="ceam-registration">' . CEAM_Login_Box::render( __( 'Please log in to register for events.', 'cosplay-event-attendees-manager' ) ) . '</div>';
+			return '<div class="ceam-registration">' . CEAM_Login_Box::render( CEAM_Faults::tag( 'CEAM-GEN-006', __( 'Please log in to register for events.', 'cosplay-event-attendees-manager' ) ) ) . '</div>';
 		}
 
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			return '<div class="ceam-registration"><p>' . esc_html__( 'Event registration is temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+			return '<div class="ceam-registration"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'Event registration is temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
 		}
 
 		// 0.20.0: event registration is for CA Members only. A
@@ -649,9 +649,9 @@ class CEAM_Public {
 		// cannot register, so they get their own message.
 		if ( ! self::user_can_register( get_current_user_id() ) ) {
 			if ( CEAM_Members::is_member_inactive( get_current_user_id() ) ) {
-				return $output . '<p>' . esc_html__( 'Your membership is currently inactive, so you cannot register for events. Please contact an administrator if this is wrong.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+				return $output . '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-REG-001', __( 'Your membership is currently inactive, so you cannot register for events. Please contact an administrator if this is wrong.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
 			}
-			return $output . '<p>' . esc_html__( 'Event registration is for Cosplay Allstars members. Your account does not hold the CA Member role yet - once an administrator has approved your membership you will be able to register for events here.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+			return $output . '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-REG-002', __( 'Event registration is for Cosplay Allstars members. Your account does not hold the CA Member role yet - once an administrator has approved your membership you will be able to register for events here.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
 		}
 
 		global $wpdb;
@@ -710,7 +710,7 @@ class CEAM_Public {
 
 		$any_open = $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['events']} WHERE status = 'open' AND (start_date IS NOT NULL OR end_date IS NOT NULL)" );
 		if ( empty( $events ) && ! $any_open ) {
-			return $output . '<p>' . esc_html__( 'There are no events currently open for registration.', 'cosplay-event-attendees-manager' ) . '</div>';
+			return $output . '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-REG-003', __( 'There are no events currently open for registration.', 'cosplay-event-attendees-manager' ) ) ) . '</div>';
 		}
 		$output .= '<p class="ceam-registration-guidance">' . esc_html__( 'Each event is saved separately, and existing selections are pre-filled so you can amend them. Choose one character for each date you attend - it applies to every activity selected on that date.', 'cosplay-event-attendees-manager' ) . '</p>';
 
@@ -757,7 +757,7 @@ class CEAM_Public {
 				// the dashboard still called its registration open.
 				// Show the event with the reason instead - in
 				// Layout A, the explanatory row with no button.
-				$output .= '<div class="ceam-event-row-body"><p>' . esc_html__( 'No activities have been published for this event yet, so registration is not available.', 'cosplay-event-attendees-manager' ) . '</p>' . $event_files_html . $event_gallery_html . '</div></div>';
+				$output .= '<div class="ceam-event-row-body"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-REG-004', __( 'No activities have been published for this event yet, so registration is not available.', 'cosplay-event-attendees-manager' ) ) ) . '</p>' . $event_files_html . $event_gallery_html . '</div></div>';
 				continue;
 			}
 
@@ -955,11 +955,11 @@ class CEAM_Public {
 				continue;
 			}
 			if ( ! empty( $open_event->registration_open ) && $open_event->registration_open > $now ) {
-				$reason = sprintf( __( 'Registration opens on %s.', 'cosplay-event-attendees-manager' ), date_i18n( get_option( 'date_format' ), strtotime( $open_event->registration_open ) ) );
+				$reason = CEAM_Faults::tag( 'CEAM-REG-003', sprintf( __( 'Registration opens on %s.', 'cosplay-event-attendees-manager' ), date_i18n( get_option( 'date_format' ), strtotime( $open_event->registration_open ) ) ) );
 			} elseif ( ! empty( $open_event->registration_close ) && $open_event->registration_close < $now ) {
-				$reason = sprintf( __( 'Registration closed on %s.', 'cosplay-event-attendees-manager' ), date_i18n( get_option( 'date_format' ), strtotime( $open_event->registration_close ) ) );
+				$reason = CEAM_Faults::tag( 'CEAM-REG-003', sprintf( __( 'Registration closed on %s.', 'cosplay-event-attendees-manager' ), date_i18n( get_option( 'date_format' ), strtotime( $open_event->registration_close ) ) ) );
 			} else {
-				$reason = __( 'Registration is not currently open for this event.', 'cosplay-event-attendees-manager' );
+				$reason = CEAM_Faults::tag( 'CEAM-REG-003', __( 'Registration is not currently open for this event.', 'cosplay-event-attendees-manager' ) );
 			}
 			// 0.28.0 (Layout A): the same row shape as the
 			// registrable events - head with the name and the
@@ -1025,7 +1025,7 @@ class CEAM_Public {
 	public function render_events_public() {
 		wp_enqueue_style( 'ceam-public' );
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			return '<div class="ceam-events-public"><p>' . esc_html__( 'The events list is temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+			return '<div class="ceam-events-public"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The events list is temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
 		}
 
 		// 0.50.0: an event slug means the event's own page,
@@ -1039,7 +1039,7 @@ class CEAM_Public {
 		if ( '' !== $slug ) {
 			$event = self::resolve_public_event( $slug );
 			if ( ! $event ) {
-				return '<div class="ceam-events-public ceam-event-detail ceam-event-not-found"><p>' . esc_html__( 'Event not found.', 'cosplay-event-attendees-manager' ) . '</p>' . $this->events_back_link() . '</div>';
+				return '<div class="ceam-events-public ceam-event-detail ceam-event-not-found"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-EVENT-012', __( 'Event not found.', 'cosplay-event-attendees-manager' ) ) ) . '</p>' . $this->events_back_link() . '</div>';
 			}
 			return $this->render_public_event_detail( $event );
 		}
@@ -1488,6 +1488,13 @@ class CEAM_Public {
 			return;
 		}
 		if ( ! isset( $_POST['ceam_event_vote_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['ceam_event_vote_nonce'] ) ), 'ceam_event_vote' ) ) {
+			// 0.53.0: a stale or missing nonce used to return
+			// silently. Leave the generic security message in
+			// the same per-user result transient every other
+			// vote result uses, so the month view shows it on
+			// this load. Nothing was saved, and the message
+			// says nothing about which check failed.
+			$this->leave_vote_result( get_current_user_id(), 'error', CEAM_Faults::nonce_message() );
 			return;
 		}
 		$user_id  = get_current_user_id();
@@ -1495,7 +1502,7 @@ class CEAM_Public {
 		$action   = sanitize_text_field( wp_unslash( $_POST['ceam_event_vote'] ) );
 
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			$this->leave_vote_result( $user_id, 'error', __( 'Voting is unavailable at the moment. Please try again later.', 'cosplay-event-attendees-manager' ) );
+			$this->leave_vote_result( $user_id, 'error', CEAM_Faults::tag( 'CEAM-REG-027', __( 'Voting is unavailable at the moment. Please try again later.', 'cosplay-event-attendees-manager' ) ) );
 			$this->redirect_back_from_vote();
 		}
 
@@ -1504,7 +1511,7 @@ class CEAM_Public {
 		$event  = $event_id ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['events']} WHERE id = %d", $event_id ) ) : null;
 
 		if ( ! self::event_is_votable( $event ) ) {
-			$this->leave_vote_result( $user_id, 'error', __( 'That event cannot be voted on - voting is only open while an event has no dates.', 'cosplay-event-attendees-manager' ) );
+			$this->leave_vote_result( $user_id, 'error', CEAM_Faults::tag( 'CEAM-REG-028', __( 'That event cannot be voted on - voting is only open while an event has no dates.', 'cosplay-event-attendees-manager' ) ) );
 			$this->redirect_back_from_vote();
 		}
 
@@ -1513,7 +1520,7 @@ class CEAM_Public {
 			$this->leave_vote_result( $user_id, 'success', __( 'Your vote has been withdrawn.', 'cosplay-event-attendees-manager' ) );
 		} elseif ( 'cast' === $action ) {
 			if ( self::user_has_event_vote( $event_id, $user_id ) ) {
-				$this->leave_vote_result( $user_id, 'success', __( 'You have already said you would come to this event.', 'cosplay-event-attendees-manager' ) );
+				$this->leave_vote_result( $user_id, 'success', CEAM_Faults::tag( 'CEAM-REG-029', __( 'You have already said you would come to this event.', 'cosplay-event-attendees-manager' ) ) );
 			} else {
 				$ok = $wpdb->insert(
 					$tables['event_votes'],
@@ -1524,10 +1531,10 @@ class CEAM_Public {
 					),
 					array( '%d', '%d', '%s' )
 				);
-				$this->leave_vote_result( $user_id, $ok ? 'success' : 'error', $ok ? __( 'Thank you - your interest has been noted.', 'cosplay-event-attendees-manager' ) : __( 'Your vote could not be saved. Please try again.', 'cosplay-event-attendees-manager' ) );
+				$this->leave_vote_result( $user_id, $ok ? 'success' : 'error', $ok ? __( 'Thank you - your interest has been noted.', 'cosplay-event-attendees-manager' ) : CEAM_Faults::tag( 'CEAM-REG-030', __( 'Your vote could not be saved. Please try again.', 'cosplay-event-attendees-manager' ) ) );
 			}
 		} else {
-			$this->leave_vote_result( $user_id, 'error', __( 'That vote did not look right. Please try again.', 'cosplay-event-attendees-manager' ) );
+			$this->leave_vote_result( $user_id, 'error', CEAM_Faults::tag( 'CEAM-REG-030', __( 'That vote did not look right. Please try again.', 'cosplay-event-attendees-manager' ) ) );
 		}
 		$this->redirect_back_from_vote();
 	}
@@ -1674,11 +1681,11 @@ class CEAM_Public {
 	public function render_events_by_month() {
 		wp_enqueue_style( 'ceam-public' );
 		if ( ! is_user_logged_in() ) {
-			return '<div class="ceam-events-by-month">' . CEAM_Login_Box::render( __( 'Please log in to see upcoming events.', 'cosplay-event-attendees-manager' ) ) . '</div>';
+			return '<div class="ceam-events-by-month">' . CEAM_Login_Box::render( CEAM_Faults::tag( 'CEAM-GEN-006', __( 'Please log in to see upcoming events.', 'cosplay-event-attendees-manager' ) ) ) . '</div>';
 		}
 
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			return '<div class="ceam-events-by-month"><p>' . esc_html__( 'The events list is temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+			return '<div class="ceam-events-by-month"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The events list is temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
 		}
 
 		global $wpdb;
@@ -1959,11 +1966,11 @@ class CEAM_Public {
 			return 0;
 		}
 		if ( UPLOAD_ERR_OK !== $error_code ) {
-			return new WP_Error( 'ceam_costume_upload', __( 'The costume photo upload failed.', 'cosplay-event-attendees-manager' ) );
+			return new WP_Error( 'ceam_costume_upload', CEAM_Faults::tag( 'CEAM-REG-018', __( 'The costume photo upload failed.', 'cosplay-event-attendees-manager' ) ) );
 		}
 		$max_image_size = 5 * MB_IN_BYTES;
 		if ( ! empty( $files['size'][ $event_id ][ $slot_id ] ) && (int) $files['size'][ $event_id ][ $slot_id ] > $max_image_size ) {
-			return new WP_Error( 'ceam_costume_upload', __( 'The costume photo is too large.', 'cosplay-event-attendees-manager' ) );
+			return new WP_Error( 'ceam_costume_upload', CEAM_Faults::tag( 'CEAM-REG-018', __( 'The costume photo is too large.', 'cosplay-event-attendees-manager' ) ) );
 		}
 		$_FILES['ceam_costume_file'] = array(
 			'name'     => $files['name'][ $event_id ][ $slot_id ],
@@ -1985,7 +1992,7 @@ class CEAM_Public {
 			return (int) $upload;
 		}
 		wp_delete_attachment( $upload, true );
-		return new WP_Error( 'ceam_costume_upload', __( 'The costume photo must be a JPG, PNG or WebP image.', 'cosplay-event-attendees-manager' ) );
+		return new WP_Error( 'ceam_costume_upload', CEAM_Faults::tag( 'CEAM-REG-018', __( 'The costume photo must be a JPG, PNG or WebP image.', 'cosplay-event-attendees-manager' ) ) );
 	}
 
 	/**
@@ -1996,7 +2003,7 @@ class CEAM_Public {
 	public function handle_registration_ajax() {
 		$_POST['ceam_submit_registration'] = 1;
 		$this->handle_registration();
-		wp_send_json_error( array( 'message' => __( 'The registration could not be processed.', 'cosplay-event-attendees-manager' ) ) );
+		wp_send_json_error( array( 'message' => CEAM_Faults::tag( 'CEAM-REG-023', __( 'The registration could not be processed.', 'cosplay-event-attendees-manager' ) ) ) );
 	}
 
 	/**
@@ -2016,14 +2023,27 @@ class CEAM_Public {
 			return;
 		}
 
-		if ( ! is_user_logged_in() || ! isset( $_POST['ceam_registration_nonce'] ) ||
+		if ( ! is_user_logged_in() ) {
+			return;
+		}
+		if ( ! isset( $_POST['ceam_registration_nonce'] ) ||
 			! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['ceam_registration_nonce'] ) ), 'ceam_member_registration' )
 		) {
+			// 0.53.0: a stale or missing nonce used to return
+			// silently (over AJAX that fell through to the
+			// generic could-not-be-processed error). The
+			// member now gets the generic security message
+			// through the usual result route - a JSON error
+			// over AJAX, the result transient otherwise.
+			// Nothing was saved, and the message says nothing
+			// about which check failed. A logged-out post
+			// still returns above, exactly as before.
+			$this->set_result( 'error', CEAM_Faults::nonce_message() );
 			return;
 		}
 
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			$this->set_result( 'error', __( 'Registration is unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) );
+			$this->set_result( 'error', CEAM_Faults::tag( 'CEAM-GEN-003', __( 'Registration is unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) ) );
 			return;
 		}
 
@@ -2035,10 +2055,10 @@ class CEAM_Public {
 		// inactive member gets their own message, not the role one.
 		if ( ! self::user_can_register( $user_id ) ) {
 			if ( CEAM_Members::is_member_inactive( $user_id ) ) {
-				$this->set_result( 'error', __( 'Your membership is currently inactive, so this registration was not saved.', 'cosplay-event-attendees-manager' ) );
+				$this->set_result( 'error', CEAM_Faults::tag( 'CEAM-REG-001', __( 'Your membership is currently inactive, so this registration was not saved.', 'cosplay-event-attendees-manager' ) ) );
 				return;
 			}
-			$this->set_result( 'error', __( 'Event registration is for Cosplay Allstars members. Your account does not hold the CA Member role, so this registration was not saved.', 'cosplay-event-attendees-manager' ) );
+			$this->set_result( 'error', CEAM_Faults::tag( 'CEAM-REG-002', __( 'Event registration is for Cosplay Allstars members. Your account does not hold the CA Member role, so this registration was not saved.', 'cosplay-event-attendees-manager' ) ) );
 			return;
 		}
 
@@ -2046,7 +2066,7 @@ class CEAM_Public {
 		sort( $event_ids, SORT_NUMERIC );
 
 		if ( empty( $event_ids ) ) {
-			$this->set_result( 'error', __( 'Select at least one event before saving.', 'cosplay-event-attendees-manager' ) );
+			$this->set_result( 'error', CEAM_Faults::tag( 'CEAM-REG-005', __( 'Select at least one event before saving.', 'cosplay-event-attendees-manager' ) ) );
 			return;
 		}
 
@@ -2082,7 +2102,7 @@ class CEAM_Public {
 				foreach ( $upload_slots as $upload_slot_id ) {
 					$uploaded_id = $this->handle_costume_upload( $upload_event_id, $upload_slot_id );
 					if ( is_wp_error( $uploaded_id ) ) {
-						$this->set_result( 'error', __( 'A costume photo could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB. No changes have been saved.', 'cosplay-event-attendees-manager' ) );
+						$this->set_result( 'error', CEAM_Faults::tag( 'CEAM-REG-018', __( 'A costume photo could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB. No changes have been saved.', 'cosplay-event-attendees-manager' ) ) );
 						return;
 					}
 					if ( $uploaded_id > 0 ) {
@@ -2121,7 +2141,7 @@ class CEAM_Public {
 				( $event->registration_open && $event->registration_open > $now ) ||
 				( $event->registration_close && $event->registration_close < $now )
 			) {
-				$error = __( 'One of the selected events is no longer open for registration. No changes have been saved.', 'cosplay-event-attendees-manager' );
+				$error = CEAM_Faults::tag( 'CEAM-REG-006', __( 'One of the selected events is no longer open for registration. No changes have been saved.', 'cosplay-event-attendees-manager' ) );
 				break;
 			}
 
@@ -2130,13 +2150,13 @@ class CEAM_Public {
 			// registration list, and a directly posted save
 			// against it is refused here too.
 			if ( empty( $event->start_date ) && empty( $event->end_date ) ) {
-				$error = __( 'One of the selected events has no dates yet, so registration is not open for it. No changes have been saved.', 'cosplay-event-attendees-manager' );
+				$error = CEAM_Faults::tag( 'CEAM-REG-007', __( 'One of the selected events has no dates yet, so registration is not open for it. No changes have been saved.', 'cosplay-event-attendees-manager' ) );
 				break;
 			}
 
 			$selected_slots = isset( $slots_input[ $event_id ] ) ? array_values( array_unique( array_filter( array_map( 'absint', (array) $slots_input[ $event_id ] ) ) ) ) : array();
 			if ( empty( $selected_slots ) ) {
-				$error = __( 'Select at least one attendance activity for each event you selected.', 'cosplay-event-attendees-manager' );
+				$error = CEAM_Faults::tag( 'CEAM-REG-008', __( 'Select at least one attendance activity for each event you selected.', 'cosplay-event-attendees-manager' ) );
 				break;
 			}
 
@@ -2153,7 +2173,7 @@ class CEAM_Public {
 			);
 
 			if ( count( $locked_slots ) !== count( $selected_slots ) ) {
-				$error = __( 'One or more selected attendance activities are no longer available. No changes have been saved.', 'cosplay-event-attendees-manager' );
+				$error = CEAM_Faults::tag( 'CEAM-REG-009', __( 'One or more selected attendance activities are no longer available. No changes have been saved.', 'cosplay-event-attendees-manager' ) );
 				break;
 			}
 
@@ -2161,9 +2181,9 @@ class CEAM_Public {
 			$active_fields = $wpdb->get_results($wpdb->prepare("SELECT * FROM {$tables['event_fields']} WHERE event_id=%d AND is_active=1",$event_id));
 			$field_values=array();
 			foreach($active_fields as $field){$fid=(int)$field->id;$value=isset($submitted_fields[$fid])?$submitted_fields[$fid]:'';if('checkbox'===$field->field_type){$value=isset($submitted_fields[$fid])?'1':'0';}elseif(in_array($field->field_type,array('textarea','long_text'),true)){$value=sanitize_textarea_field($value);}else{$value=sanitize_text_field($value);}
-				if($field->is_required&&(''===trim($value)||('checkbox'===$field->field_type&&'1'!==$value))){$error=sprintf(__('Please answer the required question: %s','cosplay-event-attendees-manager'),$field->field_label);break;}
-				if(in_array($field->field_type,array('select','dropdown'),true)&&''!==$value&&!in_array($value,array_map('trim',preg_split('/\\r?\\n/',(string)$field->field_options)),true)){$error=__('Invalid event question answer.','cosplay-event-attendees-manager');break;}
-				if(in_array($field->field_type,array('yesno','yes_no'),true)&&''!==$value&&!in_array($value,array('yes','no'),true)){$error=__('Invalid event question answer.','cosplay-event-attendees-manager');break;}
+				if($field->is_required&&(''===trim($value)||('checkbox'===$field->field_type&&'1'!==$value))){$error=CEAM_Faults::tag( 'CEAM-REG-010', sprintf(__('Please answer the required question: %s','cosplay-event-attendees-manager'),$field->field_label) );break;}
+				if(in_array($field->field_type,array('select','dropdown'),true)&&''!==$value&&!in_array($value,array_map('trim',preg_split('/\\r?\\n/',(string)$field->field_options)),true)){$error=CEAM_Faults::tag( 'CEAM-REG-011', __( 'Invalid event question answer.', 'cosplay-event-attendees-manager' ) );break;}
+				if(in_array($field->field_type,array('yesno','yes_no'),true)&&''!==$value&&!in_array($value,array('yes','no'),true)){$error=CEAM_Faults::tag( 'CEAM-REG-011', __( 'Invalid event question answer.', 'cosplay-event-attendees-manager' ) );break;}
 				$field_values[$fid]=$value;
 			}
 			if($error){break;}
@@ -2219,7 +2239,7 @@ class CEAM_Public {
 			foreach ( $character_dates as $date => $date_slots ) {
 				$character_id = isset( $chars_input[ $event_id ][ $date ] ) ? absint( $chars_input[ $event_id ][ $date ] ) : 0;
 				if ( ! $character_id ) {
-					$error = __( 'Choose one character for every date on which you are attending.', 'cosplay-event-attendees-manager' );
+					$error = CEAM_Faults::tag( 'CEAM-REG-012', __( 'Choose one character for every date on which you are attending.', 'cosplay-event-attendees-manager' ) );
 					break 2;
 				}
 
@@ -2230,7 +2250,7 @@ class CEAM_Public {
 					)
 				);
 				if ( ! $character ) {
-					$error = __( 'One of the selected characters is no longer available. No changes have been saved.', 'cosplay-event-attendees-manager' );
+					$error = CEAM_Faults::tag( 'CEAM-REG-013', __( 'One of the selected characters is no longer available. No changes have been saved.', 'cosplay-event-attendees-manager' ) );
 					break 2;
 				}
 				// 0.28.0: a Reserved character can only be newly
@@ -2246,7 +2266,7 @@ class CEAM_Public {
 						$character_id
 					) ) : 0;
 					if ( ! $already_held ) {
-						$error = __( 'One of the selected characters is reserved for another member. Choose another character. No changes have been saved.', 'cosplay-event-attendees-manager' );
+						$error = CEAM_Faults::tag( 'CEAM-REG-014', __( 'One of the selected characters is reserved for another member. Choose another character. No changes have been saved.', 'cosplay-event-attendees-manager' ) );
 						break 2;
 					}
 				}
@@ -2266,7 +2286,7 @@ class CEAM_Public {
 					);
 
 					if ( $rule && 'hidden' === $rule->status ) {
-						$error = __( 'The selected character is not available for one of the activities you selected. Review your character and activities.', 'cosplay-event-attendees-manager' );
+						$error = CEAM_Faults::tag( 'CEAM-REG-015', __( 'The selected character is not available for one of the activities you selected. Review your character and activities.', 'cosplay-event-attendees-manager' ) );
 						break 3;
 					}
 
@@ -2274,7 +2294,7 @@ class CEAM_Public {
 					$limit = 'single' === $type ? 1 : ( 'capped' === $type ? ( $rule && 'capped' === $rule->allocation_type ? (int) $rule->allocation_limit : (int) $character->allocation_limit ) : 0 );
 
 					if ( 'capped' === $type && $limit < 1 ) {
-						$error = __( 'A character allocation rule is incorrectly configured. Please contact an administrator.', 'cosplay-event-attendees-manager' );
+						$error = CEAM_Faults::tag( 'CEAM-REG-016', __( 'A character allocation rule is incorrectly configured. Please contact an administrator.', 'cosplay-event-attendees-manager' ) );
 						break 3;
 					}
 
@@ -2298,7 +2318,7 @@ class CEAM_Public {
 						);
 
 						if ( $count >= $limit ) {
-							$error = __( 'That character has reached its allocation limit for one of the activities you selected. Choose another character or change your activities.', 'cosplay-event-attendees-manager' );
+							$error = CEAM_Faults::tag( 'CEAM-REG-017', __( 'That character has reached its allocation limit for one of the activities you selected. Choose another character or change your activities.', 'cosplay-event-attendees-manager' ) );
 							break 3;
 						}
 					}
@@ -2348,13 +2368,13 @@ class CEAM_Public {
 					array( '%d', '%d', '%s', '%s', '%s', '%s', '%s' )
 				);
 				if ( false === $inserted ) {
-					$error = __( 'The registration could not be created. No changes have been saved.', 'cosplay-event-attendees-manager' );
+					$error = CEAM_Faults::tag( 'CEAM-REG-019', __( 'The registration could not be created. No changes have been saved.', 'cosplay-event-attendees-manager' ) );
 					break;
 				}
 				$registration_id = (int) $wpdb->insert_id;
 			}
 
-			foreach($field_values as $field_id=>$field_value){$saved=$wpdb->query($wpdb->prepare("INSERT INTO {$tables['field_responses']} (registration_id,event_field_id,response_value,created_at,updated_at) VALUES (%d,%d,%s,%s,%s) ON DUPLICATE KEY UPDATE response_value=VALUES(response_value),updated_at=VALUES(updated_at)",$registration_id,$field_id,$field_value,$now,$now));if(false===$saved){$error=__('Event question responses could not be saved.','cosplay-event-attendees-manager');break 2;}}
+			foreach($field_values as $field_id=>$field_value){$saved=$wpdb->query($wpdb->prepare("INSERT INTO {$tables['field_responses']} (registration_id,event_field_id,response_value,created_at,updated_at) VALUES (%d,%d,%s,%s,%s) ON DUPLICATE KEY UPDATE response_value=VALUES(response_value),updated_at=VALUES(updated_at)",$registration_id,$field_id,$field_value,$now,$now));if(false===$saved){$error=CEAM_Faults::tag( 'CEAM-REG-020', __( 'Event question responses could not be saved.', 'cosplay-event-attendees-manager' ) );break 2;}}
 			foreach ( $locked_slots as $slot ) {
 				// 0.24.0 (Stage 7, Q5): the costume photo for this
 				// activity - a new upload wins, then an explicit
@@ -2390,7 +2410,7 @@ class CEAM_Public {
 					array( '%d', '%d', '%s', '%d', '%s', '%s' )
 				);
 				if ( false === $inserted ) {
-					$error = __( 'Attendance activities could not be saved. No changes have been saved.', 'cosplay-event-attendees-manager' );
+					$error = CEAM_Faults::tag( 'CEAM-REG-021', __( 'Attendance activities could not be saved. No changes have been saved.', 'cosplay-event-attendees-manager' ) );
 					break 2;
 				}
 			}
@@ -2422,7 +2442,7 @@ class CEAM_Public {
 					array( '%d', '%d', '%s', '%d', '%d', '%s', '%s', '%s' )
 				);
 				if ( false === $inserted ) {
-					$error = __( 'Daily character allocations could not be saved. No changes have been saved.', 'cosplay-event-attendees-manager' );
+					$error = CEAM_Faults::tag( 'CEAM-REG-022', __( 'Daily character allocations could not be saved. No changes have been saved.', 'cosplay-event-attendees-manager' ) );
 					break 2;
 				}
 			}

@@ -131,11 +131,11 @@ class CEAM_Reports {
 	 */
 	private function access( $nonce_action ) {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
-		check_admin_referer( $nonce_action );
+		CEAM_Faults::check_admin_referer( $nonce_action );
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			wp_die( esc_html__( 'The database is not ready.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The database is not ready.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 	}
 
@@ -638,7 +638,7 @@ class CEAM_Reports {
 		$event_id = isset( $_POST['ceam_event_id'] ) ? absint( $_POST['ceam_event_id'] ) : 0;
 		$event    = $event_id ? $this->get_event( $event_id ) : null;
 		if ( ! $event ) {
-			wp_die( esc_html__( 'Event not found.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-EVENT-012', __( 'Event not found.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		$include_emails = self::include_emails_in_exports();
 		$headers = array( 'member_name' );
@@ -748,7 +748,7 @@ class CEAM_Reports {
 	 */
 	public function render() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		wp_enqueue_style( 'ceam-admin' );
 		$events = array();
@@ -767,7 +767,7 @@ class CEAM_Reports {
 				<p><?php esc_html_e( 'Profile visibility does not affect these reports: administrators see every CA Member, including members whose profile is private, because event planning needs complete counts. Per-member detail stays on the Members screen.', 'cosplay-event-attendees-manager' ); ?></p>
 			</div>
 			<?php if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) : ?>
-				<div class="notice notice-error inline"><p><?php esc_html_e( 'The database is not ready, so reports are unavailable.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The database is not ready, so reports are unavailable.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php else : ?>
 				<?php $this->render_event_report( $events, $event ); ?>
 				<?php $this->render_comparison( $events, $compare_a, $compare_b ); ?>
@@ -915,7 +915,7 @@ class CEAM_Reports {
 		}
 		if ( (int) $event_a->id === (int) $event_b->id ) {
 			?>
-			<p><?php esc_html_e( 'Choose two different events to compare.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-GEN-013', __( 'Choose two different events to compare.', 'cosplay-event-attendees-manager' ) ) ); ?></p>
 			<?php
 			return;
 		}
