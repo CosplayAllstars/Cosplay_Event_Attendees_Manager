@@ -29,6 +29,10 @@
  *   save allowed, because that is what un-archives it. The
  *   checks themselves live in the screens' own save handlers -
  *   they call event_is_frozen() below.
+ * - The all-history CSV (0.55.0): every history record
+ *   exported, and an edited file uploaded back with a dry
+ *   run first - a row with an id updates that entry, a blank
+ *   id adds one, and a missing entry is never touched.
  * - The member history block appended to My Registrations
  *   (Q6): the member's own imported entries and their confirmed
  *   registrations on past or archived events, grouped by year,
@@ -37,7 +41,9 @@
  * The contact columns on a history entry (email, phone, social
  * handles) are administrator-only record data. Nothing in this
  * class - and nothing member-facing or public anywhere in the
- * plugin - renders them.
+ * plugin - renders them. The 0.55.0 all-history export is the
+ * one administrator-only download that carries them, because
+ * it is the record itself.
  *
  * @package CosplayEventAttendeesManager
  */
@@ -53,6 +59,9 @@ class CEAM_Archive {
 
 	/** Option holding the last historical import report text. */
 	const REPORT_OPTION = 'ceam_history_import_report';
+
+	/** Option holding the last all-history CSV dry-run or apply report text. */
+	const CSV_REPORT_OPTION = 'ceam_history_csv_report';
 
 	/** Cron hook for the daily auto-archive job. */
 	const CRON_HOOK = 'ceam_archive_daily';
@@ -84,6 +93,8 @@ class CEAM_Archive {
 		add_action( 'admin_post_ceam_history_clear_email', array( $this, 'handle_history_clear_email' ) );
 		add_action( 'admin_post_ceam_history_set_email', array( $this, 'handle_history_set_email' ) );
 		add_action( 'admin_post_ceam_history_sample', array( $this, 'download_sample' ) );
+		add_action( 'admin_post_ceam_history_export_all', array( $this, 'export_all_history' ) );
+		add_action( 'admin_post_ceam_history_update_csv', array( $this, 'update_history_csv' ) );
 		add_action( self::CRON_HOOK, array( __CLASS__, 'run_auto_archive' ) );
 		add_action( 'admin_init', array( $this, 'lazy_auto_archive' ) );
 		// The plugin is normally updated by replacing its files,
@@ -767,6 +778,20 @@ class CEAM_Archive {
 				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-HIST-005', __( 'The CSV file could not be read, or its headers do not match the expected format. No records were imported.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( 'file_too_large' === $message ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-HIST-006', __( 'The CSV file is larger than the 5 MB import limit. No records were imported.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
+			<?php elseif ( 'csv_dry_run' === $message ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'History CSV dry run complete. Nothing was changed - review the report under Update history from an edited CSV below.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( 'csv_applied' === $message ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'History CSV applied. Review the report under Update history from an edited CSV below.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( 'csv_blocked' === $message ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The history CSV was not applied, because it has error rows. Nothing was changed - the report below lists them.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( 'csv_failed' === $message ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-HIST-021', __( 'The history CSV could not be applied and nothing was changed. Please check the error log and try again.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
+			<?php elseif ( 'csv_bad_file' === $message ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-HIST-016', __( 'The history CSV could not be read, or its headers are not the exported history columns. Nothing was changed.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
+			<?php elseif ( 'csv_too_many_rows' === $message ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-HIST-017', __( 'The history CSV has more than 10,000 rows, so it was refused whole rather than read in part. Nothing was changed.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
+			<?php elseif ( 'csv_confirm_missing' === $message ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-HIST-020', __( 'The history CSV was not applied, because the confirmation box was not ticked. Run the dry run, review its report, then tick the box and apply.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php endif; ?>
 			<?php $report = get_option( self::REPORT_OPTION ); if ( $report ) : ?>
 				<div class="notice notice-info"><p><?php echo nl2br( esc_html( $report ) ); ?></p></div>
@@ -798,6 +823,28 @@ class CEAM_Archive {
 				<input type="hidden" name="action" value="ceam_history_import"><?php wp_nonce_field( 'ceam_history_import' ); ?>
 				<input type="file" name="ceam_history_csv" accept=".csv,text/csv" required>
 				<?php submit_button( __( 'Import CSV', 'cosplay-event-attendees-manager' ), 'primary', 'submit', false ); ?>
+			</form>
+			<hr>
+			<h2><?php esc_html_e( 'All history records', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Download every history record in the archive - every year and event, every stored field, with no limit - edit it in a spreadsheet, and upload it below to correct entries and add historical ones the MERGED import cannot reach, such as years before 2024. The last three columns (event_title, user_display_name and character_catalogue_name) are there only so you can see what the IDs mean: the upload ignores them completely.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><strong><?php esc_html_e( 'This file is personal data.', 'cosplay-event-attendees-manager' ); ?></strong> <?php esc_html_e( 'It holds every entry\'s email address, phone number, social handles and notes, whatever the "Include email addresses in CSV exports" setting says, because it is the record itself. Keep it somewhere private, never share it, and delete working copies you no longer need. Back up the database before applying an edited file.', 'cosplay-event-attendees-manager' ); ?></p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="ceam_history_export_all"><?php wp_nonce_field( 'ceam_history_export_all' ); ?>
+				<?php submit_button( __( 'Download all history records CSV', 'cosplay-event-attendees-manager' ), 'secondary', 'submit', false ); ?>
+			</form>
+			<h2><?php esc_html_e( 'Update history from an edited CSV', 'cosplay-event-attendees-manager' ); ?></h2>
+			<?php $csv_report = get_option( self::CSV_REPORT_OPTION ); if ( $csv_report ) : ?>
+				<div class="notice notice-info"><p><?php echo nl2br( esc_html( $csv_report ) ); ?></p></div>
+			<?php endif; ?>
+			<p><?php esc_html_e( 'A row with an id updates that exact entry. A row with a blank id is a new entry. An entry missing from the file is never deleted or changed, and there is no delete column: to remove one entry, use Delete entry on the History entries screen. A blank cell clears that field, except source, where blank keeps the stored value (a new entry with no source becomes manual_csv). user_id and character_id blank or 0 mean none. dedupe_key, created_at and updated_at are exported for the record and ignored on upload: an entry keeps its stored key and creation date, and a changed entry\'s updated date is set for you.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'Every row needs a person_name, an entry_year from 1900 to 2100, and the event_id of an event that already exists. For a year or event the archive does not hold yet, create the event first, set it to Archived, and take its ID from the ID column on the Events screen. user_id and character_id must exist too: copy them from an exported row for the same person or character, or leave them blank and assign the entry afterwards. Nothing is created for you here - no event, account or catalogue character - and no email is ever sent. Keep the exported headers; their order may change and the three reference columns may be deleted, but a missing, renamed, duplicated or extra column refuses the file.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'Always run Dry run first. It changes nothing and reports the updates with the fields that differ, the new rows, the unchanged rows, warnings (a new entry that looks like one already recorded, or an event that is not archived) and every error by spreadsheet row number. Then choose the same file again, tick the confirmation and Apply: the file is checked again against the archive as it stands, any error row blocks the whole file, and the changes are made together or not at all. After applying, download a fresh export before editing further - applying the same file again would add its blank-id rows a second time.', 'cosplay-event-attendees-manager' ); ?></p>
+			<form method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="ceam_history_update_csv"><?php wp_nonce_field( 'ceam_history_update_csv' ); ?>
+				<input type="file" name="ceam_history_update_csv" accept=".csv,text/csv" required>
+				<p><label><input type="checkbox" name="ceam_history_csv_confirm" value="1"> <?php esc_html_e( 'I have run the dry run and reviewed its report. Apply this file to the history archive.', 'cosplay-event-attendees-manager' ); ?></label></p>
+				<button type="submit" class="button" name="ceam_history_csv_mode" value="dry_run"><?php esc_html_e( 'Dry run (change nothing)', 'cosplay-event-attendees-manager' ); ?></button>
+				<button type="submit" class="button button-primary" name="ceam_history_csv_mode" value="apply"><?php esc_html_e( 'Apply history CSV', 'cosplay-event-attendees-manager' ); ?></button>
 			</form>
 		</div>
 		<?php
@@ -1175,6 +1222,489 @@ class CEAM_Archive {
 	private function redirect_import( $message ) {
 		wp_safe_redirect( add_query_arg( array( 'page' => 'ceam-history-import', 'ceam_history_message' => $message ), admin_url( 'admin.php' ) ) );
 		exit;
+	}
+
+	// ---------------------------------------------------------------
+	// All history records CSV (0.55.0)
+	// ---------------------------------------------------------------
+
+	/**
+	 * Every column of ceam_history_entries, in schema order.
+	 *
+	 * @return array
+	 */
+	private static function history_csv_columns() {
+		return array( 'id', 'event_id', 'entry_year', 'user_id', 'person_name', 'email', 'phone', 'facebook', 'instagram', 'tiktok', 'character_id', 'character_name', 'character_franchise', 'character_picture', 'character_bio', 'registration_notes', 'dedupe_key', 'source', 'created_at', 'updated_at' );
+	}
+
+	/**
+	 * The read-only reference columns the export adds after the
+	 * stored columns, so an administrator can see which event,
+	 * account and catalogue character the IDs mean. The update
+	 * accepts them and ignores them completely, so they may be
+	 * edited or deleted in the spreadsheet without effect.
+	 *
+	 * @return array
+	 */
+	private static function history_csv_reference_columns() {
+		return array( 'event_title', 'user_display_name', 'character_catalogue_name' );
+	}
+
+	/**
+	 * Guard one exported cell, reversibly.
+	 *
+	 * The shared CEAM_Reports::csv_cell() guard prefixes a cell
+	 * starting with =, +, -, @, a tab or a carriage return with
+	 * a single quote, which matters here because a phone number
+	 * can start with +44. This file is also the update file, so
+	 * the guard has to come off again exactly: a stored value
+	 * that already starts with quote(s) and then one of those
+	 * characters gains one more quote here, and
+	 * history_csv_unguard() removes exactly one quote from any
+	 * such cell. A value a spreadsheet has already unmarked
+	 * (opening the file can eat the quote) arrives unguarded
+	 * and is stored as typed.
+	 *
+	 * @param string $value Cell value.
+	 * @return string
+	 */
+	private static function history_csv_guard( $value ) {
+		$value = (string) $value;
+		if ( preg_match( "/^'+[=+\\-@\\t\\r]/", $value ) ) {
+			return "'" . $value;
+		}
+		return (string) CEAM_Reports::csv_cell( $value );
+	}
+
+	/**
+	 * Remove the one guard quote history_csv_guard() added.
+	 *
+	 * @param string $value Cell value from the uploaded file.
+	 * @return string
+	 */
+	private static function history_csv_unguard( $value ) {
+		$value = (string) $value;
+		return preg_match( "/^'+[=+\\-@\\t\\r]/", $value ) ? substr( $value, 1 ) : $value;
+	}
+
+	/**
+	 * Whether a cell is a plain unsigned whole number that fits
+	 * a PHP integer. Signs, decimals, spaces inside the number
+	 * and spreadsheet scientific notation are all refused rather
+	 * than guessed at.
+	 *
+	 * @param string $value Trimmed cell value.
+	 * @return bool
+	 */
+	private static function history_csv_digits( $value ) {
+		return 1 === preg_match( '/^[0-9]{1,18}$/', (string) $value );
+	}
+
+	/**
+	 * A value's length in characters, as a varchar limit counts.
+	 *
+	 * @param string $value Value.
+	 * @return int
+	 */
+	private static function history_csv_length( $value ) {
+		return function_exists( 'mb_strlen' ) ? mb_strlen( (string) $value, 'UTF-8' ) : strlen( (string) $value );
+	}
+
+	/**
+	 * Export every history record (0.55.0).
+	 *
+	 * All of ceam_history_entries, every stored column, with no
+	 * year, event or pagination limit: rows are read in batches
+	 * of 500 by rising ID and streamed, so the file is complete
+	 * however large the archive grows. This deliberately includes
+	 * the administrator-only contact columns (email, phone, social
+	 * handles) whatever the "Include email addresses in CSV
+	 * exports" setting says, because the file is the record itself
+	 * and the update file for it; the screen says so and warns
+	 * about the personal data. Administrators only, nonce, ready
+	 * database, UTF-8 with a BOM and the shared formula-injection
+	 * guard, as every other CEAM export.
+	 *
+	 * @return void
+	 */
+	public function export_all_history() {
+		$this->access( 'ceam_history_export_all' );
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		if ( null === $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['history']}" ) ) {
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-HIST-023', __( 'The history records could not be read, so no export file was produced.', 'cosplay-event-attendees-manager' ) ) ) );
+		}
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename=ceam-history-all-' . current_time( 'Y-m-d' ) . '.csv' );
+		header( 'Pragma: no-cache' );
+		$out = fopen( 'php://output', 'w' );
+		fputs( $out, "\xEF\xBB\xBF" );
+		$columns = array_merge( self::history_csv_columns(), self::history_csv_reference_columns() );
+		fputcsv( $out, $columns );
+		$last_id = 0;
+		while ( true ) {
+			$rows = $wpdb->get_results( $wpdb->prepare( "SELECT h.*, e.title AS event_title, u.display_name AS user_display_name, c.character_name AS character_catalogue_name FROM {$tables['history']} h LEFT JOIN {$tables['events']} e ON e.id = h.event_id LEFT JOIN {$wpdb->users} u ON u.ID = h.user_id LEFT JOIN {$tables['characters']} c ON c.id = h.character_id WHERE h.id > %d ORDER BY h.id ASC LIMIT 500", $last_id ), ARRAY_A );
+			if ( ! $rows ) {
+				break;
+			}
+			foreach ( $rows as $row ) {
+				$values = array();
+				foreach ( $columns as $column ) {
+					$values[] = self::history_csv_guard( isset( $row[ $column ] ) ? (string) $row[ $column ] : '' );
+				}
+				fputcsv( $out, $values );
+				$last_id = (int) $row['id'];
+			}
+			if ( count( $rows ) < 500 ) {
+				break;
+			}
+		}
+		fclose( $out );
+		exit;
+	}
+
+	/**
+	 * Update the history from an edited export (0.55.0).
+	 *
+	 * The same file export_all_history() produces, edited in a
+	 * spreadsheet: a row with an id updates that exact entry, a
+	 * row with a blank id is a new entry, and an entry missing
+	 * from the file is never touched. There is no delete column
+	 * on purpose; deleting one named entry stays on the History
+	 * entries screen. Two buttons on one form rather than a
+	 * stored upload: Dry run changes nothing and reports the
+	 * updates (with the fields that differ), new rows, unchanged
+	 * rows, warnings and every error row by its spreadsheet row
+	 * number, and Apply re-reads and re-checks the file chosen
+	 * again, so what is applied is always checked against the
+	 * database as it stands at that moment, and no copy of a file
+	 * full of personal data is kept on the server between the two.
+	 * Apply needs its confirmation tick, any error row blocks the
+	 * whole file, and the writes run in one transaction, so a
+	 * file is applied completely or not at all. Nothing here
+	 * sends email, creates an account or a catalogue character,
+	 * or touches the MERGED import above.
+	 *
+	 * @return void
+	 */
+	public function update_history_csv() {
+		$this->access( 'ceam_history_update_csv' );
+		$apply = isset( $_POST['ceam_history_csv_mode'] ) && 'apply' === sanitize_key( wp_unslash( $_POST['ceam_history_csv_mode'] ) );
+		if ( $apply && empty( $_POST['ceam_history_csv_confirm'] ) ) {
+			$this->redirect_import( 'csv_confirm_missing' );
+		}
+		if ( empty( $_FILES['ceam_history_update_csv']['tmp_name'] ) || ! is_uploaded_file( $_FILES['ceam_history_update_csv']['tmp_name'] ) ) {
+			$this->redirect_import( 'csv_bad_file' );
+		}
+		// The other importers' ceilings, with one difference:
+		// rows past the cap are an error, never a silent
+		// truncation, because this file is meant to hold the
+		// whole archive and a partial apply would look complete.
+		if ( isset( $_FILES['ceam_history_update_csv']['size'] ) && (int) $_FILES['ceam_history_update_csv']['size'] > 5 * MB_IN_BYTES ) {
+			$this->redirect_import( 'file_too_large' );
+		}
+		$file = fopen( $_FILES['ceam_history_update_csv']['tmp_name'], 'r' );
+		if ( ! $file ) {
+			$this->redirect_import( 'csv_bad_file' );
+		}
+		$headers = fgetcsv( $file );
+		if ( ! is_array( $headers ) || ! $headers ) {
+			fclose( $file );
+			$this->redirect_import( 'csv_bad_file' );
+		}
+		$headers[0] = preg_replace( '/^\xEF\xBB\xBF/', '', $headers[0] );
+		$headers    = array_map( function( $header ) { return strtolower( trim( (string) $header ) ); }, $headers );
+		$required   = self::history_csv_columns();
+		$allowed    = array_merge( $required, self::history_csv_reference_columns() );
+		if ( count( $headers ) !== count( array_unique( $headers ) ) || array_diff( $required, $headers ) || array_diff( $headers, $allowed ) ) {
+			fclose( $file );
+			$this->redirect_import( 'csv_bad_file' );
+		}
+		// Read the whole file first, keeping each record's
+		// spreadsheet row number (the header is row 1). Wholly
+		// blank rows, which spreadsheets leave behind, are not
+		// records and are not counted.
+		$records    = array();
+		$row_number = 1;
+		while ( ( $data = fgetcsv( $file ) ) !== false ) {
+			++$row_number;
+			if ( '' === implode( '', array_map( function( $cell ) { return trim( (string) $cell ); }, $data ) ) ) {
+				continue;
+			}
+			$records[] = array( 'row' => $row_number, 'data' => $data );
+			if ( count( $records ) > 10000 ) {
+				fclose( $file );
+				$this->redirect_import( 'csv_too_many_rows' );
+			}
+		}
+		fclose( $file );
+
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$now    = current_time( 'mysql' );
+		if ( $apply && false === $wpdb->query( 'START TRANSACTION' ) ) {
+			update_option( self::CSV_REPORT_OPTION, CEAM_Faults::tag( 'CEAM-HIST-021', 'The history CSV could not be applied and nothing was changed. Please check the error log and try again.' ), false );
+			$this->redirect_import( 'csv_failed' );
+		}
+		// Everything the checks need, read once. On Apply this is
+		// inside the transaction, so the checks and the writes
+		// see one state of the archive.
+		$event_statuses = array();
+		foreach ( (array) $wpdb->get_results( "SELECT id, status FROM {$tables['events']}" ) as $event_row ) {
+			$event_statuses[ (int) $event_row->id ] = (string) $event_row->status;
+		}
+		$user_ids      = array_fill_keys( array_map( 'intval', (array) $wpdb->get_col( "SELECT ID FROM {$wpdb->users}" ) ), true );
+		$character_ids = array_fill_keys( array_map( 'intval', (array) $wpdb->get_col( "SELECT id FROM {$tables['characters']}" ) ), true );
+		$existing      = array();
+		$dedupe_keys   = array();
+		$fingerprints  = array();
+		foreach ( (array) $wpdb->get_results( "SELECT * FROM {$tables['history']}", ARRAY_A ) as $entry ) {
+			$existing[ (int) $entry['id'] ] = $entry;
+			$dedupe_keys[ (string) $entry['dedupe_key'] ] = true;
+			$fingerprints[ self::history_csv_fingerprint( (int) $entry['event_id'], (int) $entry['entry_year'], (string) $entry['person_name'], (string) $entry['character_name'], (string) $entry['character_franchise'] ) ] = true;
+		}
+
+		$varchar_limits = array( 'person_name' => 200, 'email' => 100, 'phone' => 50, 'facebook' => 200, 'instagram' => 200, 'tiktok' => 200, 'character_name' => 200, 'character_franchise' => 200, 'source' => 50 );
+		$text_fields    = array( 'character_picture', 'character_bio', 'registration_notes' );
+		$updates        = array();
+		$inserts        = array();
+		$unchanged      = 0;
+		$error_lines    = array();
+		$warning_lines  = array();
+		$detail_lines   = array();
+		$seen_ids       = array();
+
+		foreach ( $records as $record ) {
+			$row_number = $record['row'];
+			$problems   = array();
+			if ( count( $record['data'] ) !== count( $headers ) ) {
+				$error_lines[] = CEAM_Faults::tag( 'CEAM-HIST-018', sprintf( 'Row %d: wrong number of columns.', $row_number ) );
+				continue;
+			}
+			$cells = array_combine( $headers, $record['data'] );
+			$raw   = array();
+			foreach ( $required as $column ) {
+				$raw[ $column ] = trim( self::history_csv_unguard( (string) $cells[ $column ] ) );
+			}
+			// The reference columns, dedupe_key, created_at and
+			// updated_at are read no further than this: the
+			// references are display only, an entry keeps its
+			// stored dedupe key and creation date, and a changed
+			// entry's updated date is set here, never from a file.
+			$entry_id = 0;
+			$stored   = null;
+			if ( '' !== $raw['id'] ) {
+				if ( ! self::history_csv_digits( $raw['id'] ) || 0 === (int) $raw['id'] ) {
+					$problems[] = 'id must be blank for a new entry, or the exported entry id';
+				} else {
+					$entry_id = (int) $raw['id'];
+					if ( isset( $seen_ids[ $entry_id ] ) ) {
+						$problems[] = sprintf( 'id %d appears more than once (first on row %d)', $entry_id, $seen_ids[ $entry_id ] );
+					} else {
+						$seen_ids[ $entry_id ] = $row_number;
+					}
+					if ( isset( $existing[ $entry_id ] ) ) {
+						$stored = $existing[ $entry_id ];
+					} else {
+						$problems[] = sprintf( 'id %d does not exist (leave id blank for a new entry)', $entry_id );
+					}
+				}
+			}
+			$event_id = 0;
+			if ( ! self::history_csv_digits( $raw['event_id'] ) || 0 === (int) $raw['event_id'] ) {
+				$problems[] = 'event_id is required (the ID column on the Events screen)';
+			} elseif ( ! isset( $event_statuses[ (int) $raw['event_id'] ] ) && ! ( $stored && (int) $stored['event_id'] === (int) $raw['event_id'] ) ) {
+				// An ID the entry already carries is kept even
+				// when what it pointed at has gone (a deleted
+				// account leaves its history behind), so an
+				// untouched export always dry-runs clean; only a
+				// new or changed link has to exist.
+				$problems[] = sprintf( 'event_id %d does not exist - create the archived event first, then use its ID from the Events screen', (int) $raw['event_id'] );
+			} else {
+				$event_id = (int) $raw['event_id'];
+			}
+			$entry_year = 0;
+			if ( ! self::history_csv_digits( $raw['entry_year'] ) || (int) $raw['entry_year'] < 1900 || (int) $raw['entry_year'] > 2100 ) {
+				$problems[] = 'entry_year must be a year from 1900 to 2100';
+			} else {
+				$entry_year = (int) $raw['entry_year'];
+			}
+			$linked = array();
+			foreach ( array( 'user_id' => $user_ids, 'character_id' => $character_ids ) as $column => $known ) {
+				$linked[ $column ] = 0;
+				if ( '' === $raw[ $column ] ) {
+					continue;
+				}
+				if ( ! self::history_csv_digits( $raw[ $column ] ) ) {
+					$problems[] = $column . ' must be blank, 0, or a whole number';
+				} elseif ( 0 !== (int) $raw[ $column ] && ! isset( $known[ (int) $raw[ $column ] ] ) && ! ( $stored && (int) $stored[ $column ] === (int) $raw[ $column ] ) ) {
+					$problems[] = sprintf( '%s %d does not exist (blank or 0 for none)', $column, (int) $raw[ $column ] );
+				} else {
+					$linked[ $column ] = (int) $raw[ $column ];
+				}
+			}
+			foreach ( $varchar_limits as $column => $limit ) {
+				if ( self::history_csv_length( $raw[ $column ] ) > $limit ) {
+					$problems[] = sprintf( '%s is longer than %d characters', $column, $limit );
+				}
+			}
+			foreach ( $text_fields as $column ) {
+				if ( strlen( $raw[ $column ] ) > 65535 ) {
+					$problems[] = $column . ' is too long to store';
+				}
+			}
+			// The MERGED import's own sanitising, field for field,
+			// so a value means the same thing whichever route it
+			// arrived by. The email keeps its typed letter case:
+			// matching ignores case, and lowercasing here would
+			// report untouched entries as changed.
+			$data = array(
+				'event_id'            => $event_id,
+				'entry_year'          => $entry_year,
+				'user_id'             => $linked['user_id'],
+				'person_name'         => sanitize_text_field( $raw['person_name'] ),
+				'email'               => $raw['email'],
+				'phone'               => sanitize_text_field( $raw['phone'] ),
+				'facebook'            => sanitize_text_field( $raw['facebook'] ),
+				'instagram'           => sanitize_text_field( $raw['instagram'] ),
+				'tiktok'              => sanitize_text_field( $raw['tiktok'] ),
+				'character_id'        => $linked['character_id'],
+				'character_name'      => sanitize_text_field( $raw['character_name'] ),
+				'character_franchise' => sanitize_text_field( $raw['character_franchise'] ),
+				'character_picture'   => sanitize_textarea_field( $raw['character_picture'] ),
+				'character_bio'       => sanitize_textarea_field( $raw['character_bio'] ),
+				'registration_notes'  => sanitize_textarea_field( $raw['registration_notes'] ),
+			);
+			if ( '' === $data['person_name'] ) {
+				$problems[] = 'person_name is required';
+			}
+			if ( '' !== $data['email'] && ! is_email( $data['email'] ) ) {
+				$problems[] = 'email is not a valid email address (blank for none)';
+			}
+			if ( '' !== $raw['source'] && 1 !== preg_match( '/^[a-z0-9][a-z0-9_-]*$/', $raw['source'] ) ) {
+				$problems[] = 'source must be blank, or lower-case letters, numbers, hyphens and underscores';
+			}
+			if ( $problems ) {
+				$error_lines[] = CEAM_Faults::tag( 'CEAM-HIST-018', sprintf( 'Row %d: %s.', $row_number, implode( '; ', $problems ) ) );
+				continue;
+			}
+			// A blank cell clears its field, with this one
+			// exception: provenance is never cleared by accident,
+			// so a blank source keeps the stored one, and a new
+			// entry with no source is manual_csv.
+			$data['source'] = '' !== $raw['source'] ? $raw['source'] : ( $stored ? (string) $stored['source'] : 'manual_csv' );
+
+			if ( $stored ) {
+				$changed = array();
+				foreach ( $data as $column => $value ) {
+					$was = isset( $stored[ $column ] ) ? $stored[ $column ] : '';
+					if ( is_int( $value ) ? (int) $was !== $value : (string) $was !== $value ) {
+						$changed[] = $column;
+					}
+				}
+				if ( ! $changed ) {
+					++$unchanged;
+					continue;
+				}
+				if ( in_array( 'event_id', $changed, true ) && isset( $event_statuses[ $event_id ] ) && 'archived' !== $event_statuses[ $event_id ] ) {
+					$warning_lines[] = CEAM_Faults::tag( 'CEAM-HIST-019', sprintf( 'Row %d: warning - event_id %d is not an archived event.', $row_number, $event_id ) );
+				}
+				$data['updated_at'] = $now;
+				$updates[]          = array( 'id' => $entry_id, 'data' => $data );
+				$detail_lines[]     = sprintf( 'Row %d: update id %d (%s).', $row_number, $entry_id, implode( ', ', $changed ) );
+				continue;
+			}
+			$fingerprint = self::history_csv_fingerprint( $event_id, $entry_year, $data['person_name'], $data['character_name'], $data['character_franchise'] );
+			if ( isset( $fingerprints[ $fingerprint ] ) ) {
+				$warning_lines[] = CEAM_Faults::tag( 'CEAM-HIST-019', sprintf( 'Row %d: warning - a new entry that looks like one already recorded (same event, year, person, character and franchise), or like an earlier new row in this file. It will still be added.', $row_number ) );
+			}
+			$fingerprints[ $fingerprint ] = true;
+			if ( 'archived' !== $event_statuses[ $event_id ] ) {
+				$warning_lines[] = CEAM_Faults::tag( 'CEAM-HIST-019', sprintf( 'Row %d: warning - event_id %d is not an archived event.', $row_number, $event_id ) );
+			}
+			// A new entry's dedupe key, in the MERGED import's
+			// shape (year, identity, character, franchise) but
+			// scoped to this tool and the event, so a later MERGED
+			// re-import can never claim a hand-added entry, and
+			// the same person at two events in one year cannot
+			// collide. A key already taken, in the archive or
+			// earlier in this file, is rehashed with a counter
+			// rather than refused: the administrator added the
+			// row on purpose, and the warning above said it looks
+			// like a duplicate. An edited entry keeps its stored
+			// key whatever its fields become, so no edit can break
+			// the unique key either.
+			$base    = 'manual_csv|' . $event_id . '|' . $entry_year . '|' . $this->identity_key( strtolower( $data['email'] ), $data['person_name'] ) . '|' . self::normalise_name( $data['character_name'] ) . '|' . self::normalise_name( $data['character_franchise'] );
+			$attempt = 1;
+			do {
+				$dedupe = md5( 1 === $attempt ? $base : $base . '|' . $attempt );
+				++$attempt;
+			} while ( isset( $dedupe_keys[ $dedupe ] ) );
+			$dedupe_keys[ $dedupe ] = true;
+			$data['dedupe_key']     = $dedupe;
+			$data['created_at']     = $now;
+			$data['updated_at']     = $now;
+			$inserts[]              = $data;
+			$detail_lines[]         = sprintf( 'Row %d: new entry for event_id %d, %d.', $row_number, $event_id, $entry_year );
+		}
+
+		$summary = function( $opening ) use ( $updates, $inserts, $unchanged, $error_lines, $warning_lines ) {
+			return CEAM_Faults::tag( 'CEAM-HIST-022', sprintf( '%s %d update(s), %d new, %d unchanged, %d error row(s), %d warning(s).', $opening, count( $updates ), count( $inserts ), $unchanged, count( $error_lines ), count( $warning_lines ) ) );
+		};
+		$store_report = function( $report ) use ( $error_lines, $warning_lines, $detail_lines ) {
+			$lines = array_merge( $error_lines, $warning_lines, $detail_lines );
+			if ( $lines ) {
+				$report .= "\n" . implode( "\n", array_slice( $lines, 0, self::REPORT_LINE_LIMIT ) );
+			}
+			if ( count( $lines ) > self::REPORT_LINE_LIMIT ) {
+				$report .= "\n" . CEAM_Faults::tag( 'CEAM-HIST-022', sprintf( '…and %d more line(s) not listed.', count( $lines ) - self::REPORT_LINE_LIMIT ) );
+			}
+			update_option( self::CSV_REPORT_OPTION, $report, false );
+		};
+
+		if ( ! $apply ) {
+			$store_report( $summary( sprintf( 'History CSV dry run on %s (nothing was changed):', current_time( 'd-m-Y H:i' ) ) ) );
+			$this->redirect_import( 'csv_dry_run' );
+		}
+		if ( $error_lines ) {
+			$wpdb->query( 'ROLLBACK' );
+			$store_report( $summary( sprintf( 'History CSV not applied on %s (nothing was changed - fix every error row and try again):', current_time( 'd-m-Y H:i' ) ) ) );
+			$this->redirect_import( 'csv_blocked' );
+		}
+		$ok = true;
+		foreach ( $updates as $update ) {
+			// Exactly one row: a changed entry that has gone, or
+			// a write the database refused, fails the whole file.
+			$ok = 1 === $wpdb->update( $tables['history'], $update['data'], array( 'id' => $update['id'] ) ) && $ok;
+		}
+		foreach ( $inserts as $insert ) {
+			$ok = false !== $wpdb->insert( $tables['history'], $insert ) && $ok;
+		}
+		if ( ! $ok || false === $wpdb->query( 'COMMIT' ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			$store_report( CEAM_Faults::tag( 'CEAM-HIST-021', 'The history CSV could not be applied and nothing was changed. Please check the error log and try again.' ) );
+			$this->redirect_import( 'csv_failed' );
+		}
+		$store_report( $summary( sprintf( 'History CSV applied on %s:', current_time( 'd-m-Y H:i' ) ) ) );
+		$this->redirect_import( 'csv_applied' );
+	}
+
+	/**
+	 * What makes two entries look like the same participation,
+	 * for the new-row warning only: event, year and the
+	 * normalised person, character and franchise. The person is
+	 * the name, never the email, because a family sharing one
+	 * address is expected and must not warn on every child.
+	 *
+	 * @param int    $event_id  Event ID.
+	 * @param int    $year      Entry year.
+	 * @param string $person    Person name.
+	 * @param string $character Character name.
+	 * @param string $franchise Character franchise.
+	 * @return string
+	 */
+	private static function history_csv_fingerprint( $event_id, $year, $person, $character, $franchise ) {
+		return $event_id . '|' . $year . '|' . self::normalise_name( $person ) . '|' . self::normalise_name( $character ) . '|' . self::normalise_name( $franchise );
 	}
 
 	// ---------------------------------------------------------------

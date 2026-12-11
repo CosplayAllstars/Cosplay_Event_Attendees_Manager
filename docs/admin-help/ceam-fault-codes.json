@@ -1,9 +1,9 @@
 {
   "plugin": "Cosplay Event Attendees Manager",
-  "version": "0.54.1",
+  "version": "0.55.0",
   "baseline_version": "0.52.2",
-  "status": "active: codes are displayed by 0.54.1 on failure, warning and refusal messages, while normal login, empty, status and not-open page-load prompts are uncoded since 0.54.1 (CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 retired, never deleted or reused); extracted from the 0.52.2 code, which did not show them, plus the 0.53.0 Admin Help messages and the 0.54.0 enquiry and voting messages",
-  "count": 271,
+  "status": "active: codes are displayed by 0.55.0 on failure, warning and refusal messages, while normal login, empty, status and not-open page-load prompts are uncoded since 0.54.1 (CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 retired, never deleted or reused); extracted from the 0.52.2 code, which did not show them, plus the 0.53.0 Admin Help messages, the 0.54.0 enquiry and voting messages and the 0.55.0 all-history CSV messages",
+  "count": 279,
   "codes": [
     {
       "code": "CEAM-GEN-001",
@@ -2487,6 +2487,102 @@
       "source_file": "includes/class-ceam-archive.php",
       "why": "A stray or missing comma, or an unquoted field containing a comma, shifted that row",
       "fix": "Fix that row in the spreadsheet, export again and re-import; the rest of the file was still processed",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-HIST-016",
+      "area": "HIST",
+      "severity": "Blocked",
+      "audience": "admin",
+      "message": "The history CSV could not be read, or its headers are not the exported history columns. Nothing was changed.",
+      "condition": "All-history CSV upload missing, unreadable, or its headers missing, renamed, duplicated or carrying an extra column (the three reference columns may be absent, and order may change)",
+      "source_file": "includes/class-ceam-archive.php",
+      "why": "Wrong file, a MERGED-format file, or a spreadsheet that renamed or added a column",
+      "fix": "Start from a fresh Download all history records CSV export and keep its headers; use the MERGED form above for a MERGED file",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-HIST-017",
+      "area": "HIST",
+      "severity": "Blocked",
+      "audience": "admin",
+      "message": "The history CSV has more than 10,000 rows, so it was refused whole rather than read in part. Nothing was changed.",
+      "condition": "All-history CSV over 10,000 non-blank rows; unlike the other importers it is refused whole, never truncated",
+      "source_file": "includes/class-ceam-archive.php",
+      "why": "A file far larger than the archive, or stray spreadsheet rows",
+      "fix": "Check the file for stray rows; if the archive really has grown past 10,000 entries, the limit needs a code change before this tool can take the whole file",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-HIST-018",
+      "area": "HIST",
+      "severity": "Blocked",
+      "audience": "admin",
+      "message": "Row [n]: [every problem on that row].",
+      "condition": "All-history CSV report line: wrong number of columns, an id that is not blank or an existing entry, a duplicated id, a missing or unknown event_id, entry_year outside 1900 to 2100, an unknown user_id or character_id, a value longer than its column, no person_name, an invalid email, or a source that is not a lower-case token",
+      "source_file": "includes/class-ceam-archive.php",
+      "why": "A typing error, a shifted row, an event, account or character that does not exist yet, or a value the column cannot hold",
+      "fix": "Fix every listed row in the spreadsheet and dry run again. Create a missing archived event first and use its ID from the Events screen. Nothing is applied while any error row remains",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-HIST-019",
+      "area": "HIST",
+      "severity": "Warning",
+      "audience": "admin",
+      "message": "Row [n]: warning - a new entry that looks like one already recorded (same event, year, person, character and franchise), or like an earlier new row in this file. It will still be added. / Row [n]: warning - event_id [n] is not an archived event.",
+      "condition": "All-history CSV report warning: a blank-id row matching an existing or earlier new entry, or a new or moved entry pointed at an event that is not archived. Warnings never block an apply",
+      "source_file": "includes/class-ceam-archive.php",
+      "why": "The same file applied twice, a row copied instead of edited, or the wrong event ID",
+      "fix": "Check the row before applying. A genuine second entry is fine; a file applied twice adds its blank-id rows again, so download a fresh export after applying",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-HIST-020",
+      "area": "HIST",
+      "severity": "Blocked",
+      "audience": "admin",
+      "message": "The history CSV was not applied, because the confirmation box was not ticked. Run the dry run, review its report, then tick the box and apply.",
+      "condition": "Apply history CSV pressed without the confirmation tick; the file is not read",
+      "source_file": "includes/class-ceam-archive.php",
+      "why": "The tick is the deliberate second step after the dry run",
+      "fix": "Dry run first, read the report, then choose the same file again, tick the box and apply",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-HIST-021",
+      "area": "HIST",
+      "severity": "Serious",
+      "audience": "admin",
+      "message": "The history CSV could not be applied and nothing was changed. Please check the error log and try again.",
+      "condition": "The all-history CSV transaction could not start, a write failed or changed other than exactly one entry, or the commit failed; the transaction is rolled back",
+      "source_file": "includes/class-ceam-archive.php",
+      "why": "Database error, or an entry deleted while the file was being applied",
+      "fix": "Check the error log, download a fresh export to see the archive as it stands, then dry run again",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-HIST-022",
+      "area": "HIST",
+      "severity": "Info",
+      "audience": "admin",
+      "message": "History CSV dry run on [date] (nothing was changed): [n] update(s), [n] new, [n] unchanged, [n] error row(s), [n] warning(s). / History CSV not applied on [date] (nothing was changed - fix every error row and try again): [the same counts]. / History CSV applied on [date]: [the same counts]. / …and [n] more line(s) not listed.",
+      "condition": "All-history CSV report summary, stored on the Historical import screen; error lines list first, then warnings, then update and new rows, capped at 50 lines",
+      "source_file": "includes/class-ceam-archive.php",
+      "why": "The record of what a dry run found or an apply did, with report truncation",
+      "fix": "Read the counts before applying. If lines are not listed, fix the listed error rows first and dry run again; the next batch will list",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-HIST-023",
+      "area": "HIST",
+      "severity": "Serious",
+      "audience": "admin",
+      "message": "The history records could not be read, so no export file was produced.",
+      "condition": "The all-history export's first database read fails, before any download headers are sent",
+      "source_file": "includes/class-ceam-archive.php",
+      "why": "Database error",
+      "fix": "Check the error log and the database version on the Overview, then try again",
       "status": "active"
     },
     {
