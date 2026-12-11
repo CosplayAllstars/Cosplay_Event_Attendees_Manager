@@ -103,6 +103,7 @@ class CEAM_Admin_Help {
 			'ceam-email-templates'      => '41-email-settings-templates-and-announcements',
 			'ceam-announcements'        => '41-email-settings-templates-and-announcements',
 			'ceam-mail-log'             => '42-mail-log',
+			'ceam-enquiries'            => '313-event-appearance-enquiries',
 			'ceam-events'               => '31-creating-a-dated-event',
 			'ceam-slots'                => '34-activities',
 			'ceam-event-fields'         => '36-registration-questions',
