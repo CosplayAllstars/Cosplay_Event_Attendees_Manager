@@ -186,3 +186,162 @@
 	margin: 12px 0;
 	padding: 4px 16px 12px;
 }
+
+/* Admin Help (0.53.0): plain WordPress admin styling only.
+   The contents sit beside one guide section, one fault code
+   or the search results, and stack above it on a narrow
+   screen. Nothing here is styled for Cosplay Allstars. */
+.ceam-admin-help-search {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	margin: 12px 0 16px;
+}
+
+.ceam-admin-help-search label {
+	font-weight: 600;
+}
+
+.ceam-admin-help-search input[type="search"] {
+	flex: 1 1 16rem;
+	max-width: 32rem;
+}
+
+.ceam-admin-help-layout {
+	display: grid;
+	grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr);
+	gap: 24px;
+	align-items: start;
+}
+
+.ceam-admin-help-contents {
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	padding: 4px 16px 12px;
+	max-height: calc(100vh - 64px);
+	overflow: auto;
+	position: sticky;
+	top: 32px;
+}
+
+.ceam-admin-help-contents h3 {
+	margin: 16px 0 4px;
+	font-size: 13px;
+}
+
+.ceam-admin-help-contents ul {
+	margin: 4px 0 8px;
+}
+
+.ceam-admin-help-contents li {
+	margin: 0 0 4px;
+}
+
+.ceam-admin-help-contents .ceam-admin-help-current {
+	font-weight: 600;
+	color: #1d2327;
+}
+
+.ceam-admin-help-main {
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	padding: 4px 20px 20px;
+	min-width: 0;
+	overflow-wrap: break-word;
+}
+
+.ceam-admin-help-main blockquote {
+	margin: 12px 0;
+	padding: 4px 16px;
+	border-left: 4px solid #c3c4c7;
+}
+
+.ceam-admin-help-main pre {
+	background: #f0f0f1;
+	padding: 12px;
+	overflow: auto;
+}
+
+.ceam-admin-help-main ul,
+.ceam-admin-help-main ol {
+	margin-left: 20px;
+}
+
+.ceam-admin-help-main ul {
+	list-style: disc;
+}
+
+.ceam-admin-help-main .ceam-admin-help-results {
+	margin-left: 0;
+	list-style: none;
+}
+
+.ceam-admin-help-results li {
+	margin: 0 0 14px;
+}
+
+.ceam-admin-help-chapter {
+	color: #646970;
+	margin-bottom: 0;
+}
+
+/* A wide guide table scrolls inside its own box, which is
+   focusable so it can be scrolled from the keyboard, rather
+   than pushing the whole screen sideways. */
+.ceam-admin-help-table {
+	overflow-x: auto;
+	margin: 12px 0;
+}
+
+.ceam-admin-help-table table {
+	min-width: 32rem;
+}
+
+.ceam-admin-help-table td,
+.ceam-admin-help-table th,
+.ceam-admin-help-fault td,
+.ceam-admin-help-fault th {
+	vertical-align: top;
+}
+
+.ceam-admin-help-fault th {
+	width: 10rem;
+}
+
+.ceam-admin-help-pager {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin-top: 20px;
+	padding-top: 16px;
+	border-top: 1px solid #c3c4c7;
+}
+
+.ceam-admin-help a:focus-visible,
+.ceam-admin-help-table:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: 1px;
+}
+
+@media screen and (max-width: 782px) {
+	.ceam-admin-help-layout {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	/* Stacked, the contents are a bounded box of their own
+	   rather than the whole guide list to scroll past before
+	   the section that was asked for. */
+	.ceam-admin-help-contents {
+		position: static;
+		max-height: 14rem;
+	}
+
+	.ceam-admin-help-search input[type="search"] {
+		max-width: none;
+	}
+
+	.ceam-admin-help-fault th {
+		width: auto;
+	}
+}
