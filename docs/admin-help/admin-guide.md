@@ -1,10 +1,10 @@
 # Cosplay Event Attendees Manager - Admin How To Guide
 
-**Cosplay Allstars | CEAM 0.53.0 | Database 1.8.0 | 11 December 2026**
+**Cosplay Allstars | CEAM 0.54.0 | Database 1.9.0 | 11 December 2026**
 
-This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.53.0. It was written from the actual 0.52.2 code and updated for the Admin Help screen and fault codes added in 0.53.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **0.53.0 displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
+This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.54.0. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0 and for the event appearance enquiries added in 0.54.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
 
-Live discipline (Simon, 11 December 2026): at the time of that instruction main stayed at 0.52.2 and new work went on branches for the test environment, with severe issues fixed immediately and minor issues collected and batched. A 0.53.0 build being available is not by itself an instruction to put it on live. Report issues with the exact message, the screen you were on, and what you were trying to do.
+A build being available is not by itself an instruction to put it on live, and installing 0.54.0 does not open the public enquiry form: it is off by default, and placing its shortcode and switching it on are deliberate, separate decisions (section 3.13). Report issues with the exact message, the screen you were on, and what you were trying to do.
 
 > **Golden rules:** take a backup before imports, deletions or resets; never use the full event-data reset on live; test with clearly labelled TEST data; and if a message blocks you, read it - CEAM usually refuses to protect data, and Chapter 5 explains why and how to fix it.
 
@@ -43,6 +43,7 @@ Live discipline (Simon, 11 December 2026): at the time of that instruction main 
   - [3.10 Managing registrations](#310-managing-registrations)
   - [3.11 What members see and do](#311-what-members-see-and-do)
   - [3.12 Character cards](#312-character-cards)
+  - [3.13 Event appearance enquiries](#313-event-appearance-enquiries)
 - [4. Email, History, Reports and Safety](#4-email-history-reports-and-safety)
   - [4.1 Email settings, templates and announcements](#41-email-settings-templates-and-announcements)
   - [4.2 Mail log](#42-mail-log)
@@ -62,11 +63,11 @@ Live discipline (Simon, 11 December 2026): at the time of that instruction main 
 
 # 1. Overview, Settings and Members
 
-CEAM 0.53.0, database 1.8.0. **Bold** labels are plugin labels; WordPress and role labels may vary by site.
+CEAM 0.54.0, database 1.9.0. **Bold** labels are plugin labels; WordPress and role labels may vary by site.
 
 ## 1.1 What CEAM does and who can administer it
 
-CEAM manages events, activities, the character catalogue, registrations and allocations, profiles and onboarding, proposals, groups, awards, Member Help, history, reports, email and character cards. Members use shortcode pages; administrators use WordPress admin.
+CEAM manages private event appearance enquiries, events, activities, the character catalogue, registrations and allocations, profiles and onboarding, proposals, groups, awards, Member Help, history, reports, email and character cards. Members use shortcode pages; administrators use WordPress admin.
 
 Every CEAM admin screen and admin action described here requires the WordPress `manage_options` capability. In a normal installation that means an Administrator. Holding the CA Member role alone does not give access to the CEAM admin. The tab bar is also hidden from anyone without `manage_options`.
 
@@ -88,23 +89,24 @@ The same tab bar appears above every CEAM admin screen. A screen that is not its
 | 1 | **Overview** | Counts, event overview, reset tool. |
 | 2 | **Settings** | Plugin-wide choices. |
 | 3 | **Email templates** | Email wording; **Announcements** and **Mail log** are in the same menu. |
-| 4 | **Events** | Events and their activities, questions, files, gallery and rules. |
-| 5 | **Registrations** | Review and manage registrations. |
-| 6 | **Members** | Profiles and statuses; onboarding and finder in the same menu. |
-| 7 | **Characters** | Catalogue; **Catalogue tools** in the same menu. |
-| 8 | **Character proposals** | Moderate proposed characters. |
-| 9 | **Groups** | Groups directory and suggestions. |
-| 10 | **Awards** | Badges and awards import. |
-| 11 | **Member Help** | Help questions and answers. |
-| 12 | **History entries** | Imported history; **Previous events** and **Historical import** in the same menu. |
-| 13 | **Reports** | Summaries, comparisons and CSV exports. |
-| 14 | **Admin Help** | This guide and the fault-code register, searchable by words or code. |
+| 4 | **Event enquiries** | Private appearance enquiries: review, manual entry, member-safe summary and conversion (section 3.13). |
+| 5 | **Events** | Events and their activities, questions, files, gallery and rules. |
+| 6 | **Registrations** | Review and manage registrations. |
+| 7 | **Members** | Profiles and statuses; onboarding and finder in the same menu. |
+| 8 | **Characters** | Catalogue; **Catalogue tools** in the same menu. |
+| 9 | **Character proposals** | Moderate proposed characters. |
+| 10 | **Groups** | Groups directory and suggestions. |
+| 11 | **Awards** | Badges and awards import. |
+| 12 | **Member Help** | Help questions and answers. |
+| 13 | **History entries** | Imported history; **Previous events** and **Historical import** in the same menu. |
+| 14 | **Reports** | Summaries, comparisons and CSV exports. |
+| 15 | **Admin Help** | This guide and the fault-code register, searchable by words or code. |
 
 **Admin Help** (0.53.0) is also in the **Event Attendees** submenu. It shows this guide one section at a time, with the contents beside it, and a search box that searches the whole guide and the fault-code register: type words from a message, or a code such as `CEAM-EVENT-005`, with or without its square brackets. Every CEAM admin screen has a **Help for this screen** button under the tab bar, which opens the section about that screen. Where a message on a CEAM admin screen carries a code in square brackets, the code is a link to its register entry when JavaScript is available; without JavaScript the code is still there to copy into the search. Admin Help is for administrators only, like the rest of the CEAM admin, and it changes nothing: it only reads the guide and register bundled with the plugin.
 
 ## 1.3 The Overview screen
 
-After **Set up and run, step by step** and a plugin-version notice comes **Current records**: **Events**, **Activities** and **Catalogue characters** (all rows, whatever their status); **Registrations (confirmed)**, **Registrations (pending approval)** and **Registrations (withdrawn)**; **Character proposals**, with the pending number in brackets when there is at least one; **Members awaiting approval**, with a **Review** link when not zero; **CA Members**, with **View members**; **Members with a CEAM profile** (any CEAM profile field set, or at least one claimed character); **Inactive members**; and **Database version**, shown as **Not ready** if the stored version does not match 1.8.0.
+After **Set up and run, step by step** and a plugin-version notice comes **Current records**: **Events**, **Activities** and **Catalogue characters** (all rows, whatever their status); **Registrations (confirmed)**, **Registrations (pending approval)** and **Registrations (withdrawn)**; **Character proposals**, with the pending number in brackets when there is at least one; **Members awaiting approval**, with a **Review** link when not zero; **CA Members**, with **View members**; **Members with a CEAM profile** (any CEAM profile field set, or at least one claimed character); **Inactive members**; and **Database version**, shown as **Not ready** if the stored version does not match 1.9.0.
 
 If the database is not ready, most counts show as zero and any stored database error appears near the top. Do not treat those zeroes as proof that data has been deleted.
 
@@ -114,7 +116,7 @@ If the database is not ready, most counts show as zero and any stored database e
 
 **Reset all event data** is a destructive testing tool. Read the warning, ensure a backup exists outside CEAM, select it only if a complete reset is intended, then select **Click again to reset ALL event data**.
 
-The screen says it deletes every event, activity, registration and question, except protected events with imported history entries and frozen archived events. It does not clear the character catalogue, proposals, members and their claimed characters, settings or the sent-mail log. The completion notice reports how many events were deleted and how many protected events were skipped.
+The screen says it deletes every event, activity, registration and question, except protected events with imported history entries and frozen archived events. It does not clear the character catalogue, proposals, members and their claimed characters, settings or the sent-mail log. Event enquiries, organisers and venues are not deleted either: a converted enquiry is unlinked and kept, so enquiry personal data remains after a reset. The completion notice reports how many events were deleted and how many protected events were skipped.
 
 ## 1.4 Terminology
 
@@ -129,6 +131,7 @@ The screen says it deletes every event, activity, registration and question, exc
 | Registration / allocation | One member's record for one event, and the character assigned to it for a day. |
 | Catalogue / claimed character | The shared master record, and a character ticked on a member's profile. A claim is not an event allocation. |
 | Proposal / history entry | A request for a new catalogue character; imported past participation, linked to an account or **Text only**. |
+| Enquiry / organiser | A private request for an appearance, and the person or organisation asking. An enquiry is not an event, and an organiser is not a member and has no account (section 3.13). |
 
 ## 1.5 Settings
 
@@ -187,7 +190,29 @@ Only outward postcode codes and town names are sent to Postcodes.io. Never enter
 
 Under **Email types**, these default to on: **Registration status emails to members**, **Registration alerts to the admin recipient**, **Membership decision emails**, **Proposal outcome emails to proposers** (including administrator notes), **New proposal alerts to the admin recipient**, and **Event announcements** (all CA Members except profile opt-outs). **Automatic new-event email** defaults to off; if on, creating an event in the admin emails all CA Members except opt-outs.
 
-Cautions: the My Profile opt-out covers announcements and the automatic new-event email, not transactional registration, membership or proposal email. The manual event **Mailshot** button does not consult the automatic toggle, so leaving that off does not disable a deliberate mailshot. Ported-members and past-participant emails have no toggle here because they are sent manually. **Email wording** links to **Email templates**; templates are not edited on Settings.
+Cautions: the My Profile opt-out covers announcements and the automatic new-event email, not transactional registration, membership or proposal email. The manual event **Mailshot** button does not consult the automatic toggle, so leaving that off does not disable a deliberate mailshot. Ported-members and past-participant emails have no toggle here because they are sent manually, and neither do the enquiry emails: verification and receipt follow the enquiry settings below, and the declined and member vote emails are always sent by hand (section 3.13). The My Profile opt-out does exclude a member from the manual vote invitation. **Email wording** links to **Email templates**; templates are not edited on Settings.
+
+### Event appearance enquiries settings
+
+**Event appearance enquiries** controls the private pipeline behind `[ceam_appearance_enquiry]` (the full workflow is section 3.13). Manual enquiries in the admin work whatever these say.
+
+| Option | Default | What it does and cautions |
+| --- | --- | --- |
+| **Public enquiry form enabled** | Off | While off, the shortcode shows a short not-open message and accepts nothing. Switch it on only when the page and privacy wording are ready. |
+| **Verify the organiser email address** | On | A public enquiry stays **Unverified**, with no admin alert, until the single-use link in its verification email is used. |
+| **Enquiry alert recipient** | Empty | Where verified-enquiry alerts go. Empty, or not a valid address, uses the **Admin notification recipient**. |
+| **Response-time wording** | Blank | Blank makes no promise at all, on screen or in the received email. Only set a time the team can really keep. |
+| **Privacy notice URL** | Empty | Linked beside the privacy tick box. Set this before opening the form. |
+| **Responsible for enquiry data** | Empty | Shown in the privacy tick box; empty reads "Cosplay Allstars, via the site administrator". |
+| **Privacy notice version** | Empty | Recorded on each public enquiry, so it is clear which wording was shown. |
+| **Verification link days** | 7 | How long a single-use verification link lasts; clamped to 1-60. |
+| **Enquiries per address per day** | 10 | Accepted public enquiries in a day from one hashed network address; clamped to 1-500. |
+| **Enquiries per email per day** | 5 | Accepted public enquiries in a day from one email address; clamped to 1-500. This is also the verification-mail limit. |
+| **Spam retention days** | 30 | Retention review period for spam; clamped to 1-3650. |
+| **Declined retention months** | 12 | Retention review period for declined or withdrawn enquiries; clamped to 1-240. |
+| **Confirmed retention years** | 3 | Retention review period for confirmed or archived enquiries; clamped to 1-50. |
+
+Retention periods only drive a review count in the enquiry inbox. Nothing is deleted or anonymised automatically, and 0.54.0 has no enquiry delete or anonymise button, so the count is a prompt for a person, not a tidy-up tool. Like the other Settings numbers, a nonsense value is clamped or replaced by the default without a settings error.
 
 ### Plugin updates, test email and the rest of the screen
 
@@ -195,7 +220,7 @@ Cautions: the My Profile opt-out covers announcements and the automatic new-even
 
 After saving notification settings, use **Send a test email** and then **Send test email**, and check the admin recipient mailbox and **Mail log**. Success only means WordPress handed the message to the mail system; non-arrival points to the site's mail transport.
 
-Below that, **Shortcodes** lists 11 common shortcodes, not the complete code list (see 1.10). **Hidden proposals** gives the count and **View hidden proposals**; hidden proposals remain in the database. **Other settings** repeats that name and email are always required. No other CEAM settings are registered on this screen, although individual screens store their own records, templates and logs.
+Below that, **Shortcodes** lists 12 common shortcodes, not the complete code list (see 1.10). **Hidden proposals** gives the count and **View hidden proposals**; hidden proposals remain in the database. **Other settings** repeats that name and email are always required. No other CEAM settings are registered on this screen, although individual screens store their own records, templates and logs.
 
 ## 1.6 How people become members
 
@@ -321,7 +346,8 @@ When setting up pages:
 | `[ceam_member_profile]` | Own profile editor, characters and account-closure route. Logged-in users. |
 | `[ceam_my_registrations]` | Own registrations, with event filter and sorting. Logged-in users. |
 | `[ceam_event_registration]` | Registration forms for all currently open, dated events within their registration window. Active CA Members and administrators. There is no per-event registration shortcode. |
-| `[ceam_events_by_month]` | Upcoming open or closed events by month, including unplanned events and voting where applicable. Logged-in users. |
+| `[ceam_events_by_month]` | Upcoming open or closed events by month. Dated events: any logged-in user. Planned events and voting: active CA Members and administrators only, since 0.54.0. |
+| `[ceam_appearance_enquiry]` | Public event appearance enquiry form, off by default in Settings. It renders no heading of its own; the page Heading block is its title. See section 3.13. |
 | `[ceam_events_public]` | Public searchable upcoming and past events, and the public event detail when an event slug is requested. Draft and unplanned events are not public. |
 | `[ceam_character_directory]` | Active character catalogue with character, franchise, event, activity and wanted filters. Logged-in users. |
 | `[ceam_character_proposal]` | Character proposal form. By default active CA Members and administrators; see Settings. |
@@ -338,7 +364,7 @@ When setting up pages:
 
 A bare `[ceam_stat]`, or an unknown type, prints only an HTML comment and no visible number. Valid `type` values are:
 
-- `upcoming_events` - events in the viewing user's dashboard upcoming list; logged out, open events that have not ended.
+- `upcoming_events` - events in the viewing user's dashboard upcoming list; logged out, open events that have not ended. Planned (undated) events count only for an active CA Member or administrator, matching the dashboard list.
 - `characters` - distinct characters members have claimed, each once, even if the catalogue entry was later archived.
 - `registrations` - site-wide confirmed plus pending-approval registrations.
 - `my_registrations` - the viewer's confirmed plus pending-approval registrations; 0 logged out.
@@ -572,7 +598,7 @@ When in doubt, archive, reject or hide. All three can be reversed.
 
 # 3. Events, Registrations and Character Cards
 
-CEAM 0.53.0, for WordPress administrators. Labels are exact. Work in order: draft event, activities and rules, questions and information, files and photos, open, mailshot, approve registrations, then cards.
+CEAM 0.54.0, for WordPress administrators. Labels are exact. An appearance enquiry comes before all of this (section 3.13); for the event itself, work in order: draft event, activities and rules, questions and information, files and photos, open, mailshot, approve registrations, then cards.
 
 ## 3.1 Creating a dated event
 
@@ -581,7 +607,7 @@ CEAM 0.53.0, for WordPress administrators. Labels are exact. Work in order: draf
 | Field | What to enter and what it does |
 |---|---|
 | **Event name** | Required, up to 200 characters. A new event's public web address (its slug) is made from this name, numbered if that address is already taken. Renaming an existing event does not change its address, so shared links keep working. |
-| **Description** | A plain text box. It is shown on the event's public page, and the form notes that it is also shown as the notes on the Previous events list once the event is archived. Paragraph breaks are kept. |
+| **Description** | A plain text box. It is shown on the event's public page, and for a planned event it is shown to active CA Members in Coming Up (for a converted enquiry, that is the member-safe summary), and the form notes that it is also shown as the notes on the Previous events list once the event is archived. Paragraph breaks are kept. |
 | **Event type** | Optional free text, up to 100 characters, for example Carnival, Parade or Fayre. Shown on the public event page as **Event type:** followed by your text, and on the Previous events list. |
 | **Location** | Optional, up to 200 characters, for example a gardens or venue name and town. Shown publicly and used in the directions link. |
 | **Postcode** | Optional full postcode, up to 20 characters. It is trimmed and stored in upper case, with no strict format check, so type it carefully. See section 9 for directions. |
@@ -602,15 +628,15 @@ Editing protections: a date change that would leave an activity outside the new 
 | Status | Public list and page | Member registration form | Coming Up (month view) |
 |---|---|---|---|
 | **Draft** | Hidden | Hidden | Hidden |
-| **Open** | Shown if it has a start date | Shown if dated; the form itself is only usable inside the registration window and once active activities exist | Shown, dated or planned |
-| **Closed** | Shown if it has a start date, without a register link | Hidden | Shown, dated or planned |
+| **Open** | Shown if it has a start date | Shown if dated; the form itself is only usable inside the registration window and once active activities exist | Dated shown to any logged-in user; planned to active CA Members and administrators only |
+| **Closed** | Shown if it has a start date, without a register link | Hidden | Dated shown to any logged-in user; planned to active CA Members and administrators only |
 | **Archived** | Shown if it has a start date, labelled **Past event** | Hidden | Hidden |
 
 Registration is usable only when all of these are true: the status is **Open**, the event has dates, the current time is at or after **Registration opens** (if set) and at or before **Registration closes** (if set), and at least one activity is **Active**. An open dated event outside its window still appears to members with a reason such as **Registration opens on** a date or **Registration closed on** a date. An open event with no active activities says **No activities have been published for this event yet, so registration is not available.**
 
 An event is archived automatically the day after its end date, with no grace period, whatever its previous status. Events with no end date are never auto-archived, which is another reason to set both dates. Whether an archived event is frozen depends on the **Freeze archived events** setting.
 
-> **Danger: Delete.** Deleting an event permanently deletes it together with its activities, registrations and question responses, and its other attached records such as rules, votes, files links, gallery links, information values and cards. There is a two-step confirmation (**Confirm delete event & records?**, or a sterner wording for an archived event), but no undo. The one hard refusal is an event with imported history entries attached: imported history is never deleted by the event tools. Media Library files themselves are not deleted. Prefer **Closed** or **Archived** for real events.
+> **Danger: Delete.** Deleting an event permanently deletes it together with its activities, registrations and question responses, and its other attached records such as rules, votes, files links, gallery links, information values and cards. There is a two-step confirmation (**Confirm delete event & records?**, or a sterner wording for an archived event), but no undo. The one hard refusal is an event with imported history entries attached: imported history is never deleted by the event tools. Media Library files themselves are not deleted. An enquiry converted into the event is unlinked inside the same transaction and kept, with its notes and personal data, so deleting the event is never a way to delete the enquiry. Prefer **Closed** or **Archived** for real events.
 
 ## 3.2 Planned months, unplanned events and voting
 
@@ -620,12 +646,14 @@ An event is archived automatically the day after its end date, with no grace per
 4. Set **Status** to **Open** or **Closed** when you want members to see and vote on it. A **Draft** planned event is hidden from members, and **Archived** is not votable.
 5. Press **Create event** or **Update event**.
 
-Planned events are never public and cannot take registrations or activities.
+Planned events are never public and cannot take registrations or activities. Since 0.54.0 they are also tighter inside the site, because a planned event can carry the member-safe summary of a private appearance enquiry: Coming Up, the member dashboard list, the `upcoming_events` stat and the vote itself show or accept planned events only for an active CA Member or an administrator. A pending, inactive or ordinary logged-in account does not see them at all, and a vote posted anyway is refused with **Planned events and voting are for active CA Members only.** Dated events are unchanged: any logged-in account still sees them in Coming Up and on the dashboard.
 
-On the members' Coming Up month view (`[ceam_events_by_month]`, which needs a logged-in user):
+On the members' Coming Up month view (`[ceam_events_by_month]`, which needs a logged-in user, and an active CA Member or administrator for the planned rows):
 
 - With a planned month that has not passed, the event sits in that month's box, after the dated events, labelled **Exact dates to be confirmed**.
 - With no month, or a month that has already passed, it sits in the **Dates to be confirmed** box, with the note **Registration opens once dates are set.** A passed planned month is still named there, so tidy it up rather than leaving members to guess.
+
+A planned event's description is shown under it in Coming Up, as plain text with its line breaks. For a converted enquiry that description is the administrator's member-safe summary, proposed exact date included; the raw enquiry is never read there. It also means a planned event created by hand should carry only member-safe wording in its description.
 
 Voting is attached to the planned event itself. Members see how many members would come (or **No members yet**), an **I would come to this** button, and after voting, **You said you would come** with a **Withdraw** button. One vote per member per event; voting again simply reports that they have already said they would come. Voting is only open while the event has no start and no end date and its status is **Open** or **Closed**. In the admin **Existing events** list, the **Dates** column shows **Planned:** and the month, or **No date yet**, with the number interested.
 
@@ -853,7 +881,7 @@ On the edit screen, confirmed and pending registrations have **Withdraw registra
 
 ## 3.11 What members see and do
 
-**Coming Up** (`[ceam_events_by_month]`) needs a logged-in user and shows open and closed dated events starting today or later, planned events and vote buttons (section 2). Dated events link out with **View event**.
+**Coming Up** (`[ceam_events_by_month]`) needs a logged-in user and shows open and closed dated events starting today or later. Planned events, their member-safe summary and the vote buttons appear only for an active CA Member or an administrator (sections 3.2 and 3.13); the member dashboard list and the `upcoming_events` stat follow the same rule. Dated events link out with **View event**.
 
 **Event registration** (`[ceam_event_registration]`, one form for all open events) is for active CA Members and administrators; logged-out, non-member and inactive accounts get an explanation instead. Each open dated event is saved separately, with cover image, dates, location, a state such as **Not registered** or **Registered - Pending approval**, and **Register now** or **Amend**. Existing selections are pre-filled. The member answers **How are you attending?** (**As a character** or **As staff - spotter, photographer or event team**), ticks activities by date, picks **Character for this date** for each attended date using **Search characters…**, optionally adds a **Costume photo (optional, JPG, PNG or WebP)** per activity up to 5 MB if costume photos are on (**Remove costume photo** removes one), answers your questions, adds **Notes for the organiser** (administrators only), and presses **Save registration for** the event.
 
@@ -922,9 +950,145 @@ Cards follow the registration every time they are reconciled:
 
 > **Danger: print is a snapshot.** Nothing stops a member amending a confirmed registration, changing a photo or withdrawing after you download the ZIP, while registration remains open. Set a cards deadline, consider closing registration or setting **Registration closes** before the print run, download the final ZIP after that point, and check the manifest again. A card in a printed pack for someone who has since withdrawn is a process problem, not a plugin error.
 
+## 3.13 Event appearance enquiries
+
+**Event Attendees > Event enquiries** is the private pipeline for "would Cosplay Allstars come to our event?" - enquiry, private administrator review, optional member interest, then a real event. The governing rule is that **an enquiry is not an event, and an organiser is not a member**. A submission or a manual entry creates one private enquiry and nothing else: nothing is published, no account is created, and no member is emailed automatically. Members only ever see a summary an administrator wrote. Member interest informs the decision; it never accepts an appearance by itself.
+
+Every enquiry screen and action needs `manage_options`, like the rest of the CEAM admin. There is no smaller enquiry-only capability in 0.54.0, so every WordPress administrator can read every enquiry. Database 1.9.0 adds six tables for this: the enquiries, private organiser and venue records, internal notes, hashed verification tokens and an append-only activity record.
+
+Deliberately not in 0.54.0: organiser accounts, a shared message thread or secure organiser link, attachments, inbound email parsing (a reply by email does not enter CEAM), a public organiser or venue directory, record merging, an enquiry report or export, and any delete, anonymise or silent retention deletion. Later releases may add some of those; do not promise them to an organiser.
+
+### The public enquiry form
+
+`[ceam_appearance_enquiry]` is a CEAM custom form in the registration form's style, and it is **off by default**. While **Settings > Event appearance enquiries > Public enquiry form enabled** is unticked, the shortcode shows **The event enquiry form is not open at the moment. Please contact Cosplay Allstars another way.** and accepts nothing. Manual enquiries work either way.
+
+Before switching it on:
+
+1. Put the shortcode on its page. It renders no heading of its own, so the page's Heading block is the title.
+2. Set **Privacy notice URL**, **Responsible for enquiry data** and **Privacy notice version** in Settings, and check the **Enquiry alert recipient**.
+3. Leave **Response-time wording** blank unless the team can really keep the time it states. Blank makes no promise.
+4. Read the four enquiry email templates (section 4.1). Keep `{verification_link}` in the verification template.
+5. Test with a controlled external address, then switch the form on deliberately.
+
+The form says at the top that submitting it does not confirm an appearance, volunteer numbers or particular characters, and that "not known yet" is always an acceptable answer. Its sections are **About you**, **About the event**, **When and where**, **What you would like** and **Practical details (optional)**. There are no attachments, and it never asks for a home address, date of birth, identity or bank details, medical details or children's data. A private party is asked for the general type only, and a school or youth event must confirm responsible adults will be present throughout.
+
+Required from the public: name, organisation or organiser (their own name or "Individual" is fine), a valid email address, event name, event type, approximate times ("Not known yet" will do), town or area, what they would like Cosplay Allstars to do, and the privacy tick box. The venue name is required unless **Venue not confirmed yet** is ticked. Fixed or provisional dates need a start date, and it cannot be in the past; a month or range needs a planned month or date notes; a charity fundraiser must name the charity or cause; an end date cannot be before the start. Everything else - role, phone, preferred contact, website, attendance band, indoor or outdoor, postcode, numbers hoped for, franchises, activities, changing space, parking, expenses, safeguarding, answer-by date and how they heard about Cosplay Allstars - is optional. Errors are marked under the questions and the answers stay on the page; nothing is sent until they are fixed.
+
+The privacy tick box names who is responsible for the details, says they are used to review the enquiry and coordinate volunteers, and says members only ever see an administrator's summary, never contact details. The marketing tick box below it is separate, unticked and never bundled: ticking it records a consent time on the enquiry, and nothing in 0.54.0 sends marketing mail. The privacy notice version from Settings is recorded on each public enquiry.
+
+Spam and abuse controls, all of which return the same generic message so the form is never an oracle: a nonce, a honeypot, a signed form time (at least 3 seconds, at most a day), allow-lists and length limits on every field, at most 3 links across all the free-text boxes together, and daily rate limits on accepted enquiries by hashed network address and by email address (Settings, default 10 and 5). Only the direct network address is used, never a forwarding header, and it and the browser string are stored as hashes. Because a verification email only follows an accepted enquiry, the email limit is also the mail-bombing limit. Sending the same signed form again - a refresh or a double click - returns the same enquiry and reference, never a second enquiry or a second verification email. A possible duplicate is flagged for the administrator, never refused and never revealed to the submitter.
+
+Each enquiry gets a reference such as `CA-ENQ-2026-XXXXXX`, with a random part, so it exposes no enquiry volume. It is a reference to quote, never a password: knowing it opens nothing.
+
+### Verification, receipt and the admin alert
+
+With **Verify the organiser email address** on, the default, a public enquiry is stored **Unverified** and one verification email is sent. No admin alert goes out yet. The link is single-use, lasts **Verification link days** (default 7), and only its hash is stored; the token is never logged. Using it confirms the address, moves the enquiry to **New**, sends the received email to the organiser and the fixed alert to the enquiry alert recipient. The alert carries the reference, event and town plus the inbox link, not the private submission.
+
+An unknown, expired, revoked or already-used link all get the same plain refusal, with no caching and no indexing. If the verification email itself could not be sent, the enquiry is still saved and the visitor is told to contact Cosplay Allstars and quote the reference. On an unverified enquiry with an email address, **Resend verification email** issues a fresh link and revokes the old one, so one live link exists at a time.
+
+With verification off, a public enquiry is **New** at once and the received email and admin alert are sent immediately. Either way, a CEAM success only means WordPress accepted the mail; check **Mail log** and the site mail setup if something does not arrive. Status changes never email the organiser.
+
+### The enquiry inbox
+
+**Event enquiries** is a work queue. **New** enquiries and then overdue ones come first, then by **Reply by** and last activity, and at most 100 are listed, so filter or search to narrow them. Status counts above the list link straight to that status. **Search** matches reference, event, organisation, contact name, contact email or venue; the other filters are **Status**, **Source**, **Assigned to**, **Town** and **Month** (the start date's month or the planned month). Rows show the event, reference and organisation, a **possible duplicate** or **converted** note where it applies, status, when, town, source, reply by - marked **Overdue** where the date has passed and the enquiry is still live - and the next action.
+
+Where enquiries are past the retention periods in Settings, a warning gives the counts: spam, declined or withdrawn, and confirmed or archived. That is a review prompt only. Nothing is deleted automatically, and 0.54.0 has no enquiry delete or anonymise button, so do not treat the warning as a tool or promise an organiser a deletion CEAM cannot yet do. The counts and this warning are the whole of enquiry reporting in 0.54.0: there is no dashboard, report or export.
+
+### Adding an enquiry manually
+
+**Add enquiry manually** is for an enquiry that arrived by email, phone, text, Messenger, WhatsApp, in person or another way, including the live enquiries that predate the form. **No email is sent** - no acknowledgement, no alert, no backdated messages.
+
+1. Choose the **Source** (the website form is not offered), the **Original received date** if known, the **Status** to start at (anything except **Unverified**) and any **Source detail**.
+2. Fill in what is actually known, in the same fields as the public form. Validation is deliberately light: an event name, at least a contact name or an organisation, a valid email address only if one is given, and an end date not before the start.
+3. Press **Add enquiry**. You land on the enquiry, with **Enquiry added. No email was sent.**
+
+An email address is optional, though no shared thread will be possible in a later release until one is supplied, and the declined email needs one. Summarise rather than copying a whole chat, and leave out irrelevant personal and third-party details and photos. A refused manual entry comes back with everything typed still in it. Migrate live enquiries and recent repeat organisers rather than every old message, and remember a historical enquiry cannot be converted into a past event (below).
+
+### Reviewing an enquiry
+
+Open the event name. The top of the screen shows the reference, status, source and dates, whether the email is verified and whether marketing consent was given, any duplicate or missing-event warning, and the converted event or the **Convert to an event** button.
+
+The **Review** checklist is advisory, not a score: credible organiser, date and clashes, travel, notice, suitability, changing space and toilets, parking and access, costs and expenses, safeguarding, photography, no specific-character promise, insurance or risk information, member summary safe. Record facts, not subjective labels - internal notes may be disclosable.
+
+| Field | Notes |
+| --- | --- |
+| **Status** | **Unverified**, **New**, **Reviewing**, **Awaiting organiser**, **Approved for member interest**, **Member interest open**, **Member interest closed**, **Provisionally accepted**, **Confirmed**, **Declined**, **Withdrawn**, **On hold**, **Duplicate**, **Spam** or **Archived**. Only the moves allowed from the current status are offered, and the server checks them again. |
+| **Assigned to** | An administrator, or **Nobody**. |
+| **Next action** | Short text and an optional date, shown in the inbox. |
+| **Reply by** | Drives the inbox order and the **Overdue** mark. A public enquiry's answer-by date starts it. |
+| **Decline reason (internal)** | Date clash, insufficient volunteers, distance, late notice, unsuitable, facilities or safeguarding, costs or logistics, characters unavailable, no response or other. Never shown to the organiser automatically. |
+| **Checklist notes** and **Decision notes (internal)** | Administrator only. |
+| **Member-safe summary** | Written by you, and the only enquiry text members ever see. See below. |
+| **Member-safe location** | The location conversion offers; empty, conversion suggests the venue name and town for you to check. |
+
+Press **Save review**. **The organiser was not emailed**, whatever the status did. The moves are practical rather than a maze: a live enquiry moves freely between live states, an unverified one can only stay unverified or become **New**, **Duplicate**, **Spam** or **Archived**, a closed one - declined, withdrawn, duplicate, spam or archived - can only be reopened to **Reviewing** or archived, and nothing goes back to **Unverified**. A move to **Approved for member interest**, **Provisionally accepted**, **Confirmed** or **Declined** records who decided and when. The original submission itself is not editable here; correct the record in the review fields and notes rather than rewriting what was sent.
+
+**Original enquiry** shows the submission or manual entry as recorded, including source detail, original received date and privacy notice version. **Internal notes** are administrators only and never sent anywhere: **Save internal note** adds one, newest first, with its author and time. Summarise phone, WhatsApp or email contacts there rather than copying whole conversations; replies by email do not enter CEAM by themselves. **Activity** is the append-only record - submitted, verified, manual created, status changes, notes, links, conversion, vote mail, unlinking - newest first, at most 100 rows, with small non-sensitive detail only.
+
+A **possible duplicate** warning means an earlier enquiry has the same email address and the same event name or start date, with a link to it. Check before replying twice, then set the status yourself: nothing is merged or closed for you.
+
+### Organiser and venue records
+
+**Organiser and venue** holds one private record link each. Records are never shown to members or the public, and there is no directory, map or public picker. Suggestions are exact matches only: an organiser by normalised organisation name or by website or email domain, a venue by normalised venue name or postcode. They are labelled **Suggested:** in the dropdown, above every other active record.
+
+Choose a record, **Create a new record from this enquiry**, or **Unlink**, then **Save link**. Nothing auto-merges, and 0.54.0 has no merge tool and no record editing screen, so linking to the right record here is what keeps duplicates from forming. Check that a suggestion really is the same organisation or venue - the same name or domain is not proof. A new record is made from the enquiry's snapshot, and the enquiry keeps its own snapshot either way, so a later record never rewrites what was sent. Do not create a reusable venue record for a private home.
+
+### The member-safe summary
+
+Members never see the raw enquiry. Write the **Member-safe summary** yourself, in **Review**, before converting: the proposed date and times, town or area, venue type or name where appropriate, event type, volunteer role, indoor or outdoor, attendance band, changing and parking, practical support, any deadline and the uncertainties. Never include contact email or phone, a private address, negotiation, internal notes or unreviewed chat text.
+
+That summary becomes the converted event's description, is shown to active CA Members under a planned event in Coming Up, and is the text of the manual vote email. Because voting only works while an event has no exact dates, the proposed exact date belongs in the summary text. Conversion refuses to run without a summary, which is the safeguard, not an inconvenience to work around by pasting the submission in.
+
+### Declining an enquiry
+
+Set the status to **Declined**, record the internal **Decline reason** and decision notes, and save. That sends nothing. A **Declined email** section then appears, where the enquiry has an email address: write anything organiser-facing in the box and press **Send declined email to organiser** only if you mean to send it. The internal reason is not included, the send is recorded in the **Mail log** and the enquiry's activity, and there is no test send, so proofread first. Declining is not final in the data: a declined enquiry can be reopened to **Reviewing**, but it cannot be converted while declined.
+
+### Converting an enquiry to an event
+
+**Convert to an event** is offered for a live enquiry with no converted event. Unverified, spam, duplicate, declined, withdrawn and archived enquiries cannot be converted. It is a review screen, never a blind copy, and only what is on that screen reaches the event:
+
+- the **Event title**, your **Member-safe summary (event description)**, the **Event type** and the **Member-safe location**, all editable there;
+- the **Postcode** only if **This postcode may be shown on the event** is ticked;
+- the exact dates or the planned month, according to the mode.
+
+Contact details, the original submission, logistics and notes stay on the private enquiry. No cover, activities, questions, files, gallery, votes or registrations are invented, character cards and public activities stay off, the registration window is empty, and **nobody is emailed** - conversion never calls the automatic new-event email, whatever that switch says.
+
+| Mode | What it makes |
+| --- | --- |
+| **Draft dated event (private; no vote)** | A draft with both exact dates. The route where no member vote is needed. |
+| **Draft planned event (private, no exact dates)** | A draft with no exact dates and an optional planned month. Members do not see it. |
+| **Planned open event for member vote (active CA Members and administrators only, never public)** | An undated open event, votable in Coming Up, with the summary shown. The enquiry becomes **Member interest open**, unless it was already provisionally accepted or confirmed. |
+
+There is deliberately no direct open dated shortcut. A dated conversion needs both dates, with the end on or after the start, and **past-dated conversion is refused**: a past event is auto-archived and can become public as Past, so historical enquiries stay enquiries. A planned month that has already passed is refused too; choose a current or future month, or leave it empty. Planned modes ignore the exact-date fields.
+
+Conversion runs in one transaction with the enquiry locked, so a double click or two administrators at once cannot make two events: an enquiry that already has a converted event is refused with **This enquiry has already been converted, so no second event was created.** If the converted event no longer exists, the enquiry says so and converting again clears the old link first. The summary and location you convert with are saved back onto the enquiry.
+
+Afterwards the enquiry shows the converted event, its status and dates, and how many members would come. That count is for administrators: an organiser never sees member names, comments or individual responses, and any summary of interest you give them is your own ordinary wording. When the decision is made, give the event its exact dates on **Events** in the usual way, which closes voting by itself and clears the planned month, then add activities and questions before announcing it; or close or archive the planned event if the appearance is not going ahead. Remember the description is then the event's public description once it is dated and open, so re-read it as public wording at that point.
+
+### The manual member vote email
+
+**Member vote email** appears on the enquiry only where the converted event exists, is undated, is **Open** and carries a summary. A closed, draft or dated event, or an empty description, is refused and nothing is sent. This is its own email, not the new-event mailshot, which links to registration and has no dates to show for a planned event.
+
+1. Read the **Preview**: the exact subject and message, with the member-safe summary from the event description and no organiser contact details. Fix the event description or the template, not the preview.
+2. Read the recipient count. Recipients are active CA Members minus announcement opt-outs; an administrator without the member role is not one.
+3. Press **Send test to the admin recipient only** and read it. The test goes to the **Admin notification recipient**, not the enquiry alert recipient, no member is emailed and the sent record is untouched.
+4. Tick **Yes, email this vote invitation to N active CA Members now.** and press **Send vote email**.
+
+Without the tick, nothing is sent, and with no active CA Members left after opt-outs, nothing is sent either. Each email is recorded in the **Mail log**, and the enquiry records when the vote mail was last sent, how many the mail system accepted and by whom. Acceptance is not delivery. Sending again is allowed and is a deliberate reminder to the whole eligible membership, including people who have already voted, so read the last-sent line first.
+
+### Planned events after 0.54.0
+
+The tightening is not limited to converted enquiries. Every planned (undated) event is now active CA Member and administrator only in Coming Up, on the member dashboard list and in the `upcoming_events` stat, its description is shown in Coming Up, and the vote handler refuses anyone else. Dated events are unchanged in every one of those places, and planned events were never public and still are not. If a pending or inactive member says a planned event has vanished, that is this rule, not lost data.
+
+### Enquiry privacy, deletion and reset
+
+Enquiry personal data - contact name, email, phone, notes, the submission itself - is administrator-only in CEAM, and the member-safe summary is the only part designed to leave it. The public form stores hashed network and browser strings, not the address itself, and verification tokens as hashes. Keep screenshots of enquiry screens out of chats and public links, record facts rather than labels, and remember that deleting anything in CEAM would not delete inboxes, chats, downloads or backups.
+
+Deleting a converted event, and the full event-data reset, unlink the enquiry inside the event deletion transaction and keep it, with its notes, activity and personal data; the reset warning says so. Neither is an enquiry tidy-up tool, and the reset must still never be run on live as housekeeping. Retention periods produce inbox counts only, and 0.54.0 has no enquiry delete, anonymise, export or erasure tool, so a retention or rights request needs a considered administrator procedure and a later release, not an improvised database edit.
+
 # 4. Email, History, Reports and Safety
 
-This section is for CEAM 0.53.0 with database version 1.8.0. All screens named here are under **Event Attendees** in WordPress admin unless stated otherwise, and need a WordPress administrator account (`manage_options`).
+This section is for CEAM 0.54.0 with database version 1.9.0. All screens named here are under **Event Attendees** in WordPress admin unless stated otherwise, and need a WordPress administrator account (`manage_options`).
 
 ## 4.1 Email settings, templates and announcements
 
@@ -936,11 +1100,11 @@ CEAM has no mail transport of its own. It hands plain-text messages to WordPress
 2. Under **Email types**, read the live ticks. Registration status, registration admin alerts, membership decisions, proposal outcomes, new proposal admin alerts and announcements default on; **Automatic new-event email** defaults off.
 3. Save any changes, then use **Send test email** under **Send a test email**. It goes only to the admin recipient. Check the mailbox and spam; if CEAM says sent but nothing arrives, investigate site mail transport.
 
-The member opt-out, **Email me about new events and announcements** on My Profile, excludes that CA Member from announcements and from both automatic and manual new-event broadcasts. It does not stop registration status, membership decision or proposal outcome mail. The ported-members button and past-participant invitation do not check that opt-out, so treat those manual sends with extra care.
+The member opt-out, **Email me about new events and announcements** on My Profile, excludes that CA Member from announcements and from both automatic and manual new-event broadcasts. It also excludes that member from the manual enquiry vote invitation (section 3.13). It does not stop registration status, membership decision or proposal outcome mail. The ported-members button and past-participant invitation do not check that opt-out, so treat those manual sends with extra care.
 
 ### Every editable template
 
-Open **Email templates**, choose one item in **Email template**, then choose **Show template**. Only these seven member-facing templates are editable:
+Open **Email templates**, choose one item in **Email template**, then choose **Show template**. Only these eleven templates are editable:
 
 | Template shown in admin | When it is used | Placeholders that work |
 |---|---|---|
@@ -952,7 +1116,12 @@ Open **Email templates**, choose one item in **Email template**, then choose **S
 | **Ported members one-off email (Member onboarding button)** | Only when an administrator uses the ported-members button. There is no separate switch. | `{member_name}`, `{login_link}`, `{profile_link}`, `{site_name}`, `{site_url}` |
 | **Past participant invitation (to a past participant who is not a member)** | Only for people ticked in its manual panel. There is no automatic send or switch. | `{participant_name}`, `{register_link}`, `{login_link}`, `{site_name}`, `{site_url}` |
 
-Member-page links are found from the page carrying the relevant shortcode, falling back to the home page if none is found. Test links after moving member pages. `{register_link}` is the WordPress registration address. Two admin alerts have fixed wording: a member registering, amending or withdrawing; and a new character proposal. The test email is also fixed.
+| **Appearance enquiry - verify your email address (to the organiser)** | A public enquiry while verification is on, and **Resend verification email**. Keep `{verification_link}` in it, or the organiser cannot confirm. | `{contact_name}`, `{reference}`, `{event_name}`, `{verification_link}`, `{site_name}`, `{site_url}` |
+| **Appearance enquiry received (to the organiser)** | After verification, or at once when verification is off. `{response_promise}` is the Settings wording, blank by default. | `{contact_name}`, `{reference}`, `{event_name}`, `{response_promise}`, `{site_name}`, `{site_url}` |
+| **Appearance enquiry declined (sent only when an administrator chooses)** | Only the **Send declined email to organiser** button on a declined enquiry. `{decline_message}` is the organiser-facing text typed there; the internal decline reason is never included. | `{contact_name}`, `{reference}`, `{event_name}`, `{decline_message}`, `{site_name}`, `{site_url}` |
+| **Member interest vote invitation (manual, to active CA Members)** | Only the manual vote email on a converted enquiry, and its admin-only test. `{member_summary}` is the converted event's description; `{coming_up_link}` is the `[ceam_events_by_month]` page. | `{member_name}`, `{event_name}`, `{member_summary}`, `{coming_up_link}`, `{site_name}`, `{site_url}` |
+
+Member-page links are found from the page carrying the relevant shortcode, falling back to the home page if none is found. Test links after moving member pages. `{register_link}` is the WordPress registration address. Three admin alerts have fixed wording: a member registering, amending or withdrawing; a new character proposal; and a verified event enquiry, which carries the reference, event and town plus the inbox link, not the private submission. The test email is also fixed. No enquiry template should be edited into a promise of attendance, volunteer numbers or particular characters, and the vote invitation must never carry organiser contact details.
 
 ### Edit, restore and audit a template
 
@@ -978,7 +1147,7 @@ The full event workflow is in the Events section of this guide. The safety point
 
 ## 4.2 Mail log
 
-Open **Mail log**. Every CEAM send attempt that reaches its shared sender gets one row, including one row per broadcast recipient. The log is newest first, 20 rows per page, with **Email type** and **Filter**. Types are **Registration status (member)**, **Registration alert (admin)**, **Membership approved**, **Membership declined**, **Proposal outcome (proposer)**, **New proposal alert (admin)**, **Announcement**, **New event (automatic)**, **Ported members one-off**, **Past participant invitation** and **Test email**. Manual and test mailshots also appear under **New event (automatic)**; a test is recognisable by `[Test]` in the subject.
+Open **Mail log**. Every CEAM send attempt that reaches its shared sender gets one row, including one row per broadcast recipient. The log is newest first, 20 rows per page, with **Email type** and **Filter**. Types are **Registration status (member)**, **Registration alert (admin)**, **Membership approved**, **Membership declined**, **Proposal outcome (proposer)**, **New proposal alert (admin)**, **Announcement**, **New event (automatic)**, **Ported members one-off**, **Past participant invitation**, **Test email**, **Appearance enquiry verification (organiser)**, **Appearance enquiry received (organiser)**, **Appearance enquiry alert (admin)**, **Appearance enquiry declined (organiser)**, **Member interest vote invitation** and **Member interest vote test (admin)**. Manual and test mailshots also appear under **New event (automatic)**; a test is recognisable by `[Test]` in the subject.
 
 Columns are **When**, **Type**, **Recipient**, **Subject**, **Status** and **Details**. The body is not stored.
 
@@ -1115,7 +1284,7 @@ Under **Compare events**, choose **First event**, **Second event** and **Compare
 
 **Settings**, **Reports & exports**, **Include email addresses in CSV exports** is off by code default. Turning it on adds email to the registrations and members CSVs only. Turn it on for a defined need, store the file securely, and consider turning it off again. CSV cells are guarded against spreadsheet formula injection, but that does not make personal data safe to share.
 
-There is no CEAM export for the full database, history, mail log, settings, templates, FAQs, awards or groups. CSVs are working extracts, not backups.
+There is no CEAM export for the full database, history, mail log, settings, templates, FAQs, awards, groups or enquiries. Enquiries have status counts and a retention review count in their inbox only; there is no enquiry report, dashboard or CSV in 0.54.0, and organiser personal data should never be copied into a sponsor figure. CSVs are working extracts, not backups.
 
 ## 4.7 Statistics shortcode
 
@@ -1123,7 +1292,7 @@ There is no CEAM export for the full database, history, mail log, settings, temp
 
 | Type | Exact meaning |
 |---|---|
-| `upcoming_events` | Non-archived, not-ended events that are open, plus events the viewing member has any registration for. Logged out, open not-ended events only. |
+| `upcoming_events` | Non-archived, not-ended events that are open, plus events the viewing member has any registration for. Logged out, open not-ended events only. Planned (undated) events are excluded unless the viewer is an active CA Member or an administrator. |
 | `characters` | Distinct characters in member claims, each once however many members claim it. Archived catalogue characters still count if claimed; deleted characters do not. |
 | `registrations` | All confirmed and pending-approval registrations. Withdrawn excluded. |
 | `my_registrations` | The viewing member's confirmed and pending-approval registrations; 0 logged out. |
@@ -1144,7 +1313,7 @@ Examples:
 
 ### Current release discipline
 
-As at Simon's 11 December 2026 instruction, main stayed on 0.52.2 while new work was prepared on branches for the test environment, severe issues were dealt with immediately and minor issues were collected and batched. Do not treat a branch build as a routine live update, and do not update live merely because files exist somewhere.
+Do not treat a build as a routine live update, and do not update live merely because files exist somewhere: confirm the approved version and source first. 0.54.0 raises the database to 1.9.0 with six new enquiry tables, and its public enquiry form is off by default, so installing it and opening the form to the public are two separate decisions.
 
 CEAM's updater, when **Settings**, **Plugin updates**, **Check GitHub for plugin updates** is on, reads the Version header from the public GitHub repository's main branch. It caches a successful check for 12 hours and a failure for one hour, sends no site data, and offers only a higher main version through the normal WordPress Plugins or Dashboard Updates screens. Branch builds are never offered. The downloaded main ZIP is renamed to the installed plugin folder during the WordPress update.
 
@@ -1164,7 +1333,7 @@ CEAM provides no backup or restore button. Deactivating CEAM preserves plugin da
 
 ### Permissions and personal data
 
-CEAM admin screens and destructive handlers require `manage_options`, in practice a WordPress administrator. There is no reports-only, mail-only or events-only CEAM role. Give administrator access only to people trusted with members, history contacts, exports, mail and deletion; use named accounts and remove access promptly. Never share a login so somebody can “just download a report”. Keep CSVs, card ZIPs and backups off public links, and delete working copies when finished.
+CEAM admin screens and destructive handlers require `manage_options`, in practice a WordPress administrator. There is no reports-only, mail-only or events-only CEAM role. There is no smaller enquiry-only capability in 0.54.0 either, so every administrator can read every private enquiry, internal note and organiser contact detail. Give administrator access only to people trusted with members, history contacts, enquiries, exports, mail and deletion; use named accounts and remove access promptly. Never share a login so somebody can “just download a report”. Keep CSVs, card ZIPs and backups off public links, and delete working copies when finished.
 
 ### Test and demo data
 
@@ -1178,12 +1347,12 @@ CEAM has no recycle bin or undo for these actions. Two-step confirmation is not 
 
 | Action | Exact scope | What survives or blocks it |
 |---|---|---|
-| **Delete** one event, on **Events** | Deletes question responses, daily allocations, legacy allocations for its registrations, attendance rows, registrations, activity character rules, activities, event questions, interest votes, event-file records and view logs, gallery records, character-card rows and generated card files, custom information values, then the event. This is one transaction, with card files removed after commit. | Refused if the event has any imported history. An archived event without history can be deleted after the stronger confirmation, even if frozen. Catalogue, proposals, member claims, mail log, shared information-field definitions and Media Library attachments survive. Event mailshot option data is not cleaned by this cascade. |
+| **Delete** one event, on **Events** | Deletes question responses, daily allocations, legacy allocations for its registrations, attendance rows, registrations, activity character rules, activities, event questions, interest votes, event-file records and view logs, gallery records, character-card rows and generated card files, custom information values, then the event. This is one transaction, with card files removed after commit. | Refused if the event has any imported history. An archived event without history can be deleted after the stronger confirmation, even if frozen. Catalogue, proposals, member claims, mail log, shared information-field definitions and Media Library attachments survive, and an enquiry converted into the event is unlinked in the same transaction and kept with its notes and personal data. Event mailshot option data is not cleaned by this cascade. |
 | **Delete registration permanently** | Deletes that registration, question responses, legacy allocations, attendance rows and daily character allocations in one transaction. | Refused for a frozen archived event. Member and event survive. The cascade does not delete character-card rows or files, so do not use it as a card clean-up tool without technical advice. Prefer withdrawal for a real registration. |
 | Ordinary character **Delete** | Deletes the catalogue row only when nothing refers to it. | Blocked by legacy or daily allocations, activity rules, approved proposals, member claims or history. Archive instead in normal use. |
 | Character **Cleanup delete** | For an archived character, deletes inactive daily allocations, activity rules, member claims including personal character details, proposals approved into it, and the character. Deleted proposal IDs are also removed from the hidden list. | Refused for active characters, active or unrecognised daily allocations, or any legacy allocation. Imported history stays with its character text but is unlinked. Users, profiles and media survive. The cascade does not mention character-card rows, so avoid it where cards may refer to the character until checked. |
 | **Delete entry** on history | Deletes one imported history row. | Other years, account, event and catalogue character survive. No CEAM undo. |
-| **Reset all event data**, on the CEAM overview | Runs the single-event cascade for every unprotected event. That includes their registrations, activities, questions, votes, file and gallery records, cards and information values. The result counts deleted and skipped events. | Skips every event with imported history and every frozen archived event. If the freeze is off, an archived event without history is not protected by that test. Catalogue, proposals, members, claims, settings, templates, FAQs, history and mail log are not cleared. Media attachments survive. This is not a factory reset and must not be run on live as routine tidy-up. |
+| **Reset all event data**, on the CEAM overview | Runs the single-event cascade for every unprotected event. That includes their registrations, activities, questions, votes, file and gallery records, cards and information values. The result counts deleted and skipped events. | Skips every event with imported history and every frozen archived event. If the freeze is off, an archived event without history is not protected by that test. Catalogue, proposals, members, claims, settings, templates, FAQs, history and mail log are not cleared, and neither are event enquiries, organisers or venues: converted enquiries are unlinked and kept, so enquiry personal data remains after a reset. Media attachments survive. This is not a factory reset and must not be run on live as routine tidy-up. |
 
 The overview reset button and registration delete button may show the generic **Click again to confirm** after the first click. Treat that second click as final.
 
@@ -1200,6 +1369,16 @@ These checklists bring the sections together. Follow the detailed screen section
 - [ ] Search **History entries** by name and email; assign past rows individually.
 - [ ] Check **Members**, without inventing profile details. Point them to Member Help, profile completion and character claims.
 - [ ] Handle character proposals separately.
+
+### New appearance enquiry
+
+- [ ] Open **Event enquiries**. Read the status counts, any retention review warning, and the **New** and **Overdue** rows first.
+- [ ] Check a **possible duplicate** warning before replying twice. Assign the enquiry, set **Next action** and **Reply by**, and work the advisory checklist in facts, not labels.
+- [ ] Link a suggested organiser or venue record only when it really is the same one. Nothing merges automatically, and there is no merge tool in 0.54.0.
+- [ ] Write the **Member-safe summary** yourself: no contact details, private address, negotiation or internal notes. Put the proposed exact date in it if members are to vote.
+- [ ] Convert through the review screen, choosing draft dated, draft planned or planned open. Check the postcode tick. Nobody is emailed by conversion.
+- [ ] If a vote is wanted, read the exact preview and recipient count, send the admin-only test, then tick the confirmation and send once. A second send is a deliberate reminder.
+- [ ] Member interest informs the decision; it never accepts the appearance. Record the decision, and send the declined email by hand only if that is the decision.
 
 ### New event
 
@@ -1249,7 +1428,7 @@ Cards are off per event by default and support only a Sunday start ending the fo
 
 Every failure, refusal and warning in CEAM gets a fault code, the way production software does it. A member or administrator reads the code off the screen, and this chapter says exactly what condition produced it and what to do about it.
 
-**Status:** 0.53.0 displays these codes at the end of the messages they belong to. The register below was extracted from the 0.52.2 code, which did not show them, so a message reported from 0.52.2 has to be matched to this chapter by its wording. From 0.53.0, match by code, which stays right even if the wording is later improved: search Admin Help for the code, or select the code in the message itself where it is shown as a link.
+**Status:** CEAM displays these codes at the end of the messages they belong to. The register below was extracted from the 0.52.2 code, which did not show them, with the 0.53.0 Admin Help messages and the 0.54.0 enquiry and voting messages added from their own code, so a message reported from 0.52.2 has to be matched to this chapter by its wording. From 0.53.0, match by code, which stays right even if the wording is later improved: search Admin Help for the code, or select the code in the message itself where it is shown as a link.
 
 The same register ships in machine-usable form beside this file in the plugin: `ceam-fault-codes.csv` and `ceam-fault-codes.json`, with the fields code, area, severity, audience, message, condition, source_file, why, fix and status. The JSON is the copy Admin Help reads for its search and fault-code pages, so the guide and the lookup can never drift apart quietly.
 
@@ -1257,7 +1436,7 @@ The same register ships in machine-usable form beside this file in the plugin: `
 
 **Format.** `CEAM-AREA-NNN`, for example `CEAM-EVENT-014`. The area is a short fixed prefix, the number is three digits, zero padded, and there is nothing else in the code. No version, no date, no severity letter.
 
-**Areas.** GEN (general, security, database, reorder), MEMBER, CHAR (characters and proposals), EVENT (events, activities, questions, information), REG (registrations and voting), CARD, MAIL, HIST (history and imports), FILE (event files and galleries), AWARD, GROUP and HELP. A new area is added only for a genuinely new module, such as the future resource directory, never to tidy up existing codes.
+**Areas.** GEN (general, security, database, reorder), MEMBER, CHAR (characters and proposals), EVENT (events, activities, questions, information), REG (registrations and voting), CARD, MAIL, HIST (history and imports), FILE (event files and galleries), AWARD, GROUP, HELP and ENQ (event appearance enquiries, added in 0.54.0). A new area is added only for a genuinely new module, as ENQ was, never to tidy up existing codes.
 
 **Numbering rules.**
 
@@ -1273,17 +1452,17 @@ The same register ships in machine-usable form beside this file in the plugin: `
 
 **How it is displayed.** The message stays plain English first, with the code after it in square brackets: "The event dates were not changed because one or more activities would fall outside the new date range. Edit those activities first, then update the event dates. [CEAM-EVENT-005]". Same position everywhere: admin notices, member notices, wp_die screens, AJAX and JSON error messages, the one browser alert, import report lines, mail log details and card warnings. The central AJAX nonce refusal also carries the code as its own field beside the message; other JSON errors carry it in the message the script already shows.
 
-**Members and administrators see the same codes.** There is no member-only renumbering and no hiding of codes from members. The whole point is that a member can quote CEAM-REG-017 and an administrator can look it straight up. The audience column says who normally meets the message, not who is allowed to know the code.
+**Members and administrators see the same codes.** There is no member-only renumbering and no hiding of codes from members. The whole point is that a member can quote CEAM-REG-017 and an administrator can look it straight up. The audience column says who normally meets the message, not who is allowed to know the code; since 0.54.0 that includes the public, because an organiser using the enquiry form is neither a member nor an administrator, and a logged-in user for the planned-event voting refusal.
 
-**Security codes stay generic on purpose.** Every permission failure shown is CEAM-GEN-001 and every nonce failure shown is CEAM-GEN-002, whichever screen or check produced it. Two nonce paths have nowhere to show a message and keep their old behaviour: a stale profile-prompt dismissal link is simply ignored, and a stale member account-closure form redirects home without closing anything. A missing, superseded, switched-off or someone else's card is one code too. Codes must never become an oracle that tells a prober which check they passed.
+**Security codes stay generic on purpose.** Every permission failure shown is CEAM-GEN-001 and every nonce failure shown is CEAM-GEN-002, whichever screen or check produced it. Two nonce paths have nowhere to show a message and keep their old behaviour: a stale profile-prompt dismissal link is simply ignored, and a stale member account-closure form redirects home without closing anything. A missing, superseded, switched-off or someone else's card is one code too. The public enquiry form follows the same rule: honeypot, timing, link and rate failures are all CEAM-ENQ-003, and an unknown, expired, revoked or already-used verification link is all CEAM-ENQ-005, so neither says which check tripped or whether an email, reference or token exists. Codes must never become an oracle that tells a prober which check they passed.
 
 **What does not get a code.** Pure success messages ("Event saved."), ordinary empty states ("No groups are listed yet."), status labels such as Taken and Full in the character directory, and the two-step confirm labels on buttons ("Confirm delete?", "Click again to send the invitations"). The two-step labels are a deliberate CEAM pattern in place of browser confirm boxes: the first click arms the button and renames it, the second click does it, and clicking anywhere else or reloading disarms it. Full destructive warning screens and sections do get codes, because people ask about them. If a success message carries a part people query, such as the protected events skipped by the reset, that part is coded.
 
-**Reading the tables.** Message is the wording as extracted from 0.52.2 and carried into 0.53.0, with variable parts in [brackets] and close variants noted after the main wording; on screen the code follows it in square brackets. Condition is the trigger in code terms, Source is where it is raised, and Why and How to fix are written for the administrator holding the report. Every row's status is active in 0.53.0.
+**Reading the tables.** Message is the wording in the code - extracted from 0.52.2 for the original areas, and from their own release for Admin Help and enquiries - with variable parts in [brackets] and close variants noted after the main wording; on screen the code follows it in square brackets. Condition is the trigger in code terms, Source is where it is raised, and Why and How to fix are written for the administrator holding the report. Every row's status is active in 0.54.0.
 
 ## The register
 
-Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 49, CARD 10, MAIL 11, HIST 15, FILE 14, AWARD 14, GROUP 5, HELP 10. Total 249 codes.
+Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 15, FILE 14, AWARD 14, GROUP 5, HELP 10, ENQ 21. Total 271 codes.
 
 ### GEN: General, security, database and reorder
 
@@ -1300,10 +1479,10 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 49, CARD 10, MAIL 11, HIST 15,
 
 **Message:** Your session or this form has expired, so nothing was saved. Reload the page, log in again if needed, and try again.
 
-- **When:** The central admin/AJAX nonce helpers fail, or wp_verify_nonce fails in a member handler with a notice mechanism (proposal, profile, vote, registration, withdrawal, group suggestion, gallery). Two no-notice paths show nothing: a stale profile-prompt dismissal link is ignored, and a stale member account-closure form redirects home without closing anything
+- **When:** The central admin/AJAX nonce helpers fail, or wp_verify_nonce fails in a member handler with a notice mechanism (proposal, profile, vote, registration, withdrawal, group suggestion, gallery, and since 0.54.0 the public enquiry form). Two no-notice paths show nothing: a stale profile-prompt dismissal link is ignored, and a stale member account-closure form redirects home without closing anything
 - **Why:** Stale page, expired session, a copied old link, or a form left open too long
 - **How to fix:** Reload the page, log in again if needed, and repeat the action. 0.53.0 shows this one generic message for admin, AJAX and member nonce failures that have somewhere to show it, instead of the WordPress expired-link screen or silence; the profile-prompt dismissal and member account-closure paths above still show no message and change nothing, so reload and use a fresh link or form
-- **Source:** includes/class-ceam-public.php; class-ceam-member-portal.php; class-ceam-character-proposals.php; class-ceam-groups.php; class-ceam-event-gallery.php; class-ceam-registration-views.php
+- **Source:** includes/class-ceam-public.php; class-ceam-member-portal.php; class-ceam-character-proposals.php; class-ceam-groups.php; class-ceam-event-gallery.php; class-ceam-registration-views.php; class-ceam-enquiries.php
 
 #### CEAM-GEN-003 - Serious - both
 
@@ -1415,11 +1594,11 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 49, CARD 10, MAIL 11, HIST 15,
 
 #### CEAM-GEN-015 - Warning - admin
 
-**Message:** Delete ALL event data - every event, activity, registration and question - and start from new, for example after testing. The character catalogue, character proposals, members and their claimed characters, settings and the sent-mail log are NOT cleared. Events with imported history entries, and frozen archived events, are protected and skipped: the imported history is never deleted.
+**Message:** Delete ALL event data - every event, activity, registration and question - and start from new, for example after testing. The character catalogue, character proposals, members and their claimed characters, settings and the sent-mail log are NOT cleared. Event enquiries, organisers and venues are NOT deleted either: a converted enquiry is unlinked and kept, so enquiry personal data remains after a reset. Events with imported history entries, and frozen archived events, are protected and skipped: the imported history is never deleted.
 
 - **When:** Reset event data section on the dashboard
-- **Why:** Whole-site event wipe behind a two-step button
-- **How to fix:** Do not run on live; it is a test-site tool
+- **Why:** Whole-site event wipe behind a two-step button; reworded in 0.54.0 so it says enquiries, organisers and venues survive and converted enquiries are unlinked and kept
+- **How to fix:** Do not run on live; it is a test-site tool, and it is never an enquiry tidy-up or erasure tool
 - **Source:** includes/class-ceam-admin.php
 
 ### MEMBER: Members, profiles and onboarding
@@ -2825,6 +3004,15 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 49, CARD 10, MAIL 11, HIST 15,
 - **How to fix:** Withdraw instead if the record may ever be needed
 - **Source:** includes/class-ceam-registration-admin.php
 
+#### CEAM-REG-050 - Blocked - logged-in user
+
+**Message:** Planned events and voting are for active CA Members only.
+
+- **When:** A vote is posted by a logged-in account that CEAM_Public::user_can_register() refuses: not an administrator, and either without the CA Member role or marked inactive (0.54.0)
+- **Why:** Planned events can carry the member-safe summary of a private appearance enquiry, so voting is no longer open to any logged-in account
+- **How to fix:** Nothing was saved and the message names no event. Approve the member, or mark them active, if they should be voting; dated events are unchanged and still visible to any logged-in account
+- **Source:** includes/class-ceam-public.php
+
 ### CARD: Character cards
 
 #### CEAM-CARD-001 - Info - admin
@@ -3550,6 +3738,197 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 49, CARD 10, MAIL 11, HIST 15,
 - **How to fix:** Check docs/admin-help/ceam-fault-codes.json and reinstall the same version if the plugin files are incomplete; messages still carry their codes
 - **Source:** includes/class-ceam-admin-help.php; includes/class-ceam-faults.php
 
+### ENQ: Event appearance enquiries
+
+#### CEAM-ENQ-001 - Info - public
+
+**Message:** The event enquiry form is not open at the moment. Please contact Cosplay Allstars another way.
+
+- **When:** The [ceam_appearance_enquiry] shortcode renders while ceam_enquiry_form_enabled is not 'yes', which is the default
+- **Why:** The public form has not been opened, or has been switched off again
+- **How to fix:** Expected until the page and privacy wording are ready. Switch on Public enquiry form enabled in Settings > Event appearance enquiries only as a deliberate decision; manual enquiries in the admin work either way
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-002 - Blocked - public and admin
+
+**Message:** Some answers need attention - they are marked under the questions below. Nothing has been sent yet. / Some answers need attention - they are marked under the questions below. Nothing has been saved yet.
+
+- **When:** Field validation fails on the public form (first wording, including the privacy tick box) or on a manual entry (second wording); the individual errors are shown under the questions
+- **Why:** A required answer is missing or inconsistent: on the public form, for example no venue and no venue-not-confirmed tick, fixed dates with no start date, a past start date, a charity fundraiser with no charity, or a school or youth event without responsible adults confirmed; manually, no event name, or neither a contact name nor an organisation
+- **How to fix:** Read the error under each question and correct it. The answers stay on the page, and nothing was sent or saved
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-003 - Blocked - public
+
+**Message:** We could not accept that enquiry just now. Please wait a little, check the form and try again.
+
+- **When:** The one generic public refusal: the honeypot was filled, the signed form time or token is missing, altered, under 3 seconds old or over a day old, more than 3 links appear across the free-text boxes, or a daily rate limit on accepted enquiries by hashed network address or by email address is reached
+- **Why:** A bot, a stale or edited form, a link-heavy submission, or too many accepted enquiries in a day from one address or email
+- **How to fix:** Wait a little, reload the form and try again with fewer links. One code for every check on purpose, so it never says which check tripped or whether an email or reference already exists; do not tell a submitter which one it was. The rate limits are in Settings
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-004 - Serious - public and admin
+
+**Message:** Your enquiry could not be saved. Please try again, or contact Cosplay Allstars another way. / The enquiry could not be saved. Check the error log and try again. / The review could not be saved. Check the error log and try again.
+
+- **When:** The database insert fails for a public submission (first wording) or a manual entry (second), or the review update returns false (third)
+- **Why:** A database failure, a missing or damaged enquiry table, or an incomplete schema upgrade
+- **How to fix:** Check the Event Attendees dashboard database version and the PHP error log, then try again. A refused manual entry comes back with its answers; a public submitter should be asked to send it again or contact Cosplay Allstars another way
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-005 - Blocked - public
+
+**Message:** That verification link is not valid any more. Please contact Cosplay Allstars if you still need to confirm an enquiry.
+
+- **When:** The verification endpoint is given a token that is unknown, expired, revoked or already used, whose conditional claim loses a race, or whose enquiry no longer exists; answered with no caching and no indexing
+- **Why:** An old, copied, resent-over or already-clicked link, or a guess
+- **How to fix:** If the enquiry is real and still unverified, use Resend verification email on it, which revokes the old link. One code for every case, so it never confirms whether a token or enquiry exists
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-006 - Serious - public and admin
+
+**Message:** We could not send the verification email just now. Your enquiry is saved; please contact Cosplay Allstars and quote your reference. / The verification email could not be sent. Check the Mail log and the site mail setup.
+
+- **When:** Sending the verification email fails after a public submission (first wording) or on Resend verification email (second): no valid email address, the token row could not be stored, or wp_mail() refused it; the resend wording also covers an enquiry that is no longer unverified
+- **Why:** The site mail transport, an unusable address, or a database failure
+- **How to fix:** The enquiry is saved either way and no admin alert has gone out. Check the Mail log and the site mail setup, fix the address if that is the cause, then resend from the enquiry
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-007 - Blocked - admin
+
+**Message:** That enquiry could not be found. / That enquiry action was not recognised.
+
+- **When:** An enquiry ID in the address or in a posted admin action has no row, the row has gone by the time conversion locks it, or the posted operation is not one CEAM knows (second wording)
+- **Why:** A stale link or tab, a mistyped address, or a form from another version
+- **How to fix:** Go back to Event enquiries and open the enquiry from the inbox. Nothing was changed
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-008 - Blocked - admin
+
+**Message:** That status change is not allowed from the current status. Closed enquiries can be reopened to Reviewing, and nothing goes back to Unverified. Nothing was saved.
+
+- **When:** A review save posts a status outside the moves allowed from the current one: unverified may only stay unverified or become new, duplicate, spam or archived; declined, withdrawn, duplicate, spam and archived may only be reopened to reviewing or archived; nothing returns to unverified
+- **Why:** A stale tab saved after another administrator changed the status, or a hand-edited form
+- **How to fix:** Reload the enquiry, read its current status, and make an allowed move. The whole review save was refused, so re-enter any other changes
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-009 - Warning - admin
+
+**Message:** Possible duplicate: an earlier enquiry has the same email address and event name or start date. Check before replying twice.
+
+- **When:** Shown on an enquiry flagged at public submission because an earlier enquiry, not spam or duplicate, has the same contact email and the same event name or start date; the earlier enquiry is linked where known
+- **Why:** The organiser sent it twice, or is asking about two events on one date
+- **How to fix:** Open the earlier enquiry and compare them before replying. Nothing is refused, merged or closed for you, and the submitter was never told; set the status yourself
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-010 - Blocked - admin
+
+**Message:** There is no name on this enquiry to create a record from. Nothing was linked. / The record could not be created. Nothing was linked. / That organiser or venue record could not be found. Nothing was linked.
+
+- **When:** Linking an organiser or venue record: creating one from an enquiry with no organisation, contact or venue name; the record insert failing; or the chosen record not existing as an active record
+- **Why:** A sparse manual entry, a database failure, or a stale dropdown
+- **How to fix:** Reload the enquiry and choose again, or leave it unlinked. Check the error log where the record could not be created. There is no merge tool in 0.54.0, so link to the right record rather than making another
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-011 - Blocked - admin
+
+**Message:** Conversion needs a live enquiry, a mode, an event title and a member-safe summary. Nothing was created. / A dated event needs both exact dates, with the end on or after the start. Nothing was created.
+
+- **When:** Conversion is posted for an unverified, spam, duplicate, declined, withdrawn or archived enquiry, with no recognised mode, an empty title or an empty member-safe summary; or the draft dated mode has a missing date or an end before the start
+- **Why:** The summary has not been written, the enquiry was closed in another tab, or half a date was entered
+- **How to fix:** Write the member-safe summary yourself - never paste the raw submission in to get past this - reopen the enquiry to Reviewing if it really is live, and give both dates or neither
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-012 - Blocked - admin
+
+**Message:** This enquiry has already been converted, so no second event was created.
+
+- **When:** Conversion locks the enquiry row and finds a converted event that still exists
+- **Why:** A double click, a stale tab, or two administrators converting at once
+- **How to fix:** Open the converted event from the enquiry and work on that. One enquiry makes one event; a genuinely second appearance needs its own enquiry or a duplicated event
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-013 - Blocked - admin
+
+**Message:** Past-dated conversion is refused: a past event is auto-archived and can become public as Past. Historical enquiries stay enquiries. Nothing was created. / That planned month has already passed. Choose a current or future month, or leave it empty. Nothing was created.
+
+- **When:** The draft dated mode starts before today, or a planned mode carries a planned month earlier than the current month
+- **Why:** A historical enquiry, a date that has slipped past, or a mistyped year
+- **How to fix:** Correct the date or month if it is a mistake. A genuinely past enquiry stays an enquiry: auto-archiving would make it a public Past event, which is exactly what this refuses
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-014 - Serious - admin
+
+**Message:** The event could not be created. Nothing was converted - check the error log and try again.
+
+- **When:** Inside the conversion transaction the event insert fails for a reason other than a slug race, or linking the enquiry to the new event fails; the transaction is rolled back
+- **Why:** A database failure or a damaged events or enquiries table
+- **How to fix:** Nothing was converted and no half-made event is left. Check the PHP error log and the database version, then convert again
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-015 - Warning - admin
+
+**Message:** The converted event no longer exists. The enquiry is kept; converting again will clear the old link first.
+
+- **When:** Shown on an enquiry whose converted event ID has no event row, which means the event went outside the CEAM deletion cascade that unlinks it
+- **Why:** A database edit, a restore, or a deletion from before the unlink existed
+- **How to fix:** The enquiry, notes and personal data are intact. Convert again if an event is still wanted, and the old link is cleared first; otherwise leave it as the record
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-016 - Blocked - admin
+
+**Message:** A vote email needs a converted event that is undated, open and carrying a member-safe summary. Nothing has been sent.
+
+- **When:** The member vote email screen or send finds no converted event, or one that is dated, not open, or has an empty description
+- **Why:** The event has been given its dates, closed or archived, deleted, or its description emptied
+- **How to fix:** Voting only works while an event is undated, so a dated event is announced with the ordinary event mailshot instead. Otherwise open the event and restore the member-safe summary as its description
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-017 - Blocked - admin
+
+**Message:** There are no active CA Members to email once opt-outs are respected. Nothing has been sent.
+
+- **When:** The vote email recipient list is empty: CA Members minus announcement opt-outs, narrowed to active members
+- **Why:** No active members, or every one of them opted out of announcement emails
+- **How to fix:** Check membership and inactive flags. Do not work around an opt-out with an announcement or a personal mailing list
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-018 - Blocked - admin
+
+**Message:** Tick the confirmation box to send the vote email. Nothing has been sent.
+
+- **When:** Send vote email is pressed without the confirmation tick naming how many active CA Members would be emailed
+- **Why:** A hurried click, which is what the tick is there for
+- **How to fix:** Read the preview and the recipient count, send the admin-only test first, then tick and send once
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-019 - Serious - admin
+
+**Message:** A declined email needs a declined enquiry with an email address. Nothing has been sent. / The email could not be sent. Check the Mail log and the site mail setup.
+
+- **When:** The declined email is posted for an enquiry that is not declined or has no valid email address (first wording), or wp_mail() refuses the declined email or the vote test (second)
+- **Why:** A status changed in another tab, a manual enquiry with no email address, or the site mail transport
+- **How to fix:** Nothing has been sent. Check the status and address, or the Mail log and the site mail setup, then send by hand again. Status changes never email the organiser by themselves
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-020 - Blocked - admin
+
+**Message:** The internal note was empty or could not be saved.
+
+- **When:** Save internal note is pressed with an empty note, or the note insert fails
+- **Why:** An empty box, or a database failure
+- **How to fix:** Type the note and save again; check the error log if a real note keeps failing. Internal notes are never sent anywhere
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-021 - Warning - admin
+
+**Message:** Retention review due: [retention counts]. Nothing is deleted automatically - review these enquiries and decide what to delete or anonymise.
+
+- **When:** The inbox finds spam, declined or withdrawn, or confirmed or archived enquiries past the retention periods in Settings, and names the counts
+- **Why:** Enquiries have been kept longer than the agreed schedule
+- **How to fix:** A review prompt, not a tool: nothing is deleted or anonymised automatically and 0.54.0 has no enquiry delete or anonymise button. Review them, keep what there is a reason to keep, and treat any erasure as a considered administrator procedure rather than an improvised database edit
+- **Source:** includes/class-ceam-enquiries.php
+
 ## How the codes are implemented
 
 The codes arrived in 0.53.0, built and tested away from live first. Adding a code does not change what an action does: the same actions are refused, saved or skipped as before, and pure success messages stay uncoded.
@@ -3559,7 +3938,7 @@ The codes arrived in 0.53.0, built and tested away from live first. Adding a cod
 3. **One generic security pair.** Every permission failure shown is CEAM-GEN-001 and every nonce failure shown is CEAM-GEN-002, whichever screen or check produced it. Admin and AJAX nonce checks go through central helpers that verify exactly what WordPress core verifies, fire the same core actions, and then refuse with the coded generic message rather than the core expired-link screen. Member forms with a notice mechanism that used to return silently on a nonce failure now show that message, and still save nothing. The two exceptions are named in Known gaps below: the profile-prompt dismissal link and the member account-closure form show no message on a stale nonce and change nothing.
 4. **Admin Help.** The guide and register are bundled with the plugin and shown under **Event Attendees > Admin Help**, one section at a time, with a search that covers the whole guide and register and a page per fault code. Every CEAM admin screen links to its own section, and a code in a message on a CEAM admin screen links to its register entry when JavaScript is available.
 5. **Keeping code and register in step.** A new message allocates its number in the register first, in the same change as the code, with condition, source, why and fix filled in, and the guide, CSV and JSON are updated together. Codes are never reused or renumbered; a condition that stops existing keeps its row with status retired.
-6. **Status.** Every code in this register is active in 0.53.0. Anything that cannot be implemented in a later release stays in the register and is named in the release notes, not quietly dropped.
+6. **Status.** Every code in this register is active in 0.54.0. 0.54.0 added the ENQ area, CEAM-ENQ-001 to CEAM-ENQ-021, plus CEAM-REG-050 for the tightened planned-event vote, and reworded CEAM-GEN-015 so the reset warning says enquiries survive; no code was reused or renumbered. Anything that cannot be implemented in a later release stays in the register and is named in the release notes, not quietly dropped.
 
 ## Known gaps found while extracting
 
@@ -3568,6 +3947,6 @@ These were found while extracting the register from 0.52.2. Silent member nonce 
 - Two nonce paths still show nothing, because neither has a notice to show it in: a stale profile-prompt dismissal link is ignored (the prompt simply stays), and a stale member account-closure form redirects to the home page without closing the account. Reloading and using a fresh link or form is the fix in both cases.
 
 - The GitHub updater reports nothing to the administrator when a check fails, so there is no message to code yet. It should stay quiet for members but record a coded admin-visible note when a check fails, which needs a fresh GEN number allocated in the register first.
-- Settings have no error messages at all: there is not one add_settings_error call in the plugin, and the sanitisers clamp or discard bad values quietly. An administrator who types a nonsense radius is never told. Worth coded settings notices in a later release; 0.53.0 deliberately leaves the clamps exactly as they were.
+- Settings have no error messages at all: there is not one add_settings_error call in the plugin, and the sanitisers clamp or discard bad values quietly. An administrator who types a nonsense radius, rate limit or retention period is never told. Worth coded settings notices in a later release; 0.53.0 deliberately leaves the clamps exactly as they were.
 - A few generic keys cover more than one real condition in the code, notably the admin gallery photo_error key (add, approve and delete) and the character and group save-or-delete errors. They are one code each here because the code cannot tell them apart; splitting them later, with fresh numbers, would be a genuine improvement.
 - Browser and WordPress core messages are out of scope: required-field bubbles, the login form's own errors, Media Library upload errors and core screens keep their core wording.
