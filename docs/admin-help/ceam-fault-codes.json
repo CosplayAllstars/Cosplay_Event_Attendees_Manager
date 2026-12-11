@@ -1,8 +1,8 @@
 {
   "plugin": "Cosplay Event Attendees Manager",
-  "version": "0.55.0",
+  "version": "0.55.1",
   "baseline_version": "0.52.2",
-  "status": "active: codes are displayed by 0.55.0 on failure, warning and refusal messages, while normal login, empty, status and not-open page-load prompts are uncoded since 0.54.1 (CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 retired, never deleted or reused); extracted from the 0.52.2 code, which did not show them, plus the 0.53.0 Admin Help messages, the 0.54.0 enquiry and voting messages and the 0.55.0 all-history CSV messages",
+  "status": "active: codes are displayed by 0.55.1 on failure, warning and refusal messages, while normal login, empty, status and not-open page-load prompts are uncoded since 0.54.1 (CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 retired, never deleted or reused); extracted from the 0.52.2 code, which did not show them, plus the 0.53.0 Admin Help messages, the 0.54.0 enquiry and voting messages and the 0.55.0 all-history CSV messages",
   "count": 279,
   "codes": [
     {
