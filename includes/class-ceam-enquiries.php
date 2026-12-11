@@ -614,7 +614,7 @@ class CEAM_Enquiries {
 			return '<div class="ceam-enquiry"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The enquiry form is temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
 		}
 		if ( ! self::form_enabled() ) {
-			return '<div class="ceam-enquiry"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-ENQ-001', __( 'The event enquiry form is not open at the moment. Please contact Cosplay Allstars another way.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
+			return '<div class="ceam-enquiry"><p>' . esc_html( __( 'The event enquiry form is not open at the moment. Please contact Cosplay Allstars another way.', 'cosplay-event-attendees-manager' ) ) . '</p></div>';
 		}
 
 		$values  = array( 'date_mode' => 'fixed' );

@@ -47,7 +47,7 @@ class CEAM_Registration_Views {
 	private function assets() { wp_enqueue_style( 'ceam-public' ); wp_enqueue_script( 'ceam-public' ); }
 	public function mine() {
 		$this->assets();
-		if ( ! is_user_logged_in() ) return CEAM_Login_Box::render( CEAM_Faults::tag( 'CEAM-GEN-006', __( 'Please log in to view your registrations.', 'cosplay-event-attendees-manager' ) ) );
+		if ( ! is_user_logged_in() ) return CEAM_Login_Box::render( __( 'Please log in to view your registrations.', 'cosplay-event-attendees-manager' ) );
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) return '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'Registration data is unavailable.', 'cosplay-event-attendees-manager' ) ) ) . '</p>';
 		global $wpdb; $t=CEAM_Database::get_table_names(); $uid=get_current_user_id();
 		$rows=$wpdb->get_results($wpdb->prepare("SELECT r.id rid,r.status,r.attendee_role,e.id eid,e.title,e.start_date,e.registration_open,e.registration_close FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id=r.event_id WHERE r.user_id=%d ORDER BY e.start_date,e.title",$uid));
@@ -127,7 +127,7 @@ class CEAM_Registration_Views {
 				$out .= '<button type="submit" class="ceam-withdraw-button" data-ceam-confirm-label="' . esc_attr__( 'Confirm withdrawal?', 'cosplay-event-attendees-manager' ) . '">' . esc_html__( 'Withdraw from event', 'cosplay-event-attendees-manager' ) . '</button>';
 				$out .= '</form>';
 			} else {
-				$out .= '<p class="ceam-withdraw-closed">' . esc_html( CEAM_Faults::tag( 'CEAM-REG-025', __( 'This event has started, so you can no longer withdraw online. Please contact an administrator if you need to withdraw.', 'cosplay-event-attendees-manager' ) ) ) . '</p>';
+				$out .= '<p class="ceam-withdraw-closed">' . esc_html( __( 'This event has started, so you can no longer withdraw online. Please contact an administrator if you need to withdraw.', 'cosplay-event-attendees-manager' ) ) . '</p>';
 			}
 		}
 		$out .= '</article>';}
@@ -223,7 +223,7 @@ class CEAM_Registration_Views {
 	public function characters($atts){
 		$this->assets();
 		$atts=shortcode_atts(array('event_id'=>0),$atts,'ceam_event_characters');$eid=absint($atts['event_id']);if(!$eid&&isset($_GET['ceam_event_id']))$eid=absint($_GET['ceam_event_id']);
-		if(!$eid)return '<p>'.esc_html( CEAM_Faults::tag( 'CEAM-GEN-009', __( 'Please specify an event ID in the shortcode.', 'cosplay-event-attendees-manager' ) ) ).'</p>';if(!is_user_logged_in())return CEAM_Login_Box::render(CEAM_Faults::tag( 'CEAM-GEN-006', __( 'Please log in to view this list.', 'cosplay-event-attendees-manager' ) ));if(CEAM_DB_VERSION!==get_option('ceam_db_version'))return '<p>'.esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'Event data is unavailable.', 'cosplay-event-attendees-manager' ) ) ).'</p>';
+		if(!$eid)return '<p>'.esc_html( CEAM_Faults::tag( 'CEAM-GEN-009', __( 'Please specify an event ID in the shortcode.', 'cosplay-event-attendees-manager' ) ) ).'</p>';if(!is_user_logged_in())return CEAM_Login_Box::render(__( 'Please log in to view this list.', 'cosplay-event-attendees-manager' ));if(CEAM_DB_VERSION!==get_option('ceam_db_version'))return '<p>'.esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'Event data is unavailable.', 'cosplay-event-attendees-manager' ) ) ).'</p>';
 		global $wpdb;$t=CEAM_Database::get_table_names();$e=$wpdb->get_row($wpdb->prepare("SELECT title FROM {$t['events']} WHERE id=%d",$eid));if(!$e)return '<p>'.esc_html( CEAM_Faults::tag( 'CEAM-EVENT-012', __( 'Event not found.', 'cosplay-event-attendees-manager' ) ) ).'</p>';
 		$rows=$wpdb->get_results($wpdb->prepare("SELECT DISTINCT s.id slot_id,s.slot_date,s.slot_name,s.activity,s.start_time,s.end_time,c.id character_id,c.character_name,c.franchise,c.allocation_type,c.allocation_limit,r.id registration_id,da.user_id FROM {$t['slots']} s JOIN {$t['registration_slots']} rs ON rs.slot_id=s.id AND rs.status='attending' JOIN {$t['registrations']} r ON r.id=rs.registration_id AND r.status='confirmed' JOIN {$t['daily_allocations']} da ON da.registration_id=r.id AND da.allocation_date=s.slot_date AND da.status='active' JOIN {$t['characters']} c ON c.id=da.character_id WHERE s.event_id=%d ORDER BY s.slot_date,s.sort_order,c.franchise,c.character_name",$eid));
 		$q=isset($_GET['ceam_character_search'])?sanitize_text_field(wp_unslash($_GET['ceam_character_search'])):'';$date=isset($_GET['ceam_character_date'])?sanitize_text_field(wp_unslash($_GET['ceam_character_date'])):'';

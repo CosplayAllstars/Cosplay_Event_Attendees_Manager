@@ -1674,7 +1674,7 @@ class CEAM_Member_Portal {
 		?>
 		<div class="ceam-member-profile">
 			<h2 class="ceam-title"><?php esc_html_e( 'Close my account', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-028', __( 'Closing your account cannot be undone. Your profile, your personal information and your character choices will be deleted.', 'cosplay-event-attendees-manager' ) ) ); ?></p>
+			<p class="ceam-notice ceam-notice-error"><?php echo esc_html( __( 'Closing your account cannot be undone. Your profile, your personal information and your character choices will be deleted.', 'cosplay-event-attendees-manager' ) ); ?></p>
 			<ul>
 				<li><?php esc_html_e( 'Your profile and personal information will be deleted.', 'cosplay-event-attendees-manager' ); ?></li>
 				<li><?php esc_html_e( 'Your registrations are kept as a record that you attended an event, but they will no longer be linked to you.', 'cosplay-event-attendees-manager' ); ?></li>
@@ -1732,7 +1732,7 @@ class CEAM_Member_Portal {
 		// client-side, so the public script is needed here too.
 		wp_enqueue_script( 'ceam-public' );
 		if ( ! is_user_logged_in() ) {
-			return CEAM_Login_Box::render( CEAM_Faults::tag( 'CEAM-GEN-006', __( 'Please log in to view your member profile.', 'cosplay-event-attendees-manager' ) ) );
+			return CEAM_Login_Box::render( __( 'Please log in to view your member profile.', 'cosplay-event-attendees-manager' ) );
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
 			return '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'Member profile information is temporarily unavailable.', 'cosplay-event-attendees-manager' ) ) ) . '</p>';
@@ -1956,7 +1956,7 @@ class CEAM_Member_Portal {
 					</div>
 					<?php endif; ?>
 					<?php if ( count( $gallery_ids ) >= self::GALLERY_MAX ) : ?>
-					<p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-018', __( 'Your gallery is full - it holds 12 photos. Tick Remove on a photo and save to make room for another.', 'cosplay-event-attendees-manager' ) ) ); ?></p>
+					<p><?php echo esc_html( __( 'Your gallery is full - it holds 12 photos. Tick Remove on a photo and save to make room for another.', 'cosplay-event-attendees-manager' ) ); ?></p>
 					<?php else : ?>
 					<p><label for="ceam_gallery_images"><?php esc_html_e( 'Add photos', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_gallery_images" name="ceam_gallery_images[]" type="file" accept="image/jpeg,image/png,image/webp" multiple></p>
 					<p><small><?php esc_html_e( 'JPG, PNG or WebP, each no larger than 5 MB. You can choose more than one photo at a time. Your gallery holds up to 12 photos, shown on your profile in the order they were added.', 'cosplay-event-attendees-manager' ); ?></small></p>
@@ -2038,7 +2038,7 @@ class CEAM_Member_Portal {
 			return $this->render_profile() . '<p><a href="' . esc_url( remove_query_arg( 'ceam_edit_profile' ) ) . '">' . esc_html__( 'Return to member dashboard', 'cosplay-event-attendees-manager' ) . '</a></p>';
 		}
 		if ( ! is_user_logged_in() ) {
-			return CEAM_Login_Box::render( CEAM_Faults::tag( 'CEAM-GEN-006', __( 'Please log in to view the member portal.', 'cosplay-event-attendees-manager' ) ) );
+			return CEAM_Login_Box::render( __( 'Please log in to view the member portal.', 'cosplay-event-attendees-manager' ) );
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
 			return '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'Member information is temporarily unavailable.', 'cosplay-event-attendees-manager' ) ) ) . '</p>';

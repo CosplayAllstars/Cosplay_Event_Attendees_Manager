@@ -20,12 +20,12 @@ class CEAM_Character_Proposals {
 	}
 	public function form() {
 		wp_enqueue_style('ceam-public');
-		if(!is_user_logged_in())return CEAM_Login_Box::render(CEAM_Faults::tag( 'CEAM-GEN-006', __('Please log in to propose a character.','cosplay-event-attendees-manager') ));
+		if(!is_user_logged_in())return CEAM_Login_Box::render(__('Please log in to propose a character.','cosplay-event-attendees-manager'));
 		if(CEAM_DB_VERSION!==get_option('ceam_db_version'))return '<p>'.esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __('Character proposals are unavailable.','cosplay-event-attendees-manager') ) ).'</p>';
 		// 0.24.0 (Stage 7, Q10): proposing is for CA Members -
 		// the same gate as event registration - unless the
 		// Settings toggle turns members-only off.
-		if(!self::user_can_propose(get_current_user_id()))return '<div class="ceam-character-proposal"><p>'.esc_html( CEAM_Faults::tag( 'CEAM-CHAR-008', __('Character proposals are for Cosplay Allstars members. Your account does not hold the CA Member role yet - once an administrator has approved your membership you will be able to propose characters here.','cosplay-event-attendees-manager') ) ).'</p></div>';
+		if(!self::user_can_propose(get_current_user_id()))return '<div class="ceam-character-proposal"><p>'.esc_html( __('Character proposals are for Cosplay Allstars members. Your account does not hold the CA Member role yet - once an administrator has approved your membership you will be able to propose characters here.','cosplay-event-attendees-manager') ).'</p></div>';
 		$msg=get_transient('ceam_proposal_result_'.get_current_user_id());if($msg)delete_transient('ceam_proposal_result_'.get_current_user_id());
 		$out='<div class="ceam-character-proposal">';
 		if($msg){$type=is_array($msg)&&isset($msg['type'])?$msg['type']:'info';$text=is_array($msg)&&isset($msg['message'])?$msg['message']:$msg;$class='error'===$type?'ceam-notice-error':'ceam-notice-success';$role='error'===$type?'alert':'status';$out.='<div class="ceam-notice '.$class.'" role="'.$role.'"><p>'.esc_html($text).'</p></div>';}

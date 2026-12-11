@@ -633,7 +633,7 @@ class CEAM_Public {
 		wp_enqueue_script( 'ceam-public' );
 		wp_localize_script( 'ceam-public', 'ceamPublic', array( 'ajaxUrl' => admin_url( 'admin-ajax.php' ) ) );
 		if ( ! is_user_logged_in() ) {
-			return '<div class="ceam-registration">' . CEAM_Login_Box::render( CEAM_Faults::tag( 'CEAM-GEN-006', __( 'Please log in to register for events.', 'cosplay-event-attendees-manager' ) ) ) . '</div>';
+			return '<div class="ceam-registration">' . CEAM_Login_Box::render( __( 'Please log in to register for events.', 'cosplay-event-attendees-manager' ) ) . '</div>';
 		}
 
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
@@ -651,7 +651,7 @@ class CEAM_Public {
 			if ( CEAM_Members::is_member_inactive( get_current_user_id() ) ) {
 				return $output . '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-REG-001', __( 'Your membership is currently inactive, so you cannot register for events. Please contact an administrator if this is wrong.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
 			}
-			return $output . '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-REG-002', __( 'Event registration is for Cosplay Allstars members. Your account does not hold the CA Member role yet - once an administrator has approved your membership you will be able to register for events here.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
+			return $output . '<p>' . esc_html( __( 'Event registration is for Cosplay Allstars members. Your account does not hold the CA Member role yet - once an administrator has approved your membership you will be able to register for events here.', 'cosplay-event-attendees-manager' ) ) . '</p></div>';
 		}
 
 		global $wpdb;
@@ -710,7 +710,7 @@ class CEAM_Public {
 
 		$any_open = $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['events']} WHERE status = 'open' AND (start_date IS NOT NULL OR end_date IS NOT NULL)" );
 		if ( empty( $events ) && ! $any_open ) {
-			return $output . '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-REG-003', __( 'There are no events currently open for registration.', 'cosplay-event-attendees-manager' ) ) ) . '</div>';
+			return $output . '<p>' . esc_html( __( 'There are no events currently open for registration.', 'cosplay-event-attendees-manager' ) ) . '</div>';
 		}
 		$output .= '<p class="ceam-registration-guidance">' . esc_html__( 'Each event is saved separately, and existing selections are pre-filled so you can amend them. Choose one character for each date you attend - it applies to every activity selected on that date.', 'cosplay-event-attendees-manager' ) . '</p>';
 
@@ -757,7 +757,7 @@ class CEAM_Public {
 				// the dashboard still called its registration open.
 				// Show the event with the reason instead - in
 				// Layout A, the explanatory row with no button.
-				$output .= '<div class="ceam-event-row-body"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-REG-004', __( 'No activities have been published for this event yet, so registration is not available.', 'cosplay-event-attendees-manager' ) ) ) . '</p>' . $event_files_html . $event_gallery_html . '</div></div>';
+				$output .= '<div class="ceam-event-row-body"><p>' . esc_html( __( 'No activities have been published for this event yet, so registration is not available.', 'cosplay-event-attendees-manager' ) ) . '</p>' . $event_files_html . $event_gallery_html . '</div></div>';
 				continue;
 			}
 
@@ -955,11 +955,11 @@ class CEAM_Public {
 				continue;
 			}
 			if ( ! empty( $open_event->registration_open ) && $open_event->registration_open > $now ) {
-				$reason = CEAM_Faults::tag( 'CEAM-REG-003', sprintf( __( 'Registration opens on %s.', 'cosplay-event-attendees-manager' ), date_i18n( get_option( 'date_format' ), strtotime( $open_event->registration_open ) ) ) );
+				$reason = sprintf( __( 'Registration opens on %s.', 'cosplay-event-attendees-manager' ), date_i18n( get_option( 'date_format' ), strtotime( $open_event->registration_open ) ) );
 			} elseif ( ! empty( $open_event->registration_close ) && $open_event->registration_close < $now ) {
-				$reason = CEAM_Faults::tag( 'CEAM-REG-003', sprintf( __( 'Registration closed on %s.', 'cosplay-event-attendees-manager' ), date_i18n( get_option( 'date_format' ), strtotime( $open_event->registration_close ) ) ) );
+				$reason = sprintf( __( 'Registration closed on %s.', 'cosplay-event-attendees-manager' ), date_i18n( get_option( 'date_format' ), strtotime( $open_event->registration_close ) ) );
 			} else {
-				$reason = CEAM_Faults::tag( 'CEAM-REG-003', __( 'Registration is not currently open for this event.', 'cosplay-event-attendees-manager' ) );
+				$reason = __( 'Registration is not currently open for this event.', 'cosplay-event-attendees-manager' );
 			}
 			// 0.28.0 (Layout A): the same row shape as the
 			// registrable events - head with the name and the
@@ -1706,7 +1706,7 @@ class CEAM_Public {
 	public function render_events_by_month() {
 		wp_enqueue_style( 'ceam-public' );
 		if ( ! is_user_logged_in() ) {
-			return '<div class="ceam-events-by-month">' . CEAM_Login_Box::render( CEAM_Faults::tag( 'CEAM-GEN-006', __( 'Please log in to see upcoming events.', 'cosplay-event-attendees-manager' ) ) ) . '</div>';
+			return '<div class="ceam-events-by-month">' . CEAM_Login_Box::render( __( 'Please log in to see upcoming events.', 'cosplay-event-attendees-manager' ) ) . '</div>';
 		}
 
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
