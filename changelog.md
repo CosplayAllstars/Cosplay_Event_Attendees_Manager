@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.52.2 - 2026-12-11
+
+Point release: event-neutral character-card fallback wording, approved by the owner before the final card checks. No database change - the schema stays 1.8.0 - and no new setting.
+
+- When a member has no personal character bio, the card now reads "Create. Inspire. Unite. One of the Cosplay Allstars bringing characters to life." It previously named Worthing Carnival even when cards were generated for another event. The template fingerprint is bumped, so existing cards regenerate with the corrected wording rather than keeping stale PNGs.
+
 ## 0.52.1 - 2026-12-11
 
 Point release: character-card text fitting and shorter card IDs, after the owner saw the first live TEST cards and agreed the concept works with minor tweaks. No database change - the schema stays 1.8.0 - and no new setting.

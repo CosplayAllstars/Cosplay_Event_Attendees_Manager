@@ -265,7 +265,7 @@ class CEAM_Character_Cards {
 	}
 
 	private static function fingerprint( $data, $crop ) {
-		return hash( 'sha256', wp_json_encode( array( 'v' => 2, 'data' => $data, 'crop' => $crop ) ) );
+		return hash( 'sha256', wp_json_encode( array( 'v' => 3, 'data' => $data, 'crop' => $crop ) ) );
 	}
 
 	/**
@@ -697,7 +697,7 @@ class CEAM_Character_Cards {
 				imagesetthickness( $card, 1 );
 			}
 		}
-		$bio = $text['bio'] ? $text['bio'] : 'Create. Inspire. Unite. One of the Cosplay Allstars bringing characters to life at Worthing Carnival.';
+		$bio = $text['bio'] ? $text['bio'] : 'Create. Inspire. Unite. One of the Cosplay Allstars bringing characters to life.';
 		imagesetthickness( $card, 2 );
 		imageline( $card, 66, 846, 684, 846, self::colour( $card, array( 190, 190, 200 ) ) );
 		imagesetthickness( $card, 1 );
