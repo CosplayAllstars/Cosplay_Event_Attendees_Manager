@@ -1,8 +1,8 @@
 {
   "plugin": "Cosplay Event Attendees Manager",
-  "version": "0.54.0",
+  "version": "0.54.1",
   "baseline_version": "0.52.2",
-  "status": "active: codes are displayed by 0.54.0; extracted from the 0.52.2 code, which did not show them, plus the 0.53.0 Admin Help messages and the 0.54.0 enquiry and voting messages",
+  "status": "active: codes are displayed by 0.54.1 on failure, warning and refusal messages, while normal login, empty, status and not-open page-load prompts are uncoded since 0.54.1 (CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 retired, never deleted or reused); extracted from the 0.52.2 code, which did not show them, plus the 0.53.0 Admin Help messages and the 0.54.0 enquiry and voting messages",
   "count": 271,
   "codes": [
     {
@@ -75,7 +75,7 @@
       "source_file": "includes/class-ceam-login-box.php and shortcode callers",
       "why": "No logged-in session",
       "fix": "Log in; the shared login box returns the member to the same page",
-      "status": "active"
+      "status": "active: normal login prompts are uncoded since 0.54.1; the code is shown only on the protected event-file endpoint refusal for a logged-out visitor"
     },
     {
       "code": "CEAM-GEN-007",
@@ -399,7 +399,7 @@
       "source_file": "includes/class-ceam-member-portal.php",
       "why": "Cap reached",
       "fix": "Remove a photo before adding another",
-      "status": "active"
+      "status": "retired in 0.54.1: not displayed; the normal message is shown without a fault code, and the number is never reused"
     },
     {
       "code": "CEAM-MEMBER-019",
@@ -519,7 +519,7 @@
       "source_file": "includes/class-ceam-member-portal.php; includes/class-ceam-members.php",
       "why": "Irreversible personal-data deletion; registrations stay unlinked",
       "fix": "Stop unless certain; there is no undo and no export step in the plugin",
-      "status": "active"
+      "status": "active: the member self-close confirmation warning is uncoded since 0.54.1; the code is shown only on the administrator account-closure confirmation"
     },
     {
       "code": "CEAM-CHAR-001",
@@ -615,7 +615,7 @@
       "source_file": "includes/class-ceam-character-proposals.php",
       "why": "Account not approved yet",
       "fix": "Approve the member on Member onboarding, or explain the wait",
-      "status": "active"
+      "status": "active: the normal page-load prompt for an account without the CA Member role yet is uncoded since 0.54.1; the code is shown only when a character proposal submission is refused"
     },
     {
       "code": "CEAM-CHAR-009",
@@ -1479,7 +1479,7 @@
       "source_file": "includes/class-ceam-public.php",
       "why": "Not approved yet",
       "fix": "Approve them on Member onboarding",
-      "status": "active"
+      "status": "active: the normal page-load prompt for an account without the CA Member role yet is uncoded since 0.54.1; the code is shown only when a registration submission is refused"
     },
     {
       "code": "CEAM-REG-003",
@@ -1491,7 +1491,7 @@
       "source_file": "includes/class-ceam-public.php",
       "why": "Dates, status or registration window",
       "fix": "Check the event status and registration opening and closing dates",
-      "status": "active"
+      "status": "retired in 0.54.1: not displayed; the normal message is shown without a fault code, and the number is never reused"
     },
     {
       "code": "CEAM-REG-004",
@@ -1503,7 +1503,7 @@
       "source_file": "includes/class-ceam-public.php",
       "why": "Admin opened the event before adding activities",
       "fix": "Add active activities, or close the event until they exist",
-      "status": "active"
+      "status": "retired in 0.54.1: not displayed; the normal message is shown without a fault code, and the number is never reused"
     },
     {
       "code": "CEAM-REG-005",
@@ -1755,7 +1755,7 @@
       "source_file": "includes/class-ceam-registration-views.php",
       "why": "Online withdrawal closes at the start",
       "fix": "Admin withdraws them on the Registrations screen",
-      "status": "active"
+      "status": "active: the standing withdraw-closed line on My Event Registrations is uncoded since 0.54.1; the code is shown only when a withdrawal attempt is refused as too late"
     },
     {
       "code": "CEAM-REG-026",
@@ -2091,7 +2091,7 @@
       "source_file": "includes/class-ceam-character-cards.php",
       "why": "Catalogue and awaiting images never count for print",
       "fix": "Member adds a costume photo to the registration or a personal character photo",
-      "status": "active"
+      "status": "active: the member add-a-photo hint is uncoded since 0.54.1; the code is shown only on the administrator missing-photo warnings (the stored card warning also reaches the export manifest)"
     },
     {
       "code": "CEAM-CARD-004",
@@ -3015,7 +3015,7 @@
       "source_file": "includes/class-ceam-enquiries.php",
       "why": "The public form has not been opened, or has been switched off again",
       "fix": "Expected until the page and privacy wording are ready. Switch on Public enquiry form enabled in Settings > Event appearance enquiries only as a deliberate decision; manual enquiries in the admin work either way",
-      "status": "active"
+      "status": "retired in 0.54.1: not displayed; the normal message is shown without a fault code, and the number is never reused"
     },
     {
       "code": "CEAM-ENQ-002",

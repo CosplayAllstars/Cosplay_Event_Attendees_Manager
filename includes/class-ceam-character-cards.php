@@ -901,7 +901,7 @@ class CEAM_Character_Cards {
 			$name = $row->desired ? $row->desired['text']['name'] : '';
 			$out .= '<li>' . esc_html( $row->card_id . ' - ' . $name ) . ' ';
 			$out .= 'missing' === $row->readiness
-				? esc_html( CEAM_Faults::tag( 'CEAM-CARD-003', __( '(add a costume or personal character photo to make this card)', 'cosplay-event-attendees-manager' ) ) )
+				? esc_html( __( '(add a costume or personal character photo to make this card)', 'cosplay-event-attendees-manager' ) )
 				: '<a href="' . esc_url( self::file_url( $row, true ) ) . '">' . esc_html__( 'Download card', 'cosplay-event-attendees-manager' ) . '</a>';
 			$out .= '</li>';
 		}
