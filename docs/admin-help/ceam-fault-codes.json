@@ -1,9 +1,9 @@
 {
   "plugin": "Cosplay Event Attendees Manager",
-  "version": "0.55.1",
+  "version": "0.56.0",
   "baseline_version": "0.52.2",
-  "status": "active: codes are displayed by 0.55.1 on failure, warning and refusal messages, while normal login, empty, status and not-open page-load prompts are uncoded since 0.54.1 (CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 retired, never deleted or reused); extracted from the 0.52.2 code, which did not show them, plus the 0.53.0 Admin Help messages, the 0.54.0 enquiry and voting messages and the 0.55.0 all-history CSV messages",
-  "count": 279,
+  "status": "active: codes are displayed by 0.56.0 on failure, warning and refusal messages, while normal login, empty, status and not-open page-load prompts are uncoded since 0.54.1 (CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 retired, never deleted or reused); extracted from the 0.52.2 code, which did not show them, plus the 0.53.0 Admin Help messages, the 0.54.0 enquiry and voting messages, the 0.55.0 all-history CSV messages and the 0.56.0 attendance CSV messages",
+  "count": 287,
   "codes": [
     {
       "code": "CEAM-GEN-001",
@@ -2583,6 +2583,102 @@
       "source_file": "includes/class-ceam-archive.php",
       "why": "Database error",
       "fix": "Check the error log and the database version on the Overview, then try again",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-HIST-024",
+      "area": "HIST",
+      "severity": "Blocked",
+      "audience": "admin",
+      "message": "The attendance CSV could not be read, or its headers are not user_id, person_name, event_id and character_name. Nothing was changed.",
+      "condition": "Attendance CSV upload missing, unreadable, or its headers missing, renamed, duplicated or carrying an extra column (the order of the four may change)",
+      "source_file": "includes/class-ceam-archive.php",
+      "why": "Wrong file, a MERGED or all-history file, or a spreadsheet that renamed or added a column",
+      "fix": "Start from Download attendance sample CSV and keep its four headers; use the other forms on the screen for a MERGED or all-history file",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-HIST-025",
+      "area": "HIST",
+      "severity": "Blocked",
+      "audience": "admin",
+      "message": "The attendance CSV has more than 10,000 rows, so it was refused whole rather than read in part. Nothing was changed.",
+      "condition": "Attendance CSV over 10,000 non-blank rows; like the all-history CSV it is refused whole, never truncated",
+      "source_file": "includes/class-ceam-archive.php",
+      "why": "A file far larger than an attendance list, or stray spreadsheet rows",
+      "fix": "Check the file for stray rows, or split a genuinely larger list by event and apply the parts one at a time",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-HIST-026",
+      "area": "HIST",
+      "severity": "Blocked",
+      "audience": "admin",
+      "message": "Row [n]: [every problem on that row].",
+      "condition": "Attendance CSV report line: wrong number of columns, a user_id that is not blank, 0 or an existing account, no usable person_name, a person_name or character_name longer than 200 characters, a missing or unknown event_id, an event with no start date or an unusable date, or an event that has not ended yet",
+      "source_file": "includes/class-ceam-archive.php",
+      "why": "A typing error, a shifted row, an event or account that does not exist yet, an undated or planned-month event, or an event still running or in the future",
+      "fix": "Fix every listed row in the spreadsheet and dry run again. Create a missing archived event first, with its real dates, and use its ID from the Events screen. Nothing is applied while any error row remains",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-HIST-027",
+      "area": "HIST",
+      "severity": "Info",
+      "audience": "admin",
+      "message": "Row [n]: duplicate skipped - the same user_id at event_id [n] as an entry already recorded or an earlier row in this file; nothing was overwritten. / Row [n]: duplicate skipped - the same person_name at event_id [n] as an entry already recorded or an earlier row in this file; nothing was overwritten.",
+      "condition": "Attendance CSV report line: the person is already recorded at that event, by account ID, or by normalised name where either side is text-only, in the archive or on an earlier usable row of the same file. A duplicate is skipped, never an error, and the entry already there is left exactly as it is",
+      "source_file": "includes/class-ceam-archive.php",
+      "why": "The same file applied again, a person already in the archive from the MERGED or all-history route, or the same person listed twice",
+      "fix": "Nothing, if the entry already there is right: this is what makes a second apply add nothing. To link a text-only entry to an account, or correct a character, use History entries or the all-history CSV, because this tool never overwrites",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-HIST-028",
+      "area": "HIST",
+      "severity": "Warning",
+      "audience": "admin",
+      "message": "Row [n]: warning - event_id [n] has ended but is not an archived event; the entry is still added and the event is left as it is. / Row [n]: warning - character_name matches more than one catalogue character, so it stays text only.",
+      "condition": "Attendance CSV report warning: a new entry pointed at a past event that is not archived, or a character name behind which more than one catalogue character stands. Warnings never block an apply",
+      "source_file": "includes/class-ceam-archive.php",
+      "why": "An event with no end date, which is never auto-archived, one an administrator un-archived, the wrong event ID, or two same-named characters in different franchises",
+      "fix": "Check the event ID before applying, and archive the event yourself if it should be archived. A text-only character is fine as history; link it afterwards in the all-history CSV if the right catalogue character matters",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-HIST-029",
+      "area": "HIST",
+      "severity": "Blocked",
+      "audience": "admin",
+      "message": "The attendance CSV was not applied, because the confirmation box was not ticked. Run the dry run, review its report, then tick the box and apply.",
+      "condition": "Apply attendance CSV pressed without the confirmation tick; the file is not read",
+      "source_file": "includes/class-ceam-archive.php",
+      "why": "The tick is the deliberate second step after the dry run",
+      "fix": "Dry run first, read the report, then choose the same file again, tick the box and apply",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-HIST-030",
+      "area": "HIST",
+      "severity": "Serious",
+      "audience": "admin",
+      "message": "The attendance CSV could not be applied and nothing was changed. Please check the error log and try again.",
+      "condition": "The attendance CSV transaction could not start, a write failed, or the commit failed; the transaction is rolled back",
+      "source_file": "includes/class-ceam-archive.php",
+      "why": "Database error",
+      "fix": "Check the error log, then dry run the file again to see the archive as it stands",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-HIST-031",
+      "area": "HIST",
+      "severity": "Info",
+      "audience": "admin",
+      "message": "Attendance CSV dry run on [date] (nothing was changed): [n] new, [n] duplicate(s) skipped, [n] error row(s), [n] warning(s). / Attendance CSV not applied on [date] (nothing was changed - fix every error row and try again): [the same counts]. / Attendance CSV applied on [date]: [the same counts]. / …and [n] more line(s) not listed.",
+      "condition": "Attendance CSV report summary, stored on the Historical import screen; error lines list first, then warnings, duplicates skipped and new rows, capped at 50 lines, with row numbers, IDs and counts only and never a name",
+      "source_file": "includes/class-ceam-archive.php",
+      "why": "The record of what a dry run found or an apply did, with report truncation",
+      "fix": "Read the counts before applying. If lines are not listed, fix the listed error rows first and dry run again; the next batch will list",
       "status": "active"
     },
     {
