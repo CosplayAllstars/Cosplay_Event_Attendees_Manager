@@ -118,6 +118,8 @@ class CEAM_Event_Admin {
 				<div class="notice notice-error"><p><?php esc_html_e( 'The event was not changed to planned dates because it has imported history entries attached. Imported history keeps its dated event.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'planned_month_error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The planned month was not a real month. Nothing was changed - choose a month and year, or leave it empty.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'cards_shape' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'Character cards were not switched on: they only support an event starting on a Sunday and ending the following Monday, because the card IDs are defined for those days. Nothing was changed.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be saved. Check the details and try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'frozen' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
@@ -172,6 +174,11 @@ class CEAM_Event_Admin {
 						<th scope="row"><?php esc_html_e( 'Activities', 'cosplay-event-attendees-manager' ); ?></th>
 						<td><label><input name="show_activities_publicly" id="ceam-show-activities-publicly" type="checkbox" value="1" <?php checked( $event && ! empty( $event->show_activities_publicly ) ); ?>> <?php esc_html_e( 'Show activities publicly', 'cosplay-event-attendees-manager' ); ?></label>
 						<p class="description"><?php esc_html_e( 'Off unless ticked. Ticked, this event\'s activities are listed on its public event page; unticked, they stay a members-only part of registering.', 'cosplay-event-attendees-manager' ); ?></p></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Character cards', 'cosplay-event-attendees-manager' ); ?></th>
+						<td><label><input name="character_cards_enabled" type="checkbox" value="1" <?php checked( $event && ! empty( $event->character_cards_enabled ) ); ?>> <?php esc_html_e( 'Generate character cards for this event', 'cosplay-event-attendees-manager' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Off unless ticked. Sunday to the following Monday only. Confirmed character registrations get template A cards; manage them under Character cards.', 'cosplay-event-attendees-manager' ); ?></p></td>
 					</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Cover image', 'cosplay-event-attendees-manager' ); ?></th>
@@ -354,6 +361,7 @@ class CEAM_Event_Admin {
 		// off unless it was ticked.
 		$postcode           = isset( $_POST['postcode'] ) ? substr( strtoupper( trim( sanitize_text_field( wp_unslash( $_POST['postcode'] ) ) ) ), 0, 20 ) : '';
 		$show_activities_publicly = ! empty( $_POST['show_activities_publicly'] ) ? 1 : 0;
+		$character_cards_enabled = ! empty( $_POST['character_cards_enabled'] ) ? 1 : 0;
 		// 0.49.0: the checkbox is authoritative on the server,
 		// not just a disabled-fields convenience in the form.
 		// Ticked, exact and registration dates are forced empty
@@ -409,6 +417,10 @@ class CEAM_Event_Admin {
 
 		if ( $start_date && $end_date && $end_date < $start_date ) {
 			$this->redirect( 'error' );
+		}
+
+		if ( $character_cards_enabled && ! CEAM_Character_Cards::supported_dates( $start_date, $end_date ) ) {
+			$this->redirect( 'cards_shape' );
 		}
 
 		if ( $registration_open && $registration_close && $registration_close < $registration_open ) {
@@ -475,6 +487,7 @@ class CEAM_Event_Admin {
 			'location'           => $location,
 			'postcode'           => $postcode,
 			'show_activities_publicly' => $show_activities_publicly,
+			'character_cards_enabled' => $character_cards_enabled,
 			'cover_image_id'     => $cover_image_id,
 			'start_date'         => $start_date,
 			'end_date'           => $end_date,
@@ -679,6 +692,7 @@ class CEAM_Event_Admin {
 		$tables   = CEAM_Database::get_table_names();
 		$event_id = (int) $event_id;
 
+		$card_files = CEAM_Character_Cards::event_file_names( $event_id );
 		$wpdb->query( 'START TRANSACTION' );
 		$ok = true;
 
@@ -712,11 +726,13 @@ class CEAM_Event_Admin {
 		}
 		$ok = false !== $wpdb->delete( $tables['event_files'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
 		$ok = false !== $wpdb->delete( $tables['event_gallery'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
+		$ok = false !== $wpdb->delete( $tables['character_cards'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
 		$ok = false !== $wpdb->delete( $tables['event_info_values'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
 		$ok = false !== $wpdb->delete( $tables['events'], array( 'id' => $event_id ), array( '%d' ) ) && $ok;
 
 		if ( $ok ) {
 			$wpdb->query( 'COMMIT' );
+			CEAM_Character_Cards::delete_files( $card_files );
 		} else {
 			$wpdb->query( 'ROLLBACK' );
 		}
@@ -1252,6 +1268,7 @@ class CEAM_Event_Admin {
 			'location'                 => (string) $source->location,
 			'postcode'                 => (string) $source->postcode,
 			'show_activities_publicly' => ! empty( $source->show_activities_publicly ) ? 1 : 0,
+			'character_cards_enabled' => ! empty( $source->character_cards_enabled ) && CEAM_Character_Cards::supported_dates( $start, $end ) ? 1 : 0,
 			'cover_image_id'           => $cover,
 			'start_date'               => $start,
 			'end_date'                 => $end,

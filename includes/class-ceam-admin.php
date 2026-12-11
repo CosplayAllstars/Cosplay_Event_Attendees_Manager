@@ -224,6 +224,7 @@ class CEAM_Admin {
 			'ceam-event-gallery'        => 'events',
 			'ceam-event-info'           => 'events',
 			'ceam-slot-character-rules' => 'events',
+			'ceam-character-cards'      => 'events',
 			'ceam-registrations'        => 'registrations',
 			'ceam-members'              => 'members',
 			'ceam-onboarding'           => 'members',
