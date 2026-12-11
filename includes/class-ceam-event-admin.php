@@ -191,7 +191,7 @@ class CEAM_Event_Admin {
 							</div>
 							<button type="button" class="button ceam-cover-image-select"><?php esc_html_e( 'Select cover image', 'cosplay-event-attendees-manager' ); ?></button>
 							<button type="button" class="button ceam-cover-image-remove" <?php disabled( ! $cover_url ); ?>><?php esc_html_e( 'Remove cover image', 'cosplay-event-attendees-manager' ); ?></button>
-							<p class="description"><?php esc_html_e( 'Best size: 1200 x 675 px, JPG, under 300 KB. Shown at the top of the event\'s card on the public events list and in the member registration list. The image remains in the Media Library if removed from this event.', 'cosplay-event-attendees-manager' ); ?></p>
+							<p class="description"><?php esc_html_e( 'Best size: 1200 x 675 px, JPG, under 300 KB. Any image is accepted, but the front end always displays it as a 16:9 centre crop, so text or detail near the edges of a differently shaped image may be cropped out. The original is not changed. Shown on event cards, the public event page and in the member registration list. The image remains in the Media Library if removed from this event.', 'cosplay-event-attendees-manager' ); ?></p>
 						</td>
 					</tr>
 					<tr>

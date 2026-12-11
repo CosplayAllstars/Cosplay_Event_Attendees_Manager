@@ -139,7 +139,10 @@ class CEAM_Event_Gallery {
 	 * An event's cover image (0.46.0): the WordPress
 	 * 'large' size of the attachment chosen on the event
 	 * edit screen - a resized version, never the
-	 * uploaded original. An event with no cover renders
+	 * uploaded original. 0.57.1: the shared wrapper is
+	 * displayed as a 16:9 centre crop in the stylesheet,
+	 * so every front-end context lines up; the image
+	 * itself is untouched. An event with no cover renders
 	 * nothing, so its cards look exactly as they did
 	 * before this release.
 	 *
