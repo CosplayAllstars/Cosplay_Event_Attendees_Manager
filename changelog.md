@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.52.1 - 2026-12-11
+
+Point release: character-card text fitting and shorter card IDs, after the owner saw the first live TEST cards and agreed the concept works with minor tweaks. No database change - the schema stays 1.8.0 - and no new setting.
+
+- The fault: template A sizes are design pixels from the proof, but GD takes points at 96 dpi, so every line drawn at a fixed size rendered a third larger. HP 100 clipped inside its pill, the Carnival Spirit line ran off the panel, Photo Pose reached the edge and the footer lines crowded each other. Sizes now convert to GD points in one place, so measurement and drawing always agree.
+- Every line also goes through a safe box measured with GD's own bounding box: character and member names clear of the reserved HP pill, franchise, move titles, scores and descriptions, bio, and a footer of three non-overlapping boxes (card ID, event plus tagline, day) with clear baselines. Text shrinks first and is clipped with an ellipsis only if even the smallest size will not fit.
+- Card IDs are three digits minimum at the owner's request: CA181, CA182S, CA182M. An ID above 999 simply runs longer and is never truncated. Reconciliation supersedes the old four-digit rows and creates the new ones without duplicates, carrying the admin crop over, so ZIP, manifest and member downloads use only the new IDs. The template fingerprint is bumped, so every existing card regenerates.
+
 ## 0.52.0 - 2026-12-10
 
 Feature release: character-card automation, template A as approved by the owner. Schema 1.8.0: events gain a Character cards flag, off by default, and a cards table records active and superseded cards. No global setting: the per-event tick is the control, and the template, shared moves and card IDs are structural.
