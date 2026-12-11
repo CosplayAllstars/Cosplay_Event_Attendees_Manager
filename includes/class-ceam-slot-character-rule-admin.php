@@ -46,11 +46,11 @@ class CEAM_Slot_Character_Rule_Admin {
 	 */
 	public function render_page() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			echo '<div class="wrap"><div class="notice notice-error"><p>' . esc_html__( 'The plugin database is not ready. Check the Event Attendees dashboard for installation details.', 'cosplay-event-attendees-manager' ) . '</p></div></div>';
+			echo '<div class="wrap"><div class="notice notice-error"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The plugin database is not ready. Check the Event Attendees dashboard for installation details.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div></div>';
 			return;
 		}
 
@@ -412,7 +412,7 @@ class CEAM_Slot_Character_Rule_Admin {
 		$event_id     = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
 		$slot_id      = isset( $_POST['slot_id'] ) ? absint( $_POST['slot_id'] ) : 0;
 		$character_id = isset( $_POST['character_id'] ) ? absint( $_POST['character_id'] ) : 0;
-		check_admin_referer( 'ceam_save_slot_character_rule_' . $slot_id . '_' . $character_id, 'ceam_slot_rule_nonce' );
+		CEAM_Faults::check_admin_referer( 'ceam_save_slot_character_rule_' . $slot_id . '_' . $character_id, 'ceam_slot_rule_nonce' );
 
 		// 0.26.0 (Stage 8, Q10): a frozen archived event's
 		// activity rules cannot be changed.
@@ -507,7 +507,7 @@ class CEAM_Slot_Character_Rule_Admin {
 		$event_id     = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
 		$slot_id      = isset( $_POST['slot_id'] ) ? absint( $_POST['slot_id'] ) : 0;
 		$character_id = isset( $_POST['character_id'] ) ? absint( $_POST['character_id'] ) : 0;
-		check_admin_referer( 'ceam_delete_slot_character_rule_' . $slot_id . '_' . $character_id, 'ceam_slot_rule_nonce' );
+		CEAM_Faults::check_admin_referer( 'ceam_delete_slot_character_rule_' . $slot_id . '_' . $character_id, 'ceam_slot_rule_nonce' );
 
 		// 0.26.0 (Stage 8, Q10): a frozen archived event's
 		// activity rules cannot be removed either.
@@ -548,7 +548,7 @@ class CEAM_Slot_Character_Rule_Admin {
 		$event_id       = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
 		$return_slot_id = isset( $_POST['return_slot_id'] ) ? absint( $_POST['return_slot_id'] ) : 0;
 		$character_id   = isset( $_POST['character_id'] ) ? absint( $_POST['character_id'] ) : 0;
-		check_admin_referer( 'ceam_bulk_slot_character_rules_' . $event_id, 'ceam_bulk_rule_nonce' );
+		CEAM_Faults::check_admin_referer( 'ceam_bulk_slot_character_rules_' . $event_id, 'ceam_bulk_rule_nonce' );
 
 		$bulk_action = isset( $_POST['bulk_action'] ) ? sanitize_key( wp_unslash( $_POST['bulk_action'] ) ) : 'apply';
 		if ( ! in_array( $bulk_action, array( 'apply', 'reset' ), true ) ) {
@@ -681,10 +681,10 @@ class CEAM_Slot_Character_Rule_Admin {
 	 */
 	private function check_access() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			wp_die( esc_html__( 'The plugin database is not ready.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The plugin database is not ready.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 	}
 
@@ -708,8 +708,8 @@ class CEAM_Slot_Character_Rule_Admin {
 		$messages = array(
 			'saved' => array( 'success', __( 'Activity character rule saved.', 'cosplay-event-attendees-manager' ) ),
 			'reset' => array( 'success', __( 'Activity character rule removed. Catalogue defaults now apply.', 'cosplay-event-attendees-manager' ) ),
-			'error' => array( 'error', __( 'The activity character rule could not be saved or reset. Check the selected event, slot and character.', 'cosplay-event-attendees-manager' ) ),
-			'frozen' => array( 'error', __( 'This event is archived and frozen, so its activity rules cannot be changed. Un-archive it first (Events screen), or turn off "Freeze archived events" in Settings.', 'cosplay-event-attendees-manager' ) ),
+			'error' => array( 'error', CEAM_Faults::tag( 'CEAM-CHAR-006', __( 'The activity character rule could not be saved or reset. Check the selected event, slot and character.', 'cosplay-event-attendees-manager' ) ) ),
+			'frozen' => array( 'error', CEAM_Faults::tag( 'CEAM-CHAR-007', __( 'This event is archived and frozen, so its activity rules cannot be changed. Un-archive it first (Events screen), or turn off "Freeze archived events" in Settings.', 'cosplay-event-attendees-manager' ) ) ),
 		);
 
 		if ( isset( $messages[ $message ] ) ) {

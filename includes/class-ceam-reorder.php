@@ -48,7 +48,7 @@ class CEAM_Reorder {
 			array(
 				'saving' => __( 'Saving order...', 'cosplay-event-attendees-manager' ),
 				'saved'  => __( 'Order saved.', 'cosplay-event-attendees-manager' ),
-				'error'  => __( 'The order could not be saved. The previous order has been restored.', 'cosplay-event-attendees-manager' ),
+				'error'  => CEAM_Faults::tag( 'CEAM-GEN-008', __( 'The order could not be saved. The previous order has been restored.', 'cosplay-event-attendees-manager' ) ),
 			)
 		);
 	}
@@ -224,11 +224,11 @@ class CEAM_Reorder {
 	 */
 	public static function ajax_access( $nonce_action ) {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			self::ajax_error( __( 'You do not have permission to reorder this list.', 'cosplay-event-attendees-manager' ), 403 );
+			self::ajax_error( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to reorder this list.', 'cosplay-event-attendees-manager' ) ), 403 );
 		}
-		check_ajax_referer( $nonce_action );
+		CEAM_Faults::check_ajax_referer( $nonce_action );
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			self::ajax_error( __( 'The database is not ready.', 'cosplay-event-attendees-manager' ), 503 );
+			self::ajax_error( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The database is not ready.', 'cosplay-event-attendees-manager' ) ), 503 );
 		}
 	}
 

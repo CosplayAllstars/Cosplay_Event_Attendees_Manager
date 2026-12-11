@@ -222,17 +222,17 @@ class CEAM_Members {
 	private function message( $key ) {
 		$messages = array(
 			'saved'                 => __( 'Member profile saved.', 'cosplay-event-attendees-manager' ),
-			'edit_failed'           => __( 'That member profile could not be saved. Please try again.', 'cosplay-event-attendees-manager' ),
-			'edit_invalid_postcode' => __( 'The postcode area was not recognised, so nothing was saved. Enter the outward code only, for example BN11.', 'cosplay-event-attendees-manager' ),
-			'edit_invalid_birthdate' => __( 'The birthdate was not recognised, so nothing was saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ),
-			'not_member'            => __( 'That user is not a CA Member.', 'cosplay-event-attendees-manager' ),
+			'edit_failed'           => CEAM_Faults::tag( 'CEAM-MEMBER-008', __( 'That member profile could not be saved. Please try again.', 'cosplay-event-attendees-manager' ) ),
+			'edit_invalid_postcode' => CEAM_Faults::tag( 'CEAM-MEMBER-009', __( 'The postcode area was not recognised, so nothing was saved. Enter the outward code only, for example BN11.', 'cosplay-event-attendees-manager' ) ),
+			'edit_invalid_birthdate' => CEAM_Faults::tag( 'CEAM-MEMBER-010', __( 'The birthdate was not recognised, so nothing was saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ) ),
+			'not_member'            => CEAM_Faults::tag( 'CEAM-MEMBER-005', __( 'That user is not a CA Member.', 'cosplay-event-attendees-manager' ) ),
 			'status_inactive'       => __( 'Member marked inactive. They are hidden from the member directory and the finder, and cannot register for events.', 'cosplay-event-attendees-manager' ),
 			'status_active'         => __( 'Member marked active again.', 'cosplay-event-attendees-manager' ),
-			'status_failed'         => __( 'That member status could not be changed.', 'cosplay-event-attendees-manager' ),
-			'status_self'           => __( 'You cannot change your own member status here. Ask another administrator.', 'cosplay-event-attendees-manager' ),
+			'status_failed'         => CEAM_Faults::tag( 'CEAM-MEMBER-019', __( 'That member status could not be changed.', 'cosplay-event-attendees-manager' ) ),
+			'status_self'           => CEAM_Faults::tag( 'CEAM-MEMBER-020', __( 'You cannot change your own member status here. Ask another administrator.', 'cosplay-event-attendees-manager' ) ),
 			'closed'                => __( 'Member account closed. Their personal information was deleted; their registrations are kept as an unlinked record.', 'cosplay-event-attendees-manager' ),
-			'close_failed'          => __( 'That account could not be closed.', 'cosplay-event-attendees-manager' ),
-			'close_refused_admin'   => __( 'Administrators cannot be closed from the Members screen. Use Users in the WordPress admin.', 'cosplay-event-attendees-manager' ),
+			'close_failed'          => CEAM_Faults::tag( 'CEAM-MEMBER-021', __( 'That account could not be closed.', 'cosplay-event-attendees-manager' ) ),
+			'close_refused_admin'   => CEAM_Faults::tag( 'CEAM-MEMBER-022', __( 'Administrators cannot be closed from the Members screen. Use Users in the WordPress admin.', 'cosplay-event-attendees-manager' ) ),
 		);
 		return isset( $messages[ $key ] ) ? $messages[ $key ] : '';
 	}
@@ -265,7 +265,7 @@ class CEAM_Members {
 	 */
 	public function render() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		wp_enqueue_style( 'ceam-admin' );
 		$msg = isset( $_GET['ceam_members_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_members_message'] ) ) : '';
@@ -429,7 +429,7 @@ class CEAM_Members {
 	private function render_detail( $member_id ) {
 		$user = get_userdata( $member_id );
 		if ( ! $user ) {
-			echo '<p>' . esc_html__( 'Member not found.', 'cosplay-event-attendees-manager' ) . '</p>';
+			echo '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-006', __( 'Member not found.', 'cosplay-event-attendees-manager' ) ) ) . '</p>';
 			echo '<p><a href="' . esc_url( admin_url( 'admin.php?page=ceam-members' ) ) . '">' . esc_html__( 'Back to members', 'cosplay-event-attendees-manager' ) . '</a></p>';
 			return;
 		}
@@ -589,10 +589,10 @@ class CEAM_Members {
 				<a class="button" href="<?php echo esc_url( add_query_arg( 'ceam_close_confirm', '1', $detail_url ) ); ?>"><?php esc_html_e( 'Close account', 'cosplay-event-attendees-manager' ); ?></a>
 			<?php endif; ?>
 		</p>
-		<?php if ( $is_self ) : ?><p><?php esc_html_e( 'You cannot change your own member status or close your own account from here.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
-		<?php if ( $is_admin ) : ?><p><?php esc_html_e( 'Administrators cannot be closed from the Members screen. Use Users in the WordPress admin.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
+		<?php if ( $is_self ) : ?><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-020', __( 'You cannot change your own member status or close your own account from here.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php endif; ?>
+		<?php if ( $is_admin ) : ?><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-022', __( 'Administrators cannot be closed from the Members screen. Use Users in the WordPress admin.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php endif; ?>
 		<?php else : ?>
-		<p><?php esc_html_e( 'This user does not hold the CA Member role, so member actions (edit, status, closure) are not available here.', 'cosplay-event-attendees-manager' ); ?></p>
+		<p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-005', __( 'This user does not hold the CA Member role, so member actions (edit, status, closure) are not available here.', 'cosplay-event-attendees-manager' ) ) ); ?></p>
 		<?php endif; ?>
 		<?php
 	}
@@ -686,7 +686,7 @@ class CEAM_Members {
 		<h2><?php esc_html_e( 'Close this account', 'cosplay-event-attendees-manager' ); ?></h2>
 		<div class="notice notice-error inline"><p><?php
 			// translators: %s: member display name.
-			echo esc_html( sprintf( __( 'Closing %s’s account cannot be undone. Their profile, personal information and character choices will be deleted.', 'cosplay-event-attendees-manager' ), $user->display_name ) );
+			echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-028', sprintf( __( 'Closing %s’s account cannot be undone. Their profile, personal information and character choices will be deleted.', 'cosplay-event-attendees-manager' ), $user->display_name ) ) );
 		?></p></div>
 		<ul>
 			<li><?php esc_html_e( 'Their profile and personal information will be deleted.', 'cosplay-event-attendees-manager' ); ?></li>
@@ -717,10 +717,10 @@ class CEAM_Members {
 	 */
 	public function handle_save_profile() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		$member_id = isset( $_POST['ceam_member_id'] ) ? absint( $_POST['ceam_member_id'] ) : 0;
-		check_admin_referer( 'ceam_members_save_profile_' . $member_id );
+		CEAM_Faults::check_admin_referer( 'ceam_members_save_profile_' . $member_id );
 		$user = get_userdata( $member_id );
 		if ( ! $user || ! in_array( CEAM_Onboarding::MEMBER_ROLE, (array) $user->roles, true ) ) {
 			$this->redirect( 'not_member', $member_id );
@@ -781,10 +781,10 @@ class CEAM_Members {
 	 */
 	public function handle_set_status() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		$member_id = isset( $_POST['ceam_member_id'] ) ? absint( $_POST['ceam_member_id'] ) : 0;
-		check_admin_referer( 'ceam_members_set_status_' . $member_id );
+		CEAM_Faults::check_admin_referer( 'ceam_members_set_status_' . $member_id );
 		if ( $member_id === get_current_user_id() ) {
 			$this->redirect( 'status_self', $member_id );
 		}
@@ -818,10 +818,10 @@ class CEAM_Members {
 	 */
 	public function handle_close_account() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		$member_id = isset( $_POST['ceam_member_id'] ) ? absint( $_POST['ceam_member_id'] ) : 0;
-		check_admin_referer( 'ceam_members_close_account_' . $member_id );
+		CEAM_Faults::check_admin_referer( 'ceam_members_close_account_' . $member_id );
 		$user = get_userdata( $member_id );
 		if ( ! $user ) {
 			$this->redirect( 'close_failed' );

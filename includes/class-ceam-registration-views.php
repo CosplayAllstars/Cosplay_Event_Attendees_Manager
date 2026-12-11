@@ -47,8 +47,8 @@ class CEAM_Registration_Views {
 	private function assets() { wp_enqueue_style( 'ceam-public' ); wp_enqueue_script( 'ceam-public' ); }
 	public function mine() {
 		$this->assets();
-		if ( ! is_user_logged_in() ) return CEAM_Login_Box::render( __( 'Please log in to view your registrations.', 'cosplay-event-attendees-manager' ) );
-		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) return '<p>' . esc_html__( 'Registration data is unavailable.', 'cosplay-event-attendees-manager' ) . '</p>';
+		if ( ! is_user_logged_in() ) return CEAM_Login_Box::render( CEAM_Faults::tag( 'CEAM-GEN-006', __( 'Please log in to view your registrations.', 'cosplay-event-attendees-manager' ) ) );
+		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) return '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'Registration data is unavailable.', 'cosplay-event-attendees-manager' ) ) ) . '</p>';
 		global $wpdb; $t=CEAM_Database::get_table_names(); $uid=get_current_user_id();
 		$rows=$wpdb->get_results($wpdb->prepare("SELECT r.id rid,r.status,r.attendee_role,e.id eid,e.title,e.start_date,e.registration_open,e.registration_close FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id=r.event_id WHERE r.user_id=%d ORDER BY e.start_date,e.title",$uid));
 		$this->assets();
@@ -62,8 +62,9 @@ class CEAM_Registration_Views {
 		// URL setting is empty.
 		$out .= CEAM_Help::render_help_link();
 		if ( 'success' === $withdraw_result ) $out .= '<div class="ceam-notice ceam-notice-success" role="status"><p>' . esc_html__( 'You have withdrawn from this event.', 'cosplay-event-attendees-manager' ) . '</p></div>';
-		if ( 'error' === $withdraw_result ) $out .= '<div class="ceam-notice ceam-notice-error" role="alert"><p>' . esc_html__( 'Your withdrawal could not be completed. Please try again or contact an administrator.', 'cosplay-event-attendees-manager' ) . '</p></div>';
-		if ( 'too_late' === $withdraw_result ) $out .= '<div class="ceam-notice ceam-notice-error" role="alert"><p>' . esc_html__( 'This event has started, so you can no longer withdraw online. Please contact an administrator if you need to withdraw.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+		if ( 'nonce' === $withdraw_result ) $out .= '<div class="ceam-notice ceam-notice-error" role="alert"><p>' . esc_html( CEAM_Faults::nonce_message() ) . '</p></div>';
+		if ( 'error' === $withdraw_result ) $out .= '<div class="ceam-notice ceam-notice-error" role="alert"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-REG-026', __( 'Your withdrawal could not be completed. Please try again or contact an administrator.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
+		if ( 'too_late' === $withdraw_result ) $out .= '<div class="ceam-notice ceam-notice-error" role="alert"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-REG-025', __( 'This event has started, so you can no longer withdraw online. Please contact an administrator if you need to withdraw.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
 		$out .= '<form method="get" class="ceam-view-filters"><label>'.esc_html__('Event','cosplay-event-attendees-manager').' <select name="ceam_reg_event"><option value="0">'.esc_html__('All events','cosplay-event-attendees-manager').'</option>';
 		foreach($rows as $r)$out.='<option value="'.absint($r->eid).'" '.selected($filter,$r->eid,false).'>'.esc_html($r->title).'</option>';
 		$out.='</select></label><label>'.esc_html__('Sort','cosplay-event-attendees-manager').' <select name="ceam_reg_sort"><option value="date" '.selected($sort,'date',false).'>'.esc_html__('Date','cosplay-event-attendees-manager').'</option><option value="title" '.selected($sort,'title',false).'>'.esc_html__('Event name','cosplay-event-attendees-manager').'</option><option value="status" '.selected($sort,'status',false).'>'.esc_html__('Status','cosplay-event-attendees-manager').'</option></select></label><button type="submit">'.esc_html__('Apply','cosplay-event-attendees-manager').'</button></form>';
@@ -126,7 +127,7 @@ class CEAM_Registration_Views {
 				$out .= '<button type="submit" class="ceam-withdraw-button" data-ceam-confirm-label="' . esc_attr__( 'Confirm withdrawal?', 'cosplay-event-attendees-manager' ) . '">' . esc_html__( 'Withdraw from event', 'cosplay-event-attendees-manager' ) . '</button>';
 				$out .= '</form>';
 			} else {
-				$out .= '<p class="ceam-withdraw-closed">' . esc_html__( 'This event has started, so you can no longer withdraw online. Please contact an administrator if you need to withdraw.', 'cosplay-event-attendees-manager' ) . '</p>';
+				$out .= '<p class="ceam-withdraw-closed">' . esc_html( CEAM_Faults::tag( 'CEAM-REG-025', __( 'This event has started, so you can no longer withdraw online. Please contact an administrator if you need to withdraw.', 'cosplay-event-attendees-manager' ) ) ) . '</p>';
 			}
 		}
 		$out .= '</article>';}
@@ -148,6 +149,14 @@ class CEAM_Registration_Views {
 		$registration_id = absint( $_POST['ceam_withdraw_registration'] );
 		if ( ! $registration_id || ! isset( $_POST['ceam_withdraw_nonce'] ) ||
 			! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['ceam_withdraw_nonce'] ) ), 'ceam_withdraw_' . $registration_id ) ) {
+			// 0.53.0: a stale or missing nonce used to return
+			// silently. Leave a 'nonce' result in the same
+			// per-user transient the other withdrawal results
+			// use, so My Event Registrations shows the
+			// generic security message on this load. Nothing
+			// was changed, and the message says nothing about
+			// which check failed.
+			set_transient( 'ceam_withdraw_result_' . get_current_user_id(), 'nonce', 60 );
 			return;
 		}
 		global $wpdb;
@@ -214,8 +223,8 @@ class CEAM_Registration_Views {
 	public function characters($atts){
 		$this->assets();
 		$atts=shortcode_atts(array('event_id'=>0),$atts,'ceam_event_characters');$eid=absint($atts['event_id']);if(!$eid&&isset($_GET['ceam_event_id']))$eid=absint($_GET['ceam_event_id']);
-		if(!$eid)return '<p>'.esc_html__('Please specify an event ID in the shortcode.','cosplay-event-attendees-manager').'</p>';if(!is_user_logged_in())return CEAM_Login_Box::render(__('Please log in to view this list.','cosplay-event-attendees-manager'));if(CEAM_DB_VERSION!==get_option('ceam_db_version'))return '<p>'.esc_html__('Event data is unavailable.','cosplay-event-attendees-manager').'</p>';
-		global $wpdb;$t=CEAM_Database::get_table_names();$e=$wpdb->get_row($wpdb->prepare("SELECT title FROM {$t['events']} WHERE id=%d",$eid));if(!$e)return '<p>'.esc_html__('Event not found.','cosplay-event-attendees-manager').'</p>';
+		if(!$eid)return '<p>'.esc_html( CEAM_Faults::tag( 'CEAM-GEN-009', __( 'Please specify an event ID in the shortcode.', 'cosplay-event-attendees-manager' ) ) ).'</p>';if(!is_user_logged_in())return CEAM_Login_Box::render(CEAM_Faults::tag( 'CEAM-GEN-006', __( 'Please log in to view this list.', 'cosplay-event-attendees-manager' ) ));if(CEAM_DB_VERSION!==get_option('ceam_db_version'))return '<p>'.esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'Event data is unavailable.', 'cosplay-event-attendees-manager' ) ) ).'</p>';
+		global $wpdb;$t=CEAM_Database::get_table_names();$e=$wpdb->get_row($wpdb->prepare("SELECT title FROM {$t['events']} WHERE id=%d",$eid));if(!$e)return '<p>'.esc_html( CEAM_Faults::tag( 'CEAM-EVENT-012', __( 'Event not found.', 'cosplay-event-attendees-manager' ) ) ).'</p>';
 		$rows=$wpdb->get_results($wpdb->prepare("SELECT DISTINCT s.id slot_id,s.slot_date,s.slot_name,s.activity,s.start_time,s.end_time,c.id character_id,c.character_name,c.franchise,c.allocation_type,c.allocation_limit,r.id registration_id,da.user_id FROM {$t['slots']} s JOIN {$t['registration_slots']} rs ON rs.slot_id=s.id AND rs.status='attending' JOIN {$t['registrations']} r ON r.id=rs.registration_id AND r.status='confirmed' JOIN {$t['daily_allocations']} da ON da.registration_id=r.id AND da.allocation_date=s.slot_date AND da.status='active' JOIN {$t['characters']} c ON c.id=da.character_id WHERE s.event_id=%d ORDER BY s.slot_date,s.sort_order,c.franchise,c.character_name",$eid));
 		$q=isset($_GET['ceam_character_search'])?sanitize_text_field(wp_unslash($_GET['ceam_character_search'])):'';$date=isset($_GET['ceam_character_date'])?sanitize_text_field(wp_unslash($_GET['ceam_character_date'])):'';
 		$groups=array();foreach($rows as $r){$key=$r->character_id.'|'.$r->slot_date;if(!isset($groups[$key]))$groups[$key]=array('name'=>$r->character_name,'franchise'=>$r->franchise,'date'=>$r->slot_date,'activities'=>array(),'people'=>array(),'remaining'=>null,'unlimited'=>true);$activity=$r->slot_name;if($r->activity)$activity.=' ('.$r->activity.')';if($r->start_time)$activity.=' '.substr($r->start_time,0,5).($r->end_time?' to '.substr($r->end_time,0,5):'');$groups[$key]['activities'][$r->slot_id]=$activity;$groups[$key]['people'][$r->registration_id]=true;

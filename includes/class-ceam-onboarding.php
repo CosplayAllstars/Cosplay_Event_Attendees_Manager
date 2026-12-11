@@ -154,9 +154,9 @@ class CEAM_Onboarding {
 
 	private function access( $nonce_action ) {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
-		check_admin_referer( $nonce_action );
+		CEAM_Faults::check_admin_referer( $nonce_action );
 	}
 
 	private function target_user_id() {
@@ -230,15 +230,15 @@ class CEAM_Onboarding {
 	private function message( $key ) {
 		$messages = array(
 			'approved'       => __( 'Member approved and given the CA Member role.', 'cosplay-event-attendees-manager' ),
-			'approve_failed' => __( 'That member could not be approved. They may already have been decided.', 'cosplay-event-attendees-manager' ),
+			'approve_failed' => CEAM_Faults::tag( 'CEAM-MEMBER-001', __( 'That member could not be approved. They may already have been decided.', 'cosplay-event-attendees-manager' ) ),
 			'declined'       => __( 'Member declined. Their account was not deleted.', 'cosplay-event-attendees-manager' ),
-			'decline_failed' => __( 'That member could not be declined. They may already have been decided.', 'cosplay-event-attendees-manager' ),
+			'decline_failed' => CEAM_Faults::tag( 'CEAM-MEMBER-002', __( 'That member could not be declined. They may already have been decided.', 'cosplay-event-attendees-manager' ) ),
 			'reopened'       => __( 'Member moved back to pending approval.', 'cosplay-event-attendees-manager' ),
-			'reopen_failed'  => __( 'That member could not be moved back to pending.', 'cosplay-event-attendees-manager' ),
+			'reopen_failed'  => CEAM_Faults::tag( 'CEAM-MEMBER-003', __( 'That member could not be moved back to pending.', 'cosplay-event-attendees-manager' ) ),
 			'imported'       => __( 'Peepso port run finished. Review the results below.', 'cosplay-event-attendees-manager' ),
-			'no_peepso'      => __( 'The Peepso member table was not found, so there is nothing to import.', 'cosplay-event-attendees-manager' ),
+			'no_peepso'      => CEAM_Faults::tag( 'CEAM-MEMBER-023', __( 'The Peepso member table was not found, so there is nothing to import.', 'cosplay-event-attendees-manager' ) ),
 			'ported_email_sent' => __( 'The email to ported members has been sent. Every send is recorded in the Mail log.', 'cosplay-event-attendees-manager' ),
-			'ported_email_none' => __( 'There are no ported members to email.', 'cosplay-event-attendees-manager' ),
+			'ported_email_none' => CEAM_Faults::tag( 'CEAM-MEMBER-027', __( 'There are no ported members to email.', 'cosplay-event-attendees-manager' ) ),
 		);
 		return isset( $messages[ $key ] ) ? $messages[ $key ] : '';
 	}
@@ -366,17 +366,17 @@ class CEAM_Onboarding {
 		if ( preg_match( '/^\d{4}-\d{2}-\d{2}$/', $raw ) ) {
 			$parts = explode( '-', $raw );
 			if ( ! checkdate( (int) $parts[1], (int) $parts[2], (int) $parts[0] ) ) {
-				return array( '', __( 'Birthdate unreadable - skipped', 'cosplay-event-attendees-manager' ) );
+				return array( '', CEAM_Faults::tag( 'CEAM-MEMBER-025', __( 'Birthdate unreadable - skipped', 'cosplay-event-attendees-manager' ) ) );
 			}
 			if ( $raw > $today ) {
-				return array( '', __( 'Birthdate is in the future - skipped', 'cosplay-event-attendees-manager' ) );
+				return array( '', CEAM_Faults::tag( 'CEAM-MEMBER-025', __( 'Birthdate is in the future - skipped', 'cosplay-event-attendees-manager' ) ) );
 			}
 			return array( $raw, '' );
 		}
 		if ( ctype_digit( $raw ) ) {
 			$date = gmdate( 'Y-m-d', (int) $raw );
 			if ( $date > $today ) {
-				return array( '', __( 'Birthdate is in the future - skipped', 'cosplay-event-attendees-manager' ) );
+				return array( '', CEAM_Faults::tag( 'CEAM-MEMBER-025', __( 'Birthdate is in the future - skipped', 'cosplay-event-attendees-manager' ) ) );
 			}
 			return array( $date, '' );
 		}
@@ -384,11 +384,11 @@ class CEAM_Onboarding {
 		if ( false !== $timestamp ) {
 			$date = gmdate( 'Y-m-d', $timestamp );
 			if ( $date > $today ) {
-				return array( '', __( 'Birthdate is in the future - skipped', 'cosplay-event-attendees-manager' ) );
+				return array( '', CEAM_Faults::tag( 'CEAM-MEMBER-025', __( 'Birthdate is in the future - skipped', 'cosplay-event-attendees-manager' ) ) );
 			}
 			return array( $date, '' );
 		}
-		return array( '', __( 'Birthdate unreadable - skipped', 'cosplay-event-attendees-manager' ) );
+		return array( '', CEAM_Faults::tag( 'CEAM-MEMBER-025', __( 'Birthdate unreadable - skipped', 'cosplay-event-attendees-manager' ) ) );
 	}
 
 	/**
@@ -412,7 +412,7 @@ class CEAM_Onboarding {
 		}
 		$hash = trim( (string) get_user_meta( $user_id, 'peepso_avatar_hash', true ) );
 		if ( '' === $hash ) {
-			return array( 'status' => 'not_found', 'path' => '', 'note' => __( 'Avatar marked custom but no file hash found', 'cosplay-event-attendees-manager' ) );
+			return array( 'status' => 'not_found', 'path' => '', 'note' => CEAM_Faults::tag( 'CEAM-MEMBER-026', __( 'Avatar marked custom but no file hash found', 'cosplay-event-attendees-manager' ) ) );
 		}
 		$hash    = sanitize_file_name( $hash );
 		$uploads = wp_upload_dir();
@@ -429,12 +429,12 @@ class CEAM_Onboarding {
 				}
 				$type = wp_check_filetype( $path );
 				if ( 'image/jpeg' !== $type['type'] ) {
-					return array( 'status' => 'invalid', 'path' => $path, 'note' => __( 'Avatar file is not a JPEG', 'cosplay-event-attendees-manager' ) );
+					return array( 'status' => 'invalid', 'path' => $path, 'note' => CEAM_Faults::tag( 'CEAM-MEMBER-026', __( 'Avatar file is not a JPEG', 'cosplay-event-attendees-manager' ) ) );
 				}
 				return array( 'status' => 'found', 'path' => $path, 'note' => '' );
 			}
 		}
-		return array( 'status' => 'not_found', 'path' => '', 'note' => __( 'Avatar file not found in the PeepSo uploads folder', 'cosplay-event-attendees-manager' ) );
+		return array( 'status' => 'not_found', 'path' => '', 'note' => CEAM_Faults::tag( 'CEAM-MEMBER-026', __( 'Avatar file not found in the PeepSo uploads folder', 'cosplay-event-attendees-manager' ) ) );
 	}
 
 	/**
@@ -454,7 +454,7 @@ class CEAM_Onboarding {
 		require_once ABSPATH . 'wp-admin/includes/image.php';
 		$tmp = wp_tempnam( 'ceam-peepso-avatar-' . $user_id . '.jpg' );
 		if ( ! $tmp || ! copy( $path, $tmp ) ) {
-			return new WP_Error( 'ceam_avatar_copy', __( 'Could not copy the PeepSo avatar file.', 'cosplay-event-attendees-manager' ) );
+			return new WP_Error( 'ceam_avatar_copy', CEAM_Faults::tag( 'CEAM-MEMBER-026', __( 'Could not copy the PeepSo avatar file.', 'cosplay-event-attendees-manager' ) ) );
 		}
 		$file = array(
 			'name'     => 'peepso-avatar-' . $user_id . '.jpg',
@@ -519,21 +519,21 @@ class CEAM_Onboarding {
 				'avatar'        => array( 'status' => 'none', 'path' => '', 'note' => '' ),
 			);
 			if ( ! $peepso ) {
-				$candidate['skip_reason'] = __( 'No PeepSo record', 'cosplay-event-attendees-manager' );
+				$candidate['skip_reason'] = CEAM_Faults::tag( 'CEAM-MEMBER-024', __( 'No PeepSo record', 'cosplay-event-attendees-manager' ) );
 			} elseif ( ! in_array( $peepso->usr_role, self::$port_eligible_roles, true ) ) {
-				$candidate['skip_reason'] = sprintf(
+				$candidate['skip_reason'] = CEAM_Faults::tag( 'CEAM-MEMBER-024', sprintf(
 					/* translators: %s: PeepSo status label. */
 					__( 'PeepSo status: %s', 'cosplay-event-attendees-manager' ),
 					$this->peepso_role_label( $peepso->usr_role )
-				);
+				) );
 			} elseif ( get_user_meta( $user_id, 'ceam_ported_from_peepso', true ) ) {
-				$candidate['skip_reason'] = sprintf(
+				$candidate['skip_reason'] = CEAM_Faults::tag( 'CEAM-MEMBER-024', sprintf(
 					/* translators: %s: date the member was ported. */
 					__( 'Already ported on %s', 'cosplay-event-attendees-manager' ),
 					get_user_meta( $user_id, 'ceam_ported_from_peepso', true )
-				);
+				) );
 			} elseif ( $this->has_ceam_profile( $user_id ) ) {
-				$candidate['skip_reason'] = __( 'Already has a CEAM profile', 'cosplay-event-attendees-manager' );
+				$candidate['skip_reason'] = CEAM_Faults::tag( 'CEAM-MEMBER-024', __( 'Already has a CEAM profile', 'cosplay-event-attendees-manager' ) );
 			} else {
 				$candidate['eligible'] = true;
 			}
@@ -592,11 +592,11 @@ class CEAM_Onboarding {
 		if ( 'found' === $candidate['avatar']['status'] ) {
 			$attachment_id = $this->import_avatar( $user_id, $candidate['avatar']['path'] );
 			if ( is_wp_error( $attachment_id ) ) {
-				$notes[] = sprintf(
+				$notes[] = CEAM_Faults::tag( 'CEAM-MEMBER-026', sprintf(
 					/* translators: %s: avatar error message. */
 					__( 'Avatar not migrated: %s', 'cosplay-event-attendees-manager' ),
 					$attachment_id->get_error_message()
-				);
+				) );
 			} else {
 				update_user_meta( $user_id, 'ceam_profile_image_id', $attachment_id );
 			}
@@ -652,7 +652,7 @@ class CEAM_Onboarding {
 	 */
 	public function render() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		$msg = isset( $_GET['ceam_tool_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_tool_message'] ) ) : '';
 		$tab = isset( $_GET['ceam_tab'] ) && 'declined' === $_GET['ceam_tab'] ? 'declined' : 'pending';
@@ -669,7 +669,7 @@ class CEAM_Onboarding {
 				<div class="notice notice-info"><p><?php echo esc_html( $this->message( $msg ) ); ?></p></div>
 			<?php endif; ?>
 			<?php if ( 'um_ca-member' === get_option( 'default_role' ) ) : ?>
-				<div class="notice notice-warning"><p><?php esc_html_e( 'New User Default Role is currently CA Member, so new accounts already hold the member role before they are approved here. Set Settings → General → New User Default Role to Subscriber if approval should gate membership.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-warning"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-004', __( 'New User Default Role is currently CA Member, so new accounts already hold the member role before they are approved here. Set Settings → General → New User Default Role to Subscriber if approval should gate membership.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php endif; ?>
 
 			<h2><?php esc_html_e( 'Pending approvals', 'cosplay-event-attendees-manager' ); ?></h2>
@@ -718,7 +718,7 @@ class CEAM_Onboarding {
 			<?php if ( null === $collected ) : ?>
 				<p><a class="button button-secondary" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-onboarding&ceam_peepso_preview=1' ) ); ?>"><?php esc_html_e( 'Preview import', 'cosplay-event-attendees-manager' ); ?></a></p>
 			<?php elseif ( ! $collected['available'] ) : ?>
-				<div class="notice notice-error inline"><p><?php esc_html_e( 'The Peepso member table was not found in this database, so there is nothing to import.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-023', __( 'The Peepso member table was not found in this database, so there is nothing to import.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php else : ?>
 				<p>
 					<?php
@@ -841,7 +841,7 @@ class CEAM_Onboarding {
 				</form>
 				<?php echo CEAM_Mail::confirm_submit_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed script, no user data. ?>
 			<?php else : ?>
-				<p><?php esc_html_e( 'No members have been ported yet, so there is nobody to email.', 'cosplay-event-attendees-manager' ); ?></p>
+				<p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-027', __( 'No members have been ported yet, so there is nobody to email.', 'cosplay-event-attendees-manager' ) ) ); ?></p>
 			<?php endif; ?>
 		</div>
 		<?php

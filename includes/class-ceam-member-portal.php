@@ -237,9 +237,10 @@ class CEAM_Member_Portal {
 	 * @return void
 	 */
 	public function handle_clear_geocode_cache() {
-		if ( ! current_user_can( 'manage_options' ) || ! isset( $_REQUEST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_REQUEST['_wpnonce'] ) ), 'ceam_clear_geocode_cache' ) ) {
-			wp_die( esc_html__( 'You do not have permission to do that.', 'cosplay-event-attendees-manager' ) );
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to do that.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
+		CEAM_Faults::check_admin_referer( 'ceam_clear_geocode_cache' );
 		update_option( 'ceam_geocode_cache_version', self::get_geocode_cache_version() + 1 );
 		wp_safe_redirect( add_query_arg( 'ceam_cache_cleared', '1', admin_url( 'admin.php?page=ceam-member-finder' ) ) );
 		exit;
@@ -1367,11 +1368,11 @@ class CEAM_Member_Portal {
 			return 0;
 		}
 		if ( UPLOAD_ERR_OK !== $error_code ) {
-			return new WP_Error( 'ceam_character_upload', __( 'The character photo upload failed.', 'cosplay-event-attendees-manager' ) );
+			return new WP_Error( 'ceam_character_upload', CEAM_Faults::tag( 'CEAM-MEMBER-016', __( 'The character photo upload failed.', 'cosplay-event-attendees-manager' ) ) );
 		}
 		$max_image_size = 5 * MB_IN_BYTES;
 		if ( ! empty( $files['size'][ $character_id ] ) && (int) $files['size'][ $character_id ] > $max_image_size ) {
-			return new WP_Error( 'ceam_character_upload', __( 'The character photo is too large.', 'cosplay-event-attendees-manager' ) );
+			return new WP_Error( 'ceam_character_upload', CEAM_Faults::tag( 'CEAM-MEMBER-016', __( 'The character photo is too large.', 'cosplay-event-attendees-manager' ) ) );
 		}
 		$_FILES['ceam_character_file'] = array(
 			'name'     => $files['name'][ $character_id ],
@@ -1393,7 +1394,7 @@ class CEAM_Member_Portal {
 			return (int) $upload;
 		}
 		wp_delete_attachment( $upload, true );
-		return new WP_Error( 'ceam_character_upload', __( 'The character photo must be a JPG, PNG or WebP image.', 'cosplay-event-attendees-manager' ) );
+		return new WP_Error( 'ceam_character_upload', CEAM_Faults::tag( 'CEAM-MEMBER-016', __( 'The character photo must be a JPG, PNG or WebP image.', 'cosplay-event-attendees-manager' ) ) );
 	}
 
 	/**
@@ -1459,10 +1460,17 @@ class CEAM_Member_Portal {
 			return;
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			wp_die( esc_html__( 'Member profile data is temporarily unavailable because the database upgrade has not completed.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'Member profile data is temporarily unavailable because the database upgrade has not completed.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		if ( ! isset( $_POST['ceam_profile_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['ceam_profile_nonce'] ) ), 'ceam_save_member_profile' ) ) {
-			return;
+			// 0.53.0: a stale form used to fail silently. Nothing
+			// is saved, exactly as before, but the member is sent
+			// back through the same ceam_profile_error notice the
+			// other validation failures below use, so the form
+			// shows CEAM_Faults::nonce_message() (CEAM-GEN-002).
+			$redirect_base = remove_query_arg( array( 'ceam_profile_saved', 'ceam_profile_error', 'ceam_profile_missing', 'ceam_profile_upload_error', 'ceam_character_upload_error', 'ceam_gallery_error', 'ceam_social_network' ), wp_get_referer() ? wp_get_referer() : get_permalink() );
+			wp_safe_redirect( add_query_arg( 'ceam_profile_error', 'nonce', $redirect_base ) );
+			exit;
 		}
 		$user_id      = get_current_user_id();
 		$upload_error = false;
@@ -1666,7 +1674,7 @@ class CEAM_Member_Portal {
 		?>
 		<div class="ceam-member-profile">
 			<h2 class="ceam-title"><?php esc_html_e( 'Close my account', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Closing your account cannot be undone. Your profile, your personal information and your character choices will be deleted.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-028', __( 'Closing your account cannot be undone. Your profile, your personal information and your character choices will be deleted.', 'cosplay-event-attendees-manager' ) ) ); ?></p>
 			<ul>
 				<li><?php esc_html_e( 'Your profile and personal information will be deleted.', 'cosplay-event-attendees-manager' ); ?></li>
 				<li><?php esc_html_e( 'Your registrations are kept as a record that you attended an event, but they will no longer be linked to you.', 'cosplay-event-attendees-manager' ); ?></li>
@@ -1724,10 +1732,10 @@ class CEAM_Member_Portal {
 		// client-side, so the public script is needed here too.
 		wp_enqueue_script( 'ceam-public' );
 		if ( ! is_user_logged_in() ) {
-			return CEAM_Login_Box::render( __( 'Please log in to view your member profile.', 'cosplay-event-attendees-manager' ) );
+			return CEAM_Login_Box::render( CEAM_Faults::tag( 'CEAM-GEN-006', __( 'Please log in to view your member profile.', 'cosplay-event-attendees-manager' ) ) );
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			return '<p>' . esc_html__( 'Member profile information is temporarily unavailable.', 'cosplay-event-attendees-manager' ) . '</p>';
+			return '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'Member profile information is temporarily unavailable.', 'cosplay-event-attendees-manager' ) ) ) . '</p>';
 		}
 		// 0.19.0: account closure. The confirmation screen lives here,
 		// on the member's own profile page. The confirm itself posts
@@ -1829,10 +1837,10 @@ class CEAM_Member_Portal {
 		ob_start();
 		?>
 		<div class="ceam-member-profile">
-			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'required' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile was not saved. The following fields are required:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $missing_labels ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'postcode' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The postcode area you entered was not recognised, so your profile was not saved. Enter the outward code only, for example BN11.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The birthdate you entered was not recognised, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate_future' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The birthdate you entered is in the future, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'social' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( sprintf( __( 'The %s address you entered was not recognised, so your profile was not saved. Enter the full web address of your page, for example https://www.facebook.com/yourpage.', 'cosplay-event-attendees-manager' ), '' !== $social_error_label ? $social_error_label : __( 'social link', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'Your profile details were saved, but the character list could not be updated. Please try again.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
-			<?php if ( isset( $_GET['ceam_profile_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'The profile image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
-			<?php if ( isset( $_GET['ceam_character_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'A character photo could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB. Your other changes were saved.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
-			<?php if ( isset( $_GET['ceam_gallery_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php esc_html_e( 'A gallery photo could not be added. Gallery photos must be JPG, PNG or WebP images no larger than 5 MB each, and a gallery holds no more than 12 photos. Your other changes were saved.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
+			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'required' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-012', __( 'Your profile was not saved. The following fields are required:', 'cosplay-event-attendees-manager' ) . ' ' . implode( ', ', $missing_labels ) ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'postcode' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-009', __( 'The postcode area you entered was not recognised, so your profile was not saved. Enter the outward code only, for example BN11.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-010', __( 'The birthdate you entered was not recognised, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate_future' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-011', __( 'The birthdate you entered is in the future, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'social' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-013', sprintf( __( 'The %s address you entered was not recognised, so your profile was not saved. Enter the full web address of your page, for example https://www.facebook.com/yourpage.', 'cosplay-event-attendees-manager' ), '' !== $social_error_label ? $social_error_label : __( 'social link', 'cosplay-event-attendees-manager' ) ) ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'nonce' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::nonce_message() ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-014', __( 'Your profile details were saved, but the character list could not be updated. Please try again.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php endif; ?>
+			<?php if ( isset( $_GET['ceam_profile_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-015', __( 'The profile image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php endif; ?>
+			<?php if ( isset( $_GET['ceam_character_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-016', __( 'A character photo could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB. Your other changes were saved.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php endif; ?>
+			<?php if ( isset( $_GET['ceam_gallery_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-017', __( 'A gallery photo could not be added. Gallery photos must be JPG, PNG or WebP images no larger than 5 MB each, and a gallery holds no more than 12 photos. Your other changes were saved.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php endif; ?>
 			<?php if ( $edit_mode ) : ?>
 			<p class="ceam-profile-back-link"><a href="<?php echo esc_url( $view_url ); ?>"><?php esc_html_e( 'Back to my profile', 'cosplay-event-attendees-manager' ); ?></a></p>
 			<form method="post" enctype="multipart/form-data">
@@ -1948,7 +1956,7 @@ class CEAM_Member_Portal {
 					</div>
 					<?php endif; ?>
 					<?php if ( count( $gallery_ids ) >= self::GALLERY_MAX ) : ?>
-					<p><?php esc_html_e( 'Your gallery is full - it holds 12 photos. Tick Remove on a photo and save to make room for another.', 'cosplay-event-attendees-manager' ); ?></p>
+					<p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-018', __( 'Your gallery is full - it holds 12 photos. Tick Remove on a photo and save to make room for another.', 'cosplay-event-attendees-manager' ) ) ); ?></p>
 					<?php else : ?>
 					<p><label for="ceam_gallery_images"><?php esc_html_e( 'Add photos', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_gallery_images" name="ceam_gallery_images[]" type="file" accept="image/jpeg,image/png,image/webp" multiple></p>
 					<p><small><?php esc_html_e( 'JPG, PNG or WebP, each no larger than 5 MB. You can choose more than one photo at a time. Your gallery holds up to 12 photos, shown on your profile in the order they were added.', 'cosplay-event-attendees-manager' ); ?></small></p>
@@ -2030,10 +2038,10 @@ class CEAM_Member_Portal {
 			return $this->render_profile() . '<p><a href="' . esc_url( remove_query_arg( 'ceam_edit_profile' ) ) . '">' . esc_html__( 'Return to member dashboard', 'cosplay-event-attendees-manager' ) . '</a></p>';
 		}
 		if ( ! is_user_logged_in() ) {
-			return CEAM_Login_Box::render( __( 'Please log in to view the member portal.', 'cosplay-event-attendees-manager' ) );
+			return CEAM_Login_Box::render( CEAM_Faults::tag( 'CEAM-GEN-006', __( 'Please log in to view the member portal.', 'cosplay-event-attendees-manager' ) ) );
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			return '<p>' . esc_html__( 'Member information is temporarily unavailable.', 'cosplay-event-attendees-manager' ) . '</p>';
+			return '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'Member information is temporarily unavailable.', 'cosplay-event-attendees-manager' ) ) ) . '</p>';
 		}
 		global $wpdb;
 		$user_id = get_current_user_id();
@@ -2548,7 +2556,7 @@ class CEAM_Member_Portal {
 	private function render_member_detail( $member_id ) {
 		$member = get_userdata( $member_id );
 		if ( ! $member ) {
-			return '<p>' . esc_html__( 'Member profile not found.', 'cosplay-event-attendees-manager' ) . '</p>';
+			return '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-007', __( 'Member profile not found.', 'cosplay-event-attendees-manager' ) ) ) . '</p>';
 		}
 		$visibility = get_user_meta( $member_id, 'ceam_profile_visibility', true );
 		$can_view   = 'public' === $visibility ||
@@ -2556,13 +2564,13 @@ class CEAM_Member_Portal {
 			( is_user_logged_in() && get_current_user_id() === $member_id ) ||
 			current_user_can( 'manage_options' );
 		if ( ! $can_view ) {
-			return '<p>' . esc_html__( 'This member profile is not available to you.', 'cosplay-event-attendees-manager' ) . '</p>';
+			return '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-007', __( 'This member profile is not available to you.', 'cosplay-event-attendees-manager' ) ) ) . '</p>';
 		}
 		// 0.21.0: an inactive member is hidden from the directory,
 		// including this detail page, for everyone except an admin
 		// or the member themselves.
 		if ( CEAM_Members::is_member_inactive( $member_id ) && ! current_user_can( 'manage_options' ) && ( ! is_user_logged_in() || get_current_user_id() !== $member_id ) ) {
-			return '<p>' . esc_html__( 'This member profile is not available to you.', 'cosplay-event-attendees-manager' ) . '</p>';
+			return '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-007', __( 'This member profile is not available to you.', 'cosplay-event-attendees-manager' ) ) ) . '</p>';
 		}
 		// 0.35.0: the redesigned layout - hero band, character card
 		// grid, then the About / At a glance columns. The access
@@ -2630,7 +2638,7 @@ class CEAM_Member_Portal {
 	private function render_directory_variant( $public_only ) {
 		wp_enqueue_style( 'ceam-public' );
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			return '<p>' . esc_html__( 'The member directory is temporarily unavailable.', 'cosplay-event-attendees-manager' ) . '</p>';
+			return '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The member directory is temporarily unavailable.', 'cosplay-event-attendees-manager' ) ) ) . '</p>';
 		}
 		if ( isset( $_GET['ceam_member_id'] ) ) {
 			return $this->render_member_detail( absint( $_GET['ceam_member_id'] ) );
@@ -2936,7 +2944,7 @@ class CEAM_Member_Portal {
 	}
 
 	public function render_finder() {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ); }
+		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) ); }
 		// 0.22.0: the "not plotted" note in the table uses a class from
 		// ceam-admin.css. Enqueued here, in the page callback, like the
 		// dashboard does - the stylesheet is registered on
@@ -3146,8 +3154,8 @@ class CEAM_Member_Portal {
 			// Markers use the inline SVG data URIs below, not
 			// Leaflet's PNGs - those are not in the plugin.
 			$leaflet_error = self::finder_setting_enabled( 'leaflet_bundled' )
-				? __( 'The map could not be loaded. Check the plugin files are complete and that this site can reach tile.openstreetmap.org.', 'cosplay-event-attendees-manager' )
-				: __( 'The map could not be loaded. Check that this site can reach unpkg.com and tile.openstreetmap.org.', 'cosplay-event-attendees-manager' );
+				? CEAM_Faults::tag( 'CEAM-GEN-010', __( 'The map could not be loaded. Check the plugin files are complete and that this site can reach tile.openstreetmap.org.', 'cosplay-event-attendees-manager' ) )
+				: CEAM_Faults::tag( 'CEAM-GEN-010', __( 'The map could not be loaded. Check that this site can reach unpkg.com and tile.openstreetmap.org.', 'cosplay-event-attendees-manager' ) );
 			$popup_cap = self::finder_setting_enabled( 'cap_popups' ) ? 5 : 0;
 			// 0.22.0: marker icons as inline SVG data URIs. The PNG
 			// files Leaflet ships with (its images/ directory) are
@@ -3190,10 +3198,10 @@ class CEAM_Member_Portal {
 					$reasons[] = sprintf( _n( '%d town could not be located', '%d towns could not be located', $failures['town'], 'cosplay-event-attendees-manager' ), $failures['town'] );
 				}
 				if ( $failure_total > 0 ) {
-					$failure_notice = sprintf( _n( '%d member could not be plotted (%s).', '%d members could not be plotted (%s).', $failure_total, 'cosplay-event-attendees-manager' ), $failure_total, implode( '; ', $reasons ) );
+					$failure_notice = CEAM_Faults::tag( 'CEAM-GEN-011', sprintf( _n( '%d member could not be plotted (%s).', '%d members could not be plotted (%s).', $failure_total, 'cosplay-event-attendees-manager' ), $failure_total, implode( '; ', $reasons ) ) );
 				}
 				if ( $unlocated > 0 ) {
-					$failure_notice .= ( '' !== $failure_notice ? ' ' : '' ) . sprintf( _n( '%d member has no town or postcode and cannot be plotted.', '%d members have no town or postcode and cannot be plotted.', $unlocated, 'cosplay-event-attendees-manager' ), $unlocated );
+					$failure_notice .= ( '' !== $failure_notice ? ' ' : '' ) . CEAM_Faults::tag( 'CEAM-GEN-012', sprintf( _n( '%d member has no town or postcode and cannot be plotted.', '%d members have no town or postcode and cannot be plotted.', $unlocated, 'cosplay-event-attendees-manager' ), $unlocated ) );
 				}
 			}
 		}
