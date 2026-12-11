@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.57.1 - 2026-12-11
+
+Point release: event cover images always display at 16:9, approved by the owner after differently shaped covers for current and archived events made uneven cards. Display only - no database change, no new setting, and no image is rejected or altered.
+
+- **One shared centre crop.** Every front-end cover already came through one helper and one wrapper, so the stylesheet now gives that wrapper a 16:9 shape and fills it from the centre of the WordPress resized image. Public Upcoming and Past cards, the home page upcoming-events shortcode, each public event page and member registration rows, including events whose registration is not currently open, therefore line up in exactly the same way. Past covers keep their muted treatment, and an event with no cover still renders no empty box.
+- **The original survives.** The Media Library attachment and the event record are untouched, gallery photos keep their own shape, and the admin preview still shows the whole image. The event form and Admin Help now say plainly that 1200 x 675 px remains the best size and that text or detail near the edges of a differently shaped cover may be cropped out on the front end.
+- Fault codes unchanged at 287, with nothing deleted, reused or renumbered: this release adds no message. The register's version moves to 0.57.1.
+
 ## 0.57.0 - 2026-12-11
 
 Feature release: `[ceam_events_upcoming limit="3"]`, the next few public events for the home page, approved by the owner so its event cards stop being built by hand. It is the public Events page's Upcoming section on its own, and deliberately nothing more. No database change - the schema stays 1.9.0 - and no new setting: how many cards a page wants is that page's `limit`, not a site choice. The Events page itself renders exactly as before.
