@@ -242,6 +242,7 @@ Frontend refresh, tested. No database changes (schema stays 0.5.0) and no logic,
 - `[ceam_event_characters event_id="123"]`: event-specific allocation listing
 - `[ceam_character_proposal]`: character proposal
 - `[ceam_character_directory]`: character catalogue directory
+- `[ceam_events_upcoming limit="3"]`: the next few public events only, soonest first, for the home page - no heading, search or past events, and drafts and planned events never appear
 - `[ceam_login]`: member login page - login form when logged out, "logged in as …" with the member menu (Dashboard, My profile, My registrations, Log out) when logged in
 
 ## Requirements
