@@ -3388,6 +3388,13 @@
    sits at the top of an event's card on the public list
    and in the registration list, full width of the card -
    it is a WordPress resized size, never the original.
+   0.57.1: every front-end cover display is the same
+   16:9 centre crop, so differently shaped images can
+   no longer make uneven cards. Display only: the
+   Media Library image is untouched and no upload is
+   refused for its shape. One shared wrapper covers the
+   public and home page cards, past events, the event
+   page and member registration rows.
    The public gallery strip is a wrapping row of
    thumbnail figures under the event's description, each
    captioned with its "Photo by" credit. The member
@@ -3395,12 +3402,16 @@
    registration rows, in the same spacing. */
 .ceam-event-cover {
 	margin: 0 0 0.75em;
+	aspect-ratio: 16 / 9;
+	overflow: hidden;
 }
 
 .ceam-event-cover img {
 	display: block;
 	width: 100%;
-	height: auto;
+	height: 100%;
+	object-fit: cover;
+	object-position: center;
 }
 
 .ceam-event-gallery {
