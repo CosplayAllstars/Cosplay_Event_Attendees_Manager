@@ -190,10 +190,15 @@ class CEAM_Stats {
 		global $wpdb;
 		$t   = CEAM_Database::get_table_names();
 		$now = current_time( 'Y-m-d' );
+		// 0.54.0: the dashboard list hides planned (undated)
+		// events from anyone who is not an active CA Member or
+		// administrator, so the count beside it does too. The
+		// extra condition is one of two fixed strings.
+		$planned = CEAM_Public::user_can_register( get_current_user_id() ) ? '' : ' AND NOT (e.start_date IS NULL AND e.end_date IS NULL)';
 		return (int) $wpdb->get_var( $wpdb->prepare(
 			"SELECT COUNT(DISTINCT e.id) FROM {$t['events']} e
 			LEFT JOIN {$t['registrations']} r ON r.event_id = e.id AND r.user_id = %d
-			WHERE e.status <> 'archived' AND (e.status = 'open' OR r.id IS NOT NULL) AND (e.end_date >= %s OR (e.end_date IS NULL AND (e.start_date IS NULL OR e.start_date >= %s)))",
+			WHERE e.status <> 'archived' AND (e.status = 'open' OR r.id IS NOT NULL) AND (e.end_date >= %s OR (e.end_date IS NULL AND (e.start_date IS NULL OR e.start_date >= %s)))" . $planned, // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- the appended part is a fixed condition or nothing.
 			get_current_user_id(),
 			$now,
 			$now

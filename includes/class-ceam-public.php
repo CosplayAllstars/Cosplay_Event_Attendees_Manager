@@ -1506,6 +1506,16 @@ class CEAM_Public {
 			$this->redirect_back_from_vote();
 		}
 
+		// 0.54.0: planned events can carry a member-safe
+		// summary of a private appearance enquiry, so voting
+		// is for active CA Members and administrators only -
+		// the same gate as registration - not any logged-in
+		// account. The refusal names no event.
+		if ( ! self::user_can_register( $user_id ) ) {
+			$this->leave_vote_result( $user_id, 'error', CEAM_Faults::tag( 'CEAM-REG-050', __( 'Planned events and voting are for active CA Members only.', 'cosplay-event-attendees-manager' ) ) );
+			$this->redirect_back_from_vote();
+		}
+
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		$event  = $event_id ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['events']} WHERE id = %d", $event_id ) ) : null;
@@ -1594,6 +1604,21 @@ class CEAM_Public {
 	 * @param bool   $has_voted Whether the viewing member has voted.
 	 * @return string HTML.
 	 */
+	/**
+	 * A planned event's description in the month view
+	 * (0.54.0). For a converted appearance enquiry this is
+	 * the administrator's member-safe summary, proposed
+	 * exact date included; the raw enquiry is never read
+	 * here. Plain text, escaped, line breaks kept.
+	 *
+	 * @param object $event Event row.
+	 * @return string HTML, or '' with no description.
+	 */
+	private static function planned_summary_html( $event ) {
+		$summary = isset( $event->description ) ? trim( (string) $event->description ) : '';
+		return '' === $summary ? '' : '<div class="ceam-month-event-summary">' . nl2br( esc_html( $summary ) ) . '</div>';
+	}
+
 	private function event_vote_line( $event, $count, $has_voted ) {
 		if ( $count > 0 ) {
 			$count_text = sprintf(
@@ -1701,11 +1726,16 @@ class CEAM_Public {
 			)
 		);
 
-		$unplanned = $wpdb->get_results(
+		// 0.54.0: planned events may carry a member-safe
+		// summary of a private appearance enquiry, so they are
+		// shown - and votable - to active CA Members and
+		// administrators only. Dated events above are
+		// unchanged: any logged-in account still sees them.
+		$unplanned = self::user_can_register( get_current_user_id() ) ? $wpdb->get_results(
 			"SELECT * FROM {$tables['events']}
 			WHERE status IN ('open','closed') AND start_date IS NULL AND end_date IS NULL
 			ORDER BY title ASC, id ASC"
-		);
+		) : array();
 
 		$output = '<div class="ceam-events-by-month">';
 
@@ -1805,6 +1835,7 @@ class CEAM_Public {
 			foreach ( $box['planned'] as $event ) {
 				$output .= '<li class="ceam-month-event"><span class="ceam-month-event-name">' . esc_html( $event->title ) . '</span>';
 				$output .= ' <span class="ceam-month-event-meta">' . esc_html__( 'Exact dates to be confirmed', 'cosplay-event-attendees-manager' ) . ( ! empty( $event->location ) ? ' - ' . esc_html( $event->location ) : '' ) . '</span>';
+				$output .= self::planned_summary_html( $event );
 				$output .= $this->event_vote_line( $event, isset( $vote_counts[ (int) $event->id ] ) ? $vote_counts[ (int) $event->id ] : 0, ! empty( $my_votes[ (int) $event->id ] ) );
 				$output .= '</li>';
 			}
@@ -1829,6 +1860,7 @@ class CEAM_Public {
 				} elseif ( ! empty( $event->location ) ) {
 					$output .= ' <span class="ceam-month-event-meta">' . esc_html( $event->location ) . '</span>';
 				}
+				$output .= self::planned_summary_html( $event );
 				$output .= $this->event_vote_line( $event, isset( $vote_counts[ (int) $event->id ] ) ? $vote_counts[ (int) $event->id ] : 0, ! empty( $my_votes[ (int) $event->id ] ) );
 				$output .= '</li>';
 			}

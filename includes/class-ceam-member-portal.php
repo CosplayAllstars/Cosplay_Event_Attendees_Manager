@@ -2059,6 +2059,15 @@ class CEAM_Member_Portal {
 			$now,
 			$now
 		) );
+		// 0.54.0: planned (undated) events are active CA
+		// Member and administrator only, here as in Coming Up,
+		// because they can come from a private appearance
+		// enquiry. Dated events are unchanged.
+		if ( ! CEAM_Public::user_can_register( $user_id ) ) {
+			$events = array_values( array_filter( (array) $events, function ( $event ) {
+				return ! empty( $event->start_date ) || ! empty( $event->end_date );
+			} ) );
+		}
 		$character_rows = $wpdb->get_results( $wpdb->prepare(
 			"SELECT c.character_name, c.franchise FROM {$t['member_characters']} mc
 			INNER JOIN {$t['characters']} c ON c.id = mc.character_id
