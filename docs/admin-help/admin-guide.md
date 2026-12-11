@@ -1,0 +1,3573 @@
+# Cosplay Event Attendees Manager - Admin How To Guide
+
+**Cosplay Allstars | CEAM 0.53.0 | Database 1.8.0 | 11 December 2026**
+
+This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.53.0. It was written from the actual 0.52.2 code and updated for the Admin Help screen and fault codes added in 0.53.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **0.53.0 displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
+
+Live discipline (Simon, 11 December 2026): at the time of that instruction main stayed at 0.52.2 and new work went on branches for the test environment, with severe issues fixed immediately and minor issues collected and batched. A 0.53.0 build being available is not by itself an instruction to put it on live. Report issues with the exact message, the screen you were on, and what you were trying to do.
+
+> **Golden rules:** take a backup before imports, deletions or resets; never use the full event-data reset on live; test with clearly labelled TEST data; and if a message blocks you, read it - CEAM usually refuses to protect data, and Chapter 5 explains why and how to fix it.
+
+## Contents
+
+- [1. Overview, Settings and Members](#1-overview-settings-and-members)
+  - [1.1 What CEAM does and who can administer it](#11-what-ceam-does-and-who-can-administer-it)
+  - [1.2 Navigation and the tab bar](#12-navigation-and-the-tab-bar)
+  - [1.3 The Overview screen](#13-the-overview-screen)
+  - [1.4 Terminology](#14-terminology)
+  - [1.5 Settings](#15-settings)
+  - [1.6 How people become members](#16-how-people-become-members)
+  - [1.7 Creating a user manually](#17-creating-a-user-manually)
+  - [1.8 The Members screen](#18-the-members-screen)
+  - [1.9 Member character finder](#19-member-character-finder)
+  - [1.10 Login box and all shortcodes](#110-login-box-and-all-shortcodes)
+- [2. Characters, Groups and Awards](#2-characters-groups-and-awards)
+  - [2.1 The character catalogue](#21-the-character-catalogue)
+  - [2.2 Reserved characters](#22-reserved-characters)
+  - [2.3 Catalogue tools](#23-catalogue-tools)
+  - [2.4 Character proposals](#24-character-proposals)
+  - [2.5 Claims and personal characters](#25-claims-and-personal-characters)
+  - [2.6 Groups directory](#26-groups-directory)
+  - [2.7 Awards](#27-awards)
+  - [2.8 What cannot be undone](#28-what-cannot-be-undone)
+- [3. Events, Registrations and Character Cards](#3-events-registrations-and-character-cards)
+  - [3.1 Creating a dated event](#31-creating-a-dated-event)
+  - [3.2 Planned months, unplanned events and voting](#32-planned-months-unplanned-events-and-voting)
+  - [3.3 Duplicating an event](#33-duplicating-an-event)
+  - [3.4 Activities](#34-activities)
+  - [3.5 Activity character rules](#35-activity-character-rules)
+  - [3.6 Registration questions](#36-registration-questions)
+  - [3.7 Event information, files and gallery](#37-event-information-files-and-gallery)
+  - [3.8 Announcing an event: test mailshot and mailshot](#38-announcing-an-event-test-mailshot-and-mailshot)
+  - [3.9 What the public sees](#39-what-the-public-sees)
+  - [3.10 Managing registrations](#310-managing-registrations)
+  - [3.11 What members see and do](#311-what-members-see-and-do)
+  - [3.12 Character cards](#312-character-cards)
+- [4. Email, History, Reports and Safety](#4-email-history-reports-and-safety)
+  - [4.1 Email settings, templates and announcements](#41-email-settings-templates-and-announcements)
+  - [4.2 Mail log](#42-mail-log)
+  - [4.3 Past-participant invitations](#43-past-participant-invitations)
+  - [4.4 History, previous events and account association](#44-history-previous-events-and-account-association)
+  - [4.5 Member Help FAQs](#45-member-help-faqs)
+  - [4.6 Reports and exports](#46-reports-and-exports)
+  - [4.7 Statistics shortcode](#47-statistics-shortcode)
+  - [4.8 Updates, backups, test data and permissions](#48-updates-backups-test-data-and-permissions)
+  - [4.9 Deletion and reset dangers](#49-deletion-and-reset-dangers)
+  - [4.10 Routine workflows and checklists](#410-routine-workflows-and-checklists)
+- [5. Fault Codes and Message Index](#5-fault-codes-and-message-index)
+  - [The scheme](#the-scheme)
+  - [The register](#the-register)
+  - [How the codes are implemented](#how-the-codes-are-implemented)
+  - [Known gaps found while extracting](#known-gaps-found-while-extracting)
+
+# 1. Overview, Settings and Members
+
+CEAM 0.53.0, database 1.8.0. **Bold** labels are plugin labels; WordPress and role labels may vary by site.
+
+## 1.1 What CEAM does and who can administer it
+
+CEAM manages events, activities, the character catalogue, registrations and allocations, profiles and onboarding, proposals, groups, awards, Member Help, history, reports, email and character cards. Members use shortcode pages; administrators use WordPress admin.
+
+Every CEAM admin screen and admin action described here requires the WordPress `manage_options` capability. In a normal installation that means an Administrator. Holding the CA Member role alone does not give access to the CEAM admin. The tab bar is also hidden from anyone without `manage_options`.
+
+To open CEAM:
+
+1. Log in to the WordPress admin as an administrator.
+2. Select **Event Attendees** in the left-hand menu.
+3. Check that the page heading is **Cosplay Event Attendees Manager**.
+4. Use either the tabs at the top of the CEAM screen or the **Event Attendees** submenu on the left.
+
+## 1.2 Navigation and the tab bar
+
+The same tab bar appears above every CEAM admin screen. A screen that is not itself a tab highlights its parent: for example **Member onboarding** and **Member character finder** highlight **Members**, while **Activities**, **Registration questions**, **Event files**, **Event gallery**, **Event information**, **Activity character rules** and **Character cards** highlight **Events**. Those screens remain in the left-hand submenu, and some are normally reached from a particular event.
+
+**Set up and run, step by step** on the Overview shows the same order, with an **Open** button per row. It is a working order, not a rule that every task must start at step 1.
+
+| Step | Tab | What you do there |
+| --- | --- | --- |
+| 1 | **Overview** | Counts, event overview, reset tool. |
+| 2 | **Settings** | Plugin-wide choices. |
+| 3 | **Email templates** | Email wording; **Announcements** and **Mail log** are in the same menu. |
+| 4 | **Events** | Events and their activities, questions, files, gallery and rules. |
+| 5 | **Registrations** | Review and manage registrations. |
+| 6 | **Members** | Profiles and statuses; onboarding and finder in the same menu. |
+| 7 | **Characters** | Catalogue; **Catalogue tools** in the same menu. |
+| 8 | **Character proposals** | Moderate proposed characters. |
+| 9 | **Groups** | Groups directory and suggestions. |
+| 10 | **Awards** | Badges and awards import. |
+| 11 | **Member Help** | Help questions and answers. |
+| 12 | **History entries** | Imported history; **Previous events** and **Historical import** in the same menu. |
+| 13 | **Reports** | Summaries, comparisons and CSV exports. |
+| 14 | **Admin Help** | This guide and the fault-code register, searchable by words or code. |
+
+**Admin Help** (0.53.0) is also in the **Event Attendees** submenu. It shows this guide one section at a time, with the contents beside it, and a search box that searches the whole guide and the fault-code register: type words from a message, or a code such as `CEAM-EVENT-005`, with or without its square brackets. Every CEAM admin screen has a **Help for this screen** button under the tab bar, which opens the section about that screen. Where a message on a CEAM admin screen carries a code in square brackets, the code is a link to its register entry when JavaScript is available; without JavaScript the code is still there to copy into the search. Admin Help is for administrators only, like the rest of the CEAM admin, and it changes nothing: it only reads the guide and register bundled with the plugin.
+
+## 1.3 The Overview screen
+
+After **Set up and run, step by step** and a plugin-version notice comes **Current records**: **Events**, **Activities** and **Catalogue characters** (all rows, whatever their status); **Registrations (confirmed)**, **Registrations (pending approval)** and **Registrations (withdrawn)**; **Character proposals**, with the pending number in brackets when there is at least one; **Members awaiting approval**, with a **Review** link when not zero; **CA Members**, with **View members**; **Members with a CEAM profile** (any CEAM profile field set, or at least one claimed character); **Inactive members**; and **Database version**, shown as **Not ready** if the stored version does not match 1.8.0.
+
+If the database is not ready, most counts show as zero and any stored database error appears near the top. Do not treat those zeroes as proof that data has been deleted.
+
+**Event overview** lists every event in start-date order with **Event**, **Status**, **Unique characters** and **Character allocations**. The character figures count active daily allocations only. The event name links to the general Events screen, not that event's edit form. The **Event ID** below it is the ID used by, for example, `[ceam_event_characters event_id="1"]`. **Manage events** and **View reports** buttons follow.
+
+### Reset event data - use with extreme care
+
+**Reset all event data** is a destructive testing tool. Read the warning, ensure a backup exists outside CEAM, select it only if a complete reset is intended, then select **Click again to reset ALL event data**.
+
+The screen says it deletes every event, activity, registration and question, except protected events with imported history entries and frozen archived events. It does not clear the character catalogue, proposals, members and their claimed characters, settings or the sent-mail log. The completion notice reports how many events were deleted and how many protected events were skipped.
+
+## 1.4 Terminology
+
+| Term | Meaning |
+| --- | --- |
+| WordPress account | The login in WordPress **Users**: name, username, email, password and roles. |
+| CA Member | A user holding the role whose slug is `um_ca-member`. CEAM uses the slug; the role's display name is set on the site. |
+| CEAM profile | CEAM data such as town, postcode area, biography, image, birthdate, visibility or claimed characters. Approval alone does not fill it in. |
+| Pending / declined | New-account states on **Member onboarding**, separate from a registration pending approval. |
+| Inactive member | Keeps account and role, but is hidden from the directory and finder and cannot make new registrations. |
+| Event / activity | The overall occasion, and a dated part members can attend. Older code sometimes says slot; the admin label is **Activities**. |
+| Registration / allocation | One member's record for one event, and the character assigned to it for a day. |
+| Catalogue / claimed character | The shared master record, and a character ticked on a member's profile. A claim is not an event allocation. |
+| Proposal / history entry | A request for a new catalogue character; imported past participation, linked to an account or **Text only**. |
+
+## 1.5 Settings
+
+Go to **Event Attendees > Settings** (**Event Attendees Settings**, with **Plugin version** and **Database version**). Save with the WordPress button at the bottom of the main form, before **Send a test email**. Defaults are code defaults when never saved; always read the current saved values first.
+
+### Mandatory profile fields
+
+Name and email are always required because they belong to the WordPress account. **Town / city**, **Postcode area**, **Biography** and **Characters** are all off by default. Tick any that a member must supply when saving their own profile; **Characters** means at least one submitted character. If a mandatory field is missing, nothing from that save is written. Caution: this is not enforced on administrator edits on the **Members** screen.
+
+### Member profiles
+
+| Option | Default | What it does and cautions |
+| --- | --- | --- |
+| **Default profile visibility** | **Public** | **Private**, **Members only** or **Public**, where a profile has no explicit stored choice, including the Peepso port. Existing choices are not rewritten. |
+| **Default member icon URL** | Logo URL shown on screen | Used when a member has no profile image. Clearing it is a saved choice and uses the WordPress default avatar. |
+| **Character awaiting image URL** | Empty (off) | Shown where a character has no photo. Upload to the Media Library and paste the address here. |
+| **Member Help page URL** | Empty | Page carrying `[ceam_member_help]`. While set, My Profile, Event Registration and My Event Registrations show **Need help?**; empty hides it. |
+| **Delete a member's profile image when their account is closed** | On | Closure also deletes the image file and Media Library record. |
+
+Caution: if a member has no stored visibility, administrator **Edit profile** starts at **Private**, not the default above. Check **Profile visibility** before saving.
+
+### Character catalogue
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| **Character proposals are limited to CA Members** | On | Only CA Members who are not inactive, and administrators, can propose. Off allows any logged-in user to propose. |
+| **Members can attach an image and reference links to a proposal** | On | Adds one image upload and a reference-links box. Turning it off does not delete images or links already submitted. |
+| **Members can add a costume photo to each activity when registering** | On | Adds an optional costume photo to each attendance activity. Turning it off hides the uploads; existing photos stay stored and visible where the code already shows them. |
+
+### Reports & exports, and Archive
+
+**Include email addresses in CSV exports** defaults to off. It adds email to the registrations and members CSV exports only; leave it off unless the export genuinely needs personal data.
+
+**Freeze archived events** defaults to on. Events are archived automatically the day after they end; while frozen, the event, activities and registrations cannot be changed. To change one, un-archive it by saving it on the Events screen with a different status. Turning this off makes archived events editable and removes frozen-archive protection from tools that check it.
+
+### Finder & map
+
+All seven checkboxes default to on.
+
+| Option | What it does |
+| --- | --- |
+| **Plot town-only members on the map** | Geocodes the town when there is no postcode. Town markers are less precise and labelled as town-based. |
+| **Location search finds members within a radius** | Text matches are kept and nearby members within the radius are added. |
+| **One row per member in the finder table** | Groups characters in one cell, rather than one row per association. |
+| **Show geocoding failures on the finder** | Explains unreachable or unlocatable postcode areas and towns. |
+| **Cap long map popups** | Lists the first 5 members on a shared marker, with a link to show all. |
+| **Load Leaflet from the plugin (bundled)** | Loads Leaflet from plugin files, not unpkg.com. Tiles still come from OpenStreetMap. |
+| **Directory search matches town** | Ordinary directory search can match town, although town is not shown on cards. The public-only directory never matches town. |
+| **Nearby search radius (miles)** | Default 10, clamped to 1-50; invalid or below 1 becomes 10. |
+
+Only outward postcode codes and town names are sent to Postcodes.io. Never enter a full home address as a postcode area.
+
+### Notifications
+
+**From email address** and **Admin notification recipient** fall back to the site admin email when empty; an invalid address is stored as empty. **From name** falls back to the site name. The admin recipient receives admin alerts and the test email.
+
+Under **Email types**, these default to on: **Registration status emails to members**, **Registration alerts to the admin recipient**, **Membership decision emails**, **Proposal outcome emails to proposers** (including administrator notes), **New proposal alerts to the admin recipient**, and **Event announcements** (all CA Members except profile opt-outs). **Automatic new-event email** defaults to off; if on, creating an event in the admin emails all CA Members except opt-outs.
+
+Cautions: the My Profile opt-out covers announcements and the automatic new-event email, not transactional registration, membership or proposal email. The manual event **Mailshot** button does not consult the automatic toggle, so leaving that off does not disable a deliberate mailshot. Ported-members and past-participant emails have no toggle here because they are sent manually. **Email wording** links to **Email templates**; templates are not edited on Settings.
+
+### Plugin updates, test email and the rest of the screen
+
+**Check GitHub for plugin updates** defaults to on. A newer version on the repository's main branch can then be offered by WordPress; branch builds are not offered. The screen says the check is cached for 12 hours and sends no site data. Unticking stops checking; manual ZIP installs still work. An update offer is not an instruction to update a live site without the normal backup and approval process.
+
+After saving notification settings, use **Send a test email** and then **Send test email**, and check the admin recipient mailbox and **Mail log**. Success only means WordPress handed the message to the mail system; non-arrival points to the site's mail transport.
+
+Below that, **Shortcodes** lists 11 common shortcodes, not the complete code list (see 1.10). **Hidden proposals** gives the count and **View hidden proposals**; hidden proposals remain in the database. **Other settings** repeats that name and email are always required. No other CEAM settings are registered on this screen, although individual screens store their own records, templates and logs.
+
+## 1.6 How people become members
+
+CEAM has no public registration form or authentication system: WordPress is the account authority. A new WordPress account is flagged pending unless it can `manage_options`, whether self-registered or created by an administrator.
+
+1. The person creates a WordPress account through the site's registration route.
+2. An administrator reviews it on **Event Attendees > Member onboarding**.
+3. **Approve** adds the CA Member role, keeps other roles, records who approved it and when, and sends the decision email if that type is on.
+4. The member completes their CEAM profile; approval does not fill it in.
+5. With the role, and not inactive, they can register for events. Administrators can register without the role.
+
+Cautions: if WordPress **New User Default Role** is the CA Member role, accounts hold it before approval. Onboarding warns about this and says to use Subscriber if approval should gate membership. CEAM does not create the `um_ca-member` role, so it must already exist. Some pages, including the profile editor and dashboard, check only that the user is logged in, so seeing a profile form does not mean a pending user was approved.
+
+### Approve, decline or reopen
+
+1. Go to **Event Attendees > Member onboarding**.
+2. Under **Pending approvals**, open **Pending**. The table shows **Member**, **Username**, **Email**, **Registered** and **Action**, oldest first, up to 200 accounts.
+3. Check the identity carefully, then select **Approve** or **Decline**.
+4. Read the notice. Approval says the member was given the CA Member role. Declining says the account was not deleted.
+
+Declining removes the CA Member role if present, leaves the account and other roles untouched, and sends the declined email if that type is on. There is no reason field.
+
+To reconsider:
+
+1. Open the **Declined** list on **Member onboarding**.
+2. Select **Move back to pending**.
+3. Return to **Pending** and make a fresh **Approve** or **Decline** decision.
+
+### Peepso member port and ported-members email
+
+The lower part of **Member onboarding** holds the one-off **Peepso member port**: only CA Members whose Peepso status is Community Member or Community Administrator, with city as town, About Me plus Character Info as biography, birthdate, and a found avatar copied to the Media Library. Imported profiles use the Settings default visibility; people already ported or already having a CEAM profile are skipped.
+
+1. Select **Preview import** and check the counts, statuses and rows marked **Would import**.
+2. Only then select **Run the import**, if present, and review **Last port run**.
+
+**Email ported members about their profile** is manual only, needs the confirmation click **Click again to send the email**, and sending again emails every ported member again. The screen text says the template is on Settings, but templates are edited on **Email templates**.
+
+## 1.7 Creating a user manually
+
+There is no general add-member form in CEAM. Use WordPress for the account, then CEAM for approval and profile data.
+
+### WordPress Users > Add New
+
+1. Go to WordPress **Users > Add New** and create the account with the correct username and email. Follow the site's normal password and notification practice; CEAM does not control that form.
+2. Unless the new account is an administrator, CEAM flags it pending, even though an administrator created it.
+3. Go to **Event Attendees > Member onboarding** and select **Approve**. This adds the CA Member role and may send the approved email.
+4. Ask the member to complete their profile, or open **Event Attendees > Members**, select the member and use **Edit profile**.
+
+Assigning the role directly in WordPress may still leave the account pending, and never creates CEAM profile data. Approving on onboarding records the decision cleanly.
+
+### History: Create account from email
+
+**History entries** has one narrow exception. **Create account from email** appears only for a text-only entry with a valid email belonging to no account.
+
+1. Check the person and email, especially where families share an address.
+2. Select **Create account from email**.
+3. Review and approve the new pending account on **Member onboarding**, unless it is an administrator account.
+
+The username comes from the email before `@`, numbered if needed; the history name becomes the display name, a password is generated, the site default role is assigned, and every text-only entry with the same email is linked to the account. No notification is sent, no filled-in profile is created, and the person is not an approved CA Member merely because the account exists. They need the site's normal password-setting or reset route.
+
+## 1.8 The Members screen
+
+**Event Attendees > Members** lists established CA Members only, by display name, limited to the first 200. Accounts awaiting a decision are on **Member onboarding**.
+
+1. Enter **Search name or email** (username is also searched).
+2. Choose any of **Profile**, **Visibility**, **Completeness** and **Status**, then **Filter**. **Clear filters** starts again.
+3. Select the member's name.
+
+Completeness bands are **Incomplete (under 50%)**, **Partly complete (50-99%)** and **Complete (100%)**: name and email 25% each, with town, postcode, biography, characters, profile image and birthdate sharing the rest. The record shows account details, **Member status**, **Approval status**, completeness and missing items, **Profile**, characters with claim dates, **Awards** and **Registration history**, each registration with **View / edit**.
+
+### Edit a profile as an administrator
+
+1. Open the member and select **Edit profile**.
+2. Edit **Town / city**, **Postcode area (outward code only)**, **Birthdate**, **Biography** and **Profile visibility** as needed.
+3. For **Profile image**, either tick **Remove the current profile image** or use **Upload a new profile image (JPG, PNG or WebP, no larger than 5 MB)**.
+4. Tick or untick active **Characters**. Archived characters already on the profile are listed read-only and are not removed by saving.
+5. Tick **Awards** and set **Worthing Carnivals Attended** if required.
+6. Select **Save profile**, or **Cancel** to leave without saving.
+
+Name and email are read-only here and must be changed in WordPress **Users**. An invalid outward postcode or an invalid or future birthdate saves nothing. Mandatory profile fields are not enforced on admin edits. Social links, groups, gallery and personal character details that a member can maintain on the front end are not fields in this admin form.
+
+Check reserved-character consequences before changing someone else's claims.
+
+### Visibility
+
+| Visibility | Directory and profile effect |
+| --- | --- |
+| **Private** | Not listed. The detail profile is available only to the member and administrators. |
+| **Members only** | Listed in the ordinary directory to logged-in users; detail available to logged-in users, the member and administrators. |
+| **Public** | Listed to logged-out visitors and in the public-only directory; detail is public. |
+
+Listing is by stored visibility, not characters. Inactive members are hidden from both directories. Cards show no email or town; the public-only directory never searches by town.
+
+### Mark inactive, mark active or close an account
+
+**Actions** contains **Edit profile**, **Mark inactive** or **Mark active**, and, where allowed, **Close account**. Inactive hides the member from the directory and finder and blocks new registrations; it is reversible, and you cannot change your own status here.
+
+**Close account** opens **Close this account**; select **Yes, close this account** only if certain, or **Cancel**. Closure cannot be undone: profile, personal information and character choices are deleted, registrations are kept unlinked, catalogue characters they created are kept without the association, and posts are reassigned to an administrator. The profile image file follows the Settings option. Administrators cannot be closed here, nor can you close your own account. Without the CA Member role, member actions are unavailable.
+
+## 1.9 Member character finder
+
+**Event Attendees > Member character finder** is administrator-only.
+
+1. Choose **Character** and **Franchise / Theme**, or leave them on **All characters** and **All franchises / themes**.
+2. Optionally enter **Town or postcode area** and **Member name or email**, then **Filter**.
+3. Use **Approximate member locations** and the table; names link to **Members** records.
+
+It includes non-inactive people with a claimed character or stored profile visibility; someone with no active character can appear unless a character or franchise filter excludes them. Markers are outward-code areas or town centroids, not home addresses. **(not plotted)** appears only when **Show geocoding failures on the finder** is on. **Clear cached locations** makes Postcodes.io lookups run again; use it for stale or failed lookups.
+
+## 1.10 Login box and all shortcodes
+
+CEAM uses WordPress login. Member-only shortcodes generally show an inline login box and return the user to the same page. `[ceam_login]` instead shows a compact **Log in** icon and dropdown form when logged out, and an avatar menu (**Dashboard**, **My profile**, **My registrations**, **Log out**) when logged in, omitting links whose published page does not exist. After login it uses a valid `redirect_to`, otherwise the `[ceam_member_portal]` page, otherwise the home page.
+
+When setting up pages:
+
+1. Put one main shortcode on each member page, apart from deliberate small items such as stats or awards.
+2. Publish it. CEAM finds pages by searching published content and uses the lowest page ID if a shortcode is published twice.
+3. Test logged out, as a member and as an administrator. The Settings table omits the public directory, public events, stat, my awards and public groups.
+
+| Shortcode | Purpose and access |
+| --- | --- |
+| `[ceam_member_portal]` | Member dashboard: profile summary, incomplete-profile prompt, upcoming events and registered characters. Logged-in users; login box otherwise. |
+| `[ceam_member_profile]` | Own profile editor, characters and account-closure route. Logged-in users. |
+| `[ceam_my_registrations]` | Own registrations, with event filter and sorting. Logged-in users. |
+| `[ceam_event_registration]` | Registration forms for all currently open, dated events within their registration window. Active CA Members and administrators. There is no per-event registration shortcode. |
+| `[ceam_events_by_month]` | Upcoming open or closed events by month, including unplanned events and voting where applicable. Logged-in users. |
+| `[ceam_events_public]` | Public searchable upcoming and past events, and the public event detail when an event slug is requested. Draft and unplanned events are not public. |
+| `[ceam_character_directory]` | Active character catalogue with character, franchise, event, activity and wanted filters. Logged-in users. |
+| `[ceam_character_proposal]` | Character proposal form. By default active CA Members and administrators; see Settings. |
+| `[ceam_event_characters event_id="1"]` | Confirmed character allocations for one event, with filters and places remaining. Logged-in users. `event_id` is required unless supplied in the address as `ceam_event_id`. |
+| `[ceam_member_directory]` | Directory and member detail. Logged out: public profiles. Logged in: public and members-only profiles. |
+| `[ceam_member_directory_public]` | Public profiles only for every viewer; search never matches town. |
+| `[ceam_groups_public]` | Searchable approved cosplay groups. Public; no member data. |
+| `[ceam_member_help]` | Member Help questions and answers accordion. Public; renders nothing if no usable questions remain. |
+| `[ceam_my_awards]` | Logged-in user's own awards in compact sidebar format. Renders nothing logged out or when there are no awards to show. |
+| `[ceam_login]` | Compact login icon and form, or logged-in account menu. Suitable for a header. |
+| `[ceam_stat type="characters"]` | One live number. See below. |
+
+### `[ceam_stat]`
+
+A bare `[ceam_stat]`, or an unknown type, prints only an HTML comment and no visible number. Valid `type` values are:
+
+- `upcoming_events` - events in the viewing user's dashboard upcoming list; logged out, open events that have not ended.
+- `characters` - distinct characters members have claimed, each once, even if the catalogue entry was later archived.
+- `registrations` - site-wide confirmed plus pending-approval registrations.
+- `my_registrations` - the viewer's confirmed plus pending-approval registrations; 0 logged out.
+- `my_characters` - the viewer's claimed active characters; 0 logged out.
+- `members` - CA Members with a CEAM profile.
+
+Optional attributes are `tag` (`span` by default, or `div`, `p`, `h1`-`h6`), `class` for extra CSS classes, and `align` (`left`, `center` or `right`; note the code spelling `center`). Example: `[ceam_stat type="characters" tag="h2" align="center"]`. Heading tags also carry the `ceam-title` class.
+
+# 2. Characters, Groups and Awards
+
+This section covers **Characters**, **Character proposals**, **Catalogue tools**, **Groups** and **Awards** under **Event Attendees**, plus the parts members do themselves.
+
+Keep three ideas apart:
+
+| Thing | What it means |
+|---|---|
+| Catalogue character | The master record: character, franchise, image, description and allocation rule. Administrators own it. |
+| Claim | A member saying "I can portray this", possibly with their own name, photo and bio. It books nothing. |
+| Allocation | A character actually given to a member for a date on a registration. This is what allocation rules limit. |
+
+Archiving, rejecting and hiding are almost always the safe options. Deleting is usually permanent.
+
+## 2.1 The character catalogue
+
+Go to **Event Attendees > Characters**, headed **Character catalogue**. The form is at the top and **Existing characters** below.
+
+To find a character, use **Search** for part of a character or franchise name, narrow with **Franchise** and **Status** (**All statuses**, **Active**, **Archived**), then click **Filter**. **Clear filters** starts again. The table shows **Image**, **Character**, **Franchise / Theme**, **Default allocation**, **Wanted**, **Status**, **Reserved**, **Records** and **Actions**. **Records** counts live allocations, slot rules and member claims, so check it before changing a character in use.
+
+### Adding and editing
+
+1. Under **Add a character**, enter **Character name**. It is the only required field.
+2. Enter **Franchise / Theme** and a **Description**. The description shows in the character directory and is the fallback bio on profiles where a member has not written their own.
+3. Set the **Character image** and **Default allocation rule**.
+4. Tick **Mark this character as wanted** if you are recruiting for it.
+5. Leave **Catalogue status** as **Active** unless members should not see it yet.
+6. Click **Add character**.
+
+To edit, click **Edit** in the row. The form becomes **Edit character**; save with **Update character** or leave it with **Cancel**. Renaming a character or changing its franchise changes it everywhere, including profiles and registrations, because they point at the same record. That suits a spelling correction. It is not a way to turn one character into another.
+
+While editing, **Who holds this character** lists members holding allocations, with event, date, activity, registration number and status. It is read only: change an allocation on the registration itself.
+
+**Franchise is free text.** There is no franchise manager, so the spelling you type is the franchise. The member picker groups by franchise, ignoring capital letters, and characters with none fall under **Other characters**. Small differences split a group, so filter by **Franchise** and copy the spelling already in use.
+
+**Wanted** is a recruitment flag, not a restriction. Wanted characters sort first in the directory, appear under its **Wanted only** filter, and are labelled "Wanted: additional participants welcome".
+
+### Images and allocation rules
+
+Click **Select image**, choose or upload an image in the media window headed **Select a character image**, click **Use this image**, then save the character. Selecting alone saves nothing. **Remove image** only unlinks it; the file stays in the Media Library. A character with no image shows the awaiting image from **Character awaiting image URL** in **Settings**, if set. Changing the catalogue image does not change photos members uploaded for themselves, but it does change what shows for members who have none.
+
+| Rule | Effect |
+|---|---|
+| **Single: one allocation per attendance slot** | One member per activity. |
+| **Multiple: no allocation cap** | No numeric limit. |
+| **Capped: set a maximum per attendance slot** | Uses **Maximum allocations**. |
+
+These are defaults. A slot-specific rule can override them for one activity. The same rule also limits active catalogue entries sharing a name and franchise: Single allows one, Capped up to its maximum, Multiple no limit. Archived entries do not use that capacity. If you are refused over the active character-entry limit, you have probably tried to create a duplicate.
+
+### Archive, delete and cleanup
+
+**Archive** is the normal way to retire a character: click **Archive**, then again when it becomes **Confirm archive?**. You can also set **Catalogue status** to **Archived**, which is how you return one to **Active**. Archiving keeps the record, history and existing claims, and removes the character from the directory and picker. One exception: a name from the imported history matching an archived record can be offered in the picker, and ticking it reactivates the record. Archiving is not an absolute lock on a character in the history.
+
+**Delete** appears only when nothing refers to the character: no allocations, slot rules, claims, linked proposal or linked history. It needs a second click on **Confirm delete?** and cannot be undone.
+
+**Cleanup delete** appears for an **archived** character with associations, if nothing live blocks it. Read the counts under the button. It permanently removes the character, its member claims **including personal names, photo links and bios**, slot rules, inactive allocations and linked proposals. Imported history is kept but unlinked. Members and media files are not deleted. The button becomes **Click again to delete character and associations** before it acts. Cleanup is refused, with nothing changed, for an active character or one with live, legacy or unrecognised-status allocations. Use it for test records and true duplicates, not characters people have portrayed.
+
+## 2.2 Reserved characters
+
+Use Reserved where only one person may portray a character, not merely where numbers are limited. That is what Single and Capped are for.
+
+1. Edit the character.
+2. Under **Reserved character**, tick **Reserve this character for one member**.
+3. Choose the **Assigned member**. The list shows WordPress users with email addresses, so check the account.
+4. Click **Update character**.
+
+Only the assigned member can newly claim the character or register with it. Others see it labelled **Reserved**, with the tick box disabled. **Claims and allocations already held are left in place:** reserving blocks new claims, it does not take the character from anyone. Leaving **- Nobody assigned -** blocks everybody, shown as "Reserved - nobody assigned". Administrators can still allocate the character manually on a registration, but ticking it for someone else on **Members** will not create a claim, because the same check applies. Assign it to that member first. Untick the box and save to end a reservation.
+
+## 2.3 Catalogue tools
+
+Go to **Event Attendees > Catalogue tools**. Export before any import and keep the file.
+
+**Download catalogue CSV** under **Export catalogue** exports active and archived characters with `character_name`, `franchise`, `description`, `allocation_type`, `allocation_limit`, `is_wanted`, `status` and `image_attachment_id`. Image IDs mean something only on this site, and Reserved settings, claims and personal details are absent, so this is not a full backup.
+
+### Import catalogue
+
+1. Use the headers above. `allocation_type` is `single`, `multiple` or `capped`; `status` is `active` or `archived`; capped rows need a limit of at least 1. `is_wanted` counts for `1`, `yes`, `true` or `wanted`.
+2. Choose the file.
+3. Leave **Update matching existing records** ticked to update matches, or untick it to add only new characters.
+4. Click **Import CSV** and read the report of added, updated and skipped rows.
+
+Matching is by name and franchise, ignoring case and surrounding spaces, and the **first** match is updated. Characters absent from the file are left alone. Rows are skipped for a blank name, unrecognised type or status, missing capped limit, wrong number of columns, or the active entry limit. Files over 5 MB are refused and only the first 5,000 data rows are processed.
+
+Care: a blank, missing or invalid `image_attachment_id` clears the image link on update, and `status` set to `archived` archives the character. Do not import a cut-down spreadsheet over a good catalogue. Reserved settings are not imported; existing reservations stay, and new characters are never Reserved. There is no preview or undo.
+
+**Create demo dataset** under **Demo dataset** creates a sample open event, three activities and test characters. It is a testing tool. Do not run it live to see what it does: the event is open and the characters are real records to clear up afterwards.
+
+## 2.4 Character proposals
+
+Members propose characters they cannot find. By default proposals are limited to CA Members and administrators, and members may attach one image and reference links. Both are in **Settings**: **Character proposals are limited to CA Members** and **Members can attach an image and reference links to a proposal**.
+
+A proposal is refused at submission if it matches an active catalogue character with a compatible franchise, or the same character is already pending. A blank franchise does not get round this. A Reserved match is the exception, below. Images must be JPG, PNG or WebP, no larger than 5 MB; a failed upload fails the whole proposal.
+
+On **Event Attendees > Character proposals**, tabs are **Visible**, **Pending**, **Approved**, **Rejected** and **Hidden**, with counts. Rows show the character, franchise, submitter, date, status, description, image, **Reference links:** and any **Moderation notes:**. **Moderate** jumps to the card under **Moderate pending proposals**.
+
+### Approve, merge or reject
+
+1. Check the image and links so you know which character is meant.
+2. Correct **Approved character name** and **Franchise / Theme**, using the franchise spelling already in use.
+3. Write **Moderation notes** for the member. They are included in the outcome email, so they are not a private aside.
+4. Choose **Action**: **Approve into catalogue**, **Merge with existing character** or **Reject**.
+5. For approval, set **Character image (for approval)** with **Select image** or **Remove image**, then **Allocation rule (for approval)** and **Maximum allocations (Capped only)** if capped. The image starts as the member's attachment.
+6. For a merge, choose **Existing character for merge**.
+7. Click **Save moderation decision**.
+
+Approval creates an active character from the member's description and gives the proposer a claim. Merging claims the existing character for them, and the email names that character. Rejection creates nothing. The proposer is emailed either way, so no decision is quiet.
+
+If the proposal looks like an existing character, allowing for case, punctuation and a franchise repeated in brackets, the card asks which should happen. **Use the existing character** is pre-selected because it cannot duplicate. **Create a new character anyway** suits genuine near-namesakes, but an exact active match is still refused.
+
+The merge list includes archived characters, marked **(Archived)**, and merging does not reactivate one. Reactivate it first or merge elsewhere.
+
+### Reserved matches
+
+A proposal naming a Reserved character is allowed and flagged, in the row and on the card, as "Reserved - assigned to" followed by the member's name. Approval does not override the reservation. If the proposer is not the assigned member, the automatic claim is skipped: they are told the proposal was approved, yet still cannot claim or register with the character. Explain that in **Moderation notes**, or reject with an explanation.
+
+### Hide, revoke, delete and bulk actions
+
+| Action | Effect |
+|---|---|
+| **Hide** | Removes an actioned proposal from view. It stays stored; **Show again** on **Hidden** brings it back. |
+| **Clear all actioned** | Hides all approved and rejected proposals. Click again to confirm. |
+| **Revoke** | Returns an approved or rejected proposal to Pending and tries to remove its linked character. |
+| **Delete** | Permanently deletes the proposal. Its character is deleted only if nothing else refers to it, otherwise kept untouched. |
+
+**Hide is the normal way to clear the list.** Delete is for test and spam records.
+
+**Revoke is not a tidy undo.** If the linked character has active allocations it is archived. If it has none, the character is deleted with its member claims, personal details and slot rules, even where a proposal was merged into a character that existed beforehand. Before revoking an approved proposal, open the character from the **Catalogue character ID** link and check **Records** and **Who holds this character**. If others claim it, edit or archive the character instead. Revoking a rejection is harmless: there is no linked character.
+
+For bulk actions, tick proposals, choose **Hide selected**, **Revoke selected** or **Delete selected** from **Bulk actions**, then **Apply**. There is no extra confirmation; the notice reports hidden, revoked, deleted and skipped. Bulk revoke repeats the danger above. Bulk hide can hide a pending proposal, which the single **Hide** link will not, so check your tab before selecting everything.
+
+## 2.5 Claims and personal characters
+
+In their profile form, under **Characters I can portray**, members use **Search characters** and **Franchise**, then tick characters grouped by franchise. Imported history names that are not active characters are also offered, in their franchise group where an archived record exists or under **More characters from past events**. Ticking one makes it real: an archived record is reactivated with its fields kept; a name with no record becomes a new active character with no franchise, for an administrator to flesh out. Bare new characters usually come from here.
+
+For each character held, three optional fields appear:
+
+- **Your name for this character**, such as a TK number. Blank means the catalogue name.
+- **Your photo for this character**, JPG, PNG or WebP up to 5 MB. **Use the catalogue photo instead of mine** hands it back.
+- **Your bio for this character**. Blank means the catalogue description.
+
+They click **Save profile**. Each field falls back separately, and nothing is copied from the catalogue. A catalogue correction therefore reaches members who left a field blank, and nobody who filled it in.
+
+Unticking an active character deletes the claim and its personal details. Re-ticking starts again. Archived characters are not in the picker, so they cannot be unticked or lost on save.
+
+As an administrator, open the member on **Members**. **Characters** lists claims with any personal name first and the catalogue character and franchise in brackets, archived ones marked, plus the date claimed. Click **Edit profile** and tick or untick active characters under **Characters**, then **Save profile**. Archived characters are listed read only and kept.
+
+There are no personal fields on the admin form. Saving leaves personal details untouched, but you cannot correct them for the member. Unticking here deletes the claim and those details, just as for the member. A claim never reserves a place at an event.
+
+## 2.6 Groups directory
+
+**Event Attendees > Groups**, headed **Cosplay groups**, holds the other groups members belong to. Approved groups appear in the public directory and in **My other groups** on member profiles, alphabetically. There are no per-group pages.
+
+1. Under **Add a group**, enter **Group name** (required), **Description**, **Where based**, and any of **Website**, **Facebook** and **Instagram**.
+2. Set **Group logo** with **Select logo**, then **Use this image**.
+3. Leave **Status** as **Approved** to publish, or choose **Pending** or **Rejected**.
+4. Click **Add group**.
+
+Use **Edit** and **Update group** to change one, or **Cancel**. Web addresses must be real: a bare address gains a scheme, but text that is not an address stops the save. Only completed links show publicly. **Remove logo** unlinks the logo, leaving the file in the Media Library. **Existing groups** filters by **Status** and shows **Logo**, **Group**, **Where based**, **Status**, **Members** and **Actions**. **Members** counts links whatever the status, and submitted groups name their submitter.
+
+Members suggest a missing group with **Suggest a group** under their profile form, then **Suggest group**. There is no logo upload. It arrives **Pending**, and the member is **not** joined automatically: after approval it appears in their picker and they tick it themselves. Check **Pending** regularly. Before approving, look for a near-duplicate, tidy the description and add a logo if you have one.
+
+- **Approve** publishes the group in the directory and picker.
+- **Reject** archives it: off the site, kept here, approvable again. Member links are kept but never displayed, so re-approval restores them.
+- **Delete**, then **Confirm delete?**, removes the group and its member links for good.
+
+Reject anything that might return. Deleting a duplicate does not move its members to the group you keep; they must tick that group themselves. Approved groups show on profiles under **Also a member of**. The public directory shows no member data, and **Search groups** searches name, base and description.
+
+## 2.7 Awards
+
+Awards are public, in an **Awards** section on the member's profile and in their own awards block where placed on the site. Nothing is awarded automatically, milestones included.
+
+Starter types, created once, are **Founding Member**, **Long Service**, **Event Team**, **Spotter**, **10 Events**, **25 Events**, **50 Events**, **Fundraiser**, **Maker**, **Photographer**, **Helping Hand** and **Dino Approved**. A deleted type is not seeded back.
+
+### Types, icons and order
+
+Under **Award types** on **Event Attendees > Awards**, each type has its own block. Change **Name**, set **Icon** with **Select image** and **Use this image** or **Remove**, then **Save award type**. Renaming changes only the label: members keep the award, and the CSV import still recognises Founding Member and Long Service.
+
+Icons are optional. With one, profiles show the icon alone with the name as its tooltip; without, the name as text. Give every type an icon or none, and keep images simple because they show small.
+
+Under **Add an award type**, enter **Name**, set an **Icon** if wanted, and click **Add award type**. It goes last and is immediately a tick box on member records. Names are required and limited to 100 characters.
+
+Drag a type by its handle, or enter its position and choose **Move**. This is the order on profiles and member records. If types changed since you loaded the page, the reorder is refused; reload and retry.
+
+**Delete award type** opens **Delete this award type**, stating how many members hold it. **Yes, delete this award type** deletes the type and removes it from all of them; **Cancel** leaves it. There is no undo, and re-adding the name restores nobody. Carnival counts are unaffected. Leaving an unused type in place costs nothing.
+
+### Giving awards and the carnival count
+
+1. Open the member on **Members** and click **Edit profile**.
+2. Under **Awards**, tick what they hold.
+3. Set **Worthing Carnivals Attended**.
+4. Click **Save profile**.
+
+Only someone with an editable account can hold awards. **Worthing Carnivals Attended** is a number an administrator sets. It is not calculated from registrations or history and never increases by itself. Zero shows nothing. Decide who updates it after each carnival, or it will go stale.
+
+### Import awards from a CSV
+
+Headers must be `Name`, `Email`, `Founding`, `Long Service` and `Carnivals`. Choose the file, click **Import CSV**, then read the report. Rows match first by email, then by name. A name matching several accounts is not guessed at. Unmatched rows are reported, up to a limit. Files over 5 MB are refused; only the first 10,000 rows are read.
+
+The import **sets** values, it does not add to them:
+
+| Column | Effect |
+|---|---|
+| `Founding` | `Y` or `1` means they hold Founding Member. Anything else, including blank, means they do not. |
+| `Long Service` | The same for Long Service. |
+| `Carnivals` | A number sets the count. Blank or non-numeric leaves it unchanged; non-numeric is reported. |
+
+A file listing people to add, with the other award column blank, will take that award from everyone in the file. Complete both columns for every row. Other award types and members absent from the file are untouched. If a type has been deleted, its column does nothing. There is no preview or undo, so check the file first and read the report afterwards.
+
+## 2.8 What cannot be undone
+
+| Action | What is lost |
+|---|---|
+| Character **Delete** | The record, offered only when nothing refers to it. |
+| **Cleanup delete** | Archived character, claims and personal details, slot rules, inactive allocations, linked proposals. History kept, unlinked. |
+| Proposal **Delete** | The proposal, and its character if nothing else refers to it. |
+| Proposal **Revoke**, approved | The linked character with claims and slot rules, unless active allocations mean it is archived. |
+| Unticking a claim | The claim and personal name, photo link and bio. |
+| Group **Delete** | The group and all member links. |
+| **Yes, delete this award type** | The type and the award on every holder. |
+| Either CSV import | Whatever the file overwrites. |
+
+When in doubt, archive, reject or hide. All three can be reversed.
+
+# 3. Events, Registrations and Character Cards
+
+CEAM 0.53.0, for WordPress administrators. Labels are exact. Work in order: draft event, activities and rules, questions and information, files and photos, open, mailshot, approve registrations, then cards.
+
+## 3.1 Creating a dated event
+
+**Event Attendees > Events**: **Add an event** above **Existing events**. **Edit** reloads it as **Edit event**, with **Update event** and **Cancel**.
+
+| Field | What to enter and what it does |
+|---|---|
+| **Event name** | Required, up to 200 characters. A new event's public web address (its slug) is made from this name, numbered if that address is already taken. Renaming an existing event does not change its address, so shared links keep working. |
+| **Description** | A plain text box. It is shown on the event's public page, and the form notes that it is also shown as the notes on the Previous events list once the event is archived. Paragraph breaks are kept. |
+| **Event type** | Optional free text, up to 100 characters, for example Carnival, Parade or Fayre. Shown on the public event page as **Event type:** followed by your text, and on the Previous events list. |
+| **Location** | Optional, up to 200 characters, for example a gardens or venue name and town. Shown publicly and used in the directions link. |
+| **Postcode** | Optional full postcode, up to 20 characters. It is trimmed and stored in upper case, with no strict format check, so type it carefully. See section 9 for directions. |
+| **Activities: Show activities publicly** | Off unless ticked. Ticked, the event's active activities are listed on its public page. Unticked, activities are only seen by members as part of registering. |
+| **Character cards: Generate character cards for this event** | Off unless ticked. Only accepted for an event starting on a Sunday and ending the following Monday. See section 12. |
+| **Cover image** | Use **Select cover image** to pick a Media Library image, or **Remove cover image** to detach it. The form advises 1200 x 675 px, JPG, under 300 KB. It appears on the public events list, the public event page and the member registration list. Removing it from the event leaves the image in the Media Library. |
+| **Event dates: Exact dates not known yet** | Leave unticked for a dated event. Ticking it makes a planned event, covered in section 2. |
+| **Start date** and **End date** | The event's first and last days. The end date cannot be before the start date. For a one-day event, set both to the same day: automatic archiving and several lists rely on the end date. |
+| **Registration opens** and **Registration closes** | Optional date and time, using the WordPress site timezone. Closing cannot be before opening. Leave either empty for no limit at that end. |
+| **Status** | **Draft**, **Open**, **Closed** or **Archived**. A new event starts on **Draft**. |
+
+Press **Create event**. You should see **Event saved.** If you see **The event could not be saved. Check the details and try again.**, the usual causes are an empty name, an invalid date, an end date before the start date, a registration closing time before the opening time, or a cover image that is not a Media Library image.
+
+Editing protections: a date change that would leave an activity outside the new range is refused until you edit those activities; a frozen archived event accepts only a status change away from **Archived**. Creating a new event can email members at once if the automatic new-event email is on in Settings (default off; edits never send it), so check before making test events live.
+
+### What each status means
+
+| Status | Public list and page | Member registration form | Coming Up (month view) |
+|---|---|---|---|
+| **Draft** | Hidden | Hidden | Hidden |
+| **Open** | Shown if it has a start date | Shown if dated; the form itself is only usable inside the registration window and once active activities exist | Shown, dated or planned |
+| **Closed** | Shown if it has a start date, without a register link | Hidden | Shown, dated or planned |
+| **Archived** | Shown if it has a start date, labelled **Past event** | Hidden | Hidden |
+
+Registration is usable only when all of these are true: the status is **Open**, the event has dates, the current time is at or after **Registration opens** (if set) and at or before **Registration closes** (if set), and at least one activity is **Active**. An open dated event outside its window still appears to members with a reason such as **Registration opens on** a date or **Registration closed on** a date. An open event with no active activities says **No activities have been published for this event yet, so registration is not available.**
+
+An event is archived automatically the day after its end date, with no grace period, whatever its previous status. Events with no end date are never auto-archived, which is another reason to set both dates. Whether an archived event is frozen depends on the **Freeze archived events** setting.
+
+> **Danger: Delete.** Deleting an event permanently deletes it together with its activities, registrations and question responses, and its other attached records such as rules, votes, files links, gallery links, information values and cards. There is a two-step confirmation (**Confirm delete event & records?**, or a sterner wording for an archived event), but no undo. The one hard refusal is an event with imported history entries attached: imported history is never deleted by the event tools. Media Library files themselves are not deleted. Prefer **Closed** or **Archived** for real events.
+
+## 3.2 Planned months, unplanned events and voting
+
+1. On **Events**, enter at least the **Event name**, and any description, type, location or cover image you already have.
+2. Tick **Exact dates not known yet**. The exact and registration date fields are disabled, and on save they are cleared whatever a stale form contained.
+3. Optionally set **Planned month** to a month and year. Leave it empty if even the month is unknown.
+4. Set **Status** to **Open** or **Closed** when you want members to see and vote on it. A **Draft** planned event is hidden from members, and **Archived** is not votable.
+5. Press **Create event** or **Update event**.
+
+Planned events are never public and cannot take registrations or activities.
+
+On the members' Coming Up month view (`[ceam_events_by_month]`, which needs a logged-in user):
+
+- With a planned month that has not passed, the event sits in that month's box, after the dated events, labelled **Exact dates to be confirmed**.
+- With no month, or a month that has already passed, it sits in the **Dates to be confirmed** box, with the note **Registration opens once dates are set.** A passed planned month is still named there, so tidy it up rather than leaving members to guess.
+
+Voting is attached to the planned event itself. Members see how many members would come (or **No members yet**), an **I would come to this** button, and after voting, **You said you would come** with a **Withdraw** button. One vote per member per event; voting again simply reports that they have already said they would come. Voting is only open while the event has no start and no end date and its status is **Open** or **Closed**. In the admin **Existing events** list, the **Dates** column shows **Planned:** and the month, or **No date yet**, with the number interested.
+
+When the dates are confirmed, edit the event, untick **Exact dates not known yet**, enter the exact and registration dates, and save. The planned month is cleared automatically. Votes are kept in the database but the event is no longer votable, so do not expect the vote button or count to follow it onto the registration form. Then add activities and questions before announcing it.
+
+## 3.3 Duplicating an event
+
+**Duplicate** opens **Duplicate event**. The source is only read, archived and frozen events included.
+
+- the event details, description, type, location, postcode, cover image and **Show activities publicly** setting;
+- activities, with their status and order;
+- activity character rules;
+- registration questions, including type, options, required and active state and position;
+- event information values with their access settings;
+- the character cards switch, but only if the copy's new dates are still a Sunday to the following Monday.
+
+It never copies registrations, responses, allocations, votes, imported history, files, gallery photos, logs or the mailshot record, and nobody is emailed.
+
+To duplicate:
+
+1. Check the **New event name**. It is pre-filled with the source name plus **(copy)**; change it to the real name, up to 200 characters. The copy gets its own web address from this name.
+2. For a dated source, enter the **New start date**. The end date, every activity date and the registration opening and closing dates move by the same number of days, keeping their times.
+3. For a planned source, review the optional **New planned month**, pre-filled from the source. The copy stays planned with no exact dates.
+4. Press **Duplicate as draft**.
+
+> **Danger: a copy dated in the past** can be archived by the usual auto-archive check, because auto-archiving applies to any status. Also note the refusal case: if the source carries a record the plugin cannot copy safely, for example an activity outside the event dates or a rule pointing at a character that no longer exists, nothing is copied and you are told to check the source event and its activities.
+
+## 3.4 Activities
+
+Go to **Manage activities** from the event's row, or the **Activities** screen and select the event. In **Add an activity**:
+
+| Field | Notes |
+|---|---|
+| **Activity name** | Required. This is the main label members see. |
+| **Date** | Required, and must fall within the parent event dates. |
+| **Activity** | Optional detail, for example Parade, Steyne Gardens or Meet and greet. Shown in brackets after the name in several lists. |
+| **Start and end time**, **Start** and **End** | Optional 24-hour times. Leave both blank if unknown. If both are given, the end must be later than the start. |
+| **Status** | **Active** or **Cancelled**. Only active activities can be registered for or shown publicly. |
+
+Press **Add activity** or **Update activity**. Ordering: activities are ordered by date first, then by position within that date. A new activity, or one moved to a different date, goes to the end of its date. In **Activities for this event**, use the drag handle or the position number in the **Order** column to reorder within a date. If the date's activities changed since the page loaded, the order is refused rather than guessed; reload and try again.
+
+Important behaviour:
+
+- A member chooses one character per date, applying to every activity they selected that date. Activities do not each get a different character.
+- Moving an activity to a new date is refused if a member on it already has a different character allocated on the new date. Resolve those registrations first.
+- Cancelling an activity stops new selections, but existing registration rows are a matter to review in **Registrations**; do not assume cancellation tidies members' plans or emails anyone. No email is sent by the activity screens.
+- A frozen archived event's activities cannot be changed.
+
+> **Danger: Delete activity.** After **Confirm delete?**, the activity is deleted together with its attendance records, character rules and legacy allocations. Members registered only for that activity can be left with a registration that has no activities, which will then fail approval checks. On a live event, **Cancelled** is usually safer.
+
+
+## 3.5 Activity character rules
+
+**Activity character rules** overrides catalogue defaults for one activity; inherit uses the catalogue.
+
+1. Open **Activity character rules**, use **Select an event** and **Load event**, then **Select an activity**. Activities are labelled **Active** or **Cancelled**.
+2. Use **Filter characters** (character or franchise) if the list is long. **Showing** a count **of** a count **characters** confirms the filter, and **Clear filter** removes it.
+3. For the character, check the **Catalogue default** column first, then set the three controls and press **Save rule**.
+
+| Control | Options | Effect |
+|---|---|---|
+| **Slot allocation** | **Inherit default**, **Single**, **Multiple / no cap**, **Capped** with a **Maximum** | How many confirmed registrations may hold this character on this activity. Single means one. Capped needs a maximum of at least one. |
+| **Wanted status** | **Inherit default**, **Wanted**, **Not wanted** | Records the wanted state for this activity. |
+| **Slot visibility** | **Visible**, **Hidden** | Hidden means the character cannot be chosen for a registration that includes this activity. |
+
+**Reset to defaults** removes the character's rule from that activity entirely, so catalogue defaults apply again.
+
+**Apply to all activities in this event** sets one character's rule on every activity, cancelled included, with **Set this rule on every activity**, or removes it everywhere with **Reset to defaults on every activity**; press **Apply to all activities**.
+
+How enforcement feels to members:
+
+- Only active catalogue characters are offered. A character hidden on every activity that date, or full on every non-hidden activity that date, is left out of the picker for that date.
+- The save is checked again properly, activity by activity. A character hidden on, or full for, one selected activity is refused with a message asking the member to review their character and activities, even if the picker offered it because another activity that date had room.
+- Only confirmed registrations count towards limits. A pending registration records its requested character without taking the place, so approval can later fail if someone else was confirmed first. Approve in a fair order and promptly.
+- Reserved characters are a catalogue matter, not an activity rule: a member cannot take a character reserved for someone else.
+
+> **Danger: tightening rules after registrations exist** does not remove or re-check existing confirmed registrations. It only affects later saves and approvals. If an event is already over a new cap, you must sort the registrations out by hand.
+
+## 3.6 Registration questions
+
+Per event, on **Registration questions** (**Event registration questions**); select the **Event**. In **Add question**:
+
+| Field | Notes |
+|---|---|
+| **Question** | The wording members see. Required. |
+| **Answer type** | **Short text**, **Long text**, **Yes / no**, **Checkbox** or **Dropdown**. |
+| **Dropdown options** | One option per line, used only for dropdown questions. A dropdown needs at least one option. |
+| **Required: Member must answer this question** | A required active question blocks the member's save until answered. Think carefully before requiring a checkbox, since an unticked box is an empty answer. |
+| **Active: Show this question on the registration form** | Unticked questions are kept, with their responses, but not shown or required. |
+| **Position** | The actual place in this event's list, including inactive questions. Questions between the old and new places shift to make room. |
+
+Press **Add question**, or **Update question** when editing. In **Existing questions** you can also reorder with the drag handle or position number, **Edit**, and **Activate** or **Deactivate** directly. If the questions changed since the page loaded, an order save is refused; reload and try again.
+
+> **Danger: editing live questions.** Changing the wording changes what past answers appear to mean. Removing a dropdown option can make an existing answer invalid the next time that member amends their registration. Adding a new required question means every member who next amends must answer it, but it does not chase members who never return. Prefer adding a new question and deactivating the old one once answers exist.
+
+> **Danger: Delete question.** Only an inactive question, on an event that is not archived or frozen, can be deleted. It is a two-step action (**Click again to delete question and responses**) and permanently removes the question and all its responses, then renumbers the rest. Deactivate, check the response count in the confirmation wording, and only then decide.
+
+## 3.7 Event information, files and gallery
+
+### Custom event information
+
+Define fields once site-wide (for example Access From, Parking), then fill values per event. None are created for you; an event with nothing filled in shows no section.
+
+Under **Information fields**, **Add a field** takes:
+
+| Field | Notes |
+|---|---|
+| **Label** | Shown exactly as typed. |
+| **Type** | **Short text**, **Long text** or **Time**. Times must be real HH:MM times or empty. |
+| **Default access** | What a new value starts as. Access can still be changed event by event. |
+| **Active: Use this field on events** | Unticked, the field and its values are kept but shown nowhere, and the field can then be deleted. |
+| **Position** | The actual place in the list, including inactive fields. Drag and drop reordering is also available. |
+
+A type cannot change while values exist. **Delete field** (inactive only, two-step) permanently removes the field and all its values.
+
+Under **Information for an event**, select the **Event**, fill in the active fields, choose **Who can see this** for each value, and press **Save event information**. An empty field is hidden for that event. If any time is not a real time, nothing at all is changed, so correct it and save again.
+
+| Access | Who sees the value on the public event page |
+|---|---|
+| **Public (anyone)** | Everyone, logged in or not. |
+| **Members only** | Administrators and active CA Members. A logged-in account without the member role, or an inactive member, does not count. |
+| **Members registered for this event** | Administrators, plus members whose registration for this event is confirmed or pending approval. Withdrawn members lose it. |
+
+> **Danger: check access after duplicating.** Information values and their access settings are copied to a duplicate. Last year's private access time, parking arrangement or code may be wrong, and a value you meant to keep restricted may have been public on the source.
+
+### Event files
+
+Use **Files** from the event row, or **Event files** and select the event. In **Add a file**, **Select file** picks from the Media Library, where you can also upload. **Title** is what members see; leave it empty to use the file's own title. **Availability: Available to all members** is the key choice:
+
+- Unticked: only members registered for this event, confirmed or pending approval, can open it through CEAM. There is no administrator bypass on that link; open the file in the Media Library instead.
+- Ticked: the form says any logged-in member can open it. In the code the download check itself accepts any logged-in user for an all-members file, although the list is only shown in the members' registration area, so do not use this setting for anything sensitive.
+
+Press **Add file** or **Update file**. **Files for this event** shows **Available to** (**All members** or **Registered members only**), **Views**, **Added by**, **Added** and actions. **View log** shows the total views and the most recent viewers by member and time, which is useful for checking whether a briefing has been read. It records opens through CEAM, not whether the document was actually read.
+
+> **Danger: Media Library reality.** CEAM controls its own file link, but the file itself lives in the WordPress Media Library. Do not assume a sensitive document is protected from someone who already has its direct Media Library address. **Delete** on this screen, after **Confirm remove file & its view log?**, removes the file from the event together with its view log; the file stays in the Media Library.
+
+### Cover image and gallery
+
+As an admin you can **Add a photo** with **Select photo** from the Media Library, or use **Or upload a new photo** and **Upload photo**. Admin photos are credited to you and approved straight away, so they appear on the public event page immediately if the event itself is public.
+
+Members registered for the event, confirmed or pending, see **Share your photos** on the registration page and can submit a **Photo (JPG, PNG or WebP)** with **Add photo to the gallery**. Member photos start as **Pending approval**. In **Photos in this gallery**, check the thumbnail, **Credit**, **Status** and **Added**, then **Approve** or **Delete**. Approved photos appear in the public gallery credited as **Photo by** and the member's display name.
+
+JPG, PNG or WebP only, maximum 8 MB; advised longest side 1920 px or less, roughly 300 to 600 KB. Cover image is on the event form (section 1).
+
+> **Danger: approval is publication.** Check consent, children, number plates, private areas and anything in the background before approving. **Delete**, after **Confirm remove photo from the gallery?**, removes the photo from the gallery only; it stays in the Media Library and may still be reachable by its direct address.
+
+## 3.8 Announcing an event: test mailshot and mailshot
+
+The manual mailshot sends the new-event email template for one event. It works whether or not the automatic new-event email is switched on in Settings. Recipients are all CA Members who have not opted out of announcement emails on My Profile, not just members registered for the event, and not administrators unless they also hold the member role. The email uses the event name, its dates text and a link to the registration page.
+
+Always test first:
+
+1. In **Existing events**, find the event and check the **Mailshot** column. **Not sent** means no real mailshot has been recorded. Otherwise it shows when it was sent and to how many members.
+2. Press **Test mailshot** and confirm **Confirm test mailshot (admin recipient only)?** These are two-step links: the first click arms the confirmation, the second acts.
+3. Read the test email, whose subject is prefixed **[Test]**. Check the event name, dates and registration link. No members are emailed and the event is not marked as sent.
+4. Fix the event or the email template if needed, and test again.
+5. Press **Mailshot** and confirm **Confirm mailshot to all CA Members?** If it has been sent before, the confirmation instead reminds you when it was last sent and asks you to confirm a re-send.
+6. Check the success notice, which says how many emails WordPress accepted, and use the Mail log if anyone reports a problem.
+
+> **Danger: there is no schedule, preview list or undo.** The mailshot does not check status, dates, activities or registration window, and re-sending emails the whole eligible membership again, including people who have already registered. Open the event, publish activities, and test before you send.
+
+## 3.9 What the public sees
+
+The public list is `[ceam_events_public]`: dated **Open**, **Closed** or **Archived** events, split into **Upcoming events** (soonest first) and **Past events** (most recent first, labelled **Past event**). Past means archived, or end date (or start date if no end date) before today. Drafts and planned events never appear. **Search events** matches name or location only, so a venue search can return past events too.
+
+**Read More** leads to the event's own page under the public events page, addressed by its slug; an unknown, draft or undated slug gives **Event not found.** The page shows **Back to Events**, cover image, name, dates, location and postcode with **Get directions**, **Event type:**, description, permitted event information, **Activities** only if **Show activities publicly** is ticked (active activities by date, in your order), **Confirmed characters** by date (or **No confirmed characters yet.**), the approved gallery, and **Register for this event** for an open, non-past event. That link does not check the registration window.
+
+**Get directions** opens Google Maps using location and postcode together; either alone still gets a link. Neither is strictly validated, so click it once yourself before announcing an event.
+
+**Confirmed characters** excludes staff, pending and withdrawn registrations. The character name always shows; the member's name, profile link, personal character name and Facebook or Instagram links appear only for a public, non-inactive profile. Files, questions, notes and votes are never public.
+
+## 3.10 Managing registrations
+
+**Registrations** (**Member registrations**) filters by **Event**, **Status** (**Confirmed**, **Pending approval**, **Withdrawn**) and **Member**, then **Filter**. Rows show member, event, status, **Character(s)** or **Staff**, **Activities** and actions.
+
+A member's first registration for an event is always **Pending approval**, as is an amendment of a pending or withdrawn one. Amending an already confirmed registration keeps it confirmed, provided the new selection passes every check. Pending registrations do not take character places, do not appear in **Confirmed characters**, and get no character card, but they do count as registered for event files, restricted event information and gallery submissions.
+
+### Approving
+
+Pending rows have an **Approve** action.
+
+1. Read the row, and open **View / edit** first if you need the question responses, notes or costume photos.
+2. Press **Approve**.
+3. On success you see **Registration approved. Its character allocations are now active.** The member is emailed about the status change, subject to the email settings.
+
+Approval re-checks current data and is refused if not pending, no activities, no character for a date, a character is full or hidden, or the event is frozen. Fix the registration or talk to the member. No bulk approve or decline button exists.
+
+### Viewing and editing
+
+**View / edit** shows **Event question responses**, the **Member’s notes for the organiser** (read only), **Attending as** (read only: **As a character** or **Staff - spotter, photographer or event team**), **Registration status**, **Admin notes**, and **Activities and daily characters** grouped by date. Activity checkboxes are labelled with their ID and name, cancelled activities are marked, and any **Member’s costume photo** is shown under its activity. For a character registration, each date has **Character for this date** with **Choose character**; reserved characters are labelled **Reserved**. For staff, the screen says **Attending as staff - no character is selected for this date.**
+
+To edit:
+
+1. Tick the activities the member is attending. Only active activities can be selected.
+2. For a character registration, choose an active character for every selected date.
+3. Set **Registration status** and update **Admin notes**.
+4. Press **Save registration**. **Back to registrations** returns without saving.
+
+Rules on save: a confirmed registration must include at least one active activity; a non-withdrawn registration needs at least one activity; hidden and full characters are refused for the selected activities; and a frozen archived event's registrations cannot be changed. Confirmed allocations become active, pending ones stay inactive, and withdrawn ones are made inactive. If you change the status of an existing registration, the member is emailed about the new status, subject to the email settings. Editing activities, characters or notes without a status change sends no status email, so tell the member yourself about material changes.
+
+> **Danger: the status dropdown is powerful.** Setting **Confirmed** here is an approval by another route, with the same character checks. Setting **Pending approval** on a confirmed member frees their character places at once. Setting **Withdrawn** withdraws them. Check the member's name at the top of the screen before saving, especially with several tabs open.
+
+### Staff
+
+Members choose **As staff - spotter, photographer or event team** on the registration form. Staff select activities and answer questions, but character fields and costume photos are hidden, no character is allocated, and they never appear in confirmed characters or cards. Staff registrations still start pending and still need approval; approval skips the character checks. Because the role cannot be changed in admin, a member who picked the wrong role should amend their own registration while the window is open, or you can withdraw it and ask them to register again. Note that a fresh member registration after withdrawal is pending again.
+
+### Adding a registration by hand
+
+**Add registration** opens **Add a member registration**. This is a blunt, ID-based tool, best kept for fixing problems:
+
+1. Choose the **Member** and **Event**.
+2. Enter **Activity IDs (comma separated)**. Activity IDs are shown in the activity labels on a registration edit screen.
+3. Enter **Date to character ID pairs (one per line, YYYY-MM-DD=ID)**, one line per attended date. Character IDs are shown in the character dropdowns and catalogue.
+4. Add **Admin notes** and press **Create registration**.
+
+The member must not already have a registration for that event, activities must be active and belong to the event, and character rules are checked. The new registration is created confirmed, as a character registration; there is no staff option and no question answers. Prefer asking the member to register normally, so questions, notes and costume photos are captured.
+
+### Withdrawing and deleting
+
+On the edit screen, confirmed and pending registrations have **Withdraw registration**, a two-step link confirmed with **Confirm withdrawal?** Withdrawal sets the registration and its attendance to withdrawn and its allocations inactive, freeing character places, files access and restricted information. The member is emailed, subject to settings. Unlike members, admins are not stopped by the event start date, but a frozen archived event still refuses. A withdrawn registration keeps its history and can be seen with the **Withdrawn** filter; the member can register again through the form while it is open, which revives the registration as pending.
+
+**Delete this registration** is separate and permanent. After **Click again to delete permanently**, **Delete registration permanently** removes the registration, attendance, allocations and question responses. The member and event are not affected, and a frozen archived event refuses. No status email is sent by deletion.
+
+> **Danger: withdraw, do not delete, for real people.** Withdrawal keeps the record, frees the place and notifies the member. Deletion is for test and duplicate data, and cannot be undone.
+
+## 3.11 What members see and do
+
+**Coming Up** (`[ceam_events_by_month]`) needs a logged-in user and shows open and closed dated events starting today or later, planned events and vote buttons (section 2). Dated events link out with **View event**.
+
+**Event registration** (`[ceam_event_registration]`, one form for all open events) is for active CA Members and administrators; logged-out, non-member and inactive accounts get an explanation instead. Each open dated event is saved separately, with cover image, dates, location, a state such as **Not registered** or **Registered - Pending approval**, and **Register now** or **Amend**. Existing selections are pre-filled. The member answers **How are you attending?** (**As a character** or **As staff - spotter, photographer or event team**), ticks activities by date, picks **Character for this date** for each attended date using **Search characters…**, optionally adds a **Costume photo (optional, JPG, PNG or WebP)** per activity up to 5 MB if costume photos are on (**Remove costume photo** removes one), answers your questions, adds **Notes for the organiser** (administrators only), and presses **Save registration for** the event.
+
+Validation is all or nothing: at least one activity, required questions answered, and one available, non-hidden, non-full, non-reserved character per attended date. An error means no changes were saved.
+
+**My registrations** (`[ceam_my_registrations]`) filters by **Event** and sorts by **Date**, **Event name** or **Status**, showing status, activities, character per date or **Attending as staff**, and cards where switched on. **Amend registration** appears while the window is open. **Withdraw from event** (**Confirm withdrawal?**) works only before the start date; afterwards members must contact an administrator.
+
+`[ceam_event_characters event_id="..."]`, shown per event in **Existing events**, needs a logged-in user and lists confirmed characters by activity with **Character**, **Franchise**, **Activities**, **Registered** and **Places remaining**.
+
+## 3.12 Character cards
+
+Fixed template A card fronts, 750 x 1050 px PNG: character name, HP 100, photo, franchise, PHOTO POSE 30 and CARNIVAL SPIRIT 50, short bio, card ID, event and day. No template editor or card back. Text comes from the personal character name and bio where set, otherwise the catalogue and a standard line; long names are shrunk with a warning.
+
+### Switching cards on
+
+Sunday start to the following Monday only. Set those dates, tick **Generate character cards for this event**, save. Any other shape is refused with nothing changed, including later date edits while cards are ticked.
+
+### Who gets a card, and the card ID
+
+Only confirmed character registrations with an active allocation on the Sunday or Monday get active cards. Staff, pending and withdrawn registrations have no active card.
+
+The ID is CA, then the member's WordPress user ID padded to at least three digits, then a day suffix where needed:
+
+| Registration | Card | Example for user ID 42 |
+|---|---|---|
+| Sunday only | One Sunday card | CA042S |
+| Monday only | One Monday card | CA042M |
+| Same character both days | One card, no suffix, marked BOTH DAYS, using the Sunday photo | CA042 |
+| Different characters | Two cards | CA042S and CA042M |
+
+### Photo rules
+
+A real member photo is required. Catalogue images, placeholders, profile photos and cover images are never used. For each card the plugin looks, in order, for:
+
+1. The first usable costume photo on that member's attended activities for that date, in activity order. A both-days card uses the Sunday.
+2. The member's personal character photo for that character.
+
+The photo must be a readable JPG, PNG or WebP in the Media Library. It is fitted to a 654 x 482 px frame. If it needs no enlargement it is ready. If it must be enlarged at all, it is low resolution: it will print, but a larger photo would be sharper. If it must be enlarged by more than 3.5 times, it is treated as missing, with **Photo is too small to print.** No photo gives **No real member photo yet.** In practice, ask members for a clear photo at least about 1300 px on its long side, with the character large in frame and some space around the head, because the frame is landscape and the crop can only move within the photo.
+
+### Generating, checking and cropping
+
+**Character cards**: choose **Event**, press **Show**. The screen reconciles with current registrations and summarises active, ready, low resolution, missing photo, and generated and current.
+
+1. Press **Generate next 20 cards**. Up to 20 cards that have a usable photo and are not already current are rendered. Missing-photo cards are skipped.
+2. Repeat while cards still say **Not generated**. The notice reminds you: **Card batch generated. Generate again if cards still say Not generated.**
+3. Inspect every preview. Each panel shows the card ID and character, member, day and readiness, any warning, and **Download PNG** once current.
+4. Chase **Missing photo** and low resolution members. Once they add a costume or personal character photo, reopen the screen and generate again.
+5. Crop where needed. **Focal X %** and **Focal Y %** run from 0 to 100 and say which point of the photo to centre on; the defaults are 50 and 35, slightly above middle, which suits heads. **Zoom %** runs from 100 to 300. Press **Save crop and regenerate** and check the new preview. Lower Focal Y moves the view up the photo; higher zoom crops tighter and can make a low resolution photo look worse.
+
+### The ZIP and manifest
+
+Press **Download active ZIP and manifest** only when every photo-ready card is generated and current. If any still needs generating, the ZIP is refused, so an incomplete print set can never look complete. Missing-photo cards do not block the ZIP, which is exactly why you must read the summary first.
+
+The ZIP is named with the event ID and contains one PNG per generated active card, named by card ID, plus `manifest.csv` with columns `card_id`, `day`, `dates`, `character`, `franchise`, `member`, `status`, `file` and `warning`. Missing-photo cards appear in the manifest with no file, so the manifest is your chase list and your print check. Compare summary, manifest and PNG counts, and check warnings before printing.
+
+### Member downloads, changes and withdrawals
+
+On **My registrations**, a member with active cards sees a **Character cards** list. A card with a usable photo has **Download card**; downloading renders it on demand if it is not current, so a member can get their card before you run the batches. A missing photo instead says **(add a costume or personal character photo to make this card)**. Only the member and administrators can open a card file, and superseded or switched-off cards are never served, even from an old link.
+
+Cards follow the registration every time they are reconciled:
+
+- **Character, day or role change:** the old card is superseded and a new active card is made. A member who moves from one character both days to different characters goes from CA042 to CA042S and CA042M, and the reverse collapses back to one card.
+- **Photo, name, bio, franchise or event name change:** the card is no longer current and must be regenerated, or will be rendered on member download. The admin crop is kept for the same card.
+- **Withdrawal, pending status, staff role or deleted registration:** no active card. The old card is superseded, not served, and excluded from the ZIP.
+- **Cards switched off:** cards are not listed or served. Switching back on for the same Sunday to Monday event reconciles them again.
+
+> **Danger: print is a snapshot.** Nothing stops a member amending a confirmed registration, changing a photo or withdrawing after you download the ZIP, while registration remains open. Set a cards deadline, consider closing registration or setting **Registration closes** before the print run, download the final ZIP after that point, and check the manifest again. A card in a printed pack for someone who has since withdrawn is a process problem, not a plugin error.
+
+# 4. Email, History, Reports and Safety
+
+This section is for CEAM 0.53.0 with database version 1.8.0. All screens named here are under **Event Attendees** in WordPress admin unless stated otherwise, and need a WordPress administrator account (`manage_options`).
+
+## 4.1 Email settings, templates and announcements
+
+CEAM has no mail transport of its own. It hands plain-text messages to WordPress with `wp_mail()`, so delivery depends on the site mail setup. A CEAM success message means WordPress accepted the message, not that it reached an inbox.
+
+### Check the sender and switches first
+
+1. Open **Settings** and find **Notifications**. Check **From email address**, **From name** and **Admin notification recipient**. Blank or invalid addresses fall back to the site admin email; a blank From name uses the site name.
+2. Under **Email types**, read the live ticks. Registration status, registration admin alerts, membership decisions, proposal outcomes, new proposal admin alerts and announcements default on; **Automatic new-event email** defaults off.
+3. Save any changes, then use **Send test email** under **Send a test email**. It goes only to the admin recipient. Check the mailbox and spam; if CEAM says sent but nothing arrives, investigate site mail transport.
+
+The member opt-out, **Email me about new events and announcements** on My Profile, excludes that CA Member from announcements and from both automatic and manual new-event broadcasts. It does not stop registration status, membership decision or proposal outcome mail. The ported-members button and past-participant invitation do not check that opt-out, so treat those manual sends with extra care.
+
+### Every editable template
+
+Open **Email templates**, choose one item in **Email template**, then choose **Show template**. Only these seven member-facing templates are editable:
+
+| Template shown in admin | When it is used | Placeholders that work |
+|---|---|---|
+| **Registration status changed (to the member)** | An administrator approves, withdraws or otherwise changes a registration status, if that type is on. | `{member_name}`, `{event_name}`, `{event_dates}`, `{registration_status}`, `{my_registrations_link}`, `{site_name}`, `{site_url}` |
+| **Membership approved (to the new member)** | A pending member is approved, if membership decisions are on. | `{member_name}`, `{login_link}`, `{profile_link}`, `{site_name}`, `{site_url}` |
+| **Membership declined (to the new member)** | A member is declined, if membership decisions are on. | `{member_name}`, `{site_name}`, `{site_url}` |
+| **Character proposal outcome (to the proposer)** | A proposal is approved, merged or rejected, if that type is on. Blank notes become “No notes were added.” | `{member_name}`, `{character_name}`, `{proposal_outcome}`, `{admin_notes}`, `{site_name}`, `{site_url}` |
+| **New event created (automatic, to all CA Members)** | A brand-new event if the automatic switch is on, and also the manual **Mailshot** and **Test mailshot** actions. Edits do not trigger the automatic send. | `{member_name}`, `{event_name}`, `{event_dates}`, `{registration_link}`, `{site_name}`, `{site_url}` |
+| **Ported members one-off email (Member onboarding button)** | Only when an administrator uses the ported-members button. There is no separate switch. | `{member_name}`, `{login_link}`, `{profile_link}`, `{site_name}`, `{site_url}` |
+| **Past participant invitation (to a past participant who is not a member)** | Only for people ticked in its manual panel. There is no automatic send or switch. | `{participant_name}`, `{register_link}`, `{login_link}`, `{site_name}`, `{site_url}` |
+
+Member-page links are found from the page carrying the relevant shortcode, falling back to the home page if none is found. Test links after moving member pages. `{register_link}` is the WordPress registration address. Two admin alerts have fixed wording: a member registering, amending or withdrawing; and a new character proposal. The test email is also fixed.
+
+### Edit, restore and audit a template
+
+1. Copy the current **Subject** and **Message** somewhere safe before a substantial edit. CEAM records that a field changed, but not its old wording.
+2. Use only placeholders listed under that template. Anything else, including a misspelt placeholder, is sent as typed.
+3. Keep the message plain text. Do not rely on HTML formatting or attachments.
+4. Choose **Save template**. The new wording applies to later sends of that type.
+5. Where possible, prove it safely. For the new-event template use **Test mailshot**. For other types, use a controlled test account or test site rather than changing a real member record merely to generate mail.
+
+Clearing **Subject** or **Message** and saving restores the default for that field only. **Reset to default wording** resets both fields for the selected template. It is a two-step button: choose it once, read the changed label, then choose **Click again to reset to the default wording** only if you mean it.
+
+**Template change log**, at the foot of the screen, keeps the latest 50 saves and resets, newest first. It shows **When**, **Template**, **Changed by** and **What changed**. A save with no actual difference is still logged as **Saved (no changes)**.
+
+### Announcements and the ported-members button
+
+**Announcements** opens as **Event announcements** and sends to all CA Members except opt-outs, not just one event's registrants. Read the recipient count, enter **Subject** and **Message** (only `{member_name}`, `{site_name}` and `{site_url}` are replaced), and proofread carefully: there is no test-send or two-step confirmation. Choose **Send announcement** once, then check **Mail log**. If announcements are switched off, the form cannot send.
+
+On **Member onboarding**, **Email ported members about their profile** sends the ported template to every Peepso-ported account. The screen shows the count and any previous send. It needs a second click, but re-sending emails every ported member again. Do not use it as a general announcement.
+
+### New-event mailshot cross-reference
+
+The full event workflow is in the Events section of this guide. The safety points are: in **Existing events**, use **Test mailshot** first; it prefixes the subject with `[Test]`, goes only to the admin recipient, and does not mark the event sent. **Mailshot** then sends the new-event template to all CA Members except opt-outs, whether or not the automatic new-event switch is on. The list changes from **Not sent** to the latest sent time and accepted count. A re-send is allowed after its two-step confirmation and replaces that indicator; it is not limited to people who missed the first send.
+
+## 4.2 Mail log
+
+Open **Mail log**. Every CEAM send attempt that reaches its shared sender gets one row, including one row per broadcast recipient. The log is newest first, 20 rows per page, with **Email type** and **Filter**. Types are **Registration status (member)**, **Registration alert (admin)**, **Membership approved**, **Membership declined**, **Proposal outcome (proposer)**, **New proposal alert (admin)**, **Announcement**, **New event (automatic)**, **Ported members one-off**, **Past participant invitation** and **Test email**. Manual and test mailshots also appear under **New event (automatic)**; a test is recognisable by `[Test]` in the subject.
+
+Columns are **When**, **Type**, **Recipient**, **Subject**, **Status** and **Details**. The body is not stored.
+
+- **Sent** means `wp_mail()` returned success. It is not proof of delivery.
+- **Failed** means WordPress could not hand the message to the mail system.
+- **Skipped** covers an invalid or missing address, or a recipient account that no longer exists.
+
+Nothing expires automatically. To purge, tick only the rows to remove, choose **Delete selected**, then **Click again to delete the selected entries**. The header box selects the visible page. Purging cannot be undone in CEAM, and there is no mail-log CSV export.
+
+## 4.3 Past-participant invitations
+
+This is a manual invitation, never an automatic campaign.
+
+1. Open **Email templates** and select **Past participant invitation (to a past participant who is not a member)**.
+2. Review and save the wording first.
+3. Under **Send the invitation**, inspect **Name**, **Email** and **Years they took part**.
+4. Tick a small pilot group, ideally one or two people who can confirm receipt.
+5. Choose **Send invitation to selected**, then **Click again to send the invitations**.
+6. Check the success count and **Mail log**, filtered to **Past participant invitation**, before sending more.
+
+A person qualifies only if an imported history entry has a valid email, that entry is not assigned to an account, and no WordPress account exists with that address. Entries are grouped by email address, so there is one row per address and the years are combined. At send time CEAM rechecks ticked addresses against the current qualifying list, so a stale page cannot email somebody who has since joined or been assigned.
+
+Limits: there is a select-all box, so do not use it casually. Already-invited people are not suppressed if they still qualify; check **Mail log** and keep a batch record. A shared address is one recipient and its name comes from one entry, so check it manually. Correct wrong addresses first. The invitation does not create an account; normal registration and onboarding still apply.
+
+## 4.4 History, previous events and account association
+
+### Previous events
+
+**Previous events** lists archived events only: imported historical events, events set to Archived, and events automatically archived the day after their end date. Columns are **Event**, **Type**, **Location**, **Dates**, **Notes** and **Participation**, with **View report**. Participation separately counts confirmed live registrations and imported entries.
+
+Auto-archive runs daily, with a throttled admin check; no end date means no auto-archive. While **Freeze archived events** is on in **Settings**, an archived event, its activities and registrations cannot normally be changed. To correct one, save it on **Events** with a different status, correct it, then restore the intended status. Think before turning the freeze off site-wide.
+
+### Historical import
+
+Back up the database before any import. **Historical import** accepts the MERGED-format CSV, one row per person and character, and creates one entry for each usable year from 2024 to 2026. It finds or creates that year's Worthing Rotary Carnival historical event as archived.
+
+1. Choose **Download sample CSV** and compare headers exactly.
+2. Required headers are `Your Name`, `Character Name`, `Franchise / Universe`, `Years`, `Character Picture`, `Character Bio`, `Email Address`, `Phone Number`, `Facebook Account`, `Instagram Account`, `Tik Tok Account` and `Registration Notes`.
+3. Clean the file away from CEAM. Check shared emails, spelling, years and character names. Keep the untouched source.
+4. Under **Import a MERGED-format CSV**, choose the file and **Import CSV**.
+5. Read the stored import report on the screen in full. Check added, updated, skipped and flagged counts, then spot-check **Previous events** and **History entries**.
+
+Files over 5 MB are refused. Only the first 10,000 data rows are read. A row with the wrong number of columns, no name, no Years value, or no year from 2024 to 2026 is skipped. Unusable year tokens on an otherwise usable row are flagged and ignored. The report keeps a limited number of row reasons.
+
+People match accounts by email only; unmatched people are text-only. Missing characters are created archived. Contact details are administrator-only. Importing sends no email. Re-running the same file updates entries with the same year, identity (email, or normalised name), character and franchise. That can overwrite manual corrections and assignment, while a changed email, character or franchise may create a different entry. Do not casually reimport an old file.
+
+### History entries and association
+
+**History entries** shows 20 entries per page. Filter by **Year**, **Account** (**All entries**, **Matched to an account** or **Text-only**) and **Search**, then choose **Filter**. Search covers person, character and email. Columns are **Year**, **Event**, **Person**, **Character**, **Account**, **Stored details** and **Actions**.
+
+Association has two routes in a member's **Your history**:
+
+- an entry assigned directly to that WordPress user; or
+- a text-only entry whose stored email equals the account email, ignoring letter case.
+
+Confirmed registrations for archived or ended events also appear there. Pending and withdrawn registrations do not count as participation in that history block.
+
+To fix one entry:
+
+1. Search for the person and check every year separately. Controls act on one row, not the whole person.
+2. In the account list, choose the correct display name and email, or **- Text only (no account) -**.
+3. Choose **Assign**.
+4. If a text-only entry still appears for the wrong member because of its email, either correct the address with **Set email**, or use **Clear email** and confirm. Unassigning alone does not stop email matching.
+5. Recheck the member history if possible.
+
+**Set email** changes only that row's email and rejects an invalid address. It does not itself assign the row, although a text-only row may then match an account by email. **Clear email** keeps the archive entry and its assignment state, but removes email matching and invitation eligibility for that row.
+
+Families may share an address. CEAM deliberately has no bulk shared-email clean-up. Decide who should carry each entry and fix rows individually.
+
+### Create an account from history
+
+**Create account from email** appears only for a text-only row with a valid email that no WordPress account uses.
+
+1. Confirm the address belongs to that person and is not a shared or site address.
+2. Choose **Create account from email**.
+3. CEAM creates a WordPress user with a generated password, a username derived from the email, the history name as display name, and the site's default new-user role.
+4. Every text-only history entry with the same email is assigned to the new account.
+5. No email is sent. Tell the person through an agreed route to use the login page's forgotten-password process, and complete any normal onboarding or role checks. Do not assume the site default role is the CEAM member role.
+
+If an account already exists, use **Assign** instead. **Delete entry** permanently deletes that one history row after a two-step confirmation. It is the deliberate exception to the event tools protecting imported history.
+
+## 4.5 Member Help FAQs
+
+The public page uses `[ceam_member_help]`. In **Settings**, **Member Help page URL** controls the small “Need help?” lines on My Profile, Event Registration and My Event Registrations. Leaving it blank hides those lines but does not remove the page or FAQs.
+
+Open **Member Help**. Until edited, CEAM uses 11 built-in questions covering logging in, profiles, visibility, characters, personal character details, registering, changing a registration, groups, badges, sharing a profile and closing an account.
+
+To add a question:
+
+1. Under **Add a question**, enter **Question** and **Answer**. Both are required.
+2. Set **Position** if needed. Position 1 is first; the default puts it last.
+3. Choose **Add question**.
+4. View the public Member Help page.
+
+Use **Edit**, then **Save question**, to change wording without moving it. Reorder by dragging or with the position control and **Move** where shown. If CEAM says the list changed since the page loaded, reload. Keep answers short and plain; simple formatting such as bold is allowed.
+
+**Delete** opens **Delete this question**; only **Yes, delete this question** commits it. The first change stores the whole list, built-ins included. **Reset to the built-in questions** removes every edit, addition and reordering, so copy custom questions first.
+
+## 4.6 Reports and exports
+
+Open **Reports**. Figures count registrations, not attendance. CEAM has no check-in, so confirmed does not mean the person turned up. Pending approval and withdrawn are kept separate. Profile visibility does not filter admin reports; private members are included. Handle screenshots and downloads as personal data.
+
+### Event report
+
+1. Under **Event report**, choose **Event** and **Show report**.
+2. Read **Confirmed**, **Pending approval**, **Withdrawn** and **Confirmed members**.
+3. Use **Characters per day** for distinct characters, distinct members and character allocations from confirmed registrations with active daily allocations.
+4. Use **Characters per activity** for every activity, including empty ones. It is not a capacity or places-remaining report.
+
+For an archived event, imported history is included in confirmed figures, confirmed members, unique characters and most-registered character calculations where applicable. Imported entries have no day or activity split, so per-day and per-activity tables remain live registrations only.
+
+### Compare events
+
+Under **Compare events**, choose **First event**, **Second event** and **Compare**. They must be different CEAM events. The table compares confirmed, pending and withdrawn registrations, confirmed members and unique characters, with **Difference**. **Characters per day** lines up day 1 with day 1, not calendar dates. **Most-registered characters** compares character counts. Check the archived-history note before drawing conclusions.
+
+### Members, characters and proposals
+
+**Members** shows **CA Members**, **Members with a CEAM profile**, **Members without a CEAM profile** and **Inactive members**, then town, postcode area, characters claimed, completeness and events registered for.
+
+**Characters** contains **Most-registered characters** across all events (active daily allocations on confirmed live registrations; imported history excluded) and **Wanted characters nobody has claimed**.
+
+**Character proposals** shows **Received**, **Approved**, **Rejected** and **Still pending**, plus **Proposals by month**. Months use the received date but current outcome, so a later revocation can change an old month.
+
+### Every CEAM export or download set
+
+| Download | Where | Contents and cautions |
+|---|---|---|
+| **Download registrations CSV** | **Reports**, after choosing an event | One row per live registration: name, status, dates, activities and character by date. Imported history is not included. A deleted account may appear as “User N”. |
+| **Download members CSV** | **Reports**, **Export members** | Name, town, postcode area, characters claimed, profile completeness and events registered for. |
+| **Download catalogue CSV** | **Catalogue tools**, **Export catalogue** | Active and archived characters, including status and same-site image attachment ID. It is not a portable image backup and has no member emails. |
+| **Download sample CSV** | **Historical import** | Headers and one example row only. It is not an export of history. |
+| **Download active ZIP and manifest** | **Character cards** | Current photo-ready card PNGs and `manifest.csv`. Missing-photo cards are listed in the manifest without a PNG. See the print checklist. |
+| **Download PNG** | One generated card on **Character cards** | That card front only. |
+
+**Settings**, **Reports & exports**, **Include email addresses in CSV exports** is off by code default. Turning it on adds email to the registrations and members CSVs only. Turn it on for a defined need, store the file securely, and consider turning it off again. CSV cells are guarded against spreadsheet formula injection, but that does not make personal data safe to share.
+
+There is no CEAM export for the full database, history, mail log, settings, templates, FAQs, awards or groups. CSVs are working extracts, not backups.
+
+## 4.7 Statistics shortcode
+
+`[ceam_stat]` is the only CEAM statistics shortcode. It prints one live integer and needs a valid `type`; bare or unknown types print only an HTML comment, so visitors see no number.
+
+| Type | Exact meaning |
+|---|---|
+| `upcoming_events` | Non-archived, not-ended events that are open, plus events the viewing member has any registration for. Logged out, open not-ended events only. |
+| `characters` | Distinct characters in member claims, each once however many members claim it. Archived catalogue characters still count if claimed; deleted characters do not. |
+| `registrations` | All confirmed and pending-approval registrations. Withdrawn excluded. |
+| `my_registrations` | The viewing member's confirmed and pending-approval registrations; 0 logged out. |
+| `my_characters` | The viewing member's claims for active characters; 0 logged out. |
+| `members` | CA Members with a CEAM profile, using the same definition as admin counts. |
+
+Examples:
+
+```text
+[ceam_stat type="characters"]
+[ceam_stat type="upcoming_events" tag="h2" align="center"]
+[ceam_stat type="members" tag="p" class="site-stat"]
+```
+
+`tag` may be `span`, `div`, `p`, or `h1` to `h6`; anything else becomes `span`. Headings also receive the `ceam-title` class. `align` may be `left`, `center` or `right` (the code spelling is `center`). `class` adds sanitised CSS classes. Put the human label in the page around the shortcode; CEAM prints the number only.
+
+## 4.8 Updates, backups, test data and permissions
+
+### Current release discipline
+
+As at Simon's 11 December 2026 instruction, main stayed on 0.52.2 while new work was prepared on branches for the test environment, severe issues were dealt with immediately and minor issues were collected and batched. Do not treat a branch build as a routine live update, and do not update live merely because files exist somewhere.
+
+CEAM's updater, when **Settings**, **Plugin updates**, **Check GitHub for plugin updates** is on, reads the Version header from the public GitHub repository's main branch. It caches a successful check for 12 hours and a failure for one hour, sends no site data, and offers only a higher main version through the normal WordPress Plugins or Dashboard Updates screens. Branch builds are never offered. The downloaded main ZIP is renamed to the installed plugin folder during the WordPress update.
+
+Transients Manager stays installed and active on the live site. If a known main release is not offered, or a stale offer remains, an authorised administrator may need to delete `ceam_github_latest_version` and `_site_transient_update_plugins`, then check updates again. Do not delete transients at random, and do not use this to force an unapproved release.
+
+### Safe update routine
+
+1. Confirm the approved version, source, reason and any database or manual steps.
+2. Back up database and files, including uploads. Card PNGs are in protected uploads storage, not the Media Library.
+3. Record plugin and database versions and key CEAM counts.
+4. Test on a clone where available: login, profile, registration, admin, mail test and changed features.
+5. Update live in an agreed window, away from registration peaks.
+6. Recheck **Settings**. If database version says **Not ready**, stop data changes and investigate.
+7. Spot-check counts, one event, one member, Reports and **Send test email**. Never use a broadcast as a smoke test.
+
+CEAM provides no backup or restore button. Deactivating CEAM preserves plugin data and options, stops its daily auto-archive job and flushes rewrite rules, but member pages and shortcodes will not work normally while it is off. Deactivation is not a tidy-up method.
+
+### Permissions and personal data
+
+CEAM admin screens and destructive handlers require `manage_options`, in practice a WordPress administrator. There is no reports-only, mail-only or events-only CEAM role. Give administrator access only to people trusted with members, history contacts, exports, mail and deletion; use named accounts and remove access promptly. Never share a login so somebody can “just download a report”. Keep CSVs, card ZIPs and backups off public links, and delete working copies when finished.
+
+### Test and demo data
+
+Prefer a cloned test site. On live, label unavoidable tests, keep them unavailable where possible, use controlled accounts and record what was created.
+
+**Catalogue tools**, **Demo dataset**, **Create demo dataset** creates an open **CEAM Demonstration Event**, three activities and up to 20 test characters. It will not duplicate the demo slug or change identical active characters. Do not press it on live for curiosity. There is no one-click demo removal, and deleting the event need not remove demo characters or claims. Never test broadcasts or invitations on real audiences.
+
+## 4.9 Deletion and reset dangers
+
+CEAM has no recycle bin or undo for these actions. Two-step confirmation is not a backup. Read the row, event and counts again before the second click.
+
+| Action | Exact scope | What survives or blocks it |
+|---|---|---|
+| **Delete** one event, on **Events** | Deletes question responses, daily allocations, legacy allocations for its registrations, attendance rows, registrations, activity character rules, activities, event questions, interest votes, event-file records and view logs, gallery records, character-card rows and generated card files, custom information values, then the event. This is one transaction, with card files removed after commit. | Refused if the event has any imported history. An archived event without history can be deleted after the stronger confirmation, even if frozen. Catalogue, proposals, member claims, mail log, shared information-field definitions and Media Library attachments survive. Event mailshot option data is not cleaned by this cascade. |
+| **Delete registration permanently** | Deletes that registration, question responses, legacy allocations, attendance rows and daily character allocations in one transaction. | Refused for a frozen archived event. Member and event survive. The cascade does not delete character-card rows or files, so do not use it as a card clean-up tool without technical advice. Prefer withdrawal for a real registration. |
+| Ordinary character **Delete** | Deletes the catalogue row only when nothing refers to it. | Blocked by legacy or daily allocations, activity rules, approved proposals, member claims or history. Archive instead in normal use. |
+| Character **Cleanup delete** | For an archived character, deletes inactive daily allocations, activity rules, member claims including personal character details, proposals approved into it, and the character. Deleted proposal IDs are also removed from the hidden list. | Refused for active characters, active or unrecognised daily allocations, or any legacy allocation. Imported history stays with its character text but is unlinked. Users, profiles and media survive. The cascade does not mention character-card rows, so avoid it where cards may refer to the character until checked. |
+| **Delete entry** on history | Deletes one imported history row. | Other years, account, event and catalogue character survive. No CEAM undo. |
+| **Reset all event data**, on the CEAM overview | Runs the single-event cascade for every unprotected event. That includes their registrations, activities, questions, votes, file and gallery records, cards and information values. The result counts deleted and skipped events. | Skips every event with imported history and every frozen archived event. If the freeze is off, an archived event without history is not protected by that test. Catalogue, proposals, members, claims, settings, templates, FAQs, history and mail log are not cleared. Media attachments survive. This is not a factory reset and must not be run on live as routine tidy-up. |
+
+The overview reset button and registration delete button may show the generic **Click again to confirm** after the first click. Treat that second click as final.
+
+Before any destructive work: take a database and uploads backup, note IDs and counts, confirm you are on the intended site, and have another administrator check high-impact actions. If the aim is only to hide, close, archive or withdraw, use that reversible or record-preserving route.
+
+## 4.10 Routine workflows and checklists
+
+These checklists bring the sections together. Follow the detailed screen sections for field-by-field choices.
+
+### New member
+
+- [ ] Open **Member onboarding**, **Pending approvals**. Verify the person, then **Approve** or **Decline** once.
+- [ ] Check **Mail log** if the decision email matters.
+- [ ] Search **History entries** by name and email; assign past rows individually.
+- [ ] Check **Members**, without inventing profile details. Point them to Member Help, profile completion and character claims.
+- [ ] Handle character proposals separately.
+
+### New event
+
+- [ ] Decide whether it is new or a duplicate, planned or unplanned, and who may see it.
+- [ ] Create it on **Events** in an appropriate non-public state. Check dates, location, registration window, status and **Character cards**.
+- [ ] Add activities, rules, registration questions, information, files and gallery as needed.
+- [ ] Test with a controlled account: register, amend and withdraw if appropriate. Clear test records by the agreed method.
+- [ ] Open registration when ready. Use **Test mailshot**, inspect it, then **Mailshot** once if wanted. Check **Mail log**.
+
+### Event week
+
+- [ ] Check **Event report**: confirmed, pending, withdrawn, per day and per activity.
+- [ ] Clear pending registrations and proposals affecting the event. Check duplicates, staff and essential answers on **Registrations**.
+- [ ] Download **Download registrations CSV** only if needed; decide whether emails are truly required.
+- [ ] Remember announcements go to all CA Members, not just registrants.
+- [ ] Freeze card changes at the print deadline. Back up before bulk corrections; avoid updates and imports unless severe.
+
+### After an event
+
+- [ ] Record attendance notes elsewhere; CEAM does not know who attended.
+- [ ] Correct genuine errors before auto-archive where possible, without rewriting figures.
+- [ ] Store any final CSVs securely. Check the event appears in **Previous events** after auto-archive.
+- [ ] Review mail failures, pending proposals and test data. Keep the event and registrations as the record.
+
+### Character cards print run
+
+Cards are off per event by default and support only a Sunday start ending the following Monday.
+
+- [ ] Confirm **Character cards** is on and registrations are confirmed. Staff, pending and withdrawn registrations have no active card.
+- [ ] On **Character cards**, choose **Event** and **Show**. Read ready, low-resolution, missing-photo and generated counts; chase missing or too-small real photos.
+- [ ] Choose **Generate next 20 cards** until no photo-ready card says **Not generated**.
+- [ ] Inspect every card and warning. Adjust **Focal X %**, **Focal Y %** and **Zoom %**, then **Save crop and regenerate** where needed.
+- [ ] Recheck after any registration, character or photo change.
+- [ ] Choose **Download active ZIP and manifest**. Ungenerated photo-ready cards block it, but missing-photo cards may be manifest rows without PNGs.
+- [ ] Reconcile `manifest.csv` with file count, days and warnings. Check sample PNGs, printer specification and card back separately. Keep the exact ZIP sent to print.
+
+### Monthly tidy
+
+- [ ] Confirm backups and restore testing. Record plugin and database versions; check only for an approved main update.
+- [ ] Review pending members, proposals and registrations, wanted characters, mail failures and template changes.
+- [ ] Send one **Send test email** if mail changed. Review Member Help wording.
+- [ ] Remove unneeded administrator access and old CSV, ZIP and screenshot copies.
+- [ ] Log minor issues for the batch; escalate severe security, data-loss or registration-blocking issues immediately.
+- [ ] Do not run demo data, historical reimport, cleanup delete or reset as housekeeping.
+
+# 5. Fault Codes and Message Index
+
+Every failure, refusal and warning in CEAM gets a fault code, the way production software does it. A member or administrator reads the code off the screen, and this chapter says exactly what condition produced it and what to do about it.
+
+**Status:** 0.53.0 displays these codes at the end of the messages they belong to. The register below was extracted from the 0.52.2 code, which did not show them, so a message reported from 0.52.2 has to be matched to this chapter by its wording. From 0.53.0, match by code, which stays right even if the wording is later improved: search Admin Help for the code, or select the code in the message itself where it is shown as a link.
+
+The same register ships in machine-usable form beside this file in the plugin: `ceam-fault-codes.csv` and `ceam-fault-codes.json`, with the fields code, area, severity, audience, message, condition, source_file, why, fix and status. The JSON is the copy Admin Help reads for its search and fault-code pages, so the guide and the lookup can never drift apart quietly.
+
+## The scheme
+
+**Format.** `CEAM-AREA-NNN`, for example `CEAM-EVENT-014`. The area is a short fixed prefix, the number is three digits, zero padded, and there is nothing else in the code. No version, no date, no severity letter.
+
+**Areas.** GEN (general, security, database, reorder), MEMBER, CHAR (characters and proposals), EVENT (events, activities, questions, information), REG (registrations and voting), CARD, MAIL, HIST (history and imports), FILE (event files and galleries), AWARD, GROUP and HELP. A new area is added only for a genuinely new module, such as the future resource directory, never to tidy up existing codes.
+
+**Numbering rules.**
+
+1. Numbers are allocated in order within an area, starting at 001, and the register is the only place a number is allocated.
+2. A code is never reused and never renumbered. Not for tidiness, not because a screen moved, not because the message was reworded.
+3. One code per distinct condition. Wording variants of the same condition share a code: every "database is not ready" surface is CEAM-GEN-003, and the member and admin postcode wordings share one code. Distinct conditions get distinct codes even when the wording is nearly identical: the three CSV imports each have their own "larger than the 5 MB import limit" code, because the fix starts on a different screen.
+4. Variable parts do not make new codes. Row numbers, names, counts, dates and question labels are shown in [brackets] in this register and filled in at runtime under the one code.
+5. A condition that splits later keeps its code for the original branch and takes fresh numbers for the new branches. A condition that merges keeps the surviving code and retires the other.
+
+**Retired codes.** When a condition stops existing, its row stays in the register for ever with status changed from active to retired, plus the version it retired in and, where there is one, the code that replaced it. Old screenshots, old emails and old forum posts must still be look-up-able. Retired numbers are never handed out again.
+
+**Severity is not in the code.** Severity lives in the register as Info, Warning, Blocked or Serious. Baking it into the code would force a renumber the first time a warning turns out to matter more than expected, and renumbering is the one thing this scheme forbids. In short: Info needs no action, Warning means something was skipped or needs attention, Blocked means the action was refused and nothing changed, Serious means a database, mail or file operation failed and the error log is worth reading.
+
+**How it is displayed.** The message stays plain English first, with the code after it in square brackets: "The event dates were not changed because one or more activities would fall outside the new date range. Edit those activities first, then update the event dates. [CEAM-EVENT-005]". Same position everywhere: admin notices, member notices, wp_die screens, AJAX and JSON error messages, the one browser alert, import report lines, mail log details and card warnings. The central AJAX nonce refusal also carries the code as its own field beside the message; other JSON errors carry it in the message the script already shows.
+
+**Members and administrators see the same codes.** There is no member-only renumbering and no hiding of codes from members. The whole point is that a member can quote CEAM-REG-017 and an administrator can look it straight up. The audience column says who normally meets the message, not who is allowed to know the code.
+
+**Security codes stay generic on purpose.** Every permission failure shown is CEAM-GEN-001 and every nonce failure shown is CEAM-GEN-002, whichever screen or check produced it. Two nonce paths have nowhere to show a message and keep their old behaviour: a stale profile-prompt dismissal link is simply ignored, and a stale member account-closure form redirects home without closing anything. A missing, superseded, switched-off or someone else's card is one code too. Codes must never become an oracle that tells a prober which check they passed.
+
+**What does not get a code.** Pure success messages ("Event saved."), ordinary empty states ("No groups are listed yet."), status labels such as Taken and Full in the character directory, and the two-step confirm labels on buttons ("Confirm delete?", "Click again to send the invitations"). The two-step labels are a deliberate CEAM pattern in place of browser confirm boxes: the first click arms the button and renames it, the second click does it, and clicking anywhere else or reloading disarms it. Full destructive warning screens and sections do get codes, because people ask about them. If a success message carries a part people query, such as the protected events skipped by the reset, that part is coded.
+
+**Reading the tables.** Message is the wording as extracted from 0.52.2 and carried into 0.53.0, with variable parts in [brackets] and close variants noted after the main wording; on screen the code follows it in square brackets. Condition is the trigger in code terms, Source is where it is raised, and Why and How to fix are written for the administrator holding the report. Every row's status is active in 0.53.0.
+
+## The register
+
+Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 49, CARD 10, MAIL 11, HIST 15, FILE 14, AWARD 14, GROUP 5, HELP 10. Total 249 codes.
+
+### GEN: General, security, database and reorder
+
+#### CEAM-GEN-001 - Blocked - both
+
+**Message:** You do not have permission to access this page. / You do not have permission to perform this action. / Permission denied. (and the per-screen 'manage ...' variants)
+
+- **When:** current_user_can('manage_options') fails on an admin screen, handler or reorder AJAX call; also the geocode-cache clear
+- **Why:** The logged-in account is not an administrator, or the session has changed
+- **How to fix:** Log in as an administrator; do not widen roles to work around it. One code for every variant so it leaks nothing about which check failed
+- **Source:** includes/most class-ceam-*.php access() guards; class-ceam-reorder.php
+
+#### CEAM-GEN-002 - Blocked - both
+
+**Message:** Your session or this form has expired, so nothing was saved. Reload the page, log in again if needed, and try again.
+
+- **When:** The central admin/AJAX nonce helpers fail, or wp_verify_nonce fails in a member handler with a notice mechanism (proposal, profile, vote, registration, withdrawal, group suggestion, gallery). Two no-notice paths show nothing: a stale profile-prompt dismissal link is ignored, and a stale member account-closure form redirects home without closing anything
+- **Why:** Stale page, expired session, a copied old link, or a form left open too long
+- **How to fix:** Reload the page, log in again if needed, and repeat the action. 0.53.0 shows this one generic message for admin, AJAX and member nonce failures that have somewhere to show it, instead of the WordPress expired-link screen or silence; the profile-prompt dismissal and member account-closure paths above still show no message and change nothing, so reload and use a fresh link or form
+- **Source:** includes/class-ceam-public.php; class-ceam-member-portal.php; class-ceam-character-proposals.php; class-ceam-groups.php; class-ceam-event-gallery.php; class-ceam-registration-views.php
+
+#### CEAM-GEN-003 - Serious - both
+
+**Message:** The database is not ready. (variants: The plugin database is not ready. / The CEAM database is not ready. / ... is temporarily unavailable because the database is not ready. / Registration data is unavailable. / Event files are unavailable.)
+
+- **When:** Stored ceam_db_version does not equal CEAM_DB_VERSION, so screens, handlers and shortcodes refuse to run
+- **Why:** The schema upgrade has not completed, usually just after an update or a failed upgrade
+- **How to fix:** Open the Event Attendees dashboard to see the stored database error, check the PHP error log, reload; do not edit the version option by hand
+- **Source:** includes/class-ceam-database.php and the guard in most other classes
+
+#### CEAM-GEN-004 - Serious - admin
+
+**Message:** The following plugin tables could not be created: [table names]
+
+- **When:** After dbDelta, SHOW TABLES does not find one or more CEAM tables; stored as ceam_db_error and shown on the dashboard
+- **Why:** Database user lacks CREATE/ALTER rights, or the host blocked the schema change
+- **How to fix:** Check database privileges and the error log with the host, then reload so the upgrade retries
+- **Source:** includes/class-ceam-database.php (install/upgrade)
+
+#### CEAM-GEN-005 - Serious - admin
+
+**Message:** An event with no web address (slug) could not be given one, so the database upgrade was not finished. Check the error log and reload.
+
+- **When:** Slug backfill during upgrade returns false; old schema version stays stamped
+- **Why:** A database write failed while giving a slugless event a unique slug
+- **How to fix:** Check the error log and reload; the upgrade retries rather than running half done
+- **Source:** includes/class-ceam-database.php (backfill_event_slugs)
+
+#### CEAM-GEN-006 - Blocked - member
+
+**Message:** Please log in to [view your member profile / register for events / view your registrations / view the character directory / propose a character / see upcoming events / view this list / open event files / access the member area].
+
+- **When:** Logged-out visitor hits a member-only shortcode or the event-file endpoint
+- **Why:** No logged-in session
+- **How to fix:** Log in; the shared login box returns the member to the same page
+- **Source:** includes/class-ceam-login-box.php and shortcode callers
+
+#### CEAM-GEN-007 - Blocked - admin
+
+**Message:** The order could not be saved.
+
+- **When:** Reorder AJAX or move handler database write fails for event questions or event information fields
+- **Why:** Database error while renumbering the list
+- **How to fix:** Reload, check the current order, try again; check the error log if it repeats
+- **Source:** includes/class-ceam-event-fields-admin.php; class-ceam-event-info.php
+
+#### CEAM-GEN-008 - Warning - admin
+
+**Message:** The order could not be saved. The previous order has been restored.
+
+- **When:** Drag-and-drop reorder request fails in the browser with no usable server message (localised JS fallback)
+- **Why:** Network, session or server failure during the drag save
+- **How to fix:** Reload the page and reorder again; the on-screen order was already put back
+- **Source:** includes/class-ceam-reorder.php (ceamReorderL10n); assets/js/ceam-reorder.js
+
+#### CEAM-GEN-009 - Blocked - admin
+
+**Message:** Please specify an event ID in the shortcode.
+
+- **When:** Event characters shortcode used without an event ID
+- **Why:** Page setup error, not a member error
+- **How to fix:** Edit the page and add the event ID to the shortcode
+- **Source:** includes/class-ceam-registration-views.php
+
+#### CEAM-GEN-010 - Warning - admin
+
+**Message:** The map could not be loaded. Check the plugin files are complete and that this site can reach tile.openstreetmap.org. (CDN variant names unpkg.com as well)
+
+- **When:** Leaflet object undefined when the member finder map initialises
+- **Why:** Bundled Leaflet file missing, or the CDN or tile host is unreachable or blocked
+- **How to fix:** Check plugin files are complete and the site and browser can reach the named hosts; the table below the map still works
+- **Source:** includes/class-ceam-member-portal.php (finder)
+
+#### CEAM-GEN-011 - Warning - admin
+
+**Message:** [n] member(s) could not be plotted ([Postcodes.io could not be reached for n member(s); n postcode area(s) could not be located; n town(s) could not be located]).
+
+- **When:** Postcodes.io lookup fails or returns no result, and Show geocoding failures is on
+- **Why:** Lookup service unreachable, or a postcode area or town name it cannot place
+- **How to fix:** Retry later for service failures; correct odd town spellings or postcode areas on profiles; clear cached locations if a stale failure persists
+- **Source:** includes/class-ceam-member-portal.php (finder)
+
+#### CEAM-GEN-012 - Info - admin
+
+**Message:** [n] member(s) has/have no town or postcode and cannot be plotted.
+
+- **When:** Finder results include members with neither town nor postcode area
+- **Why:** Profile location fields are empty
+- **How to fix:** Ask the members to add a town or outward postcode; nothing is broken
+- **Source:** includes/class-ceam-member-portal.php (finder)
+
+#### CEAM-GEN-013 - Warning - admin
+
+**Message:** Choose two different events to compare.
+
+- **When:** Reports comparison submitted with the same event twice
+- **Why:** Both pickers hold the same event
+- **How to fix:** Pick two different events
+- **Source:** includes/class-ceam-reports.php
+
+#### CEAM-GEN-014 - Warning - admin
+
+**Message:** Event data reset complete: [n] event(s) deleted. [n] protected event(s) were skipped - events with imported history entries, and frozen archived events, are never touched by the reset.
+
+- **When:** Reset all event data finishes; coded because the skipped count is the part admins query
+- **Why:** Protected events are deliberately never deleted by the reset
+- **How to fix:** No fix needed. Never run the reset on live to chase the skipped events; remove history entries individually only if truly intended
+- **Source:** includes/class-ceam-admin.php
+
+#### CEAM-GEN-015 - Warning - admin
+
+**Message:** Delete ALL event data - every event, activity, registration and question - and start from new, for example after testing. The character catalogue, character proposals, members and their claimed characters, settings and the sent-mail log are NOT cleared. Events with imported history entries, and frozen archived events, are protected and skipped: the imported history is never deleted.
+
+- **When:** Reset event data section on the dashboard
+- **Why:** Whole-site event wipe behind a two-step button
+- **How to fix:** Do not run on live; it is a test-site tool
+- **Source:** includes/class-ceam-admin.php
+
+### MEMBER: Members, profiles and onboarding
+
+#### CEAM-MEMBER-001 - Blocked - admin
+
+**Message:** That member could not be approved. They may already have been decided.
+
+- **When:** Approve handler finds no pending decision to apply
+- **Why:** Another admin decided first, or the page is stale
+- **How to fix:** Reload Member onboarding and check the member's current state
+- **Source:** includes/class-ceam-onboarding.php (message)
+
+#### CEAM-MEMBER-002 - Blocked - admin
+
+**Message:** That member could not be declined. They may already have been decided.
+
+- **When:** Decline handler finds no pending decision to apply
+- **Why:** Another admin decided first, or the page is stale
+- **How to fix:** Reload and check the current state; declining never deletes the account
+- **Source:** includes/class-ceam-onboarding.php
+
+#### CEAM-MEMBER-003 - Blocked - admin
+
+**Message:** That member could not be moved back to pending.
+
+- **When:** Reopen handler cannot apply the change
+- **Why:** The member is not in a state that can be reopened, or the write failed
+- **How to fix:** Reload and check status; check the error log if it repeats
+- **Source:** includes/class-ceam-onboarding.php
+
+#### CEAM-MEMBER-004 - Warning - admin
+
+**Message:** New User Default Role is currently CA Member, so new accounts already hold the member role before they are approved here. Set Settings → General → New User Default Role to Subscriber if approval should gate membership.
+
+- **When:** Standing warning when the WordPress default role is the CA Member role
+- **Why:** Approval is not actually gating membership
+- **How to fix:** Set the default role to Subscriber in WordPress Settings, General
+- **Source:** includes/class-ceam-onboarding.php
+
+#### CEAM-MEMBER-005 - Blocked - admin
+
+**Message:** That user is not a CA Member. (screen variant: This user does not hold the CA Member role, so member actions (edit, status, closure) are not available here.)
+
+- **When:** Member action attempted on a user without the CA Member role
+- **Why:** Subscriber, declined or never approved account
+- **How to fix:** Approve them on Member onboarding first if they should be a member
+- **Source:** includes/class-ceam-members.php
+
+#### CEAM-MEMBER-006 - Blocked - admin
+
+**Message:** Member not found.
+
+- **When:** Members screen given a member ID with no matching user
+- **Why:** Deleted account or a stale link
+- **How to fix:** Go back to the members list
+- **Source:** includes/class-ceam-members.php
+
+#### CEAM-MEMBER-007 - Blocked - member
+
+**Message:** Member profile not found. / This member profile is not available to you.
+
+- **When:** Directory profile URL does not resolve to a visible profile
+- **Why:** Wrong address, deleted account, or a profile the viewer may not see
+- **How to fix:** Use the directory link; check the member's visibility before sharing a profile address
+- **Source:** includes/class-ceam-member-portal.php
+
+#### CEAM-MEMBER-008 - Blocked - admin
+
+**Message:** That member profile could not be saved. Please try again.
+
+- **When:** Admin profile edit write fails
+- **Why:** Database or record error
+- **How to fix:** Reload the member, re-enter the change, check the error log if it repeats
+- **Source:** includes/class-ceam-members.php
+
+#### CEAM-MEMBER-009 - Blocked - both
+
+**Message:** The postcode area was not recognised, so nothing was saved. Enter the outward code only, for example BN11. (member wording: The postcode area you entered was not recognised, so your profile was not saved. ...)
+
+- **When:** Postcode area fails outward-code validation on admin or member profile save
+- **Why:** Full postcode, spaces in the wrong place, or an unreal outward code
+- **How to fix:** Enter the outward code only, for example BN11
+- **Source:** includes/class-ceam-members.php; includes/class-ceam-member-portal.php
+
+#### CEAM-MEMBER-010 - Blocked - both
+
+**Message:** The birthdate was not recognised, so nothing was saved. Enter a real date in the past. (member wording adds 'you entered' and 'your profile was not saved')
+
+- **When:** Birthdate cannot be parsed as a real date
+- **Why:** Impossible or malformed date
+- **How to fix:** Enter a real date, or leave it empty
+- **Source:** includes/class-ceam-members.php; includes/class-ceam-member-portal.php
+
+#### CEAM-MEMBER-011 - Blocked - member
+
+**Message:** The birthdate you entered is in the future, so your profile was not saved. Enter a real date in the past.
+
+- **When:** Parsed birthdate is after today
+- **Why:** Year typed wrongly, usually
+- **How to fix:** Correct the date
+- **Source:** includes/class-ceam-member-portal.php
+
+#### CEAM-MEMBER-012 - Blocked - member
+
+**Message:** Your profile was not saved. The following fields are required: [field names]
+
+- **When:** A field ticked as required in Settings is empty
+- **Why:** Admin-chosen mandatory fields are incomplete
+- **How to fix:** Fill in the named fields, or untick the requirement in Settings if it should not be mandatory
+- **Source:** includes/class-ceam-member-portal.php
+
+#### CEAM-MEMBER-013 - Blocked - member
+
+**Message:** The [network] address you entered was not recognised, so your profile was not saved. Enter the full web address of your page, for example https://www.facebook.com/yourpage.
+
+- **When:** Social link is not a recognisable full web address
+- **Why:** Handle or bare domain typed instead of the full address
+- **How to fix:** Paste the full https address of the page
+- **Source:** includes/class-ceam-member-portal.php
+
+#### CEAM-MEMBER-014 - Warning - member
+
+**Message:** Your profile details were saved, but the character list could not be updated. Please try again.
+
+- **When:** Profile save succeeds but the character-claim update reports failure (generic ceam_profile_error)
+- **Why:** Partial save; details are in, character choices may not be
+- **How to fix:** Reload Edit profile, check the ticked characters, save again
+- **Source:** includes/class-ceam-member-portal.php
+
+#### CEAM-MEMBER-015 - Blocked - member
+
+**Message:** The profile image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.
+
+- **When:** Profile image upload rejected for type, size or upload failure
+- **Why:** Wrong file type, over 5 MB, or the upload itself failed
+- **How to fix:** Resize or convert the image and upload again
+- **Source:** includes/class-ceam-member-portal.php
+
+#### CEAM-MEMBER-016 - Warning - member
+
+**Message:** A character photo could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB. Your other changes were saved.
+
+- **When:** Personal character photo rejected (WP_Error ceam_character_upload: upload failed, too large, or wrong type)
+- **Why:** One character photo broke the image rules; the rest saved
+- **How to fix:** Fix that one photo and save again
+- **Source:** includes/class-ceam-member-portal.php
+
+#### CEAM-MEMBER-017 - Warning - member
+
+**Message:** A gallery photo could not be added. Gallery photos must be JPG, PNG or WebP images no larger than 5 MB each, and a gallery holds no more than 12 photos. Your other changes were saved.
+
+- **When:** Profile gallery photo rejected for type, size or the 12-photo cap
+- **Why:** Image rules or a full gallery
+- **How to fix:** Resize the photo, or remove a gallery photo first
+- **Source:** includes/class-ceam-member-portal.php
+
+#### CEAM-MEMBER-018 - Info - member
+
+**Message:** Your gallery is full - it holds 12 photos. Tick Remove on a photo and save to make room for another.
+
+- **When:** Standing note when the profile gallery already holds 12
+- **Why:** Cap reached
+- **How to fix:** Remove a photo before adding another
+- **Source:** includes/class-ceam-member-portal.php
+
+#### CEAM-MEMBER-019 - Blocked - admin
+
+**Message:** That member status could not be changed.
+
+- **When:** Active or inactive status write fails
+- **Why:** Database or record error
+- **How to fix:** Reload the member and try again; check the error log if it repeats
+- **Source:** includes/class-ceam-members.php
+
+#### CEAM-MEMBER-020 - Blocked - admin
+
+**Message:** You cannot change your own member status here. Ask another administrator. (screen variant: You cannot change your own member status or close your own account from here.)
+
+- **When:** Admin targets their own account on the Members screen
+- **Why:** Self-protection guard
+- **How to fix:** Ask another administrator
+- **Source:** includes/class-ceam-members.php
+
+#### CEAM-MEMBER-021 - Blocked - admin
+
+**Message:** That account could not be closed.
+
+- **When:** Account closure routine fails
+- **Why:** Database or record error part way through closure
+- **How to fix:** Check the error log before retrying; verify what personal data remains
+- **Source:** includes/class-ceam-members.php
+
+#### CEAM-MEMBER-022 - Blocked - admin
+
+**Message:** Administrators cannot be closed from the Members screen. Use Users in the WordPress admin.
+
+- **When:** Closure attempted on an administrator
+- **Why:** Deliberate guard so CEAM cannot remove site admins
+- **How to fix:** Use WordPress Users, after removing admin rights if appropriate
+- **Source:** includes/class-ceam-members.php
+
+#### CEAM-MEMBER-023 - Info - admin
+
+**Message:** The Peepso member table was not found, so there is nothing to import. (screen variant adds 'in this database')
+
+- **When:** Peepso port run or screen with no Peepso members table
+- **Why:** Peepso was never installed here, or its tables were removed
+- **How to fix:** Nothing to do on a site with no Peepso data
+- **Source:** includes/class-ceam-onboarding.php
+
+#### CEAM-MEMBER-024 - Info - admin
+
+**Message:** No PeepSo record / PeepSo status: [status] / Already ported on [date] / Already has a CEAM profile
+
+- **When:** Per-member skip reason in the Peepso port preview and log
+- **Why:** Member is ineligible or already done; the port is safe to re-run
+- **How to fix:** No action, unless the status shown is wrong in Peepso itself
+- **Source:** includes/class-ceam-onboarding.php
+
+#### CEAM-MEMBER-025 - Warning - admin
+
+**Message:** Birthdate unreadable - skipped / Birthdate is in the future - skipped
+
+- **When:** Peepso birthdate cannot be parsed, or is in the future; profile still imports
+- **Why:** Bad source data
+- **How to fix:** Ask the member to set their birthdate on My Profile
+- **Source:** includes/class-ceam-onboarding.php (parse_peepso_birthdate)
+
+#### CEAM-MEMBER-026 - Warning - admin
+
+**Message:** Avatar not migrated: [reason] (reasons include: Avatar marked custom but no file hash found; Avatar file is not a JPEG; Avatar file not found in the PeepSo uploads folder; Could not copy the PeepSo avatar file.)
+
+- **When:** Peepso avatar missing, not a JPEG, or the copy into the Media Library fails
+- **Why:** Source file problem; the profile still imports
+- **How to fix:** Member uploads a fresh profile image; only chase the file if many members are affected
+- **Source:** includes/class-ceam-onboarding.php
+
+#### CEAM-MEMBER-027 - Info - admin
+
+**Message:** There are no ported members to email. (screen variant: No members have been ported yet, so there is nobody to email.)
+
+- **When:** Ported-members email pressed with no ported members
+- **Why:** The port has not run, or imported nobody
+- **How to fix:** Run or check the port first
+- **Source:** includes/class-ceam-onboarding.php
+
+#### CEAM-MEMBER-028 - Warning - both
+
+**Message:** Closing [your / name's] account cannot be undone. [Your / Their] profile, [your / their] personal information and [your / their] character choices will be deleted. (with the kept-registrations and kept-characters lines)
+
+- **When:** Account closure confirmation, member self-close and admin close
+- **Why:** Irreversible personal-data deletion; registrations stay unlinked
+- **How to fix:** Stop unless certain; there is no undo and no export step in the plugin
+- **Source:** includes/class-ceam-member-portal.php; includes/class-ceam-members.php
+
+### CHAR: Characters, proposals and catalogue tools
+
+#### CEAM-CHAR-001 - Blocked - admin
+
+**Message:** The active character-entry limit for this name and franchise has been reached. Increase the cap or archive an existing entry before adding another.
+
+- **When:** Saving would exceed the active-entry cap for that name and franchise
+- **Why:** Too many active duplicates of one character
+- **How to fix:** Archive an existing entry, or raise the cap if the duplicates are intended
+- **Source:** includes/class-ceam-character-admin.php (render_notice)
+
+#### CEAM-CHAR-002 - Blocked - admin
+
+**Message:** This character cannot be deleted because allocations, slot rules, member claims or approved proposals refer to it. Archive it instead.
+
+- **When:** Ordinary delete finds referencing records
+- **Why:** Deleting would orphan allocations, rules, claims or proposals
+- **How to fix:** Archive it; use cleanup delete only when it qualifies
+- **Source:** includes/class-ceam-character-admin.php
+
+#### CEAM-CHAR-003 - Blocked - admin
+
+**Message:** Cleanup delete was refused and nothing was changed. It is available only for an archived character with no live, legacy or unrecognised-status allocations.
+
+- **When:** Cleanup delete guard fails
+- **Why:** Character is not archived, or allocations of some status remain
+- **How to fix:** Archive first and resolve the allocations; see the cleanup-unavailable counts on the row
+- **Source:** includes/class-ceam-character-admin.php
+
+#### CEAM-CHAR-004 - Info - admin
+
+**Message:** Cleanup unavailable: [n] live allocation(s), [n] legacy allocation(s) and [n] allocation(s) with an unrecognised status.
+
+- **When:** Standing row note explaining why cleanup delete is not offered
+- **Why:** Allocations still reference the character
+- **How to fix:** Read the counts; live allocations mean real registrations, so leave it archived
+- **Source:** includes/class-ceam-character-admin.php
+
+#### CEAM-CHAR-005 - Blocked - admin
+
+**Message:** The character could not be saved or deleted. Check the details and try again.
+
+- **When:** Character save, archive or delete write fails, or details are invalid
+- **Why:** Missing name, invalid rule values, or a database error
+- **How to fix:** Check the form, reload, and check the error log if it repeats
+- **Source:** includes/class-ceam-character-admin.php
+
+#### CEAM-CHAR-006 - Blocked - admin
+
+**Message:** The activity character rule could not be saved or reset. Check the selected event, slot and character.
+
+- **When:** Slot rule save, reset or event-wide action fails
+- **Why:** Stale event, activity or character selection, or a database error
+- **How to fix:** Reload the rules screen, reselect, try again
+- **Source:** includes/class-ceam-slot-character-rule-admin.php
+
+#### CEAM-CHAR-007 - Blocked - admin
+
+**Message:** This event is archived and frozen, so its activity rules cannot be changed. Un-archive it first (Events screen), or turn off "Freeze archived events" in Settings.
+
+- **When:** Rule change attempted on a frozen archived event
+- **Why:** Freeze guard, rules wording
+- **How to fix:** Un-archive the event, or turn the freeze setting off deliberately
+- **Source:** includes/class-ceam-slot-character-rule-admin.php
+
+#### CEAM-CHAR-008 - Blocked - member
+
+**Message:** Character proposals are for Cosplay Allstars members. Your account does not hold the CA Member role yet. (form variant adds that approval will unlock it)
+
+- **When:** Logged-in non-member opens or submits the proposal form while the members-only gate is on
+- **Why:** Account not approved yet
+- **How to fix:** Approve the member on Member onboarding, or explain the wait
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-009 - Blocked - member
+
+**Message:** Enter a character name.
+
+- **When:** Proposal submitted with an empty name
+- **Why:** Required field empty
+- **How to fix:** Type the character name
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-010 - Blocked - member
+
+**Message:** This character already appears in the active catalogue. Contact an administrator if you believe a separate entry is required.
+
+- **When:** Name and franchise match an active, non-reserved catalogue entry
+- **Why:** Duplicate proposal
+- **How to fix:** Point the member at the existing entry; add a separate entry in admin only if genuinely needed
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-011 - Blocked - member
+
+**Message:** This character has already been proposed and is awaiting administrator review.
+
+- **When:** Name and franchise match a pending proposal
+- **Why:** Someone proposed it first
+- **How to fix:** Moderate the pending proposal
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-012 - Warning - admin
+
+**Message:** This proposal matches a Reserved character. It is allowed (the admin decides here), but the reservation still applies: approving it does not give the proposer the character unless they are the assigned member.
+
+- **When:** Moderation flag when a proposal names a Reserved character
+- **Why:** Reserved duplicates are allowed through and flagged, by decision
+- **How to fix:** Decide on the merits; remember approval does not hand over a reserved character
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-013 - Warning - admin
+
+**Message:** This proposal looks like a character already in the catalogue. If you approve, which should happen?
+
+- **When:** Moderation duplicate prompt
+- **Why:** Near match in the catalogue
+- **How to fix:** Choose merge with the existing character, or a separate entry, deliberately
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-014 - Blocked - member
+
+**Message:** The character image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.
+
+- **When:** Proposal image over 5 MB, wrong type, or upload failure
+- **Why:** Image rules
+- **How to fix:** Resize or convert and resubmit; the proposal was not saved
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-015 - Blocked - member
+
+**Message:** The proposal could not be saved. Please try again.
+
+- **When:** Proposal insert fails
+- **Why:** Database error
+- **How to fix:** Try again; check the error log if members report it repeatedly
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-016 - Blocked - admin
+
+**Message:** Proposal not found. / Pending proposal not found.
+
+- **When:** Delete or moderation handler cannot find the proposal, or it is no longer pending
+- **Why:** Deleted already, or decided by another admin
+- **How to fix:** Reload the proposals list
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-017 - Blocked - admin
+
+**Message:** Only an approved or rejected proposal can be revoked.
+
+- **When:** Revoke attempted on a pending or missing proposal
+- **Why:** Nothing to revoke
+- **How to fix:** Reload; moderate the pending proposal instead
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-018 - Blocked - admin
+
+**Message:** Only actioned proposals can be hidden.
+
+- **When:** Hide attempted on a pending proposal
+- **Why:** Pending work cannot be hidden away
+- **How to fix:** Decide it first, then hide it
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-019 - Blocked - admin
+
+**Message:** Invalid decision
+
+- **When:** Moderation decision is not approve, merge or reject
+- **Why:** Tampered or broken form submission
+- **How to fix:** Reload the moderation screen and decide again
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-020 - Blocked - admin
+
+**Message:** Character name is required.
+
+- **When:** Approving with the name cleared
+- **Why:** Empty name
+- **How to fix:** Restore the name and approve again
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-021 - Blocked - admin
+
+**Message:** A matching active catalogue entry already exists. Use the existing character instead.
+
+- **When:** Approval would create an active duplicate
+- **Why:** Catalogue changed since the proposal arrived
+- **How to fix:** Merge with the existing character instead
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-022 - Blocked - admin
+
+**Message:** Select a valid existing character to merge with.
+
+- **When:** Merge chosen with no, or a missing, target character
+- **Why:** Picker left empty or stale
+- **How to fix:** Choose the catalogue character to merge into
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-023 - Blocked - admin
+
+**Message:** Could not create the catalogue character.
+
+- **When:** Catalogue insert fails during approval
+- **Why:** Database error
+- **How to fix:** Check the error log, then moderate again; the proposal is still pending
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-024 - Blocked - admin
+
+**Message:** Moderation update failed.
+
+- **When:** Proposal row update fails after the decision work
+- **Why:** Database error; a catalogue character may already have been created
+- **How to fix:** Check the catalogue for a new entry before retrying, and check the error log
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-025 - Blocked - admin
+
+**Message:** The decision could not be revoked because the catalogue character could not be removed. The proposal is unchanged - please check the error log and try again.
+
+- **When:** Revoke cannot remove or archive the approved catalogue character
+- **Why:** Database error in the removal step
+- **How to fix:** Check the error log and try again; nothing changed
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-026 - Blocked - admin
+
+**Message:** The proposal could not be deleted because the catalogue character could not be removed. The proposal is unchanged - please check the error log and try again.
+
+- **When:** Single delete cannot remove the catalogue character
+- **Why:** Database error in the removal step
+- **How to fix:** Check the error log and try again
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-027 - Warning - admin
+
+**Message:** The bulk action could not be completed for [n] proposal(s) because their catalogue characters could not be removed. Those proposals are unchanged - please check the error log and try again.
+
+- **When:** Bulk hide, revoke or delete partly fails
+- **Why:** Some catalogue removals failed; the rest applied
+- **How to fix:** Check the error log, then retry just the unchanged proposals
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-028 - Info - admin
+
+**Message:** The catalogue character was in use, so it was archived instead of removed. / Its catalogue character was kept because it is in use. / A catalogue character was kept because it is in use.
+
+- **When:** Revoke or delete succeeds but the character has references
+- **Why:** In-use characters are never hard removed by proposal actions
+- **How to fix:** No action; archive or keep is the safe outcome
+- **Source:** includes/class-ceam-character-proposals.php
+
+#### CEAM-CHAR-029 - Blocked - admin
+
+**Message:** CSV file could not be read or its headers were invalid.
+
+- **When:** Catalogue CSV import cannot read the file or match headers
+- **Why:** Wrong file, wrong headers, or an unreadable upload
+- **How to fix:** Export the catalogue first and copy its header row exactly
+- **Source:** includes/class-ceam-catalogue-tools.php
+
+#### CEAM-CHAR-030 - Blocked - admin
+
+**Message:** The CSV file is larger than the 5 MB import limit. No records were imported.
+
+- **When:** Catalogue CSV over 5 MB (same wording is used by the history import, which has its own code)
+- **Why:** File too large
+- **How to fix:** Split the file
+- **Source:** includes/class-ceam-catalogue-tools.php
+
+#### CEAM-CHAR-031 - Warning - admin
+
+**Message:** Import results: [n] added, [n] updated, [n] skipped. The file had more than 5,000 rows; rows past the limit were counted as skipped and not imported.
+
+- **When:** Catalogue import report when the 5,000-row cap bites
+- **Why:** Rows past the cap were not read
+- **How to fix:** Split the file and import the remainder
+- **Source:** includes/class-ceam-catalogue-tools.php
+
+#### CEAM-CHAR-032 - Info - admin
+
+**Message:** The demo event already exists. No duplicate event was created.
+
+- **When:** Demo creation finds the existing demo event
+- **Why:** Demo creation is idempotent
+- **How to fix:** Use the existing demo event
+- **Source:** includes/class-ceam-catalogue-tools.php
+
+#### CEAM-CHAR-033 - Warning - admin
+
+**Message:** Permanently removes this archived character, [n] member claim(s) including personal character details, [n] slot rule(s), [n] inactive allocation(s) and [n] linked proposal(s). [n] imported history entr(ies) stay, unlinked from the character. Members and media are not deleted.
+
+- **When:** Standing cleanup-delete warning on an archived character row with associations and no blocking allocations
+- **Why:** Cleanup delete is permanent and removes more than the catalogue row
+- **How to fix:** Read the counts before the two-step button; leave the character archived unless every association listed may go
+- **Source:** includes/class-ceam-character-admin.php
+
+### EVENT: Events, activities, questions and information
+
+#### CEAM-EVENT-001 - Blocked - admin
+
+**Message:** This event is archived and frozen, so it cannot be changed. Un-archive it first (Events screen - saving it with a different status), or turn off "Freeze archived events" in Settings.
+
+- **When:** Shared frozen_message() refused a change to an archived event, its activities, questions, information, files, gallery or registrations
+- **Why:** Freeze archived events is on
+- **How to fix:** Un-archive by saving a different status, or turn the setting off deliberately; re-archive afterwards
+- **Source:** includes/class-ceam-archive.php (frozen_message)
+
+#### CEAM-EVENT-002 - Warning - admin
+
+**Message:** This event is archived and frozen. The only change that can be saved is a different status, which un-archives it and unfreezes it.
+
+- **When:** Standing warning on the frozen event edit screen
+- **Why:** Same freeze, shown before you try
+- **How to fix:** Change only the status if you mean to unfreeze it
+- **Source:** includes/class-ceam-event-admin.php
+
+#### CEAM-EVENT-003 - Blocked - admin
+
+**Message:** The event could not be deleted because it has imported history entries attached. Imported history is never deleted by the event tools - individual entries can be removed on the History entries screen.
+
+- **When:** Event delete finds history entries
+- **Why:** History protection
+- **How to fix:** Leave it, or remove entries one by one on History entries if truly intended
+- **Source:** includes/class-ceam-event-admin.php
+
+#### CEAM-EVENT-004 - Blocked - admin
+
+**Message:** The event could not be deleted. Nothing was changed - please check the error log and try again.
+
+- **When:** Event delete transaction fails
+- **Why:** Database error
+- **How to fix:** Check the error log and try again
+- **Source:** includes/class-ceam-event-admin.php
+
+#### CEAM-EVENT-005 - Blocked - admin
+
+**Message:** The event dates were not changed because one or more activities would fall outside the new date range. Edit those activities first, then update the event dates.
+
+- **When:** New event dates would strand activities
+- **Why:** Activities must sit inside the event dates
+- **How to fix:** Move or delete those activities first
+- **Source:** includes/class-ceam-event-admin.php
+
+#### CEAM-EVENT-006 - Blocked - admin
+
+**Message:** The event was not changed to planned dates because it still has activities. Remove those activities first, then save the event again.
+
+- **When:** Exact dates unknown ticked while activities exist
+- **Why:** Planned events have no dates for activities to sit on
+- **How to fix:** Remove the activities, or keep exact dates
+- **Source:** includes/class-ceam-event-admin.php
+
+#### CEAM-EVENT-007 - Blocked - admin
+
+**Message:** The event was not changed to planned dates because it still has registrations or character allocations. Remove those records first, then save the event again.
+
+- **When:** Planned conversion finds registrations or allocations
+- **Why:** Real bookings would lose their dates
+- **How to fix:** Keep the dates, or remove the records deliberately first
+- **Source:** includes/class-ceam-event-admin.php
+
+#### CEAM-EVENT-008 - Blocked - admin
+
+**Message:** The event was not changed to planned dates because it has imported history entries attached. Imported history keeps its dated event.
+
+- **When:** Planned conversion finds history
+- **Why:** History keeps its dated event
+- **How to fix:** No workaround in the event tools; leave it dated
+- **Source:** includes/class-ceam-event-admin.php
+
+#### CEAM-EVENT-009 - Blocked - admin
+
+**Message:** The planned month was not a real month. Nothing was changed - choose a month and year, or leave it empty.
+
+- **When:** Planned month fails validation on event save
+- **Why:** Malformed month value
+- **How to fix:** Pick a real month and year, or clear it
+- **Source:** includes/class-ceam-event-admin.php
+
+#### CEAM-EVENT-010 - Blocked - admin
+
+**Message:** Character cards were not switched on: they only support an event starting on a Sunday and ending the following Monday, because the card IDs are defined for those days. Nothing was changed.
+
+- **When:** Cards ticked on an event of the wrong shape
+- **Why:** Card IDs are defined for Sunday and Monday only
+- **How to fix:** Fix the dates if the event really is Sunday to Monday; otherwise cards cannot be used
+- **Source:** includes/class-ceam-event-admin.php
+
+#### CEAM-EVENT-011 - Blocked - admin
+
+**Message:** The event could not be saved. Check the details and try again.
+
+- **When:** Event save validation or write failure
+- **Why:** Missing or invalid details, or a database error
+- **How to fix:** Check name, dates and status; check the error log if it repeats
+- **Source:** includes/class-ceam-event-admin.php
+
+#### CEAM-EVENT-012 - Blocked - both
+
+**Message:** Event not found. / Invalid event.
+
+- **When:** Event ID or slug does not resolve, in admin handlers, reports export, or the public event page
+- **Why:** Deleted event, stale link, or an event not visible to the viewer (planned and draft events are never public)
+- **How to fix:** Check the event still exists and its status; do not share planned-event addresses publicly
+- **Source:** includes/class-ceam-event-admin.php; includes/class-ceam-public.php; class-ceam-reports.php; class-ceam-event-files.php; class-ceam-event-gallery.php; class-ceam-event-info.php; class-ceam-event-fields-admin.php
+
+#### CEAM-EVENT-013 - Blocked - admin
+
+**Message:** That event could not be found, so there is nothing to duplicate.
+
+- **When:** Duplicate screen given a missing source event
+- **Why:** Source deleted or stale link
+- **How to fix:** Start again from the events list
+- **Source:** includes/class-ceam-event-admin.php (duplicate)
+
+#### CEAM-EVENT-014 - Blocked - admin
+
+**Message:** Give the copy an event name of no more than 200 characters. Nothing was copied.
+
+- **When:** Duplicate name empty or over 200 characters
+- **Why:** Name validation
+- **How to fix:** Shorten the name
+- **Source:** includes/class-ceam-event-admin.php
+
+#### CEAM-EVENT-015 - Blocked - admin
+
+**Message:** Choose a real new start date for the copy. Nothing was copied.
+
+- **When:** Duplicate start date missing or unreal
+- **Why:** Date validation
+- **How to fix:** Pick a real start date
+- **Source:** includes/class-ceam-event-admin.php
+
+#### CEAM-EVENT-016 - Blocked - admin
+
+**Message:** The planned month was not a real month. Nothing was copied - choose a month and year, or leave it empty.
+
+- **When:** Planned month invalid on duplicate
+- **Why:** Malformed month
+- **How to fix:** Pick a real month or clear it
+- **Source:** includes/class-ceam-event-admin.php
+
+#### CEAM-EVENT-017 - Blocked - admin
+
+**Message:** The source event carries a date or linked record the plugin cannot copy safely, for example an activity outside the event dates or a rule pointing at a character that no longer exists. Nothing was copied - check the source event and its activities, then try again.
+
+- **When:** Duplicate pre-flight finds unsafe source data
+- **Why:** Copying would carry broken links or impossible dates
+- **How to fix:** Fix the source activities and rules, then duplicate again
+- **Source:** includes/class-ceam-event-admin.php
+
+#### CEAM-EVENT-018 - Blocked - admin
+
+**Message:** The event could not be duplicated. Nothing was copied - please check the error log and try again.
+
+- **When:** Duplicate transaction fails
+- **Why:** Database error
+- **How to fix:** Check the error log; nothing was copied, so retrying is safe
+- **Source:** includes/class-ceam-event-admin.php
+
+#### CEAM-EVENT-019 - Warning - admin
+
+**Message:** This event has no dates yet. Activities need a date, so set the event dates before adding activities.
+
+- **When:** Standing warning on the activities screen for a planned event
+- **Why:** Planned event
+- **How to fix:** Set exact dates first
+- **Source:** includes/class-ceam-slot-admin.php
+
+#### CEAM-EVENT-020 - Blocked - admin
+
+**Message:** The activity was not saved: this event has no dates yet. Set the event dates first, then add activities.
+
+- **When:** Activity save on an undated event
+- **Why:** Planned event
+- **How to fix:** Set exact dates first
+- **Source:** includes/class-ceam-slot-admin.php
+
+#### CEAM-EVENT-021 - Blocked - admin
+
+**Message:** Enter an activity name.
+
+- **When:** Activity name empty
+- **Why:** Required field
+- **How to fix:** Name the activity
+- **Source:** includes/class-ceam-slot-admin.php
+
+#### CEAM-EVENT-022 - Blocked - admin
+
+**Message:** Enter a valid activity date. Use the date picker, or type the date as day-month-year, for example 29-08-2027.
+
+- **When:** Activity date unparseable
+- **Why:** Typed date in the wrong shape
+- **How to fix:** Use the picker or DD-MM-YYYY
+- **Source:** includes/class-ceam-slot-admin.php
+
+#### CEAM-EVENT-023 - Blocked - admin
+
+**Message:** The activity date must fall within the event start and end dates.
+
+- **When:** Activity date outside the event
+- **Why:** Date range guard
+- **How to fix:** Move the activity or widen the event dates
+- **Source:** includes/class-ceam-slot-admin.php
+
+#### CEAM-EVENT-024 - Blocked - admin
+
+**Message:** Check the activity start and end times. Use the 24-hour clock, for example 09:00, or leave both blank.
+
+- **When:** Activity times malformed or half given
+- **Why:** Time validation
+- **How to fix:** Use 24-hour HH:MM for both, or neither
+- **Source:** includes/class-ceam-slot-admin.php
+
+#### CEAM-EVENT-025 - Blocked - admin
+
+**Message:** The activity end time must be later than its start time.
+
+- **When:** End time at or before start
+- **Why:** Time order guard
+- **How to fix:** Correct the times
+- **Source:** includes/class-ceam-slot-admin.php
+
+#### CEAM-EVENT-026 - Blocked - admin
+
+**Message:** Choose a valid activity status.
+
+- **When:** Status not in the allowed list
+- **Why:** Tampered or stale form
+- **How to fix:** Reload and pick a status
+- **Source:** includes/class-ceam-slot-admin.php
+
+#### CEAM-EVENT-027 - Blocked - admin
+
+**Message:** The date was not changed. At least one member already has a different character allocated on the new date. Resolve those registrations first, then retry.
+
+- **When:** Moving an activity date would clash with daily character allocations
+- **Why:** One character per member per date
+- **How to fix:** Resolve those registrations first, then move the activity
+- **Source:** includes/class-ceam-slot-admin.php
+
+#### CEAM-EVENT-028 - Blocked - admin
+
+**Message:** The activity could not be saved or deleted because of a database or record error.
+
+- **When:** Activity save or delete write fails
+- **Why:** Database or missing record
+- **How to fix:** Reload; check the error log if it repeats
+- **Source:** includes/class-ceam-slot-admin.php
+
+#### CEAM-EVENT-029 - Blocked - admin
+
+**Message:** The activity order was not changed because this date has changed since the page was loaded. The activities below show the current order; please try again. (AJAX variant ends: Reload the page and try again.)
+
+- **When:** Reorder fingerprint for that date no longer matches
+- **Why:** Another admin, or another tab, changed the list
+- **How to fix:** Reload and reorder from the current list
+- **Source:** includes/class-ceam-slot-admin.php
+
+#### CEAM-EVENT-030 - Blocked - admin
+
+**Message:** The activity order was not changed: this event has no dates yet. Set the event dates first.
+
+- **When:** Reorder on an undated event
+- **Why:** Planned event
+- **How to fix:** Set dates first
+- **Source:** includes/class-ceam-slot-admin.php
+
+#### CEAM-EVENT-031 - Blocked - admin
+
+**Message:** The activity order was not changed because the event or activity list could not be verified, or because of a database error. (shorter variant omits the database clause)
+
+- **When:** Reorder scope cannot be verified, or the write fails
+- **Why:** Stale or tampered list, or a database error
+- **How to fix:** Reload the activities screen and try again
+- **Source:** includes/class-ceam-slot-admin.php
+
+#### CEAM-EVENT-032 - Blocked - admin
+
+**Message:** Enter a valid question and answer type.
+
+- **When:** Registration question label empty or type invalid
+- **Why:** Validation
+- **How to fix:** Give the question a label and a real answer type
+- **Source:** includes/class-ceam-event-fields-admin.php
+
+#### CEAM-EVENT-033 - Blocked - admin
+
+**Message:** Add at least one dropdown option.
+
+- **When:** Dropdown question saved with no options
+- **Why:** Empty options box
+- **How to fix:** Enter one option per line
+- **Source:** includes/class-ceam-event-fields-admin.php
+
+#### CEAM-EVENT-034 - Blocked - admin
+
+**Message:** Question not found for this event.
+
+- **When:** Question ID does not belong to the event
+- **Why:** Deleted, or the event picker changed
+- **How to fix:** Reload the questions screen for the right event
+- **Source:** includes/class-ceam-event-fields-admin.php
+
+#### CEAM-EVENT-035 - Blocked - admin
+
+**Message:** The question could not be saved.
+
+- **When:** Question write fails
+- **Why:** Database error
+- **How to fix:** Check the error log and try again
+- **Source:** includes/class-ceam-event-fields-admin.php
+
+#### CEAM-EVENT-036 - Blocked - admin
+
+**Message:** The question was not deleted and nothing was changed. Only an inactive question on an event that is not archived or frozen can be deleted.
+
+- **When:** Question delete guard fails
+- **Why:** Question still active, or the event is archived or frozen
+- **How to fix:** Deactivate it first; archived events keep their questions
+- **Source:** includes/class-ceam-event-fields-admin.php
+
+#### CEAM-EVENT-037 - Blocked - admin
+
+**Message:** The question could not be deleted. Nothing was changed.
+
+- **When:** Question delete transaction fails
+- **Why:** Database error
+- **How to fix:** Check the error log and try again
+- **Source:** includes/class-ceam-event-fields-admin.php
+
+#### CEAM-EVENT-038 - Blocked - admin
+
+**Message:** The questions for this event have changed since this page was loaded, so the order was not saved. Reload the page and try again.
+
+- **When:** Question reorder fingerprint mismatch
+- **Why:** List changed under you
+- **How to fix:** Reload and reorder again
+- **Source:** includes/class-ceam-event-fields-admin.php (stale_message)
+
+#### CEAM-EVENT-039 - Blocked - admin
+
+**Message:** Enter a label and choose a valid type and default access. Nothing was changed.
+
+- **When:** Information field validation fails
+- **Why:** Empty label or invalid type or access
+- **How to fix:** Complete the field properly
+- **Source:** includes/class-ceam-event-info.php
+
+#### CEAM-EVENT-040 - Blocked - admin
+
+**Message:** That information field no longer exists. Nothing was changed.
+
+- **When:** Information field deleted before the save
+- **Why:** Stale page
+- **How to fix:** Reload Event information
+- **Source:** includes/class-ceam-event-info.php
+
+#### CEAM-EVENT-041 - Blocked - admin
+
+**Message:** The field type cannot be changed while events already have values for it. Nothing was changed - clear those values first, or add a new field. (standing variant: Events already have [n] value(s) for this field, so its type cannot be changed.)
+
+- **When:** Type change attempted with values stored
+- **Why:** Existing values would not fit the new type
+- **How to fix:** Clear the values, or add a new field and retire the old one
+- **Source:** includes/class-ceam-event-info.php
+
+#### CEAM-EVENT-042 - Blocked - admin
+
+**Message:** The field was not deleted and nothing was changed. Only an inactive field can be deleted.
+
+- **When:** Information field delete guard
+- **Why:** Field still active
+- **How to fix:** Deactivate it first
+- **Source:** includes/class-ceam-event-info.php
+
+#### CEAM-EVENT-043 - Blocked - admin
+
+**Message:** A time was not a real time. Nothing was changed - enter times as HH:MM, or leave them empty.
+
+- **When:** Time information value invalid
+- **Why:** Malformed time
+- **How to fix:** Use HH:MM or leave empty
+- **Source:** includes/class-ceam-event-info.php
+
+#### CEAM-EVENT-044 - Blocked - admin
+
+**Message:** The information fields have changed since this page was loaded, so the order was not saved. Reload the page and try again.
+
+- **When:** Information field reorder fingerprint mismatch
+- **Why:** List changed under you
+- **How to fix:** Reload and reorder again
+- **Source:** includes/class-ceam-event-info.php (stale_message)
+
+#### CEAM-EVENT-045 - Blocked - admin
+
+**Message:** The change could not be saved. Nothing was changed - please check the error log and try again.
+
+- **When:** Event information field or values write fails
+- **Why:** Database error
+- **How to fix:** Check the error log and try again
+- **Source:** includes/class-ceam-event-info.php
+
+### REG: Registrations, withdrawal and voting
+
+#### CEAM-REG-001 - Blocked - member
+
+**Message:** Your membership is currently inactive, so you cannot register for events. Please contact an administrator if this is wrong. (submit variant: Your membership is currently inactive, so this registration was not saved.)
+
+- **When:** Inactive member opens or submits registration
+- **Why:** Admin marked the member inactive
+- **How to fix:** Mark them active on the Members screen if that was wrong
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-002 - Blocked - member
+
+**Message:** Event registration is for Cosplay Allstars members. Your account does not hold the CA Member role yet - once an administrator has approved your membership you will be able to register for events here. (submit variant ends: so this registration was not saved.)
+
+- **When:** Logged-in non-member registers
+- **Why:** Not approved yet
+- **How to fix:** Approve them on Member onboarding
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-003 - Info - member
+
+**Message:** There are no events currently open for registration. / Registration opens on [date]. / Registration closed on [date]. / Registration is not currently open for this event.
+
+- **When:** No open events, the registration window has not opened yet, or the event window or status is closed
+- **Why:** Dates, status or registration window
+- **How to fix:** Check the event status and registration opening and closing dates
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-004 - Warning - member
+
+**Message:** No activities have been published for this event yet, so registration is not available.
+
+- **When:** Open event with no active activities
+- **Why:** Admin opened the event before adding activities
+- **How to fix:** Add active activities, or close the event until they exist
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-005 - Blocked - member
+
+**Message:** Select at least one event before saving.
+
+- **When:** Registration submitted with no event selected
+- **Why:** Empty submission
+- **How to fix:** Tick an event
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-006 - Blocked - member
+
+**Message:** One of the selected events is no longer open for registration. No changes have been saved.
+
+- **When:** Event closed or changed status between page load and save
+- **Why:** Stale page or a just-closed event
+- **How to fix:** Reload; reopen the event only if registrations should still be taken
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-007 - Blocked - member
+
+**Message:** One of the selected events has no dates yet, so registration is not open for it. No changes have been saved.
+
+- **When:** Undated planned event submitted
+- **Why:** Planned events take votes, not registrations
+- **How to fix:** Set exact dates when known; until then members vote
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-008 - Blocked - member
+
+**Message:** Select at least one attendance activity for each event you selected.
+
+- **When:** Event selected with no activity
+- **Why:** Incomplete form
+- **How to fix:** Tick at least one activity per event
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-009 - Blocked - member
+
+**Message:** One or more selected attendance activities are no longer available. No changes have been saved.
+
+- **When:** Activity deleted or deactivated since page load
+- **Why:** Stale page
+- **How to fix:** Reload and choose from the current activities
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-010 - Blocked - member
+
+**Message:** Please answer the required question: [question]
+
+- **When:** Required registration question empty, or a required tick box unticked
+- **Why:** Mandatory question
+- **How to fix:** Answer it; admins can un-require it on the questions screen
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-011 - Blocked - member
+
+**Message:** Invalid event question answer.
+
+- **When:** Dropdown or yes/no answer not among the allowed values
+- **Why:** Options changed since page load, or a tampered form
+- **How to fix:** Reload the form and answer again
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-012 - Blocked - member
+
+**Message:** Choose one character for every date on which you are attending.
+
+- **When:** Character missing for an attended date (staff registrations are exempt)
+- **Why:** Incomplete form
+- **How to fix:** Choose a character per date, or register as staff
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-013 - Blocked - member
+
+**Message:** One of the selected characters is no longer available. No changes have been saved.
+
+- **When:** Character archived or deleted since page load
+- **Why:** Stale page
+- **How to fix:** Reload and choose an active character
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-014 - Blocked - member
+
+**Message:** One of the selected characters is reserved for another member. Choose another character. No changes have been saved.
+
+- **When:** Reserved character submitted by someone other than the assigned member
+- **Why:** Reservation guard; existing claims are untouched
+- **How to fix:** Choose another character; admins can still allocate manually or change the assignment
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-015 - Blocked - member
+
+**Message:** The selected character is not available for one of the activities you selected. Review your character and activities.
+
+- **When:** Slot rule hides the character for a selected activity
+- **Why:** Hidden rule
+- **How to fix:** Change character or activities; check the activity rules if the hiding was unintended
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-016 - Serious - member
+
+**Message:** A character allocation rule is incorrectly configured. Please contact an administrator.
+
+- **When:** Capped rule resolves to a limit below 1
+- **Why:** Broken catalogue or slot rule data
+- **How to fix:** Fix the cap in the catalogue or the activity rule; this one is always an admin job
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-017 - Blocked - member
+
+**Message:** That character has reached its allocation limit for one of the activities you selected. Choose another character or change your activities.
+
+- **When:** Single or capped limit already filled for an activity
+- **Why:** Someone else took the last place
+- **How to fix:** Choose another character, or an admin raises the cap or adds an entry
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-018 - Blocked - member
+
+**Message:** A costume photo could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB. No changes have been saved.
+
+- **When:** Costume photo rejected (WP_Error ceam_costume_upload); whole save refused
+- **Why:** Image rules; note nothing at all saved
+- **How to fix:** Fix the photo and submit the whole registration again
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-019 - Serious - member
+
+**Message:** The registration could not be created. No changes have been saved.
+
+- **When:** Registration insert fails inside the transaction
+- **Why:** Database error
+- **How to fix:** Try again; check the error log if it repeats
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-020 - Serious - member
+
+**Message:** Event question responses could not be saved.
+
+- **When:** Field response write fails
+- **Why:** Database error
+- **How to fix:** Check the error log; have the member resubmit
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-021 - Serious - member
+
+**Message:** Attendance activities could not be saved. No changes have been saved.
+
+- **When:** Registration slot write fails
+- **Why:** Database error
+- **How to fix:** Check the error log; resubmit
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-022 - Serious - member
+
+**Message:** Daily character allocations could not be saved. No changes have been saved.
+
+- **When:** Daily allocation write fails
+- **Why:** Database error
+- **How to fix:** Check the error log; resubmit
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-023 - Blocked - member
+
+**Message:** The registration could not be processed.
+
+- **When:** AJAX registration request rejected before handling, or the JS fallback when no server message arrives
+- **Why:** Bad request, logged out mid-save, or a broken response
+- **How to fix:** Reload, check the member is still logged in, submit again
+- **Source:** includes/class-ceam-public.php; assets/js/ceam-public.js
+
+#### CEAM-REG-024 - Blocked - member
+
+**Message:** The registration request failed. Please try again. (browser alert)
+
+- **When:** Registration fetch itself fails: network or server error with no JSON
+- **Why:** Connection dropped or a server 500
+- **How to fix:** Check whether the registration actually saved before resubmitting; check the error log for a 500
+- **Source:** assets/js/ceam-public.js
+
+#### CEAM-REG-025 - Blocked - member
+
+**Message:** This event has started, so you can no longer withdraw online. Please contact an administrator if you need to withdraw.
+
+- **When:** Withdrawal attempted or offered after the event start
+- **Why:** Online withdrawal closes at the start
+- **How to fix:** Admin withdraws them on the Registrations screen
+- **Source:** includes/class-ceam-registration-views.php
+
+#### CEAM-REG-026 - Blocked - member
+
+**Message:** Your withdrawal could not be completed. Please try again or contact an administrator.
+
+- **When:** Member withdrawal write fails
+- **Why:** Database error
+- **How to fix:** Admin checks the registration and the error log
+- **Source:** includes/class-ceam-registration-views.php
+
+#### CEAM-REG-027 - Blocked - member
+
+**Message:** Voting is unavailable at the moment. Please try again later.
+
+- **When:** Vote handler cannot run, database not ready included
+- **Why:** Site or database problem
+- **How to fix:** Check the dashboard database state
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-028 - Blocked - member
+
+**Message:** That event cannot be voted on - voting is only open while an event has no dates.
+
+- **When:** Vote on a dated or missing event
+- **Why:** Dates were set since the page loaded
+- **How to fix:** Members register instead, once it opens
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-029 - Info - member
+
+**Message:** You have already said you would come to this event.
+
+- **When:** Second vote from the same member
+- **Why:** One vote per member
+- **How to fix:** Nothing to do
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-030 - Blocked - member
+
+**Message:** That vote did not look right. Please try again. / Your vote could not be saved. Please try again.
+
+- **When:** Vote value invalid, or the vote write fails
+- **Why:** Stale or tampered form, or a database error
+- **How to fix:** Reload and vote again
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-031 - Blocked - admin
+
+**Message:** That registration is not awaiting approval.
+
+- **When:** Approve pressed on a registration not pending
+- **Why:** Already decided or stale page
+- **How to fix:** Reload the registrations list
+- **Source:** includes/class-ceam-registration-admin.php
+
+#### CEAM-REG-032 - Blocked - admin
+
+**Message:** That registration has no attendance activities to approve. Open it and add some first.
+
+- **When:** Pending registration with no activities
+- **Why:** Incomplete record
+- **How to fix:** Open it and add activities, then approve
+- **Source:** includes/class-ceam-registration-admin.php
+
+#### CEAM-REG-033 - Blocked - admin
+
+**Message:** That registration has no character selected for every date. Open it and choose characters before approving.
+
+- **When:** Pending character registration missing a daily character
+- **Why:** Incomplete record
+- **How to fix:** Choose characters, or make it staff
+- **Source:** includes/class-ceam-registration-admin.php
+
+#### CEAM-REG-034 - Blocked - admin
+
+**Message:** That registration could not be approved because a character has reached its allocation limit for an activity. Open it and change the character or activities first.
+
+- **When:** Capacity filled while the registration waited
+- **Why:** First come, first served at approval
+- **How to fix:** Change the character or activities, or raise the cap deliberately
+- **Source:** includes/class-ceam-registration-admin.php
+
+#### CEAM-REG-035 - Blocked - admin
+
+**Message:** That registration belongs to an archived event, which is frozen. Un-archive the event before changing its registrations. (delete variant: ... before deleting its registrations.)
+
+- **When:** Approve or delete on a frozen event
+- **Why:** Freeze guard, registration wording
+- **How to fix:** Un-archive the event first
+- **Source:** includes/class-ceam-registration-admin.php
+
+#### CEAM-REG-036 - Blocked - admin
+
+**Message:** That registration could not be approved.
+
+- **When:** Approval fails for a reason with no specific key
+- **Why:** Database error, most likely
+- **How to fix:** Check the error log and the registration itself
+- **Source:** includes/class-ceam-registration-admin.php
+
+#### CEAM-REG-037 - Blocked - admin
+
+**Message:** The registration could not be deleted. Nothing was changed - please check the error log and try again.
+
+- **When:** Registration delete transaction fails
+- **Why:** Database error
+- **How to fix:** Check the error log and try again
+- **Source:** includes/class-ceam-registration-admin.php
+
+#### CEAM-REG-038 - Blocked - admin
+
+**Message:** Registration not found.
+
+- **When:** Registration ID does not resolve
+- **Why:** Deleted or stale link
+- **How to fix:** Return to the registrations list
+- **Source:** includes/class-ceam-registration-admin.php
+
+#### CEAM-REG-039 - Blocked - admin
+
+**Message:** Select a valid member and event.
+
+- **When:** Admin registration save with a missing user, event or registration
+- **Why:** Picker left empty or records deleted
+- **How to fix:** Reselect member and event
+- **Source:** includes/class-ceam-registration-admin.php
+
+#### CEAM-REG-040 - Blocked - admin
+
+**Message:** This member already has a registration for that event.
+
+- **When:** Admin add duplicates an existing registration
+- **Why:** One registration per member per event
+- **How to fix:** Edit the existing registration
+- **Source:** includes/class-ceam-registration-admin.php
+
+#### CEAM-REG-041 - Blocked - admin
+
+**Message:** Invalid activity selection.
+
+- **When:** Submitted activity IDs do not all belong to the event
+- **Why:** Typed IDs wrong on the add form, or activities deleted
+- **How to fix:** Check the activity IDs against the event
+- **Source:** includes/class-ceam-registration-admin.php
+
+#### CEAM-REG-042 - Blocked - admin
+
+**Message:** An inactive activity cannot be selected.
+
+- **When:** Admin save includes an inactive activity
+- **Why:** Activity deactivated
+- **How to fix:** Reactivate it or drop it from the registration
+- **Source:** includes/class-ceam-registration-admin.php
+
+#### CEAM-REG-043 - Blocked - admin
+
+**Message:** A confirmed registration must include at least one active activity. (form variant: Select at least one activity.)
+
+- **When:** Confirmed admin registration with no activities
+- **Why:** Incomplete record
+- **How to fix:** Add an active activity, or change the status
+- **Source:** includes/class-ceam-registration-admin.php
+
+#### CEAM-REG-044 - Blocked - admin
+
+**Message:** Choose an active character for every selected date.
+
+- **When:** Admin allocation check finds a missing or inactive character
+- **Why:** Character archived or not chosen
+- **How to fix:** Pick an active character per date
+- **Source:** includes/class-ceam-registration-admin.php (check_character_allocations)
+
+#### CEAM-REG-045 - Blocked - admin
+
+**Message:** That character is hidden for a selected activity.
+
+- **When:** Hidden slot rule in the admin allocation check
+- **Why:** Rule hides the character there
+- **How to fix:** Change character, activities or the rule
+- **Source:** includes/class-ceam-registration-admin.php
+
+#### CEAM-REG-046 - Blocked - admin
+
+**Message:** Character capacity has been reached for an activity.
+
+- **When:** Admin allocation check finds the cap filled
+- **Why:** Cap filled by other registrations
+- **How to fix:** Change character or raise the cap deliberately
+- **Source:** includes/class-ceam-registration-admin.php
+
+#### CEAM-REG-047 - Serious - admin
+
+**Message:** Could not create registration.
+
+- **When:** Admin registration insert fails
+- **Why:** Database error
+- **How to fix:** Check the error log
+- **Source:** includes/class-ceam-registration-admin.php
+
+#### CEAM-REG-048 - Serious - admin
+
+**Message:** Withdrawal failed.
+
+- **When:** Admin withdrawal transaction fails and rolls back
+- **Why:** Database error
+- **How to fix:** Check the error log; the registration is unchanged
+- **Source:** includes/class-ceam-registration-admin.php
+
+#### CEAM-REG-049 - Warning - admin
+
+**Message:** Permanently delete this registration, together with its activity attendance, character allocations and question responses. The member and the event are not affected. This cannot be undone.
+
+- **When:** Registration delete section on the admin registration screen
+- **Why:** Hard delete, unlike withdrawal
+- **How to fix:** Withdraw instead if the record may ever be needed
+- **Source:** includes/class-ceam-registration-admin.php
+
+### CARD: Character cards
+
+#### CEAM-CARD-001 - Info - admin
+
+**Message:** No event has character cards switched on. Tick Character cards on a Sunday to Monday event first.
+
+- **When:** Cards screen with no enabled event
+- **Why:** Cards are off per event by default
+- **How to fix:** Tick Character cards on the Sunday to Monday event
+- **Source:** includes/class-ceam-character-cards.php
+
+#### CEAM-CARD-002 - Blocked - admin
+
+**Message:** Character cards only support an event starting on a Sunday and ending the following Monday.
+
+- **When:** Enabled event no longer has the Sunday to Monday shape
+- **Why:** Dates changed after cards were switched on
+- **How to fix:** Restore the dates or switch cards off
+- **Source:** includes/class-ceam-character-cards.php
+
+#### CEAM-CARD-003 - Warning - both
+
+**Message:** No real member photo yet. (card tile: Missing photo; member variant: (add a costume or personal character photo to make this card))
+
+- **When:** No usable costume photo for the date and no personal character photo
+- **Why:** Catalogue and awaiting images never count for print
+- **How to fix:** Member adds a costume photo to the registration or a personal character photo
+- **Source:** includes/class-ceam-character-cards.php
+
+#### CEAM-CARD-004 - Warning - admin
+
+**Message:** Photo is too small to print.
+
+- **When:** Photo would need scaling beyond 3.5 times to fill the 654 by 482 frame; treated as missing
+- **Why:** Tiny source image
+- **How to fix:** Get a larger original from the member
+- **Source:** includes/class-ceam-character-cards.php
+
+#### CEAM-CARD-005 - Warning - admin
+
+**Message:** Low resolution for the card frame; it will print, but a larger photo would be sharper.
+
+- **When:** Photo must be scaled up, but within the allowed factor
+- **Why:** Small but usable photo
+- **How to fix:** Accept it, or ask for a larger photo before printing
+- **Source:** includes/class-ceam-character-cards.php
+
+#### CEAM-CARD-006 - Warning - admin
+
+**Message:** Character name is very long and was shrunk below the design size.
+
+- **When:** Fitted name size falls below the design minimum during rendering
+- **Why:** Very long character or personal name
+- **How to fix:** Shorten the personal character name if it looks poor on the proof
+- **Source:** includes/class-ceam-character-cards.php
+
+#### CEAM-CARD-007 - Info - admin
+
+**Message:** Not generated / [n] active cards: [n] ready, [n] low resolution, [n] missing a usable photo, [n] generated and current. Staff, pending and withdrawn registrations have no active card.
+
+- **When:** Card not yet rendered or no longer current after data, photo or crop changes
+- **Why:** Fingerprint changed or batch not run
+- **How to fix:** Generate the next batch, repeatedly, until none say Not generated
+- **Source:** includes/class-ceam-character-cards.php
+
+#### CEAM-CARD-008 - Blocked - admin
+
+**Message:** The ZIP was not made because photo-ready cards still need generating. Generate every batch first, so an incomplete print set can never look complete.
+
+- **When:** Export while a photo-ready card is not current
+- **Why:** Deliberate completeness guard; missing-photo cards go in the manifest only
+- **How to fix:** Generate every batch, then export again
+- **Source:** includes/class-ceam-character-cards.php
+
+#### CEAM-CARD-009 - Serious - admin
+
+**Message:** That card action could not be completed. Check GD, the photo and the error log.
+
+- **When:** Batch render, crop regenerate or ZIP export fails (GD, assets, photo, storage or ZIP)
+- **Why:** Host image library, unreadable photo, or unwritable storage
+- **How to fix:** Check GD and the error log, test one card, check uploads permissions
+- **Source:** includes/class-ceam-character-cards.php
+
+#### CEAM-CARD-010 - Blocked - both
+
+**Message:** Card not found.
+
+- **When:** Crop on a missing or inactive card; file request for a missing, superseded, switched-off, missing-photo or someone else's card (404)
+- **Why:** Old link, changed character, cards switched off, or not the owner; one code so it leaks nothing
+- **How to fix:** Go through the current cards screen or My Event Registrations link
+- **Source:** includes/class-ceam-character-cards.php (save_crop, serve_file)
+
+### MAIL: Email and the mail log
+
+#### CEAM-MAIL-001 - Serious - admin
+
+**Message:** The test email could not be sent - wp_mail() reported failure. Check the Mail log for the entry, and the site's mail setup.
+
+- **When:** Settings test email: wp_mail() returns false
+- **Why:** Site mail transport, not CEAM wording or lists
+- **How to fix:** Check the Mail log entry, then the SMTP or host mail setup
+- **Source:** includes/class-ceam-admin.php
+
+#### CEAM-MAIL-002 - Serious - admin
+
+**Message:** wp_mail() returned false - WordPress could not hand the message to the mail system.
+
+- **When:** Mail log detail on any failed send
+- **Why:** Transport refused the message
+- **How to fix:** Fix mail transport first; resend manually where the screen allows it
+- **Source:** includes/class-ceam-mail.php (send)
+
+#### CEAM-MAIL-003 - Warning - admin
+
+**Message:** No valid recipient email address.
+
+- **When:** Mail log skipped entry: address empty or invalid
+- **Why:** Bad account or history email
+- **How to fix:** Correct the address; the send was skipped, not attempted
+- **Source:** includes/class-ceam-mail.php (send)
+
+#### CEAM-MAIL-004 - Warning - admin
+
+**Message:** Recipient account no longer exists.
+
+- **When:** Mail log skipped entry: user ID has no account
+- **Why:** Registration outlived its member
+- **How to fix:** No resend possible; tidy the orphan record if appropriate
+- **Source:** includes/class-ceam-mail.php (send_to_user)
+
+#### CEAM-MAIL-005 - Blocked - admin
+
+**Message:** The mailshot was not sent: there are no CA Members to send it to (there are no CA Members yet, or every member has opted out of announcement emails). Nothing was sent.
+
+- **When:** Event mailshot recipient list empty
+- **Why:** No members, or all opted out
+- **How to fix:** Check membership and opt-outs; never override opt-outs
+- **Source:** includes/class-ceam-event-admin.php
+
+#### CEAM-MAIL-006 - Blocked - admin
+
+**Message:** The mailshot could not be sent because the event could not be found. Nothing was sent.
+
+- **When:** Mailshot event deleted before sending
+- **Why:** Stale events list
+- **How to fix:** Reload the events list
+- **Source:** includes/class-ceam-event-admin.php
+
+#### CEAM-MAIL-007 - Serious - admin
+
+**Message:** The test mailshot could not be sent - wp_mail() reported failure. Check the Mail log for the entry, and the site's mail setup.
+
+- **When:** Test mailshot to the admin recipient fails
+- **Why:** Mail transport
+- **How to fix:** Fix transport before any real mailshot
+- **Source:** includes/class-ceam-event-admin.php
+
+#### CEAM-MAIL-008 - Blocked - admin
+
+**Message:** The announcement was not sent. Enter a subject and a message, and check that announcement emails are switched on in Settings.
+
+- **When:** Announcement subject or body empty, or announcements off
+- **Why:** Incomplete form or setting off
+- **How to fix:** Complete both fields and check Settings, Notifications
+- **Source:** includes/class-ceam-mail.php
+
+#### CEAM-MAIL-009 - Warning - admin
+
+**Message:** Announcement emails are switched off in Settings (Notifications), so this form cannot send. Turn them on there first.
+
+- **When:** Standing warning on the announcements screen
+- **Why:** Setting off
+- **How to fix:** Turn announcements on in Settings if intended
+- **Source:** includes/class-ceam-mail.php
+
+#### CEAM-MAIL-010 - Blocked - admin
+
+**Message:** That template could not be found, so nothing was changed.
+
+- **When:** Email template save or reset with an unknown template key
+- **Why:** Stale or tampered template picker
+- **How to fix:** Reload Email templates and pick again
+- **Source:** includes/class-ceam-mail.php
+
+#### CEAM-MAIL-011 - Info - admin
+
+**Message:** Nobody is waiting for an invitation: everyone in the history with an email address already has an account, or has no email address stored. An email address can be added to an entry on the History entries screen.
+
+- **When:** Past-participant recipient list empty
+- **Why:** Everyone matched, or no stored emails
+- **How to fix:** Add emails on History entries only where you legitimately hold them
+- **Source:** includes/class-ceam-mail.php
+
+### HIST: History and the historical import
+
+#### CEAM-HIST-001 - Blocked - admin
+
+**Message:** An account with that email address already exists. Use the assign control on the entry instead.
+
+- **When:** Create account from a history entry whose email has an account
+- **Why:** Duplicate account guard
+- **How to fix:** Assign the entry to the existing account
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-002 - Blocked - admin
+
+**Message:** That entry has no usable email address, so no account can be created from it.
+
+- **When:** Create account with no valid stored email
+- **Why:** Text-only entry without an email
+- **How to fix:** Set a legitimate email on the entry first
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-003 - Serious - admin
+
+**Message:** The account could not be created. The entry is unchanged - please check the error log and try again.
+
+- **When:** WordPress user creation fails
+- **Why:** Database or user-creation error
+- **How to fix:** Check the error log and try again
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-004 - Blocked - admin
+
+**Message:** That is not a valid email address, so the entry is unchanged.
+
+- **When:** Set-email control given an invalid address
+- **Why:** Typing error
+- **How to fix:** Correct the address
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-005 - Blocked - admin
+
+**Message:** The CSV file could not be read, or its headers do not match the expected format. No records were imported.
+
+- **When:** Historical CSV unreadable or headers wrong
+- **Why:** Wrong file or changed merged format
+- **How to fix:** Use the expected merged format with its exact headers
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-006 - Blocked - admin
+
+**Message:** The CSV file is larger than the 5 MB import limit. No records were imported.
+
+- **When:** Historical CSV over 5 MB
+- **Why:** File too large
+- **How to fix:** Split or trim the file
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-007 - Warning - admin
+
+**Message:** Import limit: only the first 10,000 rows were read; the rest of the file was counted as skipped.
+
+- **When:** Historical import row cap
+- **Why:** Over 10,000 rows
+- **How to fix:** Split the file; re-running updates rather than duplicates
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-008 - Warning - admin
+
+**Message:** Row [n]: skipped - no name recorded.
+
+- **When:** Import report line: blank name
+- **Why:** Source row incomplete
+- **How to fix:** Fix the row and re-import
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-009 - Warning - admin
+
+**Message:** Row [n] ([name]): skipped - no Years value.
+
+- **When:** Import report line: Years empty
+- **Why:** No participation years
+- **How to fix:** Fill in Years and re-import
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-010 - Warning - admin
+
+**Message:** Row [n] ([name]): skipped - no year in 2024–2026 (Years: "[value]").
+
+- **When:** Import report line: no usable year
+- **Why:** Typo or years outside the import range
+- **How to fix:** Correct the years; years outside 2024 to 2026 are not imported by this tool
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-011 - Warning - admin
+
+**Message:** Row [n] ([name]): imported [years]; ignored year token(s): [tokens].
+
+- **When:** Import report line: some years usable, some not
+- **Why:** Mixed good and bad year tokens
+- **How to fix:** Check the ignored tokens; the good years are already in
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-012 - Serious - admin
+
+**Message:** Row [n] ([name]): skipped for [year] - the historical event could not be created.
+
+- **When:** Historical event creation fails during import
+- **Why:** Database error
+- **How to fix:** Check the error log, then re-import
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-013 - Serious - admin
+
+**Message:** Row [n] ([name]): skipped for [year] - the entry could not be saved.
+
+- **When:** History entry write fails
+- **Why:** Database error
+- **How to fix:** Check the error log, then re-import
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-014 - Info - admin
+
+**Message:** Historical import results: [n] added, [n] updated, [n] skipped, [n] row(s) with flagged year tokens. / …and [n] more row(s) not listed.
+
+- **When:** Import report summary; detail lines are capped
+- **Why:** Report truncation
+- **How to fix:** Fix the listed rows first, re-import, and the next batch of problems will list
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-015 - Warning - admin
+
+**Message:** Row [n]: skipped - wrong number of columns.
+
+- **When:** A historical-import CSV row does not have the same number of columns as the header row
+- **Why:** A stray or missing comma, or an unquoted field containing a comma, shifted that row
+- **How to fix:** Fix that row in the spreadsheet, export again and re-import; the rest of the file was still processed
+- **Source:** includes/class-ceam-archive.php
+
+### FILE: Event files and galleries
+
+#### CEAM-FILE-001 - Blocked - member
+
+**Message:** That file could not be found.
+
+- **When:** Event file ID does not resolve
+- **Why:** Removed file or old link
+- **How to fix:** Use the current Event files list
+- **Source:** includes/class-ceam-event-files.php
+
+#### CEAM-FILE-002 - Blocked - member
+
+**Message:** You do not have access to this file. Event files are available to members registered for the event, unless a file is marked as available to all members.
+
+- **When:** Member not registered for the event and file not all-members
+- **Why:** Access rule, working as intended
+- **How to fix:** Register the member, or tick all-members on the file if intended
+- **Source:** includes/class-ceam-event-files.php
+
+#### CEAM-FILE-003 - Blocked - member
+
+**Message:** That file is no longer available. Please contact an administrator.
+
+- **When:** Attachment or its disk file missing
+- **Why:** Media Library item deleted behind CEAM
+- **How to fix:** Re-upload and reattach the file in admin
+- **Source:** includes/class-ceam-event-files.php
+
+#### CEAM-FILE-004 - Blocked - admin
+
+**Message:** The file could not be saved. Choose a file from the Media Library and try again.
+
+- **When:** Event file save with no valid attachment, or write failure
+- **Why:** Picker left empty or database error
+- **How to fix:** Choose the file again and save
+- **Source:** includes/class-ceam-event-files.php
+
+#### CEAM-FILE-005 - Blocked - admin
+
+**Message:** File not found for this event.
+
+- **When:** File ID does not belong to the event
+- **Why:** Stale page or wrong event
+- **How to fix:** Reload Event files for the right event
+- **Source:** includes/class-ceam-event-files.php
+
+#### CEAM-FILE-006 - Blocked - member
+
+**Message:** Photo uploads are unavailable at the moment. Please try again later.
+
+- **When:** Gallery submission cannot run, database not ready included
+- **Why:** Site or database problem
+- **How to fix:** Check the dashboard database state
+- **Source:** includes/class-ceam-event-gallery.php
+
+#### CEAM-FILE-007 - Blocked - member
+
+**Message:** That event could not be found, so your photo was not added.
+
+- **When:** Gallery event deleted before submission
+- **Why:** Stale page
+- **How to fix:** Reload the event page
+- **Source:** includes/class-ceam-event-gallery.php
+
+#### CEAM-FILE-008 - Blocked - member
+
+**Message:** Only members registered for this event can add photos to its gallery.
+
+- **When:** Unregistered member submits a gallery photo
+- **Why:** Gallery rule
+- **How to fix:** Register them for the event if they attended, or an admin adds the photo
+- **Source:** includes/class-ceam-event-gallery.php
+
+#### CEAM-FILE-009 - Blocked - both
+
+**Message:** Choose a photo to upload first.
+
+- **When:** Gallery upload with no file (WP_Error ceam_gallery_no_file)
+- **Why:** Empty file box
+- **How to fix:** Choose a photo
+- **Source:** includes/class-ceam-event-gallery.php
+
+#### CEAM-FILE-010 - Blocked - both
+
+**Message:** The photo upload failed. Please try again.
+
+- **When:** PHP or WordPress upload failure (ceam_gallery_upload_failed)
+- **Why:** Interrupted upload, host limits or permissions
+- **How to fix:** Retry smaller; check host upload limits and the error log if it repeats
+- **Source:** includes/class-ceam-event-gallery.php
+
+#### CEAM-FILE-011 - Blocked - both
+
+**Message:** That photo is too large: photos must be no larger than 8 MB. Please resize it first - longest side 1920 px or less, JPG, roughly 300-600 KB - and try again. (admin variant adds: Nothing was added.)
+
+- **When:** Gallery photo over 8 MB (ceam_gallery_too_large)
+- **Why:** Camera original
+- **How to fix:** Resize to 1920 px or less, JPG
+- **Source:** includes/class-ceam-event-gallery.php
+
+#### CEAM-FILE-012 - Blocked - both
+
+**Message:** That file is not a photo we can use. Please choose a JPG, PNG or WebP image. (admin variant adds: Nothing was added.)
+
+- **When:** Gallery file wrong type (ceam_gallery_not_image)
+- **Why:** HEIC, PDF or similar
+- **How to fix:** Convert to JPG, PNG or WebP
+- **Source:** includes/class-ceam-event-gallery.php
+
+#### CEAM-FILE-013 - Blocked - member
+
+**Message:** Your photo could not be saved. Please try again.
+
+- **When:** Gallery row insert fails after upload
+- **Why:** Database error
+- **How to fix:** Retry; check the error log if it repeats
+- **Source:** includes/class-ceam-event-gallery.php
+
+#### CEAM-FILE-014 - Blocked - admin
+
+**Message:** The photo could not be added. Choose a photo and try again.
+
+- **When:** Admin gallery add, approve or delete failure key
+- **Why:** No valid photo chosen, or a database error
+- **How to fix:** Reload the gallery, check the photo state, check the error log
+- **Source:** includes/class-ceam-event-gallery.php
+
+### AWARD: Awards
+
+#### CEAM-AWARD-001 - Blocked - admin
+
+**Message:** That award type could not be saved. An award type needs a name.
+
+- **When:** Award type name empty
+- **Why:** Required field
+- **How to fix:** Name the award type
+- **Source:** includes/class-ceam-awards.php
+
+#### CEAM-AWARD-002 - Blocked - admin
+
+**Message:** That award type no longer exists.
+
+- **When:** Award type deleted before the action
+- **Why:** Stale page
+- **How to fix:** Reload Awards
+- **Source:** includes/class-ceam-awards.php
+
+#### CEAM-AWARD-003 - Blocked - admin
+
+**Message:** The CSV file could not be read or its headers were invalid. Nothing was imported.
+
+- **When:** Awards CSV unreadable or headers wrong
+- **Why:** Headers must be Name, Email, Founding, Long Service, Carnivals
+- **How to fix:** Fix the header row exactly
+- **Source:** includes/class-ceam-awards.php
+
+#### CEAM-AWARD-004 - Blocked - admin
+
+**Message:** The CSV file is larger than the 5 MB import limit. Nothing was imported.
+
+- **When:** Awards CSV over 5 MB
+- **Why:** File too large
+- **How to fix:** Split the file
+- **Source:** includes/class-ceam-awards.php
+
+#### CEAM-AWARD-005 - Blocked - admin
+
+**Message:** The award types have changed since this page was loaded, so the order was not changed. Please try again. (AJAX variant: Reload the page and try again.)
+
+- **When:** Award reorder fingerprint mismatch
+- **Why:** List changed under you
+- **How to fix:** Reload and reorder again
+- **Source:** includes/class-ceam-awards.php
+
+#### CEAM-AWARD-006 - Blocked - admin
+
+**Message:** The award type order does not match the current award types, so the order was not changed. Reload the page and try again.
+
+- **When:** Submitted order is not the current set of types
+- **Why:** Stale or tampered list
+- **How to fix:** Reload and reorder again
+- **Source:** includes/class-ceam-awards.php
+
+#### CEAM-AWARD-007 - Warning - admin
+
+**Message:** Import limit: only the first 10,000 rows were read; the rest of the file was not imported.
+
+- **When:** Awards import row cap
+- **Why:** Over 10,000 rows
+- **How to fix:** Split the file
+- **Source:** includes/class-ceam-awards.php
+
+#### CEAM-AWARD-008 - Warning - admin
+
+**Message:** Row [n]: skipped - no name or email recorded.
+
+- **When:** Awards report line: nothing to match on
+- **Why:** Blank identity columns
+- **How to fix:** Fill in name or email and re-import
+- **Source:** includes/class-ceam-awards.php
+
+#### CEAM-AWARD-009 - Warning - admin
+
+**Message:** No single account matched: [name] ([email or 'no email given']) - the name matches more than one account.
+
+- **When:** Name match is ambiguous
+- **Why:** Two members share a name
+- **How to fix:** Add the email address to the row; email matches first
+- **Source:** includes/class-ceam-awards.php
+
+#### CEAM-AWARD-010 - Warning - admin
+
+**Message:** No account matched: [name] ([email or 'no email given']).
+
+- **When:** Neither email nor name matches an account
+- **Why:** Person has no account, or details differ
+- **How to fix:** Create or approve the account, or correct the row
+- **Source:** includes/class-ceam-awards.php
+
+#### CEAM-AWARD-011 - Warning - admin
+
+**Message:** Row [n] ([name]): Carnivals value "[value]" is not a number - the count was left unchanged.
+
+- **When:** Carnivals cell non-numeric
+- **Why:** Text in a number column
+- **How to fix:** Put a plain number in, or leave blank to keep the count
+- **Source:** includes/class-ceam-awards.php
+
+#### CEAM-AWARD-012 - Warning - admin
+
+**Message:** Deleting the [name] award type cannot be undone. It will be removed from the [n] member(s) who hold it.
+
+- **When:** Award type delete confirmation screen; coded as the destructive warning
+- **Why:** Permanent delete, members lose the award
+- **How to fix:** Cancel unless the type is truly finished; renaming keeps members' awards
+- **Source:** includes/class-ceam-awards.php
+
+#### CEAM-AWARD-013 - Warning - admin
+
+**Message:** Row [n]: skipped - wrong number of columns.
+
+- **When:** An awards-import CSV row does not have the same number of columns as the header row
+- **Why:** A stray or missing comma, or an unquoted field containing a comma, shifted that row
+- **How to fix:** Fix that row in the spreadsheet, export again and re-import; the rest of the file was still processed
+- **Source:** includes/class-ceam-awards.php
+
+#### CEAM-AWARD-014 - Info - admin
+
+**Message:** Awards import results: [n] rows processed, [n] members updated, [n] rows matched nobody. / ...and [n] more row(s) not listed.
+
+- **When:** Awards import report summary; detail lines are capped
+- **Why:** Report summary and truncation; coded like the historical import summary because the unmatched and unlisted counts are what admins query
+- **How to fix:** Fix the listed rows first, re-import, and the next batch of problems will list
+- **Source:** includes/class-ceam-awards.php
+
+### GROUP: Groups
+
+#### CEAM-GROUP-001 - Blocked - admin
+
+**Message:** The group could not be saved or changed. Check the details - a group name is required, and any web addresses must be real addresses - and try again.
+
+- **When:** Group save, approve, reject or delete failure; name or URL validation included
+- **Why:** Empty name, unreal web address, or a database error
+- **How to fix:** Check the name and every web address, then save again
+- **Source:** includes/class-ceam-groups.php
+
+#### CEAM-GROUP-002 - Blocked - member
+
+**Message:** Group suggestions are unavailable at the moment. Please try again later.
+
+- **When:** Suggestion handler cannot run, database not ready included
+- **Why:** Site or database problem
+- **How to fix:** Check the dashboard database state
+- **Source:** includes/class-ceam-groups.php
+
+#### CEAM-GROUP-003 - Blocked - member
+
+**Message:** Enter the group name.
+
+- **When:** Suggestion name empty
+- **Why:** Required field
+- **How to fix:** Name the group
+- **Source:** includes/class-ceam-groups.php
+
+#### CEAM-GROUP-004 - Blocked - member
+
+**Message:** One of the web addresses does not look right. Check them and try again.
+
+- **When:** Suggestion URL invalid
+- **Why:** Handle instead of a full address
+- **How to fix:** Paste full https addresses, or leave them empty
+- **Source:** includes/class-ceam-groups.php
+
+#### CEAM-GROUP-005 - Blocked - member
+
+**Message:** Your suggestion could not be saved. Please try again.
+
+- **When:** Suggestion insert fails
+- **Why:** Database error
+- **How to fix:** Retry; check the error log if it repeats
+- **Source:** includes/class-ceam-groups.php
+
+### HELP: Member Help FAQs and Admin Help
+
+#### CEAM-HELP-001 - Blocked - admin
+
+**Message:** That question could not be saved. A question needs both a question and an answer.
+
+- **When:** FAQ question or answer empty
+- **Why:** Incomplete FAQ
+- **How to fix:** Complete both boxes
+- **Source:** includes/class-ceam-help.php
+
+#### CEAM-HELP-002 - Blocked - admin
+
+**Message:** That question no longer exists.
+
+- **When:** FAQ deleted before the action
+- **Why:** Stale page
+- **How to fix:** Reload Member Help admin
+- **Source:** includes/class-ceam-help.php
+
+#### CEAM-HELP-003 - Blocked - admin
+
+**Message:** The questions have changed since this page was loaded, so nothing was changed. Please check the current list and try again.
+
+- **When:** FAQ edit or move against a changed list
+- **Why:** Another admin edited the list
+- **How to fix:** Reload and redo the change on the current list
+- **Source:** includes/class-ceam-help.php
+
+#### CEAM-HELP-004 - Blocked - admin
+
+**Message:** The questions have changed since this page was loaded, so the order was not changed. Please reload the page and try again.
+
+- **When:** FAQ reorder fingerprint mismatch
+- **Why:** List changed under you
+- **How to fix:** Reload and reorder again
+- **Source:** includes/class-ceam-help.php
+
+#### CEAM-HELP-005 - Blocked - admin
+
+**Message:** That question order does not match the current list, so the order was not changed. Please reload the page and try again.
+
+- **When:** Submitted FAQ order is not the current set
+- **Why:** Stale or tampered list
+- **How to fix:** Reload and reorder again
+- **Source:** includes/class-ceam-help.php
+
+#### CEAM-HELP-006 - Warning - admin
+
+**Message:** Deleting the question "[question]" cannot be undone. It will no longer appear on the Member Help page.
+
+- **When:** FAQ delete confirmation screen
+- **Why:** Permanent delete of that question
+- **How to fix:** Cancel unless sure; resetting FAQs restores the built-in list, not your edits
+- **Source:** includes/class-ceam-help.php
+
+#### CEAM-HELP-007 - Serious - admin
+
+**Message:** The admin guide bundled with the plugin could not be read, so Admin Help has nothing to show. Check that the plugin files are complete, in particular docs/admin-help/admin-guide.md, and reinstall the plugin if they are not. No data has been changed.
+
+- **When:** Admin Help cannot read docs/admin-help/admin-guide.md, or it contains no sections
+- **Why:** Incomplete or damaged plugin files, or file permissions
+- **How to fix:** Check the plugin files are complete and reinstall the same version if they are not; no data has been changed
+- **Source:** includes/class-ceam-admin-help.php
+
+#### CEAM-HELP-008 - Warning - admin
+
+**Message:** That guide section was not found, so the introduction is shown instead. Use the contents or the search above.
+
+- **When:** The ceam_help_section address does not match a section in the bundled guide
+- **Why:** An old, mistyped or hand-edited Admin Help address
+- **How to fix:** Use the contents or the search; nothing has been changed
+- **Source:** includes/class-ceam-admin-help.php
+
+#### CEAM-HELP-009 - Warning - admin
+
+**Message:** There is no fault code [code] in the register bundled with this version. Check the code against the message it came from, or search above for words from the message instead.
+
+- **When:** The ceam_help_code address is not a code in the bundled register
+- **Why:** A mistyped code, or a code from a different plugin version
+- **How to fix:** Check the code against the original message, or search for words from the message
+- **Source:** includes/class-ceam-admin-help.php
+
+#### CEAM-HELP-010 - Serious - admin
+
+**Message:** The fault-code register bundled with the plugin could not be read at all, which points at incomplete plugin files rather than a wrong code: check docs/admin-help/ceam-fault-codes.json.
+
+- **When:** A fault-code lookup fails and the bundled register JSON is unreadable, malformed or empty
+- **Why:** Incomplete or damaged plugin files, or file permissions
+- **How to fix:** Check docs/admin-help/ceam-fault-codes.json and reinstall the same version if the plugin files are incomplete; messages still carry their codes
+- **Source:** includes/class-ceam-admin-help.php; includes/class-ceam-faults.php
+
+## How the codes are implemented
+
+The codes arrived in 0.53.0, built and tested away from live first. Adding a code does not change what an action does: the same actions are refused, saved or skipped as before, and pure success messages stay uncoded.
+
+1. **One central register.** `docs/admin-help/ceam-fault-codes.json` in the plugin holds every code with its area, severity, audience, message, condition, source, why, fix and status, and this chapter and the CSV beside it carry the same register. Admin Help reads the JSON, so its search and fault-code pages always match the bundled guide.
+2. **One helper.** `CEAM_Faults::tag()` appends the code in square brackets to a message, once, however many times it is asked. Messages stay where they are in the code, in their existing translation calls, so this was not a wording rewrite. The central AJAX nonce refusal also carries the code as its own field beside the message.
+3. **One generic security pair.** Every permission failure shown is CEAM-GEN-001 and every nonce failure shown is CEAM-GEN-002, whichever screen or check produced it. Admin and AJAX nonce checks go through central helpers that verify exactly what WordPress core verifies, fire the same core actions, and then refuse with the coded generic message rather than the core expired-link screen. Member forms with a notice mechanism that used to return silently on a nonce failure now show that message, and still save nothing. The two exceptions are named in Known gaps below: the profile-prompt dismissal link and the member account-closure form show no message on a stale nonce and change nothing.
+4. **Admin Help.** The guide and register are bundled with the plugin and shown under **Event Attendees > Admin Help**, one section at a time, with a search that covers the whole guide and register and a page per fault code. Every CEAM admin screen links to its own section, and a code in a message on a CEAM admin screen links to its register entry when JavaScript is available.
+5. **Keeping code and register in step.** A new message allocates its number in the register first, in the same change as the code, with condition, source, why and fix filled in, and the guide, CSV and JSON are updated together. Codes are never reused or renumbered; a condition that stops existing keeps its row with status retired.
+6. **Status.** Every code in this register is active in 0.53.0. Anything that cannot be implemented in a later release stays in the register and is named in the release notes, not quietly dropped.
+
+## Known gaps found while extracting
+
+These were found while extracting the register from 0.52.2. Silent member nonce failures are fixed in 0.53.0 wherever the form has a notice mechanism (CEAM-GEN-002 above); the two paths without one, and the rest, are recorded here rather than changed quietly, because 0.53.0 adds codes and Admin Help without changing behaviour.
+
+- Two nonce paths still show nothing, because neither has a notice to show it in: a stale profile-prompt dismissal link is ignored (the prompt simply stays), and a stale member account-closure form redirects to the home page without closing the account. Reloading and using a fresh link or form is the fix in both cases.
+
+- The GitHub updater reports nothing to the administrator when a check fails, so there is no message to code yet. It should stay quiet for members but record a coded admin-visible note when a check fails, which needs a fresh GEN number allocated in the register first.
+- Settings have no error messages at all: there is not one add_settings_error call in the plugin, and the sanitisers clamp or discard bad values quietly. An administrator who types a nonsense radius is never told. Worth coded settings notices in a later release; 0.53.0 deliberately leaves the clamps exactly as they were.
+- A few generic keys cover more than one real condition in the code, notably the admin gallery photo_error key (add, approve and delete) and the character and group save-or-delete errors. They are one code each here because the code cannot tell them apart; splitting them later, with fresh numbers, would be a genuine improvement.
+- Browser and WordPress core messages are out of scope: required-field bubbles, the login form's own errors, Media Library upload errors and core screens keep their core wording.

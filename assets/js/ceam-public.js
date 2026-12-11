@@ -27,7 +27,7 @@
 		fetch((window.ceamPublic && ceamPublic.ajaxUrl) ? ceamPublic.ajaxUrl : '/wp-admin/admin-ajax.php', {
 			method: 'POST', credentials: 'same-origin', body: data
 		}).then(function (response) { return response.json(); }).then(function (response) {
-			var message = response && response.data && response.data.message ? response.data.message : 'The registration could not be processed.';
+			var message = response && response.data && response.data.message ? response.data.message : 'The registration could not be processed. [CEAM-REG-023]';
 			var modal = document.querySelector('.ceam-result-modal');
 			if (!modal) {
 				modal = document.createElement('div');
@@ -59,7 +59,7 @@
 			modal.setAttribute('tabindex', '-1');
 			modal.querySelector('.ceam-modal-close').focus();
 		}).catch(function () {
-			window.alert('The registration request failed. Please try again.');
+			window.alert('The registration request failed. Please try again. [CEAM-REG-024]');
 		}).finally(function () {
 			if (button) { button.disabled = false; button.textContent = button.dataset.originalText || 'Save event registration'; }
 		});
