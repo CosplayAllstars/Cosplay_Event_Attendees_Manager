@@ -132,6 +132,12 @@ class CEAM_Admin {
 				'description' => __( 'Edit the wording of the emails the plugin sends; announcements and the sent-mail log are in the same menu.', 'cosplay-event-attendees-manager' ),
 			),
 			array(
+				'key'         => 'enquiries',
+				'slug'        => 'ceam-enquiries',
+				'label'       => __( 'Event enquiries', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'Private appearance enquiries: review them, add the ones that arrived another way, write a member-safe summary and convert the agreed ones into events. Nothing is public and no member is emailed automatically.', 'cosplay-event-attendees-manager' ),
+			),
+			array(
 				'key'         => 'events',
 				'slug'        => 'ceam-events',
 				'label'       => __( 'Events', 'cosplay-event-attendees-manager' ),
@@ -223,6 +229,7 @@ class CEAM_Admin {
 			'ceam-email-templates'      => 'email',
 			'ceam-announcements'        => 'email',
 			'ceam-mail-log'             => 'email',
+			'ceam-enquiries'            => 'enquiries',
 			'ceam-events'               => 'events',
 			'ceam-slots'                => 'events',
 			'ceam-event-fields'         => 'events',
@@ -423,6 +430,24 @@ class CEAM_Admin {
 		// where the value is read, so a cleared field stores
 		// a real empty value and stays cleared.
 		register_setting( 'ceam_settings', CEAM_Help::HELP_URL_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
+		// 0.54.0: event appearance enquiries. No 'default' is
+		// registered for any of these, as everywhere else: the
+		// fallbacks (form off, verification on, no response
+		// promise, the admin recipient, the retention schedule)
+		// are applied in CEAM_Enquiries where the values are
+		// read, so a cleared field stores a real empty value.
+		// The number settings store whole numbers and are
+		// clamped where read.
+		register_setting( 'ceam_settings', 'ceam_enquiry_form_enabled', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings', 'ceam_enquiry_verification', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings', 'ceam_enquiry_alert_recipient', array( 'sanitize_callback' => array( $this, 'sanitize_mail_address' ) ) );
+		register_setting( 'ceam_settings', 'ceam_enquiry_response_promise', array( 'sanitize_callback' => 'sanitize_text_field' ) );
+		register_setting( 'ceam_settings', 'ceam_enquiry_privacy_url', array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
+		register_setting( 'ceam_settings', 'ceam_enquiry_privacy_contact', array( 'sanitize_callback' => 'sanitize_text_field' ) );
+		register_setting( 'ceam_settings', 'ceam_enquiry_privacy_version', array( 'sanitize_callback' => 'sanitize_text_field' ) );
+		foreach ( array( 'ceam_enquiry_token_days', 'ceam_enquiry_rate_ip', 'ceam_enquiry_rate_email', 'ceam_enquiry_retention_spam_days', 'ceam_enquiry_retention_declined_months', 'ceam_enquiry_retention_confirmed_years' ) as $enquiry_number ) {
+			register_setting( 'ceam_settings', $enquiry_number, array( 'sanitize_callback' => 'absint' ) );
+		}
 	}
 
 	/**
@@ -622,6 +647,7 @@ class CEAM_Admin {
 			'[ceam_event_characters event_id="1"]' => __( 'Characters registered for one event (members only). One shortcode per event.', 'cosplay-event-attendees-manager' ),
 			'[ceam_member_directory]'    => __( 'Member directory (public; logged-out visitors see public profiles only).', 'cosplay-event-attendees-manager' ),
 			'[ceam_member_help]'         => __( 'Member Help: the frequently asked questions accordion (public). Put its page address in the Member Help page URL setting above.', 'cosplay-event-attendees-manager' ),
+			'[ceam_appearance_enquiry]'  => __( 'Event appearance enquiry form (public, but off by default in the Event appearance enquiries settings above). A CEAM custom form in the registration form style; the page Heading block is its title.', 'cosplay-event-attendees-manager' ),
 			'[ceam_login]'              => __( 'Member login page. Logged-out visitors see the login form; logged-in members see "logged in as …" with the member menu.', 'cosplay-event-attendees-manager' ),
 		);
 		?>
@@ -688,6 +714,27 @@ class CEAM_Admin {
 				<?php endforeach; ?>
 				<h3><?php esc_html_e( 'Email wording', 'cosplay-event-attendees-manager' ); ?></h3>
 				<p><?php esc_html_e( 'The subject and message for each member-facing email are edited on their own screen, one template at a time:', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-email-templates' ) ); ?>"><?php esc_html_e( 'Email templates', 'cosplay-event-attendees-manager' ); ?></a></p>
+			<h2><?php esc_html_e( 'Event appearance enquiries', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'The private enquiry pipeline behind [ceam_appearance_enquiry]. The form is off by default until its page and privacy wording are ready; manual enquiries in the admin work either way. Nothing is published and no member is emailed automatically, and retention periods only drive a review count in the inbox - nothing is deleted by itself.', 'cosplay-event-attendees-manager' ); ?></p>
+				<input type="hidden" name="ceam_enquiry_form_enabled" value="no">
+				<p><label><input type="checkbox" name="ceam_enquiry_form_enabled" value="yes"<?php checked( CEAM_Enquiries::form_enabled() ); ?>> <?php esc_html_e( 'Public enquiry form enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Off by default. While off, the shortcode shows a short not-open message and accepts nothing.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<input type="hidden" name="ceam_enquiry_verification" value="no">
+				<p><label><input type="checkbox" name="ceam_enquiry_verification" value="yes"<?php checked( CEAM_Enquiries::verification_enabled() ); ?>> <?php esc_html_e( 'Verify the organiser email address', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. A public enquiry stays unverified, with no admin alert, until the single-use link in its verification email is used.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<p><label for="ceam_enquiry_alert_recipient"><?php esc_html_e( 'Enquiry alert recipient', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_enquiry_alert_recipient" name="ceam_enquiry_alert_recipient" type="email" class="regular-text" value="<?php echo esc_attr( get_option( 'ceam_enquiry_alert_recipient', '' ) ); ?>" placeholder="<?php echo esc_attr( CEAM_Mail::get_admin_recipient() ); ?>"><br><small><?php esc_html_e( 'Where verified-enquiry alerts go. Leave empty to use the admin notification recipient above.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				<p><label for="ceam_enquiry_response_promise"><?php esc_html_e( 'Response-time wording', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_enquiry_response_promise" name="ceam_enquiry_response_promise" type="text" class="regular-text" maxlength="200" value="<?php echo esc_attr( CEAM_Enquiries::response_promise() ); ?>"><br><small><?php esc_html_e( 'Blank by default, and blank makes no promise at all. Only set a time the team can really keep, for example "We aim to reply within seven days."', 'cosplay-event-attendees-manager' ); ?></small></p>
+				<p><label for="ceam_enquiry_privacy_url"><?php esc_html_e( 'Privacy notice URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_enquiry_privacy_url" name="ceam_enquiry_privacy_url" type="url" value="<?php echo esc_attr( CEAM_Enquiries::privacy_url() ); ?>" size="80"><br><small><?php esc_html_e( 'Linked beside the privacy tick box. Set this before opening the form.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				<p><label for="ceam_enquiry_privacy_contact"><?php esc_html_e( 'Responsible for enquiry data', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_enquiry_privacy_contact" name="ceam_enquiry_privacy_contact" type="text" class="regular-text" maxlength="200" value="<?php echo esc_attr( get_option( 'ceam_enquiry_privacy_contact', '' ) ); ?>" placeholder="<?php echo esc_attr( CEAM_Enquiries::privacy_contact() ); ?>"><br><small><?php esc_html_e( 'Shown in the privacy tick box. Leave empty for Cosplay Allstars, via the site administrator.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				<p><label for="ceam_enquiry_privacy_version"><?php esc_html_e( 'Privacy notice version', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_enquiry_privacy_version" name="ceam_enquiry_privacy_version" type="text" maxlength="50" value="<?php echo esc_attr( CEAM_Enquiries::privacy_version() ); ?>"><br><small><?php esc_html_e( 'Recorded on each public enquiry, so it is clear which wording was shown.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				<p>
+				<label><?php esc_html_e( 'Verification link days', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_token_days" value="<?php echo esc_attr( CEAM_Enquiries::token_days() ); ?>" step="1" style="width: 5em;"></label>
+				<label><?php esc_html_e( 'Enquiries per address per day', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_rate_ip" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_rate_ip', 10, 1, 500 ) ); ?>" step="1" style="width: 5em;"></label>
+				<label><?php esc_html_e( 'Enquiries per email per day', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_rate_email" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_rate_email', 5, 1, 500 ) ); ?>" step="1" style="width: 5em;"></label><br>
+				<span><?php esc_html_e( 'Defaults: a 7-day single-use link, 10 accepted enquiries a day from one hashed network address and 5 from one email address. The email limit is also the verification-mail limit.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<p>
+				<label><?php esc_html_e( 'Spam retention days', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_retention_spam_days" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_retention_spam_days', 30, 1, 3650 ) ); ?>" step="1" style="width: 5em;"></label>
+				<label><?php esc_html_e( 'Declined retention months', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_retention_declined_months" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_retention_declined_months', 12, 1, 240 ) ); ?>" step="1" style="width: 5em;"></label>
+				<label><?php esc_html_e( 'Confirmed retention years', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_retention_confirmed_years" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_retention_confirmed_years', 3, 1, 50 ) ); ?>" step="1" style="width: 5em;"></label><br>
+				<span><?php esc_html_e( 'Starting schedule: spam 30 days, declined or withdrawn 12 months, confirmed 3 years. Review counts only; no silent deletion.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<h2><?php esc_html_e( 'Plugin updates', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'Since 0.27.1 the plugin can update itself from its GitHub repository: when a newer version is published on the repository\'s main branch, it is offered on the Plugins screen and under Dashboard → Updates like any other plugin update. Branch builds are never offered - only main.', 'cosplay-event-attendees-manager' ); ?></p>
 			<input type="hidden" name="ceam_github_updates_enabled" value="no">
@@ -872,7 +919,7 @@ class CEAM_Admin {
 			<?php endif; ?>
 
 			<h2><?php esc_html_e( 'Reset event data', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-GEN-015', __( 'Delete ALL event data - every event, activity, registration and question - and start from new, for example after testing. The character catalogue, character proposals, members and their claimed characters, settings and the sent-mail log are NOT cleared. Events with imported history entries, and frozen archived events, are protected and skipped: the imported history is never deleted.', 'cosplay-event-attendees-manager' ) ) ); ?></p>
+			<p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-GEN-015', __( 'Delete ALL event data - every event, activity, registration and question - and start from new, for example after testing. The character catalogue, character proposals, members and their claimed characters, settings and the sent-mail log are NOT cleared. Event enquiries, organisers and venues are NOT deleted either: a converted enquiry is unlinked and kept, so enquiry personal data remains after a reset. Events with imported history entries, and frozen archived events, are protected and skipped: the imported history is never deleted.', 'cosplay-event-attendees-manager' ) ) ); ?></p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="ceam_reset_event_data">
 				<?php wp_nonce_field( 'ceam_reset_event_data' ); ?>

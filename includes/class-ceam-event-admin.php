@@ -728,6 +728,11 @@ class CEAM_Event_Admin {
 		$ok = false !== $wpdb->delete( $tables['event_gallery'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
 		$ok = false !== $wpdb->delete( $tables['character_cards'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
 		$ok = false !== $wpdb->delete( $tables['event_info_values'], array( 'event_id' => $event_id ), array( '%d' ) ) && $ok;
+		// 0.54.0: an enquiry converted to this event survives
+		// and is unlinked, inside the same transaction, so the
+		// full reset inherits it. Enquiry personal data is not
+		// event data and is never deleted here.
+		$ok = CEAM_Enquiries::unlink_event( $event_id ) && $ok;
 		$ok = false !== $wpdb->delete( $tables['events'], array( 'id' => $event_id ), array( '%d' ) ) && $ok;
 
 		if ( $ok ) {
@@ -919,6 +924,21 @@ class CEAM_Event_Admin {
 	 * @param int    $exclude_id Existing event ID.
 	 * @return string
 	 */
+	/**
+	 * The shared unique-slug helper for other components
+	 * (0.54.0: enquiry conversion), so slug rules cannot
+	 * drift between the event form, Duplicate and conversion.
+	 *
+	 * @param string $title      Event title.
+	 * @param int    $exclude_id Existing event ID.
+	 * @param bool   $for_update Locking read inside a transaction.
+	 * @return string
+	 */
+	public static function make_unique_slug( $title, $exclude_id = 0, $for_update = false ) {
+		$events = new self();
+		return $events->unique_slug( $title, $exclude_id, $for_update );
+	}
+
 	private function unique_slug( $title, $exclude_id = 0, $for_update = false ) {
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();

@@ -243,6 +243,39 @@ class CEAM_Mail {
 				'subject'      => 'You are invited to join the {site_name} members area',
 				'body'         => "Hello {participant_name},\n\nYou have taken part in past Cosplay Allstars carnival events with us, and we would like to invite you to join the new members area on our website.\n\nThe members area is where we now organise everything: register for events, keep your characters up to date and hear about what is coming up. Joining is free - just create your account here:\n\n{register_link}\n\nAlready have an account? Log in here: {login_link}\n\nWe hope to see you at a carnival again soon.\n\n{site_name}\n{site_url}",
 			),
+			// 0.54.0: event appearance enquiries. The
+			// organiser templates never promise attendance,
+			// numbers or particular characters, and the vote
+			// invitation carries only the administrator's
+			// member-safe summary. {response_promise} is the
+			// Settings text, blank by default, so a blank
+			// setting makes no promise at all. The admin
+			// alert keeps fixed wording, like the other
+			// admin alerts.
+			'enquiry_verify'      => array(
+				'label'        => __( 'Appearance enquiry - verify your email address (to the organiser)', 'cosplay-event-attendees-manager' ),
+				'placeholders' => '{contact_name}, {reference}, {event_name}, {verification_link}, {site_name}, {site_url}',
+				'subject'      => 'Please confirm your Cosplay Allstars enquiry {reference}',
+				'body'         => "Hello {contact_name},\n\nThank you for telling us about {event_name}. Please confirm this email address so we can review your enquiry:\n\n{verification_link}\n\nYour reference is {reference}. Submitting an enquiry does not confirm an appearance or particular characters. If you did not send this enquiry, you can ignore this email.\n\n{site_name}\n{site_url}",
+			),
+			'enquiry_received'    => array(
+				'label'        => __( 'Appearance enquiry received (to the organiser)', 'cosplay-event-attendees-manager' ),
+				'placeholders' => '{contact_name}, {reference}, {event_name}, {response_promise}, {site_name}, {site_url}',
+				'subject'      => 'We have received your Cosplay Allstars enquiry {reference}',
+				'body'         => "Hello {contact_name},\n\nThank you. We have received your enquiry about {event_name}, reference {reference}, and will review whether our volunteers may be able to attend.\n\n{response_promise}\n\nThis does not confirm an appearance, volunteer numbers or particular characters. Please quote your reference if you contact us.\n\n{site_name}\n{site_url}",
+			),
+			'enquiry_declined'    => array(
+				'label'        => __( 'Appearance enquiry declined (sent only when an administrator chooses)', 'cosplay-event-attendees-manager' ),
+				'placeholders' => '{contact_name}, {reference}, {event_name}, {decline_message}, {site_name}, {site_url}',
+				'subject'      => 'Your Cosplay Allstars enquiry {reference}',
+				'body'         => "Hello {contact_name},\n\nThank you for thinking of Cosplay Allstars for {event_name} (reference {reference}). We are sorry, but our volunteers will not be able to attend on this occasion.\n\n{decline_message}\n\nThank you again for getting in touch.\n\n{site_name}\n{site_url}",
+			),
+			'enquiry_vote'        => array(
+				'label'        => __( 'Member interest vote invitation (manual, to active CA Members)', 'cosplay-event-attendees-manager' ),
+				'placeholders' => '{member_name}, {event_name}, {member_summary}, {coming_up_link}, {site_name}, {site_url}',
+				'subject'      => 'Would you come to this? {event_name}',
+				'body'         => "Hello {member_name},\n\nWe have been asked about a possible event and would like to know whether you would come. Nothing is confirmed yet.\n\n{event_name}\n\n{member_summary}\n\nTell us on the Coming Up page: {coming_up_link}\n\n{site_name}\n{site_url}",
+			),
 		);
 	}
 
@@ -428,6 +461,12 @@ class CEAM_Mail {
 			'ported_members'      => __( 'Ported members one-off', 'cosplay-event-attendees-manager' ),
 			'past_participant'    => __( 'Past participant invitation', 'cosplay-event-attendees-manager' ),
 			'test'                => __( 'Test email', 'cosplay-event-attendees-manager' ),
+			'enquiry_verify'      => __( 'Appearance enquiry verification (organiser)', 'cosplay-event-attendees-manager' ),
+			'enquiry_received'    => __( 'Appearance enquiry received (organiser)', 'cosplay-event-attendees-manager' ),
+			'enquiry_admin'       => __( 'Appearance enquiry alert (admin)', 'cosplay-event-attendees-manager' ),
+			'enquiry_declined'    => __( 'Appearance enquiry declined (organiser)', 'cosplay-event-attendees-manager' ),
+			'enquiry_vote'        => __( 'Member interest vote invitation', 'cosplay-event-attendees-manager' ),
+			'enquiry_vote_test'   => __( 'Member interest vote test (admin)', 'cosplay-event-attendees-manager' ),
 		);
 	}
 
@@ -507,12 +546,14 @@ class CEAM_Mail {
 
 	/**
 	 * Render a template with its placeholders replaced.
+	 * Public since 0.54.0 so CEAM_Enquiries renders its
+	 * templates through this one path.
 	 *
 	 * @param string $key          Template key.
 	 * @param array  $placeholders Placeholder => value.
 	 * @return array array( subject, body ).
 	 */
-	private static function render_template( $key, $placeholders ) {
+	public static function render_template( $key, $placeholders ) {
 		$template = self::get_template( $key );
 		return array(
 			strtr( $template['subject'], $placeholders ),

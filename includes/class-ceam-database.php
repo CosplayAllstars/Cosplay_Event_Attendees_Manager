@@ -534,6 +534,197 @@ class CEAM_Database {
 			KEY user_id (user_id)
 		) $charset_collate;";
 
+		// 0.54.0: event appearance enquiries (schema
+		// 1.9.0). An enquiry is not an event and an
+		// organiser is not a member: private organiser and
+		// venue records, the enquiry snapshot itself,
+		// internal notes (the messages table also has room
+		// for a later shared thread), hashed verification
+		// tokens and an append-only activity record. All
+		// six tables are new and additive, with no foreign
+		// keys, as everywhere else in CEAM. Reportable
+		// fields are real columns, never JSON. The
+		// converted event and the public submission key
+		// are nullable unique columns: NULL means none,
+		// and MySQL lets any number of rows hold NULL in a
+		// unique key while refusing a second real value.
+		$sql[] = "CREATE TABLE {$tables['enquiry_organisers']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			organisation_name varchar(200) NOT NULL DEFAULT '',
+			organisation_type varchar(50) NOT NULL DEFAULT '',
+			website_url varchar(255) NOT NULL DEFAULT '',
+			normalised_name varchar(200) NOT NULL DEFAULT '',
+			normalised_domain varchar(200) NOT NULL DEFAULT '',
+			status varchar(20) NOT NULL DEFAULT 'active',
+			merged_into_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			admin_notes text NULL,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY normalised_name (normalised_name),
+			KEY normalised_domain (normalised_domain),
+			KEY status (status),
+			KEY merged_into_id (merged_into_id)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['enquiry_venues']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			venue_name varchar(200) NOT NULL DEFAULT '',
+			private_address text NULL,
+			town varchar(100) NOT NULL DEFAULT '',
+			postcode varchar(20) NOT NULL DEFAULT '',
+			normalised_postcode varchar(20) NOT NULL DEFAULT '',
+			normalised_name varchar(200) NOT NULL DEFAULT '',
+			status varchar(20) NOT NULL DEFAULT 'active',
+			merged_into_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			admin_notes text NULL,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY postcode_name (normalised_postcode,normalised_name),
+			KEY normalised_name (normalised_name),
+			KEY town (town),
+			KEY status (status)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['enquiries']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			reference varchar(30) NOT NULL,
+			submission_key varchar(64) NULL DEFAULT NULL,
+			source varchar(30) NOT NULL DEFAULT 'public_form',
+			source_detail varchar(200) NOT NULL DEFAULT '',
+			status varchar(30) NOT NULL DEFAULT 'new',
+			organiser_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			venue_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			contact_name varchar(200) NOT NULL DEFAULT '',
+			contact_role varchar(100) NOT NULL DEFAULT '',
+			contact_email varchar(100) NOT NULL DEFAULT '',
+			contact_phone varchar(50) NOT NULL DEFAULT '',
+			preferred_contact varchar(30) NOT NULL DEFAULT '',
+			organisation_name varchar(200) NOT NULL DEFAULT '',
+			organisation_type varchar(50) NOT NULL DEFAULT '',
+			website_url varchar(255) NOT NULL DEFAULT '',
+			event_title varchar(200) NOT NULL DEFAULT '',
+			event_type varchar(50) NOT NULL DEFAULT '',
+			event_description text NULL,
+			request_details text NULL,
+			date_mode varchar(30) NOT NULL DEFAULT 'undecided',
+			start_date date NULL,
+			end_date date NULL,
+			planned_month date NULL,
+			date_notes text NULL,
+			times_text varchar(200) NOT NULL DEFAULT '',
+			venue_name varchar(200) NOT NULL DEFAULT '',
+			venue_town varchar(100) NOT NULL DEFAULT '',
+			venue_postcode varchar(20) NOT NULL DEFAULT '',
+			venue_confirmed tinyint(1) NOT NULL DEFAULT 0,
+			attendance_band varchar(30) NOT NULL DEFAULT '',
+			attendance_estimate int(11) unsigned NOT NULL DEFAULT 0,
+			indoor_outdoor varchar(30) NOT NULL DEFAULT '',
+			volunteers_hoped varchar(100) NOT NULL DEFAULT '',
+			characters_requested text NULL,
+			activities_requested text NULL,
+			charity_name varchar(200) NOT NULL DEFAULT '',
+			charity_number varchar(50) NOT NULL DEFAULT '',
+			facilities_notes text NULL,
+			access_notes text NULL,
+			expenses_notes text NULL,
+			safeguarding_notes text NULL,
+			responsible_adults tinyint(1) NOT NULL DEFAULT 0,
+			answer_by date NULL,
+			heard_from varchar(100) NOT NULL DEFAULT '',
+			additional_info text NULL,
+			member_summary text NULL,
+			member_location varchar(200) NOT NULL DEFAULT '',
+			assigned_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			next_action varchar(200) NOT NULL DEFAULT '',
+			next_action_date date NULL,
+			reply_by date NULL,
+			checklist_notes text NULL,
+			decline_reason varchar(50) NOT NULL DEFAULT '',
+			decision_notes text NULL,
+			decision_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			decision_at datetime NULL,
+			converted_event_id bigint(20) unsigned NULL DEFAULT NULL,
+			converted_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			converted_at datetime NULL,
+			vote_mail_sent_at datetime NULL,
+			vote_mail_count int(11) unsigned NOT NULL DEFAULT 0,
+			vote_mail_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			email_verified_at datetime NULL,
+			privacy_notice_version varchar(50) NOT NULL DEFAULT '',
+			marketing_consent_at datetime NULL,
+			ip_hash varchar(64) NOT NULL DEFAULT '',
+			user_agent_hash varchar(64) NOT NULL DEFAULT '',
+			duplicate_of_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			is_possible_duplicate tinyint(1) NOT NULL DEFAULT 0,
+			created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			original_received_at datetime NULL,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			last_activity_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY reference (reference),
+			UNIQUE KEY submission_key (submission_key),
+			UNIQUE KEY converted_event_id (converted_event_id),
+			KEY status_activity (status,last_activity_at),
+			KEY status_start (status,start_date),
+			KEY organiser_id (organiser_id),
+			KEY venue_id (venue_id),
+			KEY contact_email (contact_email),
+			KEY assigned_user_id (assigned_user_id),
+			KEY planned_month (planned_month),
+			KEY source (source),
+			KEY ip_hash (ip_hash)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['enquiry_messages']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			enquiry_id bigint(20) unsigned NOT NULL,
+			message_type varchar(30) NOT NULL DEFAULT 'note',
+			visibility varchar(20) NOT NULL DEFAULT 'internal',
+			author_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			author_name varchar(200) NOT NULL DEFAULT '',
+			body text NULL,
+			email_status varchar(20) NOT NULL DEFAULT '',
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY enquiry_created (enquiry_id,created_at),
+			KEY enquiry_visibility (enquiry_id,visibility)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['enquiry_tokens']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			enquiry_id bigint(20) unsigned NOT NULL,
+			purpose varchar(20) NOT NULL DEFAULT 'verify',
+			token_hash varchar(64) NOT NULL,
+			expires_at datetime NOT NULL,
+			used_at datetime NULL,
+			last_used_at datetime NULL,
+			revoked_at datetime NULL,
+			created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY token_hash (token_hash),
+			KEY enquiry_purpose (enquiry_id,purpose)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['enquiry_activity']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			enquiry_id bigint(20) unsigned NOT NULL,
+			activity_type varchar(50) NOT NULL DEFAULT '',
+			actor_type varchar(20) NOT NULL DEFAULT 'admin',
+			actor_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			from_status varchar(30) NOT NULL DEFAULT '',
+			to_status varchar(30) NOT NULL DEFAULT '',
+			event_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			details text NULL,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY enquiry_created (enquiry_id,created_at),
+			KEY activity_type (activity_type)
+		) $charset_collate;";
+
 		foreach ( $sql as $statement ) {
 			dbDelta( $statement );
 		}
@@ -676,6 +867,12 @@ class CEAM_Database {
 			'mail_log'         => $wpdb->prefix . 'ceam_mail_log',
 			'history'          => $wpdb->prefix . 'ceam_history_entries',
 			'character_cards'  => $wpdb->prefix . 'ceam_character_cards',
+			'enquiries'        => $wpdb->prefix . 'ceam_enquiries',
+			'enquiry_organisers' => $wpdb->prefix . 'ceam_enquiry_organisers',
+			'enquiry_venues'   => $wpdb->prefix . 'ceam_enquiry_venues',
+			'enquiry_messages' => $wpdb->prefix . 'ceam_enquiry_messages',
+			'enquiry_tokens'   => $wpdb->prefix . 'ceam_enquiry_tokens',
+			'enquiry_activity' => $wpdb->prefix . 'ceam_enquiry_activity',
 		);
 	}
 }
