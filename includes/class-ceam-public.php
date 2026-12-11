@@ -48,6 +48,7 @@ class CEAM_Public {
 	public function init() {
 		add_shortcode( 'ceam_event_registration', array( $this, 'render_registration' ) );
 		add_shortcode( 'ceam_events_public', array( $this, 'render_events_public' ) );
+		add_shortcode( 'ceam_events_upcoming', array( $this, 'render_events_upcoming' ) );
 		add_shortcode( 'ceam_events_by_month', array( $this, 'render_events_by_month' ) );
 		add_action( 'init', array( $this, 'handle_registration' ) );
 		add_action( 'init', array( $this, 'handle_event_vote' ) );
@@ -1044,19 +1045,8 @@ class CEAM_Public {
 			return $this->render_public_event_detail( $event );
 		}
 
-		global $wpdb;
-		$tables = CEAM_Database::get_table_names();
 		$search = isset( $_GET['ceam_event_search'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_event_search'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only search filter, the same pattern as the member directory's ceam_member_search.
-
-		$sql    = "SELECT * FROM {$tables['events']} WHERE (status IN ('open','closed','archived') AND start_date IS NOT NULL AND start_date <> '0000-00-00')";
-		$args   = array();
-		if ( '' !== $search ) {
-			$like   = '%' . $wpdb->esc_like( $search ) . '%';
-			$sql   .= ' AND (title LIKE %s OR location LIKE %s)';
-			$args   = array( $like, $like );
-		}
-		$sql   .= ' ORDER BY start_date ASC, id ASC';
-		$events = $args ? $wpdb->get_results( $wpdb->prepare( $sql, $args ) ) : $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- the no-search query has no placeholders; the search query is prepared above.
+		$events = $this->public_event_rows( $search );
 
 		$upcoming = array();
 		$past     = array();
@@ -1120,6 +1110,104 @@ class CEAM_Public {
 		}
 
 		$output .= '</div>';
+		return $output;
+	}
+
+	/**
+	 * The event rows any visitor may see (0.57.0, split
+	 * out of render_events_public() unchanged so the
+	 * homepage shortcode below cannot drift from the
+	 * public Events page): dated open, closed or archived
+	 * events only, a stored zero start date excluded with
+	 * the undated events, soonest first. Drafts and
+	 * planned or unplanned events are never in here,
+	 * whatever asks. A search narrows by name or location,
+	 * exactly as the public list always has; no search is
+	 * the whole public set. Splitting upcoming from past
+	 * stays with public_event_is_past().
+	 *
+	 * @param string $search Search words, or '' for none.
+	 * @return array Event rows.
+	 */
+	private function public_event_rows( $search = '' ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$sql    = "SELECT * FROM {$tables['events']} WHERE (status IN ('open','closed','archived') AND start_date IS NOT NULL AND start_date <> '0000-00-00')";
+		$args   = array();
+		if ( '' !== $search ) {
+			$like = '%' . $wpdb->esc_like( $search ) . '%';
+			$sql .= ' AND (title LIKE %s OR location LIKE %s)';
+			$args = array( $like, $like );
+		}
+		$sql .= ' ORDER BY start_date ASC, id ASC';
+		return $args ? $wpdb->get_results( $wpdb->prepare( $sql, $args ) ) : $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- the no-search query has no placeholders; the search query is prepared above.
+	}
+
+	/**
+	 * Render the next few public events (0.57.0):
+	 * [ceam_events_upcoming limit="3"], for the home page
+	 * and anywhere else a short list belongs.
+	 *
+	 * This is the public Events page's Upcoming section
+	 * and nothing else: the same public_event_rows() query,
+	 * the same public_event_is_past() split, the same
+	 * soonest-first order and the same card, so a draft, a
+	 * planned or unplanned event, an archived event and a
+	 * finished event can never appear here while they are
+	 * kept off there. A planned event members are voting
+	 * on stays members-only. No search box, no Past
+	 * section and no heading of its own: the page supplies
+	 * its Heading block, and the cards' names are the h3
+	 * the Events page already prints under its h2.
+	 *
+	 * Placing this shortcode has no side effects. It is
+	 * not [ceam_events_public], so the page carrying it
+	 * never becomes the events page, no rewrite rule is
+	 * built from it, and every Read More link is
+	 * get_public_event_url(), addressed under the real
+	 * published events page. While no such page exists
+	 * those links take that helper's existing query form,
+	 * as the Events list's own cards do in that state.
+	 *
+	 * limit defaults to 3. A plain whole number is kept
+	 * between 1 and 12, so 0 shows one event and 99 shows
+	 * twelve; anything else - words, a decimal, an empty
+	 * value - is not guessed at and falls back to 3. There
+	 * is no setting: how many cards a page wants belongs
+	 * to that page. No upcoming event is a normal state,
+	 * so its line carries no fault code (0.54.1); a
+	 * database that is not ready is a real problem and
+	 * keeps CEAM-GEN-003, as the Events page does.
+	 *
+	 * @param array|string $atts Shortcode attributes.
+	 * @return string HTML.
+	 */
+	public function render_events_upcoming( $atts ) {
+		wp_enqueue_style( 'ceam-public' );
+		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
+			return '<div class="ceam-events-public ceam-events-upcoming"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The events list is temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
+		}
+		$atts  = shortcode_atts( array( 'limit' => '3' ), $atts, 'ceam_events_upcoming' );
+		$limit = trim( (string) $atts['limit'] );
+		$limit = preg_match( '/^-?\d+$/', $limit ) ? max( 1, min( 12, (int) $limit ) ) : 3;
+
+		$upcoming = array();
+		foreach ( (array) $this->public_event_rows() as $event ) {
+			if ( ! self::public_event_is_past( $event ) ) {
+				$upcoming[] = $event;
+			}
+		}
+		$upcoming = array_slice( $upcoming, 0, $limit );
+
+		$output = '<div class="ceam-events-public ceam-events-upcoming">';
+		if ( empty( $upcoming ) ) {
+			return $output . '<p>' . esc_html__( 'There are no upcoming events to show at the moment. Please check back soon.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+		}
+		$output .= '<div class="ceam-event-grid ceam-event-grid--upcoming">';
+		foreach ( $upcoming as $event ) {
+			$output .= $this->public_event_row( $event, false );
+		}
+		$output .= '</div></div>';
 		return $output;
 	}
 
