@@ -345,3 +345,58 @@
 		width: auto;
 	}
 }
+
+/* Event enquiries (0.54.0): plain WordPress admin, only
+   enough to keep sections, notes and previews readable. */
+.ceam-enquiries-admin .ceam-enquiry-section {
+	border: 1px solid #c3c4c7;
+	padding: 0.5em 1em 1em;
+	margin: 1em 0;
+	max-width: 900px;
+}
+
+.ceam-enquiries-admin .ceam-enquiry-section > legend {
+	font-weight: 600;
+	padding: 0 0.4em;
+}
+
+.ceam-enquiries-admin .ceam-enquiry-field > label {
+	display: block;
+	font-weight: 600;
+}
+
+.ceam-enquiries-admin .ceam-enquiry-field textarea,
+.ceam-enquiries-admin .ceam-enquiry-field select {
+	max-width: 100%;
+}
+
+.ceam-enquiries-admin .ceam-enquiry-field small,
+.ceam-enquiries-admin .ceam-enquiry-error {
+	display: block;
+}
+
+.ceam-enquiries-admin .ceam-enquiry-error {
+	color: #b32d2e;
+	font-weight: 600;
+}
+
+.ceam-enquiries-admin tr.ceam-enquiry-overdue td {
+	background: #fcf0f1;
+}
+
+.ceam-enquiries-admin .ceam-enquiry-note {
+	border: 1px solid #c3c4c7;
+	border-left: 4px solid #72aee6;
+	background: #fff;
+	padding: 0.2em 1em;
+	margin: 0.6em 0;
+	max-width: 900px;
+}
+
+.ceam-enquiries-admin .ceam-enquiry-preview {
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	padding: 1em;
+	white-space: pre-wrap;
+	max-width: 900px;
+}

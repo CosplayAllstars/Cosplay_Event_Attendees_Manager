@@ -3749,3 +3749,144 @@
 .ceam-member-profile .ceam-gallery-picker small {
 	margin-top: 0;
 }
+
+/* ---- Event appearance enquiry form (0.54.0) ----
+   A CEAM custom form in the registration form's dress:
+   yellow top rule, guidance line, cream fieldset sections
+   with yellow legends, black-bordered fields, pink submit,
+   the same notice blocks. */
+
+.ceam-enquiry {
+	border-top: 4px solid var(--ceam-yellow);
+	padding-top: 1rem;
+	color: var(--ceam-body);
+}
+
+.ceam-enquiry :focus-visible {
+	outline: 3px solid var(--ceam-pink-deep);
+	outline-offset: 2px;
+}
+
+.ceam-enquiry .ceam-enquiry-guidance {
+	margin: 1em 0 1.5em;
+	max-width: 60rem;
+}
+
+.ceam-enquiry .ceam-enquiry-section {
+	margin: 1.5em 0;
+	padding: 1.25em 1.25em 1em;
+	background: var(--ceam-cream-light);
+	border: 2px solid var(--ceam-ink);
+	border-top: 6px solid var(--ceam-pink);
+	border-radius: 0;
+}
+
+.ceam-enquiry .ceam-enquiry-section > legend {
+	padding: 0.15em 0.5em;
+	background: var(--ceam-yellow);
+	color: var(--ceam-ink);
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+}
+
+.ceam-enquiry .ceam-enquiry-field {
+	margin: 1em 0;
+}
+
+.ceam-enquiry .ceam-enquiry-field > label {
+	font-weight: 700;
+}
+
+.ceam-enquiry .ceam-enquiry-field input[type="text"],
+.ceam-enquiry .ceam-enquiry-field input[type="email"],
+.ceam-enquiry .ceam-enquiry-field input[type="tel"],
+.ceam-enquiry .ceam-enquiry-field input[type="url"],
+.ceam-enquiry .ceam-enquiry-field input[type="date"],
+.ceam-enquiry .ceam-enquiry-field input[type="month"],
+.ceam-enquiry .ceam-enquiry-field select,
+.ceam-enquiry .ceam-enquiry-field textarea {
+	display: block;
+	max-width: 100%;
+	width: 100%;
+	box-sizing: border-box;
+	border: 2px solid var(--ceam-ink);
+	border-radius: 0;
+	background: #ffffff;
+	padding: 0.6em 0.65em;
+	margin-top: 0.35em;
+}
+
+.ceam-enquiry input[type="checkbox"] {
+	width: 24px;
+	height: 24px;
+	accent-color: var(--ceam-pink-deep);
+	vertical-align: middle;
+}
+
+.ceam-enquiry .ceam-enquiry-field small {
+	display: block;
+	margin-top: 0.35em;
+}
+
+.ceam-enquiry .ceam-enquiry-error {
+	display: block;
+	margin-top: 0.35em;
+	font-weight: 700;
+	color: var(--ceam-ink);
+	background: var(--ceam-pink-tint);
+	border-left: 6px solid var(--ceam-pink-deep);
+	padding: 0.4em 0.6em;
+}
+
+/* The honeypot: off screen, never display:none in the markup
+   sense bots look for, and out of the tab order. */
+.ceam-enquiry .ceam-enquiry-extra {
+	position: absolute;
+	left: -9999px;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+}
+
+.ceam-enquiry .ceam-notice {
+	margin: 1em 0;
+	padding: 0.85em 1em;
+	background: var(--ceam-blue-tint);
+	border: 2px solid var(--ceam-ink);
+	border-left: 6px solid var(--ceam-blue-deep);
+	border-radius: 0;
+	color: var(--ceam-ink);
+}
+
+.ceam-enquiry .ceam-notice p {
+	margin: 0;
+}
+
+.ceam-enquiry .ceam-notice.ceam-notice-error {
+	background: var(--ceam-pink-tint);
+	border-left-color: var(--ceam-pink-deep);
+}
+
+.ceam-enquiry-form button[type="submit"] {
+	background: var(--ceam-pink-deep);
+	color: #ffffff;
+	border: 0;
+	border-radius: 0;
+	padding: 0.8em 1.6em;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	cursor: pointer;
+}
+
+.ceam-enquiry-form button[type="submit"]:hover {
+	background: #9e1464;
+}
+
+/* 0.54.0: the member-safe summary under a planned event in
+   Coming Up. */
+.ceam-events-by-month .ceam-month-event-summary {
+	margin: 0.5em 0;
+	max-width: 60rem;
+}
