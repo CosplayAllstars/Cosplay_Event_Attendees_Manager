@@ -33,6 +33,11 @@
  *   exported, and an edited file uploaded back with a dry
  *   run first - a row with an id updates that entry, a blank
  *   id adds one, and a missing entry is never touched.
+ * - The simple historical attendance CSV (0.56.0): four
+ *   columns, user_id, person_name, event_id and
+ *   character_name, for adding who was at a past event
+ *   without the whole archive. It only ever adds entries
+ *   that are not already recorded.
  * - The member history block appended to My Registrations
  *   (Q6): the member's own imported entries and their confirmed
  *   registrations on past or archived events, grouped by year,
@@ -62,6 +67,9 @@ class CEAM_Archive {
 
 	/** Option holding the last all-history CSV dry-run or apply report text. */
 	const CSV_REPORT_OPTION = 'ceam_history_csv_report';
+
+	/** Option holding the last attendance CSV dry-run or apply report text. */
+	const ATTENDANCE_REPORT_OPTION = 'ceam_attendance_csv_report';
 
 	/** Cron hook for the daily auto-archive job. */
 	const CRON_HOOK = 'ceam_archive_daily';
@@ -95,6 +103,8 @@ class CEAM_Archive {
 		add_action( 'admin_post_ceam_history_sample', array( $this, 'download_sample' ) );
 		add_action( 'admin_post_ceam_history_export_all', array( $this, 'export_all_history' ) );
 		add_action( 'admin_post_ceam_history_update_csv', array( $this, 'update_history_csv' ) );
+		add_action( 'admin_post_ceam_history_attendance_sample', array( $this, 'download_attendance_sample' ) );
+		add_action( 'admin_post_ceam_history_attendance_csv', array( $this, 'import_attendance_csv' ) );
 		add_action( self::CRON_HOOK, array( __CLASS__, 'run_auto_archive' ) );
 		add_action( 'admin_init', array( $this, 'lazy_auto_archive' ) );
 		// The plugin is normally updated by replacing its files,
@@ -792,6 +802,20 @@ class CEAM_Archive {
 				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-HIST-017', __( 'The history CSV has more than 10,000 rows, so it was refused whole rather than read in part. Nothing was changed.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( 'csv_confirm_missing' === $message ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-HIST-020', __( 'The history CSV was not applied, because the confirmation box was not ticked. Run the dry run, review its report, then tick the box and apply.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
+			<?php elseif ( 'attendance_dry_run' === $message ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Attendance CSV dry run complete. Nothing was changed - review the report under Simple historical attendance CSV below.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( 'attendance_applied' === $message ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Attendance CSV applied. Review the report under Simple historical attendance CSV below.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( 'attendance_blocked' === $message ) : ?>
+				<div class="notice notice-error"><p><?php esc_html_e( 'The attendance CSV was not applied, because it has error rows. Nothing was changed - the report below lists them.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( 'attendance_failed' === $message ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-HIST-030', __( 'The attendance CSV could not be applied and nothing was changed. Please check the error log and try again.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
+			<?php elseif ( 'attendance_bad_file' === $message ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-HIST-024', __( 'The attendance CSV could not be read, or its headers are not user_id, person_name, event_id and character_name. Nothing was changed.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
+			<?php elseif ( 'attendance_too_many_rows' === $message ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-HIST-025', __( 'The attendance CSV has more than 10,000 rows, so it was refused whole rather than read in part. Nothing was changed.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
+			<?php elseif ( 'attendance_confirm_missing' === $message ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-HIST-029', __( 'The attendance CSV was not applied, because the confirmation box was not ticked. Run the dry run, review its report, then tick the box and apply.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php endif; ?>
 			<?php $report = get_option( self::REPORT_OPTION ); if ( $report ) : ?>
 				<div class="notice notice-info"><p><?php echo nl2br( esc_html( $report ) ); ?></p></div>
@@ -823,6 +847,28 @@ class CEAM_Archive {
 				<input type="hidden" name="action" value="ceam_history_import"><?php wp_nonce_field( 'ceam_history_import' ); ?>
 				<input type="file" name="ceam_history_csv" accept=".csv,text/csv" required>
 				<?php submit_button( __( 'Import CSV', 'cosplay-event-attendees-manager' ), 'primary', 'submit', false ); ?>
+			</form>
+			<hr>
+			<h2><?php esc_html_e( 'Simple historical attendance CSV', 'cosplay-event-attendees-manager' ); ?></h2>
+			<?php $attendance_report = get_option( self::ATTENDANCE_REPORT_OPTION ); if ( $attendance_report ) : ?>
+				<div class="notice notice-info"><p><?php echo nl2br( esc_html( $attendance_report ) ); ?></p></div>
+			<?php endif; ?>
+			<p><?php esc_html_e( 'The lean way to add who was at a past event: one row per person and event, four columns only, and it only ever adds entries that are not already recorded. Nothing is overwritten or deleted, and no event, account or catalogue character is created and no email is sent. The year comes from the event itself, so there is no year column to get wrong.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'CSV headers:', 'cosplay-event-attendees-manager' ); ?> <code>user_id, person_name, event_id, character_name</code> <?php esc_html_e( '(their order may change, but nothing may be missing, renamed, duplicated or extra). user_id is optional: blank or 0 for a text-only entry, or the ID of a WordPress account that already exists, any role, copied from an exported history row for the same person. With an account, a blank person_name is filled from the account display name, and a person_name you type is kept as typed, so a name as it was at the time survives. The account email and contact details are never copied onto the entry: the link is enough. Without an account, person_name is required.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'event_id is required, from the ID column on the Events screen, and the event must already exist, have a start date and have ended: undated and planned-month events, and events still running or in the future, are refused. An archived event is the normal case; a past event that is not archived is accepted with a warning and its status is left alone. character_name is optional text. It is linked to the catalogue, with its franchise, only when exactly one catalogue character, active or archived, has that name ignoring letter case and punctuation; no match, or more than one, stays text only.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'Duplicates are skipped, in the archive and inside the file, and listed in the report: the same account at the same event, even with a different character, or the same person_name at the same event where either side is text-only. Two different accounts that happen to share a name can both be recorded. So applying the same file again adds nothing. If a row is skipped because a text-only entry is already there, assign that entry to the account on the History entries screen instead.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'Always run the dry run first. It changes nothing and reports the new rows, duplicates skipped, warnings and every error by spreadsheet row number, without naming anybody. Then choose the same file again, tick the confirmation and apply: the file is checked again against the archive as it stands, any error row blocks the whole file, and the new entries are added together or not at all. Files over 5 MB, or over 10,000 rows, are refused whole.', 'cosplay-event-attendees-manager' ); ?></p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="ceam_history_attendance_sample"><?php wp_nonce_field( 'ceam_history_attendance_sample' ); ?>
+				<?php submit_button( __( 'Download attendance sample CSV', 'cosplay-event-attendees-manager' ), 'secondary', 'submit', false ); ?>
+			</form>
+			<p><?php esc_html_e( 'The sample carries the four headers and two example rows. Replace the example IDs with real ones, or delete those rows, before uploading.', 'cosplay-event-attendees-manager' ); ?></p>
+			<form method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="ceam_history_attendance_csv"><?php wp_nonce_field( 'ceam_history_attendance_csv' ); ?>
+				<input type="file" name="ceam_history_attendance_csv" accept=".csv,text/csv" required>
+				<p><label><input type="checkbox" name="ceam_attendance_csv_confirm" value="1"> <?php esc_html_e( 'I have run the dry run and reviewed its report. Apply this attendance file to the history archive.', 'cosplay-event-attendees-manager' ); ?></label></p>
+				<button type="submit" class="button" name="ceam_attendance_csv_mode" value="dry_run"><?php esc_html_e( 'Dry run attendance CSV (change nothing)', 'cosplay-event-attendees-manager' ); ?></button>
+				<button type="submit" class="button button-primary" name="ceam_attendance_csv_mode" value="apply"><?php esc_html_e( 'Apply attendance CSV', 'cosplay-event-attendees-manager' ); ?></button>
 			</form>
 			<hr>
 			<h2><?php esc_html_e( 'All history records', 'cosplay-event-attendees-manager' ); ?></h2>
@@ -1705,6 +1751,434 @@ class CEAM_Archive {
 	 */
 	private static function history_csv_fingerprint( $event_id, $year, $person, $character, $franchise ) {
 		return $event_id . '|' . $year . '|' . self::normalise_name( $person ) . '|' . self::normalise_name( $character ) . '|' . self::normalise_name( $franchise );
+	}
+
+	// ---------------------------------------------------------------
+	// Simple historical attendance CSV (0.56.0)
+	// ---------------------------------------------------------------
+
+	/**
+	 * The attendance CSV's four columns, in sample order.
+	 *
+	 * @return array
+	 */
+	private static function attendance_csv_columns() {
+		return array( 'user_id', 'person_name', 'event_id', 'character_name' );
+	}
+
+	/**
+	 * Download the attendance sample: the four headers and two
+	 * example rows, one linked to an account with the name left
+	 * to the account, one text-only.
+	 *
+	 * @return void
+	 */
+	public function download_attendance_sample() {
+		$this->access( 'ceam_history_attendance_sample' );
+		header( 'Content-Type: text/csv; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename=ceam-history-attendance-sample.csv' );
+		header( 'Pragma: no-cache' );
+		$out = fopen( 'php://output', 'w' );
+		fputs( $out, "\xEF\xBB\xBF" );
+		fputcsv( $out, self::attendance_csv_columns() );
+		fputcsv( $out, array( '42', '', '123', 'Example Character' ) );
+		fputcsv( $out, array( '', 'Example Person', '123', '' ) );
+		fclose( $out );
+		exit;
+	}
+
+	/**
+	 * One stored event date, judged rather than trusted.
+	 *
+	 * @param string|null $value Stored date.
+	 * @return string|false The Y-m-d date, '' when there is none
+	 *                      (empty or the zero date), or false
+	 *                      when what is stored is not a real date.
+	 */
+	private static function attendance_csv_date( $value ) {
+		$value = trim( (string) $value );
+		if ( '' === $value || '0000-00-00' === $value ) {
+			return '';
+		}
+		if ( 1 !== preg_match( '/^([0-9]{4})-([0-9]{2})-([0-9]{2})$/', $value, $matches ) || ! checkdate( (int) $matches[2], (int) $matches[3], (int) $matches[1] ) ) {
+			return false;
+		}
+		return $value;
+	}
+
+	/**
+	 * Add historical attendance from the four-column CSV
+	 * (0.56.0).
+	 *
+	 * The lean route Simon asked for beside the all-history
+	 * file: user_id, person_name, event_id, character_name, one
+	 * row per person and past event, for a one-off list that
+	 * should not mean handling the whole archive and its
+	 * contact columns. It only ever adds. The year is the
+	 * event's own, an entry already recorded is skipped rather
+	 * than overwritten, and nothing else is made: no event,
+	 * account or catalogue character, and no email. The shape
+	 * is the all-history CSV's, for the same reasons: two
+	 * buttons on one form rather than a stored upload, so no
+	 * copy of the file sits on the server and Apply re-checks
+	 * the file chosen again against the archive as it stands;
+	 * a confirmation tick; any error row blocks the whole file;
+	 * the checks and the writes in one transaction; and a
+	 * stored report carrying row numbers, IDs and counts only,
+	 * never a name.
+	 *
+	 * @return void
+	 */
+	public function import_attendance_csv() {
+		$this->access( 'ceam_history_attendance_csv' );
+		$apply = isset( $_POST['ceam_attendance_csv_mode'] ) && 'apply' === sanitize_key( wp_unslash( $_POST['ceam_attendance_csv_mode'] ) );
+		if ( $apply && empty( $_POST['ceam_attendance_csv_confirm'] ) ) {
+			$this->redirect_import( 'attendance_confirm_missing' );
+		}
+		if ( empty( $_FILES['ceam_history_attendance_csv']['tmp_name'] ) || ! is_uploaded_file( $_FILES['ceam_history_attendance_csv']['tmp_name'] ) ) {
+			$this->redirect_import( 'attendance_bad_file' );
+		}
+		// The all-history ceilings, unchanged: 5 MB, and rows
+		// past the cap refuse the file whole rather than being
+		// read in part, because a partial attendance list would
+		// look complete.
+		if ( isset( $_FILES['ceam_history_attendance_csv']['size'] ) && (int) $_FILES['ceam_history_attendance_csv']['size'] > 5 * MB_IN_BYTES ) {
+			$this->redirect_import( 'file_too_large' );
+		}
+		$file = fopen( $_FILES['ceam_history_attendance_csv']['tmp_name'], 'r' );
+		if ( ! $file ) {
+			$this->redirect_import( 'attendance_bad_file' );
+		}
+		$headers = fgetcsv( $file );
+		if ( ! is_array( $headers ) || ! $headers ) {
+			fclose( $file );
+			$this->redirect_import( 'attendance_bad_file' );
+		}
+		$headers[0] = preg_replace( '/^\xEF\xBB\xBF/', '', $headers[0] );
+		$headers    = array_map( function( $header ) { return strtolower( trim( (string) $header ) ); }, $headers );
+		$required   = self::attendance_csv_columns();
+		// Exactly the four, in any order, as the all-history
+		// file allows its order to change: nothing missing,
+		// renamed, duplicated or extra, so a MERGED or
+		// all-history file chosen here is refused, not misread.
+		if ( count( $headers ) !== count( array_unique( $headers ) ) || array_diff( $required, $headers ) || array_diff( $headers, $required ) ) {
+			fclose( $file );
+			$this->redirect_import( 'attendance_bad_file' );
+		}
+		$records    = array();
+		$row_number = 1;
+		while ( ( $data = fgetcsv( $file ) ) !== false ) {
+			++$row_number;
+			if ( '' === implode( '', array_map( function( $cell ) { return trim( (string) $cell ); }, $data ) ) ) {
+				continue;
+			}
+			$records[] = array( 'row' => $row_number, 'data' => $data );
+			if ( count( $records ) > 10000 ) {
+				fclose( $file );
+				$this->redirect_import( 'attendance_too_many_rows' );
+			}
+		}
+		fclose( $file );
+
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$now    = current_time( 'mysql' );
+		$today  = current_time( 'Y-m-d' );
+		if ( $apply && false === $wpdb->query( 'START TRANSACTION' ) ) {
+			update_option( self::ATTENDANCE_REPORT_OPTION, CEAM_Faults::tag( 'CEAM-HIST-030', 'The attendance CSV could not be applied and nothing was changed. Please check the error log and try again.' ), false );
+			$this->redirect_import( 'attendance_failed' );
+		}
+		// Everything the checks need, read once and no more of
+		// it than they need: accounts by ID and display name
+		// only, never an email address, and history by event,
+		// account, name and key only. On Apply this is inside
+		// the transaction, so the checks and the writes see one
+		// state of the archive.
+		$events = array();
+		foreach ( (array) $wpdb->get_results( "SELECT id, status, start_date, end_date FROM {$tables['events']}" ) as $event_row ) {
+			$events[ (int) $event_row->id ] = $event_row;
+		}
+		// Any existing WordPress account, whatever its role, as
+		// the all-history CSV and the History entries assign
+		// control already allow: history can predate onboarding,
+		// and an account made from a history entry is a
+		// Subscriber until then, so a role test here would
+		// refuse the people this tool is for. The administrator
+		// typed the ID and the dry run is the check.
+		$display_names = array();
+		foreach ( (array) $wpdb->get_results( "SELECT ID, display_name FROM {$wpdb->users}" ) as $user_row ) {
+			$display_names[ (int) $user_row->ID ] = (string) $user_row->display_name;
+		}
+		// The whole catalogue, active and archived, by
+		// normalised name: an archived character is exactly
+		// what a historical entry is likely to name.
+		$catalogue = array();
+		foreach ( (array) $wpdb->get_results( "SELECT id, character_name, franchise FROM {$tables['characters']}" ) as $character_row ) {
+			$normalised = self::normalise_name( $character_row->character_name );
+			if ( '' !== $normalised ) {
+				$catalogue[ $normalised ][] = $character_row;
+			}
+		}
+		// Who is already recorded at each event, three ways, so
+		// a duplicate is judged the same whichever side carries
+		// the account: by account, by normalised name on a
+		// text-only entry, and by normalised name on any entry.
+		$recorded_users    = array();
+		$recorded_text     = array();
+		$recorded_names    = array();
+		$dedupe_keys       = array();
+		foreach ( (array) $wpdb->get_results( "SELECT event_id, user_id, person_name, dedupe_key FROM {$tables['history']}" ) as $entry ) {
+			$dedupe_keys[ (string) $entry->dedupe_key ] = true;
+			if ( (int) $entry->user_id ) {
+				$recorded_users[ (int) $entry->event_id . '|' . (int) $entry->user_id ] = true;
+			}
+			$normalised = self::normalise_name( $entry->person_name );
+			if ( '' !== $normalised ) {
+				$recorded_names[ (int) $entry->event_id . '|' . $normalised ] = true;
+				if ( ! (int) $entry->user_id ) {
+					$recorded_text[ (int) $entry->event_id . '|' . $normalised ] = true;
+				}
+			}
+		}
+
+		$inserts       = array();
+		$error_lines   = array();
+		$warning_lines = array();
+		$skip_lines    = array();
+		$detail_lines  = array();
+
+		foreach ( $records as $record ) {
+			$row_number = $record['row'];
+			$problems   = array();
+			if ( count( $record['data'] ) !== count( $headers ) ) {
+				$error_lines[] = CEAM_Faults::tag( 'CEAM-HIST-026', sprintf( 'Row %d: wrong number of columns.', $row_number ) );
+				continue;
+			}
+			$cells = array_combine( $headers, $record['data'] );
+			$raw   = array();
+			foreach ( $required as $column ) {
+				$raw[ $column ] = trim( (string) $cells[ $column ] );
+			}
+			$user_id      = 0;
+			$user_unknown = false;
+			if ( '' !== $raw['user_id'] ) {
+				if ( ! self::history_csv_digits( $raw['user_id'] ) ) {
+					$problems[]   = 'user_id must be blank, 0, or a whole number';
+					$user_unknown = true;
+				} elseif ( 0 !== (int) $raw['user_id'] && ! isset( $display_names[ (int) $raw['user_id'] ] ) ) {
+					$problems[]   = sprintf( 'user_id %d does not exist (blank or 0 for a text-only entry)', (int) $raw['user_id'] );
+					$user_unknown = true;
+				} else {
+					$user_id = (int) $raw['user_id'];
+				}
+			}
+			// A name typed in the file is kept as typed, because
+			// it may be the name as it was at the time and the
+			// account may read differently now; only a blank one
+			// is filled from the account. Nothing else is taken
+			// from the account, above all not its email address:
+			// the user_id link already says who it is, and a
+			// copied address would be a second copy of personal
+			// data to go stale and to match a family by email.
+			$person = sanitize_text_field( $raw['person_name'] );
+			if ( '' === $raw['person_name'] && $user_id ) {
+				$person = sanitize_text_field( $display_names[ $user_id ] );
+			}
+			if ( '' === $person && ! $user_unknown ) {
+				$problems[] = $user_id ? 'person_name is blank and the account has no usable display name' : 'person_name is required when there is no user_id';
+			} elseif ( '' !== $person && '' === self::normalise_name( $person ) ) {
+				$problems[] = 'person_name must contain a letter or a number';
+			}
+			if ( self::history_csv_length( '' !== $raw['person_name'] ? $raw['person_name'] : $person ) > 200 ) {
+				$problems[] = 'person_name is longer than 200 characters';
+			}
+			$character = sanitize_text_field( $raw['character_name'] );
+			if ( '' !== $raw['character_name'] && '' === $character ) {
+				$problems[] = 'character_name could not be used (blank for none)';
+			}
+			if ( self::history_csv_length( $raw['character_name'] ) > 200 ) {
+				$problems[] = 'character_name is longer than 200 characters';
+			}
+			// Historical means it happened. The event must exist
+			// and carry a real start date, whose year is the
+			// entry year, so an undated or planned-month event
+			// cannot take attendance and a year can never
+			// disagree with its event. It must also have ended,
+			// judged as auto-archive and the member history
+			// judge it, the end date before today, with the
+			// start date standing in where no end date is
+			// stored: attendance at an event still running or
+			// still to come is a registration, not history,
+			// whatever status the event was left in. Archived
+			// is the normal case; a past event that is not
+			// archived warns below rather than refusing, because
+			// an event with no end date is never auto-archived
+			// and an administrator may have un-archived one, and
+			// this tool does not change an event's status.
+			$event_id   = 0;
+			$entry_year = 0;
+			$event      = null;
+			if ( ! self::history_csv_digits( $raw['event_id'] ) || 0 === (int) $raw['event_id'] ) {
+				$problems[] = 'event_id is required (the ID column on the Events screen)';
+			} elseif ( ! isset( $events[ (int) $raw['event_id'] ] ) ) {
+				$problems[] = sprintf( 'event_id %d does not exist - create the archived event first, then use its ID from the Events screen', (int) $raw['event_id'] );
+			} else {
+				$event_id = (int) $raw['event_id'];
+				$event    = $events[ $event_id ];
+				$start    = self::attendance_csv_date( $event->start_date );
+				$end      = self::attendance_csv_date( $event->end_date );
+				if ( '' === $start ) {
+					$problems[] = sprintf( 'event_id %d has no start date, so it cannot take historical attendance (undated and planned-month events have no year to record)', $event_id );
+				} elseif ( false === $start || (int) substr( $start, 0, 4 ) < 1900 || (int) substr( $start, 0, 4 ) > 2100 ) {
+					$problems[] = sprintf( 'event_id %d has a start date that cannot be used (the entry year must be 1900 to 2100)', $event_id );
+				} elseif ( false === $end || ( '' !== $end && $end < $start ) ) {
+					$problems[] = sprintf( 'event_id %d has an end date that cannot be used - correct the event first', $event_id );
+				} elseif ( ( '' !== $end ? $end : $start ) >= $today ) {
+					$problems[] = sprintf( 'event_id %d has not ended yet, so attendance at it is not history', $event_id );
+				} else {
+					$entry_year = (int) substr( $start, 0, 4 );
+				}
+			}
+			if ( $problems ) {
+				$error_lines[] = CEAM_Faults::tag( 'CEAM-HIST-026', sprintf( 'Row %d: %s.', $row_number, implode( '; ', $problems ) ) );
+				continue;
+			}
+
+			// One attendance per person per event, and the entry
+			// already there wins: a rich record from the MERGED
+			// import or the all-history file is never thinned
+			// down to four columns, even where this row names a
+			// different character, and correcting it stays on
+			// History entries or in the all-history file. An
+			// account is judged by its ID, so two accounts that
+			// share a name can both be recorded; a name decides
+			// only where either side is text-only, which is what
+			// makes the answer the same whichever order the rows
+			// arrive in. Every usable row is remembered, added
+			// or skipped, so a later row for the same person and
+			// event in this file is a duplicate too and the
+			// first usable row is the one that counts.
+			$normalised = self::normalise_name( $person );
+			$name_key   = $event_id . '|' . $normalised;
+			$duplicate  = '';
+			if ( $user_id && isset( $recorded_users[ $event_id . '|' . $user_id ] ) ) {
+				$duplicate = sprintf( 'Row %d: duplicate skipped - the same user_id at event_id %d as an entry already recorded or an earlier row in this file; nothing was overwritten.', $row_number, $event_id );
+			} elseif ( $user_id ? isset( $recorded_text[ $name_key ] ) : isset( $recorded_names[ $name_key ] ) ) {
+				$duplicate = sprintf( 'Row %d: duplicate skipped - the same person_name at event_id %d as an entry already recorded or an earlier row in this file; nothing was overwritten.', $row_number, $event_id );
+			}
+			if ( $user_id ) {
+				$recorded_users[ $event_id . '|' . $user_id ] = true;
+			} else {
+				$recorded_text[ $name_key ] = true;
+			}
+			$recorded_names[ $name_key ] = true;
+			if ( '' !== $duplicate ) {
+				$skip_lines[] = CEAM_Faults::tag( 'CEAM-HIST-027', $duplicate );
+				continue;
+			}
+
+			if ( 'archived' !== (string) $event->status ) {
+				$warning_lines[] = CEAM_Faults::tag( 'CEAM-HIST-028', sprintf( 'Row %d: warning - event_id %d has ended but is not an archived event; the entry is still added and the event is left as it is.', $row_number, $event_id ) );
+			}
+			// Linked only on an exact normalised name with
+			// exactly one catalogue character behind it, active
+			// or archived, and the franchise comes with the
+			// link. This file has no franchise column to tell
+			// two same-named characters apart, so an ambiguous
+			// name warns and stays text only rather than
+			// guessing, and a name the catalogue does not hold
+			// is ordinary history and stays text only too. The
+			// name as typed is stored either way, as the other
+			// imports store it. No character is ever created.
+			$character_id = 0;
+			$franchise    = '';
+			$state        = 'no character recorded';
+			if ( '' !== $character ) {
+				$matches = isset( $catalogue[ self::normalise_name( $character ) ] ) ? $catalogue[ self::normalise_name( $character ) ] : array();
+				if ( 1 === count( $matches ) ) {
+					$character_id = (int) $matches[0]->id;
+					$franchise    = (string) $matches[0]->franchise;
+					$state        = 'character linked to the catalogue';
+				} else {
+					$state = 'character text only';
+					if ( count( $matches ) > 1 ) {
+						$warning_lines[] = CEAM_Faults::tag( 'CEAM-HIST-028', sprintf( 'Row %d: warning - character_name matches more than one catalogue character, so it stays text only.', $row_number ) );
+					}
+				}
+			}
+			// Scoped to this tool, the event and the person, in
+			// the all-history key's shape: a later MERGED
+			// re-import can never claim the entry, and the
+			// character is deliberately not in it, because the
+			// participation is the person at the event. A key
+			// already taken, an entry edited away from this
+			// event keeping its key above all, is rehashed with
+			// a counter rather than refused.
+			$base    = 'attendance_csv|' . $event_id . '|' . ( $user_id ? 'u:' . $user_id : 'n:' . $normalised );
+			$attempt = 1;
+			do {
+				$dedupe = md5( 1 === $attempt ? $base : $base . '|' . $attempt );
+				++$attempt;
+			} while ( isset( $dedupe_keys[ $dedupe ] ) );
+			$dedupe_keys[ $dedupe ] = true;
+			$inserts[] = array(
+				'event_id'            => $event_id,
+				'entry_year'          => $entry_year,
+				'user_id'             => $user_id,
+				'person_name'         => $person,
+				'email'               => '',
+				'phone'               => '',
+				'facebook'            => '',
+				'instagram'           => '',
+				'tiktok'              => '',
+				'character_id'        => $character_id,
+				'character_name'      => $character,
+				'character_franchise' => $franchise,
+				'character_picture'   => '',
+				'character_bio'       => '',
+				'registration_notes'  => '',
+				'dedupe_key'          => $dedupe,
+				'source'              => 'attendance_csv',
+				'created_at'          => $now,
+				'updated_at'          => $now,
+			);
+			$detail_lines[] = sprintf( 'Row %d: new entry for event_id %d, %d (%s; %s).', $row_number, $event_id, $entry_year, $user_id ? 'linked to an account' : 'text-only', $state );
+		}
+
+		$summary = function( $opening ) use ( $inserts, $skip_lines, $error_lines, $warning_lines ) {
+			return CEAM_Faults::tag( 'CEAM-HIST-031', sprintf( '%s %d new, %d duplicate(s) skipped, %d error row(s), %d warning(s).', $opening, count( $inserts ), count( $skip_lines ), count( $error_lines ), count( $warning_lines ) ) );
+		};
+		$store_report = function( $report ) use ( $error_lines, $warning_lines, $skip_lines, $detail_lines ) {
+			$lines = array_merge( $error_lines, $warning_lines, $skip_lines, $detail_lines );
+			if ( $lines ) {
+				$report .= "\n" . implode( "\n", array_slice( $lines, 0, self::REPORT_LINE_LIMIT ) );
+			}
+			if ( count( $lines ) > self::REPORT_LINE_LIMIT ) {
+				$report .= "\n" . CEAM_Faults::tag( 'CEAM-HIST-031', sprintf( '…and %d more line(s) not listed.', count( $lines ) - self::REPORT_LINE_LIMIT ) );
+			}
+			update_option( self::ATTENDANCE_REPORT_OPTION, $report, false );
+		};
+
+		if ( ! $apply ) {
+			$store_report( $summary( sprintf( 'Attendance CSV dry run on %s (nothing was changed):', current_time( 'd-m-Y H:i' ) ) ) );
+			$this->redirect_import( 'attendance_dry_run' );
+		}
+		if ( $error_lines ) {
+			$wpdb->query( 'ROLLBACK' );
+			$store_report( $summary( sprintf( 'Attendance CSV not applied on %s (nothing was changed - fix every error row and try again):', current_time( 'd-m-Y H:i' ) ) ) );
+			$this->redirect_import( 'attendance_blocked' );
+		}
+		$ok = true;
+		foreach ( $inserts as $insert ) {
+			$ok = false !== $wpdb->insert( $tables['history'], $insert ) && $ok;
+		}
+		if ( ! $ok || false === $wpdb->query( 'COMMIT' ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			$store_report( CEAM_Faults::tag( 'CEAM-HIST-030', 'The attendance CSV could not be applied and nothing was changed. Please check the error log and try again.' ) );
+			$this->redirect_import( 'attendance_failed' );
+		}
+		$store_report( $summary( sprintf( 'Attendance CSV applied on %s:', current_time( 'd-m-Y H:i' ) ) ) );
+		$this->redirect_import( 'attendance_applied' );
 	}
 
 	// ---------------------------------------------------------------
