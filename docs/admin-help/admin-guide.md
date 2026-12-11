@@ -1,10 +1,10 @@
 # Cosplay Event Attendees Manager - Admin How To Guide
 
-**Cosplay Allstars | CEAM 0.55.0 | Database 1.9.0 | 11 December 2026**
+**Cosplay Allstars | CEAM 0.55.1 | Database 1.9.0 | 11 December 2026**
 
-This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.55.0. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1 and for the all-history CSV added in 0.55.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
+This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.55.1. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0 and for Member since dating a member from their earliest linked history year in 0.55.1, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
 
-A build being available is not by itself an instruction to put it on live, and installing 0.55.0 does not open the public enquiry form: it is off by default, and placing its shortcode and switching it on are deliberate, separate decisions (section 3.13). Report issues with the exact message, the screen you were on, and what you were trying to do.
+A build being available is not by itself an instruction to put it on live, and installing 0.55.1 does not open the public enquiry form: it is off by default, and placing its shortcode and switching it on are deliberate, separate decisions (section 3.13). Report issues with the exact message, the screen you were on, and what you were trying to do.
 
 > **Golden rules:** take a backup before imports, deletions or resets; never use the full event-data reset on live; test with clearly labelled TEST data; and if a message blocks you, read it - CEAM usually refuses to protect data, and Chapter 5 explains why and how to fix it.
 
@@ -63,7 +63,7 @@ A build being available is not by itself an instruction to put it on live, and i
 
 # 1. Overview, Settings and Members
 
-CEAM 0.55.0, database 1.9.0. **Bold** labels are plugin labels; WordPress and role labels may vary by site.
+CEAM 0.55.1, database 1.9.0. **Bold** labels are plugin labels; WordPress and role labels may vary by site.
 
 ## 1.1 What CEAM does and who can administer it
 
@@ -313,6 +313,8 @@ Check reserved-character consequences before changing someone else's claims.
 | **Public** | Listed to logged-out visitors and in the public-only directory; detail is public. |
 
 Listing is by stored visibility, not characters. Inactive members are hidden from both directories. Cards show no email or town; the public-only directory never searches by town.
+
+**Member since** on a profile - the chip under the member's name and the **At a glance** fact, on the detail page and in the member's own My Profile - is the earliest year there is evidence for (0.55.1): the earliest history entry linked directly to that account, or the year the WordPress account was created, whichever is earlier. A member with no linked history reads from their account, history later than the account never moves the year forwards, and a year outside 1900 to 2100 is ignored, so a stored 0 or a typo cannot date a profile. There is no setting and nothing is stored: assigning or correcting a history entry changes the year on the next page load. Note what this shows: a public profile now reveals the member's earliest linked history year, deliberately. That one year is all that is taken from the history, never an event, a character or a contact detail, the profile still shows no town and no email, visibility still decides who can see the profile at all, and the directory cards do not show Member since. The **Registered** date on the Members record above is still the account date, so the two can differ and both be right.
 
 ### Mark inactive, mark active or close an account
 
@@ -598,7 +600,7 @@ When in doubt, archive, reject or hide. All three can be reversed.
 
 # 3. Events, Registrations and Character Cards
 
-CEAM 0.55.0, for WordPress administrators. Labels are exact. An appearance enquiry comes before all of this (section 3.13); for the event itself, work in order: draft event, activities and rules, questions and information, files and photos, open, mailshot, approve registrations, then cards.
+CEAM 0.55.1, for WordPress administrators. Labels are exact. An appearance enquiry comes before all of this (section 3.13); for the event itself, work in order: draft event, activities and rules, questions and information, files and photos, open, mailshot, approve registrations, then cards.
 
 ## 3.1 Creating a dated event
 
@@ -1088,7 +1090,7 @@ Deleting a converted event, and the full event-data reset, unlink the enquiry in
 
 # 4. Email, History, Reports and Safety
 
-This section is for CEAM 0.55.0 with database version 1.9.0. All screens named here are under **Event Attendees** in WordPress admin unless stated otherwise, and need a WordPress administrator account (`manage_options`).
+This section is for CEAM 0.55.1 with database version 1.9.0. All screens named here are under **Event Attendees** in WordPress admin unless stated otherwise, and need a WordPress administrator account (`manage_options`).
 
 ## 4.1 Email settings, templates and announcements
 
@@ -1224,6 +1226,8 @@ Association has two routes in a member's **Your history**:
 - a text-only entry whose stored email equals the account email, ignoring letter case.
 
 Confirmed registrations for archived or ended events also appear there. Pending and withdrawn registrations do not count as participation in that history block.
+
+**Member since** uses the first of those two routes only (0.55.1, section 1.8). A text-only entry matching the account email shows in the member's own history but does not date their profile, because families share an address; nor do confirmed registrations, which the account year already covers. So a long-serving member still reading as this year usually means their early entries are text-only or assigned to somebody else: assign the earliest entry to their account here, or give it their `user_id` in the all-history CSV, and the profile follows at once.
 
 To fix one entry:
 
@@ -4041,7 +4045,7 @@ The codes arrived in 0.53.0, built and tested away from live first. Adding a cod
 3. **One generic security pair.** Every permission failure shown is CEAM-GEN-001 and every nonce failure shown is CEAM-GEN-002, whichever screen or check produced it. Admin and AJAX nonce checks go through central helpers that verify exactly what WordPress core verifies, fire the same core actions, and then refuse with the coded generic message rather than the core expired-link screen. Member forms with a notice mechanism that used to return silently on a nonce failure now show that message, and still save nothing. The two exceptions are named in Known gaps below: the profile-prompt dismissal link and the member account-closure form show no message on a stale nonce and change nothing.
 4. **Admin Help.** The guide and register are bundled with the plugin and shown under **Event Attendees > Admin Help**, one section at a time, with a search that covers the whole guide and register and a page per fault code. Every CEAM admin screen links to its own section, and a code in a message on a CEAM admin screen links to its register entry when JavaScript is available.
 5. **Keeping code and register in step.** A new message allocates its number in the register first, in the same change as the code, with condition, source, why and fix filled in, and the guide, CSV and JSON are updated together. Codes are never reused or renumbered; a condition that stops existing keeps its row with status retired.
-6. **Status.** Every code in this register was active in 0.54.0. 0.54.0 added the ENQ area, CEAM-ENQ-001 to CEAM-ENQ-021, plus CEAM-REG-050 for the tightened planned-event vote, and reworded CEAM-GEN-015 so the reset warning says enquiries survive; no code was reused or renumbered. 0.54.1 uncoded the normal login, empty, status and not-open page-load prompts: CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 are retired and not displayed, and CEAM-GEN-006, CEAM-REG-002, CEAM-CHAR-008, CEAM-MEMBER-028, CEAM-REG-025 and CEAM-CARD-003 stay active only on the refusal or administrator path named in their Status line. 0.55.0 added CEAM-HIST-016 to CEAM-HIST-023 for the all-history CSV export, dry run and apply, taking the register to 279 codes, with nothing deleted, reused or renumbered. Anything that cannot be implemented in a later release stays in the register and is named in the release notes, not quietly dropped.
+6. **Status.** Every code in this register was active in 0.54.0. 0.54.0 added the ENQ area, CEAM-ENQ-001 to CEAM-ENQ-021, plus CEAM-REG-050 for the tightened planned-event vote, and reworded CEAM-GEN-015 so the reset warning says enquiries survive; no code was reused or renumbered. 0.54.1 uncoded the normal login, empty, status and not-open page-load prompts: CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 are retired and not displayed, and CEAM-GEN-006, CEAM-REG-002, CEAM-CHAR-008, CEAM-MEMBER-028, CEAM-REG-025 and CEAM-CARD-003 stay active only on the refusal or administrator path named in their Status line. 0.55.0 added CEAM-HIST-016 to CEAM-HIST-023 for the all-history CSV export, dry run and apply, taking the register to 279 codes, with nothing deleted, reused or renumbered. 0.55.1 adds no message and no code, so the register stays at 279. Anything that cannot be implemented in a later release stays in the register and is named in the release notes, not quietly dropped.
 
 ## Known gaps found while extracting
 
