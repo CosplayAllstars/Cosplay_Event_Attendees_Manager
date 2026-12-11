@@ -1,10 +1,10 @@
 # Cosplay Event Attendees Manager - Admin How To Guide
 
-**Cosplay Allstars | CEAM 0.55.1 | Database 1.9.0 | 11 December 2026**
+**Cosplay Allstars | CEAM 0.56.0 | Database 1.9.0 | 11 December 2026**
 
-This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.55.1. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0 and for Member since dating a member from their earliest linked history year in 0.55.1, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
+This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.56.0. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0, for Member since dating a member from their earliest linked history year in 0.55.1 and for the simple historical attendance CSV added in 0.56.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
 
-A build being available is not by itself an instruction to put it on live, and installing 0.55.1 does not open the public enquiry form: it is off by default, and placing its shortcode and switching it on are deliberate, separate decisions (section 3.13). Report issues with the exact message, the screen you were on, and what you were trying to do.
+A build being available is not by itself an instruction to put it on live, and installing 0.56.0 does not open the public enquiry form: it is off by default, and placing its shortcode and switching it on are deliberate, separate decisions (section 3.13). Report issues with the exact message, the screen you were on, and what you were trying to do.
 
 > **Golden rules:** take a backup before imports, deletions or resets; never use the full event-data reset on live; test with clearly labelled TEST data; and if a message blocks you, read it - CEAM usually refuses to protect data, and Chapter 5 explains why and how to fix it.
 
@@ -63,7 +63,7 @@ A build being available is not by itself an instruction to put it on live, and i
 
 # 1. Overview, Settings and Members
 
-CEAM 0.55.1, database 1.9.0. **Bold** labels are plugin labels; WordPress and role labels may vary by site.
+CEAM 0.56.0, database 1.9.0. **Bold** labels are plugin labels; WordPress and role labels may vary by site.
 
 ## 1.1 What CEAM does and who can administer it
 
@@ -600,7 +600,7 @@ When in doubt, archive, reject or hide. All three can be reversed.
 
 # 3. Events, Registrations and Character Cards
 
-CEAM 0.55.1, for WordPress administrators. Labels are exact. An appearance enquiry comes before all of this (section 3.13); for the event itself, work in order: draft event, activities and rules, questions and information, files and photos, open, mailshot, approve registrations, then cards.
+CEAM 0.56.0, for WordPress administrators. Labels are exact. An appearance enquiry comes before all of this (section 3.13); for the event itself, work in order: draft event, activities and rules, questions and information, files and photos, open, mailshot, approve registrations, then cards.
 
 ## 3.1 Creating a dated event
 
@@ -1090,7 +1090,7 @@ Deleting a converted event, and the full event-data reset, unlink the enquiry in
 
 # 4. Email, History, Reports and Safety
 
-This section is for CEAM 0.55.1 with database version 1.9.0. All screens named here are under **Event Attendees** in WordPress admin unless stated otherwise, and need a WordPress administrator account (`manage_options`).
+This section is for CEAM 0.56.0 with database version 1.9.0. All screens named here are under **Event Attendees** in WordPress admin unless stated otherwise, and need a WordPress administrator account (`manage_options`).
 
 ## 4.1 Email settings, templates and announcements
 
@@ -1195,6 +1195,21 @@ Back up the database before any import. **Historical import** accepts the MERGED
 Files over 5 MB are refused. Only the first 10,000 data rows are read. A row with the wrong number of columns, no name, no Years value, or no year from 2024 to 2026 is skipped. Unusable year tokens on an otherwise usable row are flagged and ignored. The report keeps a limited number of row reasons.
 
 People match accounts by email only; unmatched people are text-only. Missing characters are created archived. Contact details are administrator-only. Importing sends no email. Re-running the same file updates entries with the same year, identity (email, or normalised name), character and franchise. That can overwrite manual corrections and assignment, while a changed email, character or franchise may create a different entry. Do not casually reimport an old file.
+
+### Simple historical attendance CSV
+
+**Historical import**, under **Simple historical attendance CSV**, is the lean way to add who was at a past event (0.56.0), for a one-off list that should not mean handling the whole archive and its contact columns. One row per person and event, four columns, and it only ever adds entries that are not already recorded: nothing is overwritten or deleted, no event, account or catalogue character is created, and no email is sent. Use the all-history file below when an entry needs correcting, contact details or any field beyond these four.
+
+1. Choose **Download attendance sample CSV**. The headers are `user_id`, `person_name`, `event_id` and `character_name`, with two example rows whose IDs must be replaced or whose rows must be deleted. The order of the four may change, but nothing may be missing, renamed, duplicated or extra, so a MERGED or all-history file chosen here is refused rather than misread.
+2. `user_id` is optional. Blank or 0 makes a text-only entry, and then `person_name` is required. Otherwise it must be a WordPress account that already exists, any role, because history can predate onboarding and an account made from a history entry is a Subscriber until then. There is no user ID column in admin, so copy the ID from an exported history row for the same person, or leave it blank and assign the entry afterwards. With an account, a blank `person_name` is filled from the account display name, and a typed `person_name` is kept as typed, so a name as it was at the time survives. The account email and contact details are never copied onto the entry: the link is enough, and a copied address would go stale and could match a family by email.
+3. `event_id` is required, from the **ID** column on **Events**, and the event must already exist, have a start date and have ended. The entry year is the start date's year, so there is no year column and a year can never disagree with its event. Undated and planned-month events are refused, because they have no year to record, and so are events still running or in the future, whatever their status: attendance at those is a registration, not history. An event counts as ended as auto-archive judges it, its end date before today, with the start date standing in where no end date is stored. Archived is the normal case; a past event that is not archived, such as one with no end date or one un-archived by hand, is accepted with a warning and its status is left alone. For an event the archive does not hold yet, create it first with its real dates and set it to **Archived**.
+4. `character_name` is optional text, stored as typed. It is linked to the catalogue, with the catalogue franchise, only when exactly one catalogue character, active or archived, has that name ignoring letter case and punctuation. No match stays text only, which is ordinary history; more than one match warns and stays text only too, because this file has no franchise column to tell same-named characters apart. No character is ever created.
+5. Choose **Dry run attendance CSV (change nothing)** first, always. The stored report counts new, duplicates skipped, error rows and warnings, and lists error rows first by spreadsheet row number with every problem on the row, then warnings, duplicates and new rows, up to 50 lines. It carries row numbers, IDs and counts only, never a name.
+6. Then choose the same file again, tick **I have run the dry run and reviewed its report. Apply this attendance file to the history archive.** and choose **Apply attendance CSV**. No copy of the file is kept on the server between the two steps, so the file is checked again against the archive as it stands. Any error row blocks the whole file, and the new entries are added in one transaction: together, or not at all. Each carries the source `attendance_csv` and a fresh key scoped to this tool, the event and the person, so a later MERGED re-import can never claim it.
+
+Duplicates are skipped and listed, never treated as errors, in the archive and inside the file: the same account at the same event, even where the row names a different character, or the same `person_name` at the same event, ignoring letter case and punctuation, where either side is text-only. Two different accounts that happen to share a name can both be recorded, and the first usable row for a person and event is the one that counts. The entry already there always wins, so a rich record from the MERGED import or the all-history file is never thinned down to four columns, and applying the same file again adds nothing. That cuts both ways: this tool cannot link a text-only entry to an account or correct a character, because the row is simply skipped. Assign the entry on **History entries**, or edit it in the all-history CSV. A genuine second entry for one person at one event, such as a second character on a second day, also belongs in the all-history CSV, which warns rather than skipping.
+
+Files over 5 MB are refused, and a file over 10,000 rows is refused whole rather than read in part. IDs must be plain whole numbers, a name longer than 200 characters is an error rather than being cut, and wholly blank rows are not records. The frozen-event rule does not block this tool: like the **History entries** controls, it records history, not the event. A linked entry counts for **Member since** at once, which is the usual reason for adding one; a text-only entry does not, because it carries no email address and is assigned to nobody.
 
 ### All history records CSV
 
@@ -1303,6 +1318,7 @@ Under **Compare events**, choose **First event**, **Second event** and **Compare
 | **Download members CSV** | **Reports**, **Export members** | Name, town, postcode area, characters claimed, profile completeness and events registered for. |
 | **Download catalogue CSV** | **Catalogue tools**, **Export catalogue** | Active and archived characters, including status and same-site image attachment ID. It is not a portable image backup and has no member emails. |
 | **Download sample CSV** | **Historical import** | Headers and one example row only. It is not an export of history. |
+| **Download attendance sample CSV** | **Historical import**, **Simple historical attendance CSV** | The four attendance headers and two example rows only, whose IDs must be replaced. It is not an export of history. |
 | **Download all history records CSV** | **Historical import**, **All history records** | Every history entry and every stored field, contact details and notes included, plus three read-only reference columns. Personal data: keep it private. It is also the file **Update history from an edited CSV** takes back, dry run first (section 4.4). |
 | **Download active ZIP and manifest** | **Character cards** | Current photo-ready card PNGs and `manifest.csv`. Missing-photo cards are listed in the manifest without a PNG. See the print checklist. |
 | **Download PNG** | One generated card on **Character cards** | That card front only. |
@@ -3449,6 +3465,78 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 15,
 - **How to fix:** Check the error log and the database version on the Overview, then try again
 - **Source:** includes/class-ceam-archive.php
 
+#### CEAM-HIST-024 - Blocked - admin
+
+**Message:** The attendance CSV could not be read, or its headers are not user_id, person_name, event_id and character_name. Nothing was changed.
+
+- **When:** Attendance CSV upload missing, unreadable, or its headers missing, renamed, duplicated or carrying an extra column (the order of the four may change)
+- **Why:** Wrong file, a MERGED or all-history file, or a spreadsheet that renamed or added a column
+- **How to fix:** Start from Download attendance sample CSV and keep its four headers; use the other forms on the screen for a MERGED or all-history file
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-025 - Blocked - admin
+
+**Message:** The attendance CSV has more than 10,000 rows, so it was refused whole rather than read in part. Nothing was changed.
+
+- **When:** Attendance CSV over 10,000 non-blank rows; like the all-history CSV it is refused whole, never truncated
+- **Why:** A file far larger than an attendance list, or stray spreadsheet rows
+- **How to fix:** Check the file for stray rows, or split a genuinely larger list by event and apply the parts one at a time
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-026 - Blocked - admin
+
+**Message:** Row [n]: [every problem on that row].
+
+- **When:** Attendance CSV report line: wrong number of columns, a user_id that is not blank, 0 or an existing account, no usable person_name, a person_name or character_name longer than 200 characters, a missing or unknown event_id, an event with no start date or an unusable date, or an event that has not ended yet
+- **Why:** A typing error, a shifted row, an event or account that does not exist yet, an undated or planned-month event, or an event still running or in the future
+- **How to fix:** Fix every listed row in the spreadsheet and dry run again. Create a missing archived event first, with its real dates, and use its ID from the Events screen. Nothing is applied while any error row remains
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-027 - Info - admin
+
+**Message:** Row [n]: duplicate skipped - the same user_id at event_id [n] as an entry already recorded or an earlier row in this file; nothing was overwritten. / Row [n]: duplicate skipped - the same person_name at event_id [n] as an entry already recorded or an earlier row in this file; nothing was overwritten.
+
+- **When:** Attendance CSV report line: the person is already recorded at that event, by account ID, or by normalised name where either side is text-only, in the archive or on an earlier usable row of the same file. A duplicate is skipped, never an error, and the entry already there is left exactly as it is
+- **Why:** The same file applied again, a person already in the archive from the MERGED or all-history route, or the same person listed twice
+- **How to fix:** Nothing, if the entry already there is right: this is what makes a second apply add nothing. To link a text-only entry to an account, or correct a character, use History entries or the all-history CSV, because this tool never overwrites
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-028 - Warning - admin
+
+**Message:** Row [n]: warning - event_id [n] has ended but is not an archived event; the entry is still added and the event is left as it is. / Row [n]: warning - character_name matches more than one catalogue character, so it stays text only.
+
+- **When:** Attendance CSV report warning: a new entry pointed at a past event that is not archived, or a character name behind which more than one catalogue character stands. Warnings never block an apply
+- **Why:** An event with no end date, which is never auto-archived, one an administrator un-archived, the wrong event ID, or two same-named characters in different franchises
+- **How to fix:** Check the event ID before applying, and archive the event yourself if it should be archived. A text-only character is fine as history; link it afterwards in the all-history CSV if the right catalogue character matters
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-029 - Blocked - admin
+
+**Message:** The attendance CSV was not applied, because the confirmation box was not ticked. Run the dry run, review its report, then tick the box and apply.
+
+- **When:** Apply attendance CSV pressed without the confirmation tick; the file is not read
+- **Why:** The tick is the deliberate second step after the dry run
+- **How to fix:** Dry run first, read the report, then choose the same file again, tick the box and apply
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-030 - Serious - admin
+
+**Message:** The attendance CSV could not be applied and nothing was changed. Please check the error log and try again.
+
+- **When:** The attendance CSV transaction could not start, a write failed, or the commit failed; the transaction is rolled back
+- **Why:** Database error
+- **How to fix:** Check the error log, then dry run the file again to see the archive as it stands
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-031 - Info - admin
+
+**Message:** Attendance CSV dry run on [date] (nothing was changed): [n] new, [n] duplicate(s) skipped, [n] error row(s), [n] warning(s). / Attendance CSV not applied on [date] (nothing was changed - fix every error row and try again): [the same counts]. / Attendance CSV applied on [date]: [the same counts]. / …and [n] more line(s) not listed.
+
+- **When:** Attendance CSV report summary, stored on the Historical import screen; error lines list first, then warnings, duplicates skipped and new rows, capped at 50 lines, with row numbers, IDs and counts only and never a name
+- **Why:** The record of what a dry run found or an apply did, with report truncation
+- **How to fix:** Read the counts before applying. If lines are not listed, fix the listed error rows first and dry run again; the next batch will list
+- **Source:** includes/class-ceam-archive.php
+
 ### FILE: Event files and galleries
 
 #### CEAM-FILE-001 - Blocked - member
@@ -4045,7 +4133,7 @@ The codes arrived in 0.53.0, built and tested away from live first. Adding a cod
 3. **One generic security pair.** Every permission failure shown is CEAM-GEN-001 and every nonce failure shown is CEAM-GEN-002, whichever screen or check produced it. Admin and AJAX nonce checks go through central helpers that verify exactly what WordPress core verifies, fire the same core actions, and then refuse with the coded generic message rather than the core expired-link screen. Member forms with a notice mechanism that used to return silently on a nonce failure now show that message, and still save nothing. The two exceptions are named in Known gaps below: the profile-prompt dismissal link and the member account-closure form show no message on a stale nonce and change nothing.
 4. **Admin Help.** The guide and register are bundled with the plugin and shown under **Event Attendees > Admin Help**, one section at a time, with a search that covers the whole guide and register and a page per fault code. Every CEAM admin screen links to its own section, and a code in a message on a CEAM admin screen links to its register entry when JavaScript is available.
 5. **Keeping code and register in step.** A new message allocates its number in the register first, in the same change as the code, with condition, source, why and fix filled in, and the guide, CSV and JSON are updated together. Codes are never reused or renumbered; a condition that stops existing keeps its row with status retired.
-6. **Status.** Every code in this register was active in 0.54.0. 0.54.0 added the ENQ area, CEAM-ENQ-001 to CEAM-ENQ-021, plus CEAM-REG-050 for the tightened planned-event vote, and reworded CEAM-GEN-015 so the reset warning says enquiries survive; no code was reused or renumbered. 0.54.1 uncoded the normal login, empty, status and not-open page-load prompts: CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 are retired and not displayed, and CEAM-GEN-006, CEAM-REG-002, CEAM-CHAR-008, CEAM-MEMBER-028, CEAM-REG-025 and CEAM-CARD-003 stay active only on the refusal or administrator path named in their Status line. 0.55.0 added CEAM-HIST-016 to CEAM-HIST-023 for the all-history CSV export, dry run and apply, taking the register to 279 codes, with nothing deleted, reused or renumbered. 0.55.1 adds no message and no code, so the register stays at 279. Anything that cannot be implemented in a later release stays in the register and is named in the release notes, not quietly dropped.
+6. **Status.** Every code in this register was active in 0.54.0. 0.54.0 added the ENQ area, CEAM-ENQ-001 to CEAM-ENQ-021, plus CEAM-REG-050 for the tightened planned-event vote, and reworded CEAM-GEN-015 so the reset warning says enquiries survive; no code was reused or renumbered. 0.54.1 uncoded the normal login, empty, status and not-open page-load prompts: CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 are retired and not displayed, and CEAM-GEN-006, CEAM-REG-002, CEAM-CHAR-008, CEAM-MEMBER-028, CEAM-REG-025 and CEAM-CARD-003 stay active only on the refusal or administrator path named in their Status line. 0.55.0 added CEAM-HIST-016 to CEAM-HIST-023 for the all-history CSV export, dry run and apply, taking the register to 279 codes, with nothing deleted, reused or renumbered. 0.55.1 adds no message and no code, so the register stays at 279. 0.56.0 added CEAM-HIST-024 to CEAM-HIST-031 for the simple historical attendance CSV, taking the register to 287 codes, with nothing deleted, reused or renumbered and the 5 MB refusal reusing CEAM-HIST-006. Anything that cannot be implemented in a later release stays in the register and is named in the release notes, not quietly dropped.
 
 ## Known gaps found while extracting
 
