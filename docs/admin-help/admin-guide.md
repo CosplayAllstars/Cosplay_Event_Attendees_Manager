@@ -1,10 +1,10 @@
 # Cosplay Event Attendees Manager - Admin How To Guide
 
-**Cosplay Allstars | CEAM 0.57.0 | Database 1.9.0 | 11 December 2026**
+**Cosplay Allstars | CEAM 0.57.1 | Database 1.9.0 | 11 December 2026**
 
-This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.57.0. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0, for Member since dating a member from their earliest linked history year in 0.55.1, for the simple historical attendance CSV added in 0.56.0 and for the upcoming-events shortcode added in 0.57.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
+This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.57.1. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0, for Member since dating a member from their earliest linked history year in 0.55.1, for the simple historical attendance CSV added in 0.56.0 and for the upcoming-events shortcode added in 0.57.0, and for the 16:9 event cover display in 0.57.1, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
 
-A build being available is not by itself an instruction to put it on live, and installing 0.57.0 does not open the public enquiry form: it is off by default, and placing its shortcode and switching it on are deliberate, separate decisions (section 3.13). Report issues with the exact message, the screen you were on, and what you were trying to do.
+A build being available is not by itself an instruction to put it on live, and installing 0.57.1 does not open the public enquiry form: it is off by default, and placing its shortcode and switching it on are deliberate, separate decisions (section 3.13). Report issues with the exact message, the screen you were on, and what you were trying to do.
 
 > **Golden rules:** take a backup before imports, deletions or resets; never use the full event-data reset on live; test with clearly labelled TEST data; and if a message blocks you, read it - CEAM usually refuses to protect data, and Chapter 5 explains why and how to fix it.
 
@@ -63,7 +63,7 @@ A build being available is not by itself an instruction to put it on live, and i
 
 # 1. Overview, Settings and Members
 
-CEAM 0.57.0, database 1.9.0. **Bold** labels are plugin labels; WordPress and role labels may vary by site.
+CEAM 0.57.1, database 1.9.0. **Bold** labels are plugin labels; WordPress and role labels may vary by site.
 
 ## 1.1 What CEAM does and who can administer it
 
@@ -601,7 +601,7 @@ When in doubt, archive, reject or hide. All three can be reversed.
 
 # 3. Events, Registrations and Character Cards
 
-CEAM 0.57.0, for WordPress administrators. Labels are exact. An appearance enquiry comes before all of this (section 3.13); for the event itself, work in order: draft event, activities and rules, questions and information, files and photos, open, mailshot, approve registrations, then cards.
+CEAM 0.57.1, for WordPress administrators. Labels are exact. An appearance enquiry comes before all of this (section 3.13); for the event itself, work in order: draft event, activities and rules, questions and information, files and photos, open, mailshot, approve registrations, then cards.
 
 ## 3.1 Creating a dated event
 
@@ -616,7 +616,7 @@ CEAM 0.57.0, for WordPress administrators. Labels are exact. An appearance enqui
 | **Postcode** | Optional full postcode, up to 20 characters. It is trimmed and stored in upper case, with no strict format check, so type it carefully. See section 9 for directions. |
 | **Activities: Show activities publicly** | Off unless ticked. Ticked, the event's active activities are listed on its public page. Unticked, activities are only seen by members as part of registering. |
 | **Character cards: Generate character cards for this event** | Off unless ticked. Only accepted for an event starting on a Sunday and ending the following Monday. See section 12. |
-| **Cover image** | Use **Select cover image** to pick a Media Library image, or **Remove cover image** to detach it. The form advises 1200 x 675 px, JPG, under 300 KB. It appears on the public events list, the public event page and the member registration list. Removing it from the event leaves the image in the Media Library. |
+| **Cover image** | Use **Select cover image** to pick a Media Library image, or **Remove cover image** to detach it. The form advises 1200 x 675 px, JPG, under 300 KB. Any image is accepted and the original is never changed, but every front-end display is a 16:9 centre crop, so text or detail near the edges of a differently shaped image may be cropped out; keep important text well inside the image, or make the cover 1200 x 675 px. It appears on public and home page event cards, including past events, the public event page and the member registration list. The admin preview still shows the whole image. Removing it from the event leaves the image in the Media Library. |
 | **Event dates: Exact dates not known yet** | Leave unticked for a dated event. Ticking it makes a planned event, covered in section 2. |
 | **Start date** and **End date** | The event's first and last days. The end date cannot be before the start date. For a one-day event, set both to the same day: automatic archiving and several lists rely on the end date. |
 | **Registration opens** and **Registration closes** | Optional date and time, using the WordPress site timezone. Closing cannot be before opening. Leave either empty for no limit at that end. |
@@ -799,7 +799,7 @@ As an admin you can **Add a photo** with **Select photo** from the Media Library
 
 Members registered for the event, confirmed or pending, see **Share your photos** on the registration page and can submit a **Photo (JPG, PNG or WebP)** with **Add photo to the gallery**. Member photos start as **Pending approval**. In **Photos in this gallery**, check the thumbnail, **Credit**, **Status** and **Added**, then **Approve** or **Delete**. Approved photos appear in the public gallery credited as **Photo by** and the member's display name.
 
-JPG, PNG or WebP only, maximum 8 MB; advised longest side 1920 px or less, roughly 300 to 600 KB. Cover image is on the event form (section 1).
+JPG, PNG or WebP only, maximum 8 MB; advised longest side 1920 px or less, roughly 300 to 600 KB. Cover image is on the event form (section 1). Gallery photos keep their own shape; only the event cover is displayed as the 16:9 centre crop described there.
 
 > **Danger: approval is publication.** Check consent, children, number plates, private areas and anything in the background before approving. **Delete**, after **Confirm remove photo from the gallery?**, removes the photo from the gallery only; it stays in the Media Library and may still be reachable by its direct address.
 
@@ -1093,7 +1093,7 @@ Deleting a converted event, and the full event-data reset, unlink the enquiry in
 
 # 4. Email, History, Reports and Safety
 
-This section is for CEAM 0.57.0 with database version 1.9.0. All screens named here are under **Event Attendees** in WordPress admin unless stated otherwise, and need a WordPress administrator account (`manage_options`).
+This section is for CEAM 0.57.1 with database version 1.9.0. All screens named here are under **Event Attendees** in WordPress admin unless stated otherwise, and need a WordPress administrator account (`manage_options`).
 
 ## 4.1 Email settings, templates and announcements
 
@@ -4136,7 +4136,7 @@ The codes arrived in 0.53.0, built and tested away from live first. Adding a cod
 3. **One generic security pair.** Every permission failure shown is CEAM-GEN-001 and every nonce failure shown is CEAM-GEN-002, whichever screen or check produced it. Admin and AJAX nonce checks go through central helpers that verify exactly what WordPress core verifies, fire the same core actions, and then refuse with the coded generic message rather than the core expired-link screen. Member forms with a notice mechanism that used to return silently on a nonce failure now show that message, and still save nothing. The two exceptions are named in Known gaps below: the profile-prompt dismissal link and the member account-closure form show no message on a stale nonce and change nothing.
 4. **Admin Help.** The guide and register are bundled with the plugin and shown under **Event Attendees > Admin Help**, one section at a time, with a search that covers the whole guide and register and a page per fault code. Every CEAM admin screen links to its own section, and a code in a message on a CEAM admin screen links to its register entry when JavaScript is available.
 5. **Keeping code and register in step.** A new message allocates its number in the register first, in the same change as the code, with condition, source, why and fix filled in, and the guide, CSV and JSON are updated together. Codes are never reused or renumbered; a condition that stops existing keeps its row with status retired.
-6. **Status.** Every code in this register was active in 0.54.0. 0.54.0 added the ENQ area, CEAM-ENQ-001 to CEAM-ENQ-021, plus CEAM-REG-050 for the tightened planned-event vote, and reworded CEAM-GEN-015 so the reset warning says enquiries survive; no code was reused or renumbered. 0.54.1 uncoded the normal login, empty, status and not-open page-load prompts: CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 are retired and not displayed, and CEAM-GEN-006, CEAM-REG-002, CEAM-CHAR-008, CEAM-MEMBER-028, CEAM-REG-025 and CEAM-CARD-003 stay active only on the refusal or administrator path named in their Status line. 0.55.0 added CEAM-HIST-016 to CEAM-HIST-023 for the all-history CSV export, dry run and apply, taking the register to 279 codes, with nothing deleted, reused or renumbered. 0.55.1 adds no message and no code, so the register stays at 279. 0.56.0 added CEAM-HIST-024 to CEAM-HIST-031 for the simple historical attendance CSV, taking the register to 287 codes, with nothing deleted, reused or renumbered and the 5 MB refusal reusing CEAM-HIST-006. 0.57.0 adds no coded message - no upcoming events is a normal state and a database that is not ready reuses CEAM-GEN-003 - so the register stays at 287. Anything that cannot be implemented in a later release stays in the register and is named in the release notes, not quietly dropped.
+6. **Status.** Every code in this register was active in 0.54.0. 0.54.0 added the ENQ area, CEAM-ENQ-001 to CEAM-ENQ-021, plus CEAM-REG-050 for the tightened planned-event vote, and reworded CEAM-GEN-015 so the reset warning says enquiries survive; no code was reused or renumbered. 0.54.1 uncoded the normal login, empty, status and not-open page-load prompts: CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 are retired and not displayed, and CEAM-GEN-006, CEAM-REG-002, CEAM-CHAR-008, CEAM-MEMBER-028, CEAM-REG-025 and CEAM-CARD-003 stay active only on the refusal or administrator path named in their Status line. 0.55.0 added CEAM-HIST-016 to CEAM-HIST-023 for the all-history CSV export, dry run and apply, taking the register to 279 codes, with nothing deleted, reused or renumbered. 0.55.1 adds no message and no code, so the register stays at 279. 0.56.0 added CEAM-HIST-024 to CEAM-HIST-031 for the simple historical attendance CSV, taking the register to 287 codes, with nothing deleted, reused or renumbered and the 5 MB refusal reusing CEAM-HIST-006. 0.57.0 adds no coded message - no upcoming events is a normal state and a database that is not ready reuses CEAM-GEN-003 - so the register stays at 287. 0.57.1 changes only how event covers are displayed and adds no message, so the register stays at 287. Anything that cannot be implemented in a later release stays in the register and is named in the release notes, not quietly dropped.
 
 ## Known gaps found while extracting
 
