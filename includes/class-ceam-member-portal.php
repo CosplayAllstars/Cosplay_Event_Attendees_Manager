@@ -2360,6 +2360,79 @@ class CEAM_Member_Portal {
 	}
 
 	/**
+	 * The year a profile calls "Member since" (0.55.1).
+	 *
+	 * The earliest of the years there is evidence for: the
+	 * earliest history entry linked directly to the member's
+	 * account (user_id on the history entry) and the year the
+	 * WordPress account was created. So a long-serving member
+	 * whose account is new reads from their first recorded
+	 * year, a member with no linked history reads from their
+	 * account, and history later than the account never moves
+	 * the year forwards. '' when neither gives a usable year,
+	 * and the profile then shows no Member since at all.
+	 *
+	 * Only entries linked by user_id count. A text-only entry
+	 * that matches the account email (the second route in
+	 * CEAM_Archive::member_history()) does not: that match is
+	 * for showing a member their own history, families share
+	 * an address, and it must not date a public profile.
+	 * Assigning the entry to the account is what links it.
+	 * Only the one year is ever read here, never an event,
+	 * character or any contact column, so a public profile
+	 * reveals the earliest linked history year and nothing
+	 * else about the history.
+	 *
+	 * A usable year is 1900 to 2100, the window the history
+	 * CSV accepts, so a stored 0 or a typo such as 20180 can
+	 * never become the year, and an account date that does
+	 * not start with a year in that window is ignored rather
+	 * than printed. The history is read only while the
+	 * database is at the current version, as
+	 * CEAM_Archive::member_history() does, so a missing or
+	 * half-upgraded table is never queried and the account
+	 * year stands on its own; both profile callers refuse to
+	 * render at all in that state, so this is a second guard,
+	 * not the only one.
+	 *
+	 * One MIN() query per member per request, on the history
+	 * table's user_id key, remembered in a static cache for
+	 * the rest of the request, a miss included, so the hero
+	 * chip and the At a glance fact on the same profile share
+	 * the one query and can never disagree. The directory
+	 * cards do not show Member since, so no listing queries
+	 * this per member.
+	 *
+	 * @param WP_User $member The member.
+	 * @return string Four-digit year, or '' when there is none.
+	 */
+	private static function get_member_since_year( $member ) {
+		static $cache = array();
+		$member_id = (int) $member->ID;
+		if ( $member_id && array_key_exists( $member_id, $cache ) ) {
+			return $cache[ $member_id ];
+		}
+		$years      = array();
+		$registered = substr( (string) $member->user_registered, 0, 4 );
+		if ( preg_match( '/^\d{4}$/', $registered ) && (int) $registered >= 1900 && (int) $registered <= 2100 ) {
+			$years[] = (int) $registered;
+		}
+		if ( $member_id && CEAM_DB_VERSION === get_option( 'ceam_db_version' ) ) {
+			global $wpdb;
+			$tables       = CEAM_Database::get_table_names();
+			$history_year = $wpdb->get_var( $wpdb->prepare( "SELECT MIN(entry_year) FROM {$tables['history']} WHERE user_id = %d AND entry_year BETWEEN 1900 AND 2100", $member_id ) );
+			if ( null !== $history_year && (int) $history_year >= 1900 && (int) $history_year <= 2100 ) {
+				$years[] = (int) $history_year;
+			}
+		}
+		$since_year = $years ? (string) min( $years ) : '';
+		if ( $member_id ) {
+			$cache[ $member_id ] = $since_year;
+		}
+		return $since_year;
+	}
+
+	/**
 	 * The profile hero band (0.35.0), shared by the public member
 	 * detail page and My Profile's view mode so the two cannot
 	 * drift: the member's image large, their name as the heading,
@@ -2394,9 +2467,9 @@ class CEAM_Member_Portal {
 			$out     .= '<p class="ceam-profile-headline">' . esc_html( $headline ) . '</p>';
 		}
 		$chips = array();
-		$since_year = substr( (string) $member->user_registered, 0, 4 );
-		if ( preg_match( '/^\d{4}$/', $since_year ) ) {
-			// translators: %s: the year the member's account was created.
+		$since_year = self::get_member_since_year( $member );
+		if ( '' !== $since_year ) {
+			// translators: %s: the year the member has been a member since.
 			$chips[] = sprintf( __( 'Member since %s', 'cosplay-event-attendees-manager' ), $since_year );
 		}
 		$character_count = count( $characters );
@@ -2514,7 +2587,8 @@ class CEAM_Member_Portal {
 	 * About is the biography, exactly as it has always rendered,
 	 * and only when the member has written one. At a glance lists
 	 * only the facts the member actually has: the member-since
-	 * year (always available, from the account record), the
+	 * year (0.55.1: get_member_since_year(), the same year the
+	 * hero chip shows, and left out when there is none), the
 	 * Worthing Carnivals Attended count and the awards count
 	 * (each only when above zero), and the character count (only
 	 * when above zero). With no biography the facts card is the
@@ -2529,8 +2603,8 @@ class CEAM_Member_Portal {
 		$member_id = (int) $member->ID;
 		$biography = get_user_meta( $member_id, 'ceam_biography', true );
 		$facts     = array();
-		$since_year = substr( (string) $member->user_registered, 0, 4 );
-		if ( preg_match( '/^\d{4}$/', $since_year ) ) {
+		$since_year = self::get_member_since_year( $member );
+		if ( '' !== $since_year ) {
 			$facts[] = array( __( 'Member since', 'cosplay-event-attendees-manager' ), $since_year );
 		}
 		$carnivals = CEAM_Awards::get_carnivals_attended( $member_id );
@@ -2584,7 +2658,10 @@ class CEAM_Member_Portal {
 		// 0.35.0: the redesigned layout - hero band, character card
 		// grid, then the About / At a glance columns. The access
 		// rules above and the directory back link are unchanged,
-		// and the page still shows no town, history or email.
+		// and the page still shows no town or email. 0.55.1: the
+		// one thing it now takes from the history is the earliest
+		// linked entry year, inside Member since - never an
+		// event, a character or any contact detail.
 		$characters = self::get_member_character_rows( $member_id );
 		$out  = '<article class="ceam-member-detail">';
 		$out .= '<p><a href="' . esc_url( self::get_directory_url() ) . '">' . esc_html__( 'Back to member directory', 'cosplay-event-attendees-manager' ) . '</a></p>';
