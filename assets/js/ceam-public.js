@@ -633,3 +633,25 @@
 		}
 	});
 })();
+
+// 0.58.0: the event gallery file box checks how many
+// photos were chosen, in the browser, because a host
+// can drop files past its own upload count before CEAM
+// ever sees the submission. Over the limit it says so,
+// with the server's own coded wording from the box, and
+// empties the box rather than sending a quietly
+// shortened batch. The server settles the count again
+// and refuses an over-limit submission whole.
+(function () {
+	'use strict';
+	document.addEventListener('change', function (event) {
+		var input = event.target;
+		if (!input.matches || !input.matches('input[type="file"][data-ceam-gallery-limit]')) {
+			return;
+		}
+		if (input.files && input.files.length > parseInt(input.getAttribute('data-ceam-gallery-limit'), 10)) {
+			window.alert(input.getAttribute('data-ceam-gallery-limit-message') || '');
+			input.value = '';
+		}
+	});
+})();
