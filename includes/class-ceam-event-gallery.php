@@ -27,6 +27,18 @@
  * gallery's admin screen, its member submission
  * handler and the public gallery strip.
  *
+ * 0.58.0: photos can be added several at a time. An
+ * administrator can choose up to 100 from the Media
+ * Library or upload up to 20 in one submission; a
+ * registered member can upload up to 10. Every file
+ * still passes the same checks on its own, a batch
+ * over its limit is refused whole before anything is
+ * stored, and inside the limit the usable photos are
+ * added in the order they were chosen while the rest
+ * are counted back by reason. A photo already in the
+ * event's gallery, or repeated in the same selection,
+ * is skipped rather than added twice.
+ *
  * @package CosplayEventAttendeesManager
  */
 
@@ -35,6 +47,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 class CEAM_Event_Gallery {
+
+	/** Most Media Library photos an administrator can add in one submission (0.58.0). */
+	const MEDIA_BATCH_LIMIT = 100;
+
+	/** Most new photos an administrator can upload in one submission (0.58.0). */
+	const ADMIN_UPLOAD_LIMIT = 20;
+
+	/** Most new photos a registered member can upload in one submission (0.58.0). */
+	const MEMBER_UPLOAD_LIMIT = 10;
 
 	/**
 	 * Register hooks: the admin screen and its handlers,
@@ -265,14 +286,14 @@ class CEAM_Event_Gallery {
 		}
 
 		$out .= '<h4 class="ceam-event-gallery-form-title">' . esc_html__( 'Share your photos', 'cosplay-event-attendees-manager' ) . '</h4>';
-		$out .= '<p>' . esc_html__( 'Add a photo to this event\'s gallery. An administrator approves each photo before it appears on the public events page, credited to you.', 'cosplay-event-attendees-manager' ) . '</p>';
+		$out .= '<p>' . esc_html( sprintf( /* translators: %d: most photos in one submission. */ __( 'Add up to %d photos at a time to this event\'s gallery. An administrator approves each photo before it appears on the public events page, credited to you.', 'cosplay-event-attendees-manager' ), self::MEMBER_UPLOAD_LIMIT ) ) . '</p>';
 		$out .= '<p class="ceam-event-gallery-guidance">' . esc_html( self::upload_guidance_text() ) . '</p>';
 		$out .= '<form method="post" enctype="multipart/form-data">'
 			. wp_nonce_field( 'ceam_submit_event_gallery_photo', 'ceam_event_gallery_nonce', true, false )
 			. '<input type="hidden" name="ceam_gallery_event_id" value="' . absint( $event_id ) . '">'
 			. '<input type="hidden" name="ceam_gallery_return" value="' . esc_url( $return_url ) . '">'
-			. '<p><label>' . esc_html__( 'Photo (JPG, PNG or WebP)', 'cosplay-event-attendees-manager' ) . '<br><input type="file" name="ceam_gallery_photo" accept="image/jpeg,image/png,image/webp" required></label></p>'
-			. '<p><button type="submit" name="ceam_gallery_submit" value="1">' . esc_html__( 'Add photo to the gallery', 'cosplay-event-attendees-manager' ) . '</button></p>'
+			. '<p><label>' . esc_html__( 'Photos (JPG, PNG or WebP)', 'cosplay-event-attendees-manager' ) . '<br><input type="file" name="ceam_gallery_photo[]" accept="image/jpeg,image/png,image/webp" multiple required data-ceam-gallery-limit="' . self::MEMBER_UPLOAD_LIMIT . '" data-ceam-gallery-limit-message="' . esc_attr( self::batch_limit_message( self::MEMBER_UPLOAD_LIMIT ) ) . '"></label></p>'
+			. '<p><button type="submit" name="ceam_gallery_submit" value="1">' . esc_html__( 'Add photos to the gallery', 'cosplay-event-attendees-manager' ) . '</button></p>'
 			. '</form></div>';
 		return $out;
 	}
@@ -290,8 +311,10 @@ class CEAM_Event_Gallery {
 	private static function result_notice_markup( $msg ) {
 		$type  = isset( $msg['type'] ) ? $msg['type'] : 'info';
 		$text  = isset( $msg['message'] ) ? $msg['message'] : '';
-		$class = 'error' === $type ? 'ceam-notice-error' : 'ceam-notice-success';
-		$role  = 'error' === $type ? 'alert' : 'status';
+		// 0.58.0: a part-added batch is a warning, and it
+		// needs the same attention as a refusal here.
+		$class = 'success' === $type ? 'ceam-notice-success' : 'ceam-notice-error';
+		$role  = 'success' === $type ? 'status' : 'alert';
 		return '<div class="ceam-notice ' . $class . '" role="' . $role . '"><p>' . esc_html( $text ) . '</p></div>';
 	}
 
@@ -388,24 +411,21 @@ class CEAM_Event_Gallery {
 			$this->redirect_back_from_submission();
 		}
 
-		$attachment_id = self::handle_gallery_upload( 'ceam_gallery_photo' );
-		if ( is_wp_error( $attachment_id ) ) {
-			$this->leave_submission_result( $user_id, $event_id, 'error', $attachment_id->get_error_message() );
+		// 0.58.0: up to ten files, each checked on its own.
+		// The count is settled before any file is stored, so
+		// an over-limit submission adds nothing at all rather
+		// than quietly keeping the first ten.
+		$files = self::normalised_uploads( 'ceam_gallery_photo' );
+		if ( empty( $files ) ) {
+			$this->leave_submission_result( $user_id, $event_id, 'error', CEAM_Faults::tag( 'CEAM-FILE-009', __( 'Choose a photo to upload first.', 'cosplay-event-attendees-manager' ) ) );
 			$this->redirect_back_from_submission();
 		}
-
-		$ok = $wpdb->insert(
-			$tables['event_gallery'],
-			array(
-				'event_id'      => $event_id,
-				'attachment_id' => (int) $attachment_id,
-				'submitted_by'  => $user_id,
-				'status'        => 'pending',
-				'created_at'    => current_time( 'mysql' ),
-			),
-			array( '%d', '%d', '%d', '%s', '%s' )
-		);
-		$this->leave_submission_result( $user_id, $event_id, $ok ? 'success' : 'error', $ok ? __( 'Thank you - your photo has been sent to the administrators. Once it is approved it will appear in this event\'s gallery, credited to you.', 'cosplay-event-attendees-manager' ) : CEAM_Faults::tag( 'CEAM-FILE-013', __( 'Your photo could not be saved. Please try again.', 'cosplay-event-attendees-manager' ) ) );
+		if ( count( $files ) > self::MEMBER_UPLOAD_LIMIT ) {
+			$this->leave_submission_result( $user_id, $event_id, 'error', self::batch_limit_message( self::MEMBER_UPLOAD_LIMIT ) );
+			$this->redirect_back_from_submission();
+		}
+		$result = self::add_uploaded_photos( 'ceam_gallery_photo', $files, $event_id, $user_id, 'pending' );
+		$this->leave_submission_result( $user_id, $event_id, self::batch_result_type( $result ), self::batch_result_message( $result, false ) );
 		$this->redirect_back_from_submission();
 	}
 
@@ -502,6 +522,298 @@ class CEAM_Event_Gallery {
 		return new WP_Error( 'ceam_gallery_not_image', CEAM_Faults::tag( 'CEAM-FILE-012', __( 'That file is not a photo we can use. Please choose a JPG, PNG or WebP image.', 'cosplay-event-attendees-manager' ) ) );
 	}
 
+	/**
+	 * The one over-limit refusal (0.58.0), shared by the
+	 * server and by the file boxes' own check, so the
+	 * wording and the code cannot drift. Nothing was
+	 * added is exact: every caller settles the count
+	 * before storing a file or writing a row.
+	 *
+	 * @param int $limit Most photos in one submission.
+	 * @return string Plain text, code included.
+	 */
+	private static function batch_limit_message( $limit ) {
+		return CEAM_Faults::tag( 'CEAM-FILE-015', sprintf( /* translators: %d: most photos in one submission. */ __( 'That is too many photos for one submission: choose no more than %d at a time. Nothing was added.', 'cosplay-event-attendees-manager' ), $limit ) );
+	}
+
+	/**
+	 * One $_FILES entry as a plain list of single-file
+	 * arrays (0.58.0), in the order the browser sent
+	 * them.
+	 *
+	 * A multiple file box arrives transposed (every
+	 * field an array of its own), the old single box and
+	 * any hand-made single upload arrive flat, and both
+	 * shapes come back from here the same way. Only the
+	 * five fields WordPress needs are carried over, so
+	 * nothing else the request sent, a client path above
+	 * all, travels any further. An empty slot (no name,
+	 * and no transfer or the no-file code) is dropped,
+	 * so it never counts towards a limit; a slot that is
+	 * present but malformed, a nested array where a name
+	 * belongs or a missing field, is kept and marked, so
+	 * it counts towards the limit and is refused in the
+	 * report rather than vanishing.
+	 *
+	 * @param string $file_key The $_FILES key to read.
+	 * @return array List of single-file arrays.
+	 */
+	private static function normalised_uploads( $file_key ) {
+		if ( empty( $_FILES[ $file_key ] ) || ! is_array( $_FILES[ $file_key ] ) ) {
+			return array();
+		}
+		$sent = $_FILES[ $file_key ]; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- shape-checked field by field below, then media_handle_upload() validates each file.
+		if ( ! isset( $sent['name'] ) ) {
+			return array();
+		}
+		$slots = array();
+		if ( is_array( $sent['name'] ) ) {
+			foreach ( array_keys( $sent['name'] ) as $index ) {
+				$slot = array();
+				foreach ( array( 'name', 'type', 'tmp_name', 'error', 'size' ) as $field ) {
+					$slot[ $field ] = isset( $sent[ $field ] ) && is_array( $sent[ $field ] ) && array_key_exists( $index, $sent[ $field ] ) ? $sent[ $field ][ $index ] : null;
+				}
+				$slots[] = $slot;
+			}
+		} else {
+			$slot = array();
+			foreach ( array( 'name', 'type', 'tmp_name', 'error', 'size' ) as $field ) {
+				$slot[ $field ] = isset( $sent[ $field ] ) ? $sent[ $field ] : null;
+			}
+			$slots[] = $slot;
+		}
+
+		$files = array();
+		foreach ( $slots as $slot ) {
+			$name  = is_string( $slot['name'] ) ? $slot['name'] : null;
+			$error = is_scalar( $slot['error'] ) ? (int) $slot['error'] : null;
+			if ( '' === $name && ( null === $error || UPLOAD_ERR_NO_FILE === $error ) ) {
+				continue;
+			}
+			$malformed = null === $name || '' === $name || ! is_string( $slot['tmp_name'] ) || null === $error;
+			$files[]   = array(
+				'name'               => null === $name ? '' : $name,
+				'type'               => is_string( $slot['type'] ) ? $slot['type'] : '',
+				'tmp_name'           => is_string( $slot['tmp_name'] ) ? $slot['tmp_name'] : '',
+				'error'              => null === $error ? UPLOAD_ERR_NO_FILE : $error,
+				'size'               => is_scalar( $slot['size'] ) ? (int) $slot['size'] : 0,
+				'ceam_malformed'     => $malformed,
+			);
+		}
+		return $files;
+	}
+
+	/**
+	 * Add one gallery row unless the event already holds
+	 * that attachment (0.58.0).
+	 *
+	 * The table has no unique key on the pair and this
+	 * release changes no schema, so the check and the
+	 * insert run in one short transaction with the event
+	 * row locked: two submissions for the same event at
+	 * the same moment take turns here, and the second
+	 * sees the first one's row. One photo at a time, so
+	 * a batch keeps the photos that worked whatever
+	 * happens to the rest. Rows a gallery already held
+	 * twice before this release are left exactly as they
+	 * are; this only stops a new second row.
+	 *
+	 * @param int    $event_id      Event ID.
+	 * @param int    $attachment_id Attachment ID.
+	 * @param int    $user_id       Who the photo is credited to.
+	 * @param string $status        'approved' or 'pending'.
+	 * @param string $created_at    The batch's one timestamp.
+	 * @return string 'added', 'duplicate' or 'failed'.
+	 */
+	private static function insert_gallery_photo( $event_id, $attachment_id, $user_id, $status, $created_at ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+			return 'failed';
+		}
+		if ( ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['events']} WHERE id = %d FOR UPDATE", $event_id ) ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return 'failed';
+		}
+		if ( $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['event_gallery']} WHERE event_id = %d AND attachment_id = %d LIMIT 1", $event_id, $attachment_id ) ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return 'duplicate';
+		}
+		$result = $wpdb->insert(
+			$tables['event_gallery'],
+			array(
+				'event_id'      => $event_id,
+				'attachment_id' => $attachment_id,
+				'submitted_by'  => $user_id,
+				'status'        => $status,
+				'created_at'    => $created_at,
+			),
+			array( '%d', '%d', '%d', '%s', '%s' )
+		);
+		if ( false === $result || false === $wpdb->query( 'COMMIT' ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return 'failed';
+		}
+		return 'added';
+	}
+
+	/**
+	 * A fresh batch tally (0.58.0): photos added, photos
+	 * skipped as duplicates, and refusals counted by
+	 * reason. Counts only, never a file name or a path,
+	 * so a report can be shown and quoted as it stands.
+	 *
+	 * @return array
+	 */
+	private static function empty_batch_result() {
+		return array(
+			'added'    => 0,
+			'skipped'  => 0,
+			'refusals' => array(),
+		);
+	}
+
+	/**
+	 * Upload and add a checked batch of new photos
+	 * (0.58.0), in order, keeping what works.
+	 *
+	 * The caller has already settled the count, so this
+	 * never sees an over-limit batch. media_handle_upload()
+	 * reads one $_FILES key, so each file is staged under
+	 * that key on its own and the entry the request sent
+	 * is put back afterwards, whatever happened. Every
+	 * file passes handle_gallery_upload() unchanged, the
+	 * 8 MB and JPG, PNG or WebP rules included. A new
+	 * attachment whose gallery row cannot be written, or
+	 * which turns out to be in the gallery already, is
+	 * deleted again: a refused photo leaves nothing
+	 * behind, exactly as a refused single upload did.
+	 * One timestamp for the whole batch, so the rows
+	 * read back in the order they were chosen.
+	 *
+	 * @param string $file_key The $_FILES key to stage under.
+	 * @param array  $files    Normalised single-file arrays.
+	 * @param int    $event_id Event ID.
+	 * @param int    $user_id  Who the photos are credited to.
+	 * @param string $status   'approved' or 'pending'.
+	 * @return array Batch tally.
+	 */
+	private static function add_uploaded_photos( $file_key, $files, $event_id, $user_id, $status ) {
+		$result     = self::empty_batch_result();
+		$created_at = current_time( 'mysql' );
+		$sent       = isset( $_FILES[ $file_key ] ) ? $_FILES[ $file_key ] : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- put back untouched below; each staged file is validated by media_handle_upload().
+		try {
+			foreach ( $files as $file ) {
+				if ( ! empty( $file['ceam_malformed'] ) ) {
+					$result['refusals']['upload_failed'] = isset( $result['refusals']['upload_failed'] ) ? $result['refusals']['upload_failed'] + 1 : 1;
+					continue;
+				}
+				unset( $file['ceam_malformed'] );
+				$_FILES[ $file_key ] = $file;
+				$attachment_id       = self::handle_gallery_upload( $file_key );
+				if ( is_wp_error( $attachment_id ) ) {
+					$reason = 'upload_failed';
+					if ( 'ceam_gallery_too_large' === $attachment_id->get_error_code() ) {
+						$reason = 'too_large';
+					} elseif ( 'ceam_gallery_not_image' === $attachment_id->get_error_code() ) {
+						$reason = 'wrong_type';
+					}
+					$result['refusals'][ $reason ] = isset( $result['refusals'][ $reason ] ) ? $result['refusals'][ $reason ] + 1 : 1;
+					continue;
+				}
+				$written = self::insert_gallery_photo( $event_id, (int) $attachment_id, $user_id, $status, $created_at );
+				if ( 'added' === $written ) {
+					$result['added']++;
+					continue;
+				}
+				wp_delete_attachment( (int) $attachment_id, true );
+				if ( 'duplicate' === $written ) {
+					$result['skipped']++;
+				} else {
+					$result['refusals']['save_failed'] = isset( $result['refusals']['save_failed'] ) ? $result['refusals']['save_failed'] + 1 : 1;
+				}
+			}
+		} finally {
+			if ( null === $sent ) {
+				unset( $_FILES[ $file_key ] );
+			} else {
+				$_FILES[ $file_key ] = $sent;
+			}
+		}
+		return $result;
+	}
+
+	/**
+	 * How a batch result should read at a glance
+	 * (0.58.0): a success only when everything chosen
+	 * was added, a warning when some of it was, and an
+	 * error when none of it was.
+	 *
+	 * @param array $result Batch tally.
+	 * @return string 'success', 'warning' or 'error'.
+	 */
+	private static function batch_result_type( $result ) {
+		if ( empty( $result['added'] ) ) {
+			return 'error';
+		}
+		return empty( $result['skipped'] ) && empty( $result['refusals'] ) ? 'success' : 'warning';
+	}
+
+	/**
+	 * The batch report (0.58.0): how many were added,
+	 * skipped and refused, what happens to the added
+	 * ones, and the reasons counted, each carrying the
+	 * fault code its single-photo message always had.
+	 * A batch that simply worked carries no code at all,
+	 * as a pure success never does. Counts and reasons
+	 * only: no file name and no path is ever in it.
+	 *
+	 * @param array $result Batch tally.
+	 * @param bool  $admin  Administrator batch, approved at
+	 *                      once, rather than a member's.
+	 * @return string Plain text.
+	 */
+	private static function batch_result_message( $result, $admin ) {
+		$added   = (int) $result['added'];
+		$skipped = (int) $result['skipped'];
+		$refused = array_sum( $result['refusals'] );
+		if ( $admin ) {
+			/* translators: 1: photos added, 2: photos skipped, 3: photos refused. */
+			$message = sprintf( __( '%1$d photo(s) added. %2$d skipped. %3$d refused.', 'cosplay-event-attendees-manager' ), $added, $skipped, $refused );
+			if ( $added ) {
+				$message .= ' ' . __( 'Added photos are approved straight away and credited to you.', 'cosplay-event-attendees-manager' );
+			}
+		} else {
+			/* translators: 1: photos sent, 2: photos skipped, 3: photos refused. */
+			$message = sprintf( __( '%1$d photo(s) sent to the administrators. %2$d skipped. %3$d refused.', 'cosplay-event-attendees-manager' ), $added, $skipped, $refused );
+			if ( $added ) {
+				$message .= ' ' . __( 'Thank you. Once approved, the added photos will appear in this event\'s gallery, credited to you.', 'cosplay-event-attendees-manager' );
+			}
+		}
+
+		$reasons = array();
+		if ( $skipped ) {
+			$reasons[] = CEAM_Faults::tag( 'CEAM-FILE-016', sprintf( /* translators: %d: photos skipped. */ __( '%d already in this gallery or repeated in the selection', 'cosplay-event-attendees-manager' ), $skipped ) );
+		}
+		$labels = array(
+			'too_large'     => array( 'CEAM-FILE-011', /* translators: %d: photos refused. */ __( '%d over 8 MB (please resize first: longest side 1920 px or less, JPG, roughly 300-600 KB)', 'cosplay-event-attendees-manager' ) ),
+			'wrong_type'    => array( 'CEAM-FILE-012', /* translators: %d: photos refused. */ __( '%d not a JPG, PNG or WebP image', 'cosplay-event-attendees-manager' ) ),
+			'not_image'     => array( 'CEAM-FILE-012', /* translators: %d: photos refused. */ __( '%d not an image', 'cosplay-event-attendees-manager' ) ),
+			'invalid'       => array( 'CEAM-FILE-014', /* translators: %d: photos refused. */ __( '%d not a valid Media Library photo', 'cosplay-event-attendees-manager' ) ),
+			'upload_failed' => array( 'CEAM-FILE-010', /* translators: %d: photos refused. */ __( '%d could not be uploaded', 'cosplay-event-attendees-manager' ) ),
+			'save_failed'   => array( $admin ? 'CEAM-FILE-014' : 'CEAM-FILE-013', /* translators: %d: photos refused. */ __( '%d could not be saved', 'cosplay-event-attendees-manager' ) ),
+		);
+		foreach ( $labels as $reason => $label ) {
+			if ( ! empty( $result['refusals'][ $reason ] ) ) {
+				$reasons[] = CEAM_Faults::tag( $label[0], sprintf( $label[1], (int) $result['refusals'][ $reason ] ) );
+			}
+		}
+		if ( $reasons ) {
+			$message .= ' ' . sprintf( /* translators: %s: counted reasons, separated by semicolons. */ __( 'Reasons: %s.', 'cosplay-event-attendees-manager' ), implode( '; ', $reasons ) );
+		}
+		return $message;
+	}
+
 	// ---------------------------------------------------------------
 	// Admin screen
 	// ---------------------------------------------------------------
@@ -513,10 +825,11 @@ class CEAM_Event_Gallery {
 	 * one event at a time, chosen from a dropdown, with
 	 * the Events list carrying a Gallery link per
 	 * event, as it carries Files. An administrator adds
-	 * a photo either by choosing one already in the
-	 * Media Library or by uploading a new one (through
-	 * the same guardrail the member form uses); their
-	 * own additions are approved at once. A member's
+	 * photos either by choosing up to 100 already in
+	 * the Media Library or by uploading up to 20 new
+	 * ones (through the same guardrail the member form
+	 * uses, file by file); their own additions are
+	 * approved at once. A member's
 	 * submissions sit in the list as Pending until they
 	 * are approved here.
 	 *
@@ -547,22 +860,36 @@ class CEAM_Event_Gallery {
 
 		$message = isset( $_GET['ceam_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) : '';
 
+		// 0.58.0: a batch report is counts and reasons, too
+		// much for a message key in the address, so the
+		// handler leaves it in a per-administrator transient
+		// and the redirect only says one is waiting. It is
+		// consumed here, and only for its own event, so it
+		// shows exactly once and never over another gallery.
+		$batch_notice = null;
+		if ( 'gallery_batch' === $message ) {
+			$stored = get_transient( 'ceam_event_gallery_admin_result_' . get_current_user_id() );
+			if ( is_array( $stored ) && isset( $stored['event_id'], $stored['message'] ) && is_string( $stored['message'] ) && (int) $stored['event_id'] === $event_id ) {
+				delete_transient( 'ceam_event_gallery_admin_result_' . get_current_user_id() );
+				$batch_notice = $stored;
+			}
+		}
+
 		wp_enqueue_style( 'ceam-admin' );
 		wp_enqueue_media();
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Event gallery', 'cosplay-event-attendees-manager' ); ?></h1>
 
-			<?php if ( 'photo_saved' === $message ) : ?>
-				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Photo added to the gallery. It is approved and appears on the public events page straight away.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php if ( 'gallery_batch' === $message && $batch_notice ) : ?>
+				<?php $batch_class = isset( $batch_notice['type'] ) && in_array( $batch_notice['type'], array( 'success', 'warning', 'error' ), true ) ? $batch_notice['type'] : 'warning'; ?>
+				<div class="notice notice-<?php echo esc_attr( $batch_class ); ?> is-dismissible"><p><?php echo esc_html( $batch_notice['message'] ); ?></p></div>
+			<?php elseif ( 'gallery_batch' === $message ) : ?>
+				<div class="notice notice-warning is-dismissible"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-FILE-014', __( 'The gallery result is no longer available. Check the photos in this gallery before adding them again.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( 'photo_approved' === $message ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Photo approved. It now appears on the public events page.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( 'photo_deleted' === $message ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Photo removed from the gallery. The photo itself stays in the Media Library.', 'cosplay-event-attendees-manager' ); ?></p></div>
-			<?php elseif ( 'photo_too_large' === $message ) : ?>
-				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-FILE-011', __( 'That photo is too large: photos must be no larger than 8 MB. Please resize it first - longest side 1920 px or less, JPG, roughly 300-600 KB - and try again. Nothing was added.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
-			<?php elseif ( 'photo_not_image' === $message ) : ?>
-				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-FILE-012', __( 'That file is not a photo we can use. Please choose a JPG, PNG or WebP image. Nothing was added.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( 'photo_error' === $message ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-FILE-014', __( 'The photo could not be added. Choose a photo and try again.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php endif; ?>
@@ -586,42 +913,42 @@ class CEAM_Event_Gallery {
 				<?php endif; ?>
 
 				<?php if ( ! $frozen ) : ?>
-					<h2><?php esc_html_e( 'Add a photo', 'cosplay-event-attendees-manager' ); ?></h2>
+					<h2><?php esc_html_e( 'Add photos', 'cosplay-event-attendees-manager' ); ?></h2>
 					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 						<input type="hidden" name="action" value="ceam_save_event_gallery_photo">
 						<input type="hidden" name="event_id" value="<?php echo esc_attr( $event_id ); ?>">
 						<?php wp_nonce_field( 'ceam_save_event_gallery_photo_' . $event_id, 'ceam_gallery_nonce' ); ?>
 						<table class="form-table" role="presentation">
 							<tr>
-								<th scope="row"><?php esc_html_e( 'Photo', 'cosplay-event-attendees-manager' ); ?></th>
+								<th scope="row"><?php esc_html_e( 'Photos', 'cosplay-event-attendees-manager' ); ?></th>
 								<td>
 									<div class="ceam-event-gallery-picker">
-										<input type="hidden" class="ceam-event-gallery-attachment-id" name="attachment_id" value="0">
-										<span class="ceam-event-gallery-preview"></span>
-										<button type="button" class="button ceam-event-gallery-select"><?php esc_html_e( 'Select photo', 'cosplay-event-attendees-manager' ); ?></button>
-										<p class="description"><?php esc_html_e( 'Choose a photo from the Media Library. It is credited to you and approved straight away.', 'cosplay-event-attendees-manager' ); ?></p>
+										<span class="ceam-event-gallery-attachment-ids"></span>
+										<button type="button" class="button ceam-event-gallery-select"><?php esc_html_e( 'Select photos', 'cosplay-event-attendees-manager' ); ?></button>
+										<div class="ceam-event-gallery-preview" aria-live="polite"></div>
+										<p class="description"><?php echo esc_html( sprintf( /* translators: %d: most photos in one submission. */ __( 'Choose up to %d photos from the Media Library. They are added in the order you choose them, credited to you and approved straight away. A photo already in this gallery is skipped.', 'cosplay-event-attendees-manager' ), self::MEDIA_BATCH_LIMIT ) ); ?></p>
 									</div>
 								</td>
 							</tr>
 						</table>
-						<?php submit_button( __( 'Add photo', 'cosplay-event-attendees-manager' ) ); ?>
+						<?php submit_button( __( 'Add photos', 'cosplay-event-attendees-manager' ) ); ?>
 					</form>
 
-					<h2><?php esc_html_e( 'Or upload a new photo', 'cosplay-event-attendees-manager' ); ?></h2>
+					<h2><?php esc_html_e( 'Or upload new photos', 'cosplay-event-attendees-manager' ); ?></h2>
 					<form method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 						<input type="hidden" name="action" value="ceam_upload_event_gallery_photo">
 						<input type="hidden" name="event_id" value="<?php echo esc_attr( $event_id ); ?>">
 						<?php wp_nonce_field( 'ceam_upload_event_gallery_photo_' . $event_id, 'ceam_gallery_upload_nonce' ); ?>
 						<table class="form-table" role="presentation">
 							<tr>
-								<th scope="row"><label for="ceam-gallery-upload"><?php esc_html_e( 'Photo', 'cosplay-event-attendees-manager' ); ?></label></th>
+								<th scope="row"><label for="ceam-gallery-upload"><?php esc_html_e( 'Photos', 'cosplay-event-attendees-manager' ); ?></label></th>
 								<td>
-									<input type="file" id="ceam-gallery-upload" name="ceam_gallery_upload" accept="image/jpeg,image/png,image/webp" required>
-									<p class="description"><?php echo esc_html( self::upload_guidance_text() ); ?></p>
+									<input type="file" id="ceam-gallery-upload" name="ceam_gallery_upload[]" accept="image/jpeg,image/png,image/webp" multiple required data-ceam-gallery-limit="<?php echo absint( self::ADMIN_UPLOAD_LIMIT ); ?>" data-ceam-gallery-limit-message="<?php echo esc_attr( self::batch_limit_message( self::ADMIN_UPLOAD_LIMIT ) ); ?>">
+									<p class="description"><?php echo esc_html( sprintf( /* translators: %d: most photos in one submission. */ __( 'Up to %d photos at a time, each checked on its own.', 'cosplay-event-attendees-manager' ), self::ADMIN_UPLOAD_LIMIT ) . ' ' . self::upload_guidance_text() ); ?></p>
 								</td>
 							</tr>
 						</table>
-						<?php submit_button( __( 'Upload photo', 'cosplay-event-attendees-manager' ) ); ?>
+						<?php submit_button( __( 'Upload photos', 'cosplay-event-attendees-manager' ) ); ?>
 					</form>
 				<?php endif; ?>
 
@@ -672,9 +999,13 @@ class CEAM_Event_Gallery {
 	}
 
 	/**
-	 * Add a Media Library photo to an event's gallery
-	 * (the picker form). An administrator's own addition
-	 * is approved at once and credited to them.
+	 * Add Media Library photos to an event's gallery
+	 * (the picker form), up to 100 in selection order
+	 * since 0.58.0. An administrator's own additions
+	 * are approved at once and credited to them; a photo
+	 * already in the gallery, or repeated in the
+	 * selection, is skipped, and the usable rest are
+	 * kept whatever is refused.
 	 *
 	 * @return void
 	 */
@@ -694,32 +1025,73 @@ class CEAM_Event_Gallery {
 			wp_die( esc_html( CEAM_Archive::frozen_message() ) );
 		}
 
-		$attachment_id = isset( $_POST['attachment_id'] ) ? absint( $_POST['attachment_id'] ) : 0;
-		if ( ! $attachment_id || 'attachment' !== get_post_type( $attachment_id ) || ! wp_attachment_is_image( $attachment_id ) ) {
+		// 0.58.0: the picker sends one hidden field per
+		// photo, in selection order. The old single field
+		// is still read when no list was sent, so a form
+		// left open over the update still works. The count
+		// is the list as sent, repeats and rubbish included,
+		// and it is settled before any row is written.
+		$sent = null;
+		if ( isset( $_POST['attachment_ids'] ) && is_array( $_POST['attachment_ids'] ) ) {
+			$sent = array_values( (array) wp_unslash( $_POST['attachment_ids'] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each value is shape-checked and passed through absint below.
+		} elseif ( isset( $_POST['attachment_id'] ) && is_scalar( $_POST['attachment_id'] ) && absint( $_POST['attachment_id'] ) ) {
+			$sent = array( absint( $_POST['attachment_id'] ) );
+		}
+		if ( empty( $sent ) ) {
 			$this->redirect( $event_id, 'photo_error' );
 		}
+		if ( count( $sent ) > self::MEDIA_BATCH_LIMIT ) {
+			$this->leave_admin_result( $event_id, 'error', self::batch_limit_message( self::MEDIA_BATCH_LIMIT ) );
+			$this->redirect( $event_id, 'gallery_batch' );
+		}
 
-		$result = $wpdb->insert(
-			$tables['event_gallery'],
-			array(
-				'event_id'      => $event_id,
-				'attachment_id' => $attachment_id,
-				'submitted_by'  => get_current_user_id(),
-				'status'        => 'approved',
-				'created_at'    => current_time( 'mysql' ),
-			),
-			array( '%d', '%d', '%d', '%s', '%s' )
-		);
-		$this->redirect( $event_id, false === $result ? 'photo_error' : 'photo_saved' );
+		$result     = self::empty_batch_result();
+		$created_at = current_time( 'mysql' );
+		$seen       = array();
+		foreach ( $sent as $value ) {
+			$attachment_id = is_scalar( $value ) ? absint( $value ) : 0;
+			if ( ! $attachment_id ) {
+				$result['refusals']['invalid'] = isset( $result['refusals']['invalid'] ) ? $result['refusals']['invalid'] + 1 : 1;
+				continue;
+			}
+			if ( isset( $seen[ $attachment_id ] ) ) {
+				$result['skipped']++;
+				continue;
+			}
+			$seen[ $attachment_id ] = true;
+			// The single-photo checks, unchanged and per photo:
+			// a real attachment, and an image. The library is
+			// not narrowed to the upload types here, as it
+			// never was.
+			if ( 'attachment' !== get_post_type( $attachment_id ) ) {
+				$result['refusals']['invalid'] = isset( $result['refusals']['invalid'] ) ? $result['refusals']['invalid'] + 1 : 1;
+				continue;
+			}
+			if ( ! wp_attachment_is_image( $attachment_id ) ) {
+				$result['refusals']['not_image'] = isset( $result['refusals']['not_image'] ) ? $result['refusals']['not_image'] + 1 : 1;
+				continue;
+			}
+			$written = self::insert_gallery_photo( $event_id, $attachment_id, get_current_user_id(), 'approved', $created_at );
+			if ( 'added' === $written ) {
+				$result['added']++;
+			} elseif ( 'duplicate' === $written ) {
+				$result['skipped']++;
+			} else {
+				$result['refusals']['save_failed'] = isset( $result['refusals']['save_failed'] ) ? $result['refusals']['save_failed'] + 1 : 1;
+			}
+		}
+		$this->leave_admin_result( $event_id, self::batch_result_type( $result ), self::batch_result_message( $result, true ) );
+		$this->redirect( $event_id, 'gallery_batch' );
 	}
 
 	/**
-	 * Upload a new photo to an event's gallery (the
-	 * admin upload form), through the same guardrail
-	 * the member form uses - over 8 MB or not an image
-	 * is refused with the plain explanation, and
-	 * nothing is stored. An administrator's own upload
-	 * is approved at once and credited to them.
+	 * Upload new photos to an event's gallery (the
+	 * admin upload form), up to 20 since 0.58.0, each
+	 * through the same guardrail the member form uses:
+	 * over 8 MB or not a JPG, PNG or WebP is refused and
+	 * counted, nothing of it is stored, and the usable
+	 * rest are kept. An administrator's own uploads are
+	 * approved at once and credited to them.
 	 *
 	 * @return void
 	 */
@@ -739,23 +1111,18 @@ class CEAM_Event_Gallery {
 			wp_die( esc_html( CEAM_Archive::frozen_message() ) );
 		}
 
-		$attachment_id = self::handle_gallery_upload( 'ceam_gallery_upload' );
-		if ( is_wp_error( $attachment_id ) ) {
-			$this->redirect( $event_id, $this->upload_error_message_key( $attachment_id ) );
+		$files = self::normalised_uploads( 'ceam_gallery_upload' );
+		if ( empty( $files ) ) {
+			$this->leave_admin_result( $event_id, 'error', CEAM_Faults::tag( 'CEAM-FILE-009', __( 'Choose a photo to upload first.', 'cosplay-event-attendees-manager' ) ) );
+			$this->redirect( $event_id, 'gallery_batch' );
 		}
-
-		$result = $wpdb->insert(
-			$tables['event_gallery'],
-			array(
-				'event_id'      => $event_id,
-				'attachment_id' => (int) $attachment_id,
-				'submitted_by'  => get_current_user_id(),
-				'status'        => 'approved',
-				'created_at'    => current_time( 'mysql' ),
-			),
-			array( '%d', '%d', '%d', '%s', '%s' )
-		);
-		$this->redirect( $event_id, false === $result ? 'photo_error' : 'photo_saved' );
+		if ( count( $files ) > self::ADMIN_UPLOAD_LIMIT ) {
+			$this->leave_admin_result( $event_id, 'error', self::batch_limit_message( self::ADMIN_UPLOAD_LIMIT ) );
+			$this->redirect( $event_id, 'gallery_batch' );
+		}
+		$result = self::add_uploaded_photos( 'ceam_gallery_upload', $files, $event_id, get_current_user_id(), 'approved' );
+		$this->leave_admin_result( $event_id, self::batch_result_type( $result ), self::batch_result_message( $result, true ) );
+		$this->redirect( $event_id, 'gallery_batch' );
 	}
 
 	/**
@@ -815,21 +1182,22 @@ class CEAM_Event_Gallery {
 	}
 
 	/**
-	 * The admin notice key for a refused upload, so the
-	 * screen can show the plain explanation that fits
-	 * the refusal.
+	 * Leave a batch report for the administrator who
+	 * sent it (0.58.0), to survive the redirect back to
+	 * the gallery screen. Per administrator and named
+	 * for its event, as the member result is; five
+	 * minutes is long enough for a slow redirect and
+	 * short enough that a stale report cannot greet a
+	 * later visit, and the screen says plainly when one
+	 * is no longer there.
 	 *
-	 * @param WP_Error $error The upload's error.
-	 * @return string Message key.
+	 * @param int    $event_id Event the batch was for.
+	 * @param string $type     'success', 'warning' or 'error'.
+	 * @param string $message  Plain-text report.
+	 * @return void
 	 */
-	private function upload_error_message_key( $error ) {
-		if ( 'ceam_gallery_too_large' === $error->get_error_code() ) {
-			return 'photo_too_large';
-		}
-		if ( 'ceam_gallery_not_image' === $error->get_error_code() ) {
-			return 'photo_not_image';
-		}
-		return 'photo_error';
+	private function leave_admin_result( $event_id, $type, $message ) {
+		set_transient( 'ceam_event_gallery_admin_result_' . get_current_user_id(), array( 'type' => $type, 'message' => $message, 'event_id' => $event_id ), 5 * MINUTE_IN_SECONDS );
 	}
 
 	/**
@@ -853,17 +1221,42 @@ class CEAM_Event_Gallery {
 	}
 
 	/**
-	 * The media-library picker script for the photo
-	 * field: one wp.media frame per click, aimed at the
-	 * field the button belongs to - the Event files
-	 * picker's pattern, with the library filtered to
-	 * images (gallery entries are photos). Choosing a
-	 * photo fills the preview with its thumbnail.
+	 * The media-library picker script for the photos
+	 * field, and the upload box's own count check.
+	 *
+	 * 0.58.0: the frame takes a multiple selection. Over
+	 * the limit it says so and sets nothing, leaving any
+	 * earlier selection exactly as it was, because a
+	 * quietly shortened selection would add photos the
+	 * administrator never agreed to; the server refuses
+	 * an over-limit list whole as well. Within it, one
+	 * hidden field per photo is written in selection
+	 * order, with the count and the file names beside
+	 * the button, names set as text and never as markup.
+	 * Choosing again replaces the selection, as the
+	 * single picker replaced its photo.
+	 *
+	 * The file box checks its count when files are
+	 * chosen for the same reason, and a plainer one: a
+	 * host can drop files past its own upload count
+	 * before CEAM ever sees the submission, so the
+	 * browser is the last place the true count is known.
+	 * Over the limit it says so and empties the box.
 	 *
 	 * @return void
 	 */
 	private function media_script() {
-		echo '<script>document.addEventListener("click",function(e){var btn=e.target.closest(".ceam-event-gallery-select");if(!btn){return;}e.preventDefault();if(typeof wp==="undefined"||!wp.media)return;var field=btn.closest(".ceam-event-gallery-picker");var frame=wp.media({title:' . wp_json_encode( __( 'Select a gallery photo', 'cosplay-event-attendees-manager' ) ) . ',button:{text:' . wp_json_encode( __( 'Use this photo', 'cosplay-event-attendees-manager' ) ) . '},library:{type:"image"},multiple:false});frame.on("select",function(){var att=frame.state().get("selection").first().toJSON();field.querySelector(".ceam-event-gallery-attachment-id").value=att.id;field.querySelector(".ceam-event-gallery-preview").textContent=att.filename||"";});frame.open();});</script>';
+		$over = CEAM_Faults::tag( 'CEAM-FILE-015', sprintf( /* translators: %d: most photos in one submission. */ __( 'That is too many photos for one submission: choose no more than %d at a time. Your previous selection has not been changed.', 'cosplay-event-attendees-manager' ), self::MEDIA_BATCH_LIMIT ) );
+		echo '<script>'
+			. 'document.addEventListener("change",function(e){var input=e.target;if(!input.matches||!input.matches("input[type=file][data-ceam-gallery-limit]")){return;}if(input.files&&input.files.length>parseInt(input.getAttribute("data-ceam-gallery-limit"),10)){window.alert(input.getAttribute("data-ceam-gallery-limit-message")||"");input.value="";}});'
+			. 'document.addEventListener("click",function(e){var btn=e.target.closest(".ceam-event-gallery-select");if(!btn){return;}e.preventDefault();if(typeof wp==="undefined"||!wp.media)return;var field=btn.closest(".ceam-event-gallery-picker");'
+			. 'var frame=wp.media({title:' . wp_json_encode( __( 'Select gallery photos', 'cosplay-event-attendees-manager' ) ) . ',button:{text:' . wp_json_encode( __( 'Use these photos', 'cosplay-event-attendees-manager' ) ) . '},library:{type:"image"},multiple:true});'
+			. 'frame.on("select",function(){var atts=frame.state().get("selection").toJSON();'
+			. 'if(atts.length>' . self::MEDIA_BATCH_LIMIT . '){window.alert(' . wp_json_encode( $over ) . ');return;}'
+			. 'var ids=field.querySelector(".ceam-event-gallery-attachment-ids");var preview=field.querySelector(".ceam-event-gallery-preview");ids.textContent="";preview.textContent="";'
+			. 'var count=document.createElement("p");count.textContent=' . wp_json_encode( /* translators: %d: photos selected. */ __( '%d photo(s) selected.', 'cosplay-event-attendees-manager' ) ) . '.replace("%d",String(atts.length));preview.appendChild(count);'
+			. 'var list=document.createElement("ul");atts.forEach(function(att){var hidden=document.createElement("input");hidden.type="hidden";hidden.name="attachment_ids[]";hidden.value=String(att.id);ids.appendChild(hidden);var item=document.createElement("li");item.textContent=att.filename||att.title||String(att.id);list.appendChild(item);});preview.appendChild(list);});'
+			. 'frame.open();});</script>';
 	}
 
 	/**
