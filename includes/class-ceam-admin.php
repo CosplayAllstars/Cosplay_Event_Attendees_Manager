@@ -648,6 +648,7 @@ class CEAM_Admin {
 			'[ceam_member_directory]'    => __( 'Member directory (public; logged-out visitors see public profiles only).', 'cosplay-event-attendees-manager' ),
 			'[ceam_member_help]'         => __( 'Member Help: the frequently asked questions accordion (public). Put its page address in the Member Help page URL setting above.', 'cosplay-event-attendees-manager' ),
 			'[ceam_appearance_enquiry]'  => __( 'Event appearance enquiry form (public, but off by default in the Event appearance enquiries settings above). A CEAM custom form in the registration form style; the page Heading block is its title.', 'cosplay-event-attendees-manager' ),
+			'[ceam_events_upcoming limit="3"]' => __( 'The next few public events, for the home page (public). Soonest first, 3 by default and 1 to 12; no heading of its own, and drafts, planned, archived and past events never appear.', 'cosplay-event-attendees-manager' ),
 			'[ceam_login]'              => __( 'Member login page. Logged-out visitors see the login form; logged-in members see "logged in as …" with the member menu.', 'cosplay-event-attendees-manager' ),
 		);
 		?>
