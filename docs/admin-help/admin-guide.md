@@ -1,10 +1,10 @@
 # Cosplay Event Attendees Manager - Admin How To Guide
 
-**Cosplay Allstars | CEAM 0.57.1 | Database 1.9.0 | 11 December 2026**
+**Cosplay Allstars | CEAM 0.58.0 | Database 1.9.0 | 11 December 2026**
 
-This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.57.1. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0, for Member since dating a member from their earliest linked history year in 0.55.1, for the simple historical attendance CSV added in 0.56.0 and for the upcoming-events shortcode added in 0.57.0, and for the 16:9 event cover display in 0.57.1, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
+This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.58.0. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0, for Member since dating a member from their earliest linked history year in 0.55.1, for the simple historical attendance CSV added in 0.56.0 and for the upcoming-events shortcode added in 0.57.0, for the 16:9 event cover display in 0.57.1 and for adding event gallery photos several at a time in 0.58.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
 
-A build being available is not by itself an instruction to put it on live, and installing 0.57.1 does not open the public enquiry form: it is off by default, and placing its shortcode and switching it on are deliberate, separate decisions (section 3.13). Report issues with the exact message, the screen you were on, and what you were trying to do.
+A build being available is not by itself an instruction to put it on live, and installing 0.58.0 does not open the public enquiry form: it is off by default, and placing its shortcode and switching it on are deliberate, separate decisions (section 3.13). Report issues with the exact message, the screen you were on, and what you were trying to do.
 
 > **Golden rules:** take a backup before imports, deletions or resets; never use the full event-data reset on live; test with clearly labelled TEST data; and if a message blocks you, read it - CEAM usually refuses to protect data, and Chapter 5 explains why and how to fix it.
 
@@ -63,7 +63,7 @@ A build being available is not by itself an instruction to put it on live, and i
 
 # 1. Overview, Settings and Members
 
-CEAM 0.57.1, database 1.9.0. **Bold** labels are plugin labels; WordPress and role labels may vary by site.
+CEAM 0.58.0, database 1.9.0. **Bold** labels are plugin labels; WordPress and role labels may vary by site.
 
 ## 1.1 What CEAM does and who can administer it
 
@@ -601,7 +601,7 @@ When in doubt, archive, reject or hide. All three can be reversed.
 
 # 3. Events, Registrations and Character Cards
 
-CEAM 0.57.1, for WordPress administrators. Labels are exact. An appearance enquiry comes before all of this (section 3.13); for the event itself, work in order: draft event, activities and rules, questions and information, files and photos, open, mailshot, approve registrations, then cards.
+CEAM 0.58.0, for WordPress administrators. Labels are exact. An appearance enquiry comes before all of this (section 3.13); for the event itself, work in order: draft event, activities and rules, questions and information, files and photos, open, mailshot, approve registrations, then cards.
 
 ## 3.1 Creating a dated event
 
@@ -795,11 +795,13 @@ Press **Add file** or **Update file**. **Files for this event** shows **Availabl
 
 ### Cover image and gallery
 
-As an admin you can **Add a photo** with **Select photo** from the Media Library, or use **Or upload a new photo** and **Upload photo**. Admin photos are credited to you and approved straight away, so they appear on the public event page immediately if the event itself is public.
+As an admin you can **Add photos** with **Select photos** from the Media Library, up to 100 at a time, or use **Or upload new photos** and **Upload photos**, up to 20 at a time. The picker lists the count and file names you chose, choosing again replaces that selection, and photos are added in the order you chose them. Admin photos are credited to you and approved straight away, so they appear on the public event page immediately if the event itself is public.
 
-Members registered for the event, confirmed or pending, see **Share your photos** on the registration page and can submit a **Photo (JPG, PNG or WebP)** with **Add photo to the gallery**. Member photos start as **Pending approval**. In **Photos in this gallery**, check the thumbnail, **Credit**, **Status** and **Added**, then **Approve** or **Delete**. Approved photos appear in the public gallery credited as **Photo by** and the member's display name.
+A submission over its limit is refused whole, in the browser and again on the server, so nothing is quietly shortened. Inside the limit every photo is checked on its own and the usable ones are kept: the notice counts how many were added, skipped and refused, with the reasons counted and coded and no file name or path in it. A photo already in this gallery, or repeated in the same selection, is skipped rather than added twice; rows a gallery already held twice before 0.58.0 are left as they are. The same photo can still be in two different events' galleries. A newly uploaded photo that cannot be saved is deleted again, so a refusal leaves nothing behind. Host upload and request-size limits still apply underneath, so keep batches light and send a very large shoot in several goes.
 
-JPG, PNG or WebP only, maximum 8 MB; advised longest side 1920 px or less, roughly 300 to 600 KB. Cover image is on the event form (section 1). Gallery photos keep their own shape; only the event cover is displayed as the 16:9 centre crop described there.
+Members registered for the event, confirmed or pending, see **Share your photos** on the registration page and can submit up to 10 **Photos (JPG, PNG or WebP)** at a time with **Add photos to the gallery**, with the same counted added, skipped and refused report. Member photos start as **Pending approval**, each approved or deleted on its own here. In **Photos in this gallery**, check the thumbnail, **Credit**, **Status** and **Added**, then **Approve** or **Delete**. Approved photos appear in the public gallery credited as **Photo by** and the member's display name.
+
+Uploads are JPG, PNG or WebP only, maximum 8 MB each; advised longest side 1920 px or less, roughly 300 to 600 KB. The Media Library picker keeps its old rule, any image already in the library, because those files are already on the site. Cover image is on the event form (section 1). Gallery photos keep their own shape; only the event cover is displayed as the 16:9 centre crop described there.
 
 > **Danger: approval is publication.** Check consent, children, number plates, private areas and anything in the background before approving. **Delete**, after **Confirm remove photo from the gallery?**, removes the photo from the gallery only; it stays in the Media Library and may still be reachable by its direct address.
 
@@ -1093,7 +1095,7 @@ Deleting a converted event, and the full event-data reset, unlink the enquiry in
 
 # 4. Email, History, Reports and Safety
 
-This section is for CEAM 0.57.1 with database version 1.9.0. All screens named here are under **Event Attendees** in WordPress admin unless stated otherwise, and need a WordPress administrator account (`manage_options`).
+This section is for CEAM 0.58.0 with database version 1.9.0. All screens named here are under **Event Attendees** in WordPress admin unless stated otherwise, and need a WordPress administrator account (`manage_options`).
 
 ## 4.1 Email settings, templates and announcements
 
@@ -1494,7 +1496,7 @@ The same register ships in machine-usable form beside this file in the plugin: `
 
 **Severity is not in the code.** Severity lives in the register as Info, Warning, Blocked or Serious. Baking it into the code would force a renumber the first time a warning turns out to matter more than expected, and renumbering is the one thing this scheme forbids. In short: Info needs no action, Warning means something was skipped or needs attention, Blocked means the action was refused and nothing changed, Serious means a database, mail or file operation failed and the error log is worth reading.
 
-**How it is displayed.** The message stays plain English first, with the code after it in square brackets: "The event dates were not changed because one or more activities would fall outside the new date range. Edit those activities first, then update the event dates. [CEAM-EVENT-005]". Same position everywhere: admin notices, member notices, wp_die screens, AJAX and JSON error messages, the one browser alert, import report lines, mail log details and card warnings. The central AJAX nonce refusal also carries the code as its own field beside the message; other JSON errors carry it in the message the script already shows.
+**How it is displayed.** The message stays plain English first, with the code after it in square brackets: "The event dates were not changed because one or more activities would fall outside the new date range. Edit those activities first, then update the event dates. [CEAM-EVENT-005]". Same position everywhere: admin notices, member notices, wp_die screens, AJAX and JSON error messages, the browser alerts, import report lines, mail log details and card warnings. The central AJAX nonce refusal also carries the code as its own field beside the message; other JSON errors carry it in the message the script already shows.
 
 **Members and administrators see the same codes.** There is no member-only renumbering and no hiding of codes from members. The whole point is that a member can quote CEAM-REG-017 and an administrator can look it straight up. The audience column says who normally meets the message, not who is allowed to know the code; since 0.54.0 that includes the public, because an organiser using the enquiry form is neither a member nor an administrator, and a logged-in user for the planned-event voting refusal.
 
@@ -1506,7 +1508,7 @@ The same register ships in machine-usable form beside this file in the plugin: `
 
 ## The register
 
-Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 15, FILE 14, AWARD 14, GROUP 5, HELP 10, ENQ 21. Total 271 codes.
+Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 31, FILE 16, AWARD 14, GROUP 5, HELP 10, ENQ 21. Total 289 codes.
 
 ### GEN: General, security, database and reorder
 
@@ -3625,47 +3627,65 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 15,
 
 #### CEAM-FILE-010 - Blocked - both
 
-**Message:** The photo upload failed. Please try again.
+**Message:** The photo upload failed. Please try again. / Reasons: [n] could not be uploaded (0.58.0 batch report)
 
-- **When:** PHP or WordPress upload failure (ceam_gallery_upload_failed)
+- **When:** PHP or WordPress upload failure, or a malformed file slot, for one file of a gallery batch (WP_Error ceam_gallery_upload_failed); the usable rest of the batch are kept
 - **Why:** Interrupted upload, host limits or permissions
-- **How to fix:** Retry smaller; check host upload limits and the error log if it repeats
+- **How to fix:** Retry the refused photos smaller or in a smaller batch; check host upload limits and the error log if it repeats
 - **Source:** includes/class-ceam-event-gallery.php
 
 #### CEAM-FILE-011 - Blocked - both
 
-**Message:** That photo is too large: photos must be no larger than 8 MB. Please resize it first - longest side 1920 px or less, JPG, roughly 300-600 KB - and try again. (admin variant adds: Nothing was added.)
+**Message:** That photo is too large: photos must be no larger than 8 MB. Please resize it first - longest side 1920 px or less, JPG, roughly 300-600 KB - and try again. / Reasons: [n] over 8 MB (please resize first: longest side 1920 px or less, JPG, roughly 300-600 KB) (0.58.0 batch report)
 
-- **When:** Gallery photo over 8 MB (ceam_gallery_too_large)
+- **When:** A gallery file over 8 MB (ceam_gallery_too_large), refused before it is stored; since 0.58.0 checked file by file, so the usable rest of the batch are kept
 - **Why:** Camera original
 - **How to fix:** Resize to 1920 px or less, JPG
 - **Source:** includes/class-ceam-event-gallery.php
 
 #### CEAM-FILE-012 - Blocked - both
 
-**Message:** That file is not a photo we can use. Please choose a JPG, PNG or WebP image. (admin variant adds: Nothing was added.)
+**Message:** That file is not a photo we can use. Please choose a JPG, PNG or WebP image. / Reasons: [n] not a JPG, PNG or WebP image / [n] not an image (0.58.0 batch report, the second for a Media Library attachment)
 
-- **When:** Gallery file wrong type (ceam_gallery_not_image)
+- **When:** An uploaded gallery file of the wrong type (ceam_gallery_not_image, deleted again), or a Media Library attachment that is not an image; the usable rest of the batch are kept
 - **Why:** HEIC, PDF or similar
 - **How to fix:** Convert to JPG, PNG or WebP
 - **Source:** includes/class-ceam-event-gallery.php
 
 #### CEAM-FILE-013 - Blocked - member
 
-**Message:** Your photo could not be saved. Please try again.
+**Message:** Reasons: [n] could not be saved (0.58.0 member batch report; before 0.58.0: Your photo could not be saved. Please try again.)
 
-- **When:** Gallery row insert fails after upload
+- **When:** A member gallery row insert fails after upload; that new attachment is deleted again and the usable rest of the batch are kept
 - **Why:** Database error
 - **How to fix:** Retry; check the error log if it repeats
 - **Source:** includes/class-ceam-event-gallery.php
 
 #### CEAM-FILE-014 - Blocked - admin
 
-**Message:** The photo could not be added. Choose a photo and try again.
+**Message:** The photo could not be added. Choose a photo and try again. / The gallery result is no longer available. Check the photos in this gallery before adding them again. / Reasons: [n] not a valid Media Library photo / [n] could not be saved (0.58.0 batch report)
 
-- **When:** Admin gallery add, approve or delete failure key
-- **Why:** No valid photo chosen, or a database error
+- **When:** Admin gallery approve or delete failure key, a picker submission with nothing chosen, a batch report no longer in its five-minute transient, an attachment ID that is not an attachment, or an admin gallery row insert failure (a newly uploaded attachment is deleted again)
+- **Why:** No valid photo chosen, a stale or hand-made submission, a slow redirect, or a database error
 - **How to fix:** Reload the gallery, check the photo state, check the error log
+- **Source:** includes/class-ceam-event-gallery.php
+
+#### CEAM-FILE-015 - Blocked - both
+
+**Message:** That is too many photos for one submission: choose no more than [n] at a time. Nothing was added. / Your previous selection has not been changed. (the Media Library picker variant)
+
+- **When:** 0.58.0: more than 100 Media Library photos, 20 administrator uploads or 10 member uploads in one submission, counted as sent, repeats included, and refused whole before any file is stored or row written; the picker and file boxes also say it in the browser and set or send nothing
+- **Why:** A whole shoot chosen at once
+- **How to fix:** Send the photos in smaller batches. Nothing from the refused submission was added, so there is no part-batch to tidy
+- **Source:** includes/class-ceam-event-gallery.php; assets/js/ceam-public.js
+
+#### CEAM-FILE-016 - Warning - both
+
+**Message:** Reasons: [n] already in this gallery or repeated in the selection (0.58.0 batch report)
+
+- **When:** 0.58.0: a photo already in the event gallery, or repeated in the same selection, is skipped rather than added twice; the check and insert run with the event row locked, and rows a gallery already held twice before 0.58.0 are left as they are
+- **Why:** The same selection sent again, or overlapping selections
+- **How to fix:** Nothing, if the photo already there is right: check the gallery list before sending it again
 - **Source:** includes/class-ceam-event-gallery.php
 
 ### AWARD: Awards
@@ -4136,7 +4156,7 @@ The codes arrived in 0.53.0, built and tested away from live first. Adding a cod
 3. **One generic security pair.** Every permission failure shown is CEAM-GEN-001 and every nonce failure shown is CEAM-GEN-002, whichever screen or check produced it. Admin and AJAX nonce checks go through central helpers that verify exactly what WordPress core verifies, fire the same core actions, and then refuse with the coded generic message rather than the core expired-link screen. Member forms with a notice mechanism that used to return silently on a nonce failure now show that message, and still save nothing. The two exceptions are named in Known gaps below: the profile-prompt dismissal link and the member account-closure form show no message on a stale nonce and change nothing.
 4. **Admin Help.** The guide and register are bundled with the plugin and shown under **Event Attendees > Admin Help**, one section at a time, with a search that covers the whole guide and register and a page per fault code. Every CEAM admin screen links to its own section, and a code in a message on a CEAM admin screen links to its register entry when JavaScript is available.
 5. **Keeping code and register in step.** A new message allocates its number in the register first, in the same change as the code, with condition, source, why and fix filled in, and the guide, CSV and JSON are updated together. Codes are never reused or renumbered; a condition that stops existing keeps its row with status retired.
-6. **Status.** Every code in this register was active in 0.54.0. 0.54.0 added the ENQ area, CEAM-ENQ-001 to CEAM-ENQ-021, plus CEAM-REG-050 for the tightened planned-event vote, and reworded CEAM-GEN-015 so the reset warning says enquiries survive; no code was reused or renumbered. 0.54.1 uncoded the normal login, empty, status and not-open page-load prompts: CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 are retired and not displayed, and CEAM-GEN-006, CEAM-REG-002, CEAM-CHAR-008, CEAM-MEMBER-028, CEAM-REG-025 and CEAM-CARD-003 stay active only on the refusal or administrator path named in their Status line. 0.55.0 added CEAM-HIST-016 to CEAM-HIST-023 for the all-history CSV export, dry run and apply, taking the register to 279 codes, with nothing deleted, reused or renumbered. 0.55.1 adds no message and no code, so the register stays at 279. 0.56.0 added CEAM-HIST-024 to CEAM-HIST-031 for the simple historical attendance CSV, taking the register to 287 codes, with nothing deleted, reused or renumbered and the 5 MB refusal reusing CEAM-HIST-006. 0.57.0 adds no coded message - no upcoming events is a normal state and a database that is not ready reuses CEAM-GEN-003 - so the register stays at 287. 0.57.1 changes only how event covers are displayed and adds no message, so the register stays at 287. Anything that cannot be implemented in a later release stays in the register and is named in the release notes, not quietly dropped.
+6. **Status.** Every code in this register was active in 0.54.0. 0.54.0 added the ENQ area, CEAM-ENQ-001 to CEAM-ENQ-021, plus CEAM-REG-050 for the tightened planned-event vote, and reworded CEAM-GEN-015 so the reset warning says enquiries survive; no code was reused or renumbered. 0.54.1 uncoded the normal login, empty, status and not-open page-load prompts: CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 are retired and not displayed, and CEAM-GEN-006, CEAM-REG-002, CEAM-CHAR-008, CEAM-MEMBER-028, CEAM-REG-025 and CEAM-CARD-003 stay active only on the refusal or administrator path named in their Status line. 0.55.0 added CEAM-HIST-016 to CEAM-HIST-023 for the all-history CSV export, dry run and apply, taking the register to 279 codes, with nothing deleted, reused or renumbered. 0.55.1 adds no message and no code, so the register stays at 279. 0.56.0 added CEAM-HIST-024 to CEAM-HIST-031 for the simple historical attendance CSV, taking the register to 287 codes, with nothing deleted, reused or renumbered and the 5 MB refusal reusing CEAM-HIST-006. 0.57.0 adds no coded message - no upcoming events is a normal state and a database that is not ready reuses CEAM-GEN-003 - so the register stays at 287. 0.57.1 changes only how event covers are displayed and adds no message, so the register stays at 287. 0.58.0 added CEAM-FILE-015 for a gallery batch over its limit and CEAM-FILE-016 for duplicates skipped, taking the register to 289 codes, with the older gallery codes carrying their counted batch-report reasons and nothing deleted, reused or renumbered. Anything that cannot be implemented in a later release stays in the register and is named in the release notes, not quietly dropped.
 
 ## Known gaps found while extracting
 
