@@ -1,10 +1,10 @@
 # Cosplay Event Attendees Manager - Admin How To Guide
 
-**Cosplay Allstars | CEAM 0.54.1 | Database 1.9.0 | 11 December 2026**
+**Cosplay Allstars | CEAM 0.55.0 | Database 1.9.0 | 11 December 2026**
 
-This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.54.1. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 and for the uncoded normal prompts in 0.54.1, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
+This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.55.0. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1 and for the all-history CSV added in 0.55.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
 
-A build being available is not by itself an instruction to put it on live, and installing 0.54.1 does not open the public enquiry form: it is off by default, and placing its shortcode and switching it on are deliberate, separate decisions (section 3.13). Report issues with the exact message, the screen you were on, and what you were trying to do.
+A build being available is not by itself an instruction to put it on live, and installing 0.55.0 does not open the public enquiry form: it is off by default, and placing its shortcode and switching it on are deliberate, separate decisions (section 3.13). Report issues with the exact message, the screen you were on, and what you were trying to do.
 
 > **Golden rules:** take a backup before imports, deletions or resets; never use the full event-data reset on live; test with clearly labelled TEST data; and if a message blocks you, read it - CEAM usually refuses to protect data, and Chapter 5 explains why and how to fix it.
 
@@ -63,7 +63,7 @@ A build being available is not by itself an instruction to put it on live, and i
 
 # 1. Overview, Settings and Members
 
-CEAM 0.54.1, database 1.9.0. **Bold** labels are plugin labels; WordPress and role labels may vary by site.
+CEAM 0.55.0, database 1.9.0. **Bold** labels are plugin labels; WordPress and role labels may vary by site.
 
 ## 1.1 What CEAM does and who can administer it
 
@@ -598,7 +598,7 @@ When in doubt, archive, reject or hide. All three can be reversed.
 
 # 3. Events, Registrations and Character Cards
 
-CEAM 0.54.1, for WordPress administrators. Labels are exact. An appearance enquiry comes before all of this (section 3.13); for the event itself, work in order: draft event, activities and rules, questions and information, files and photos, open, mailshot, approve registrations, then cards.
+CEAM 0.55.0, for WordPress administrators. Labels are exact. An appearance enquiry comes before all of this (section 3.13); for the event itself, work in order: draft event, activities and rules, questions and information, files and photos, open, mailshot, approve registrations, then cards.
 
 ## 3.1 Creating a dated event
 
@@ -1088,7 +1088,7 @@ Deleting a converted event, and the full event-data reset, unlink the enquiry in
 
 # 4. Email, History, Reports and Safety
 
-This section is for CEAM 0.54.1 with database version 1.9.0. All screens named here are under **Event Attendees** in WordPress admin unless stated otherwise, and need a WordPress administrator account (`manage_options`).
+This section is for CEAM 0.55.0 with database version 1.9.0. All screens named here are under **Event Attendees** in WordPress admin unless stated otherwise, and need a WordPress administrator account (`manage_options`).
 
 ## 4.1 Email settings, templates and announcements
 
@@ -1194,6 +1194,26 @@ Files over 5 MB are refused. Only the first 10,000 data rows are read. A row wit
 
 People match accounts by email only; unmatched people are text-only. Missing characters are created archived. Contact details are administrator-only. Importing sends no email. Re-running the same file updates entries with the same year, identity (email, or normalised name), character and franchise. That can overwrite manual corrections and assignment, while a changed email, character or franchise may create a different entry. Do not casually reimport an old file.
 
+### All history records CSV
+
+**Historical import**, under **All history records**, also carries the whole archive as one file (0.55.0). **Download all history records CSV** exports every history entry, every year and event and every stored field, read in batches with no pagination or row limit: `id`, `event_id`, `entry_year`, `user_id`, `person_name`, `email`, `phone`, `facebook`, `instagram`, `tiktok`, `character_id`, `character_name`, `character_franchise`, `character_picture`, `character_bio`, `registration_notes`, `dedupe_key`, `source`, `created_at` and `updated_at`, then three reference columns, `event_title`, `user_display_name` and `character_catalogue_name`, so the IDs can be read. The upload ignores the reference columns completely, and they may be deleted.
+
+The file is personal data. It holds every entry's email address, phone number, social handles and notes whatever **Include email addresses in CSV exports** says, because it is the record itself and the file it is updated from. Administrators only, keep it private, never share it, delete working copies, and back up the database before applying an edited file.
+
+Under **Update history from an edited CSV**:
+
+1. Edit the export in a spreadsheet. A row with an `id` updates that exact entry; a blank `id` is a new entry; an entry missing from the file is never deleted or changed, and there is no delete column. **Delete entry** on **History entries** stays the only delete.
+2. A blank cell clears that field, except `source`: blank keeps the stored value, and a new entry with no source becomes `manual_csv`. A typed source must be a lower-case token such as `carnival_2018`. `user_id` and `character_id` blank or 0 mean none. `dedupe_key`, `created_at` and `updated_at` are ignored on upload: an entry keeps its stored key and creation date whatever its fields become, a changed entry's updated date is set for you, and a new entry gets a fresh non-colliding key scoped to this tool and its event, so a later MERGED re-import cannot claim it.
+3. Every row needs `person_name`, an `entry_year` from 1900 to 2100 (not the MERGED import's 2024 to 2026), and the `event_id` of an event that already exists. For a year or event the archive does not hold yet, create the event first, set it to **Archived**, and take its ID from the **ID** column on **Events**. `user_id` and `character_id` must exist too: copy them from an exported row for the same person or character, or leave them blank and assign the entry afterwards. Nothing is created for you, no account or catalogue character is made, and no email is sent. An ID an entry already carries is kept even if what it pointed at has gone, such as a deleted account, so an untouched export always dry-runs clean; only a new or changed link has to exist.
+4. Keep the exported headers. Their order may change and the reference columns may go, but a missing, renamed, duplicated or extra column refuses the file. Values longer than their column are errors, never silently cut, an email must be blank or valid, and IDs must be plain whole numbers, so check a spreadsheet has not turned one into scientific notation.
+5. Choose **Dry run (change nothing)** first, always. The stored report counts updates, new, unchanged, error rows and warnings, lists error rows first by spreadsheet row number with every problem on the row, then warnings, then each update with the fields that differ and each new row, up to 50 lines. A new entry that looks like one already recorded (same event, year, person, character and franchise; the person is the name, never a shared family email), and a new or moved entry pointed at an event that is not archived, warn but do not block.
+6. Then choose the same file again, tick **I have run the dry run and reviewed its report. Apply this file to the history archive.** and choose **Apply history CSV**. No copy of the file is kept on the server between the two steps, so the file is chosen again and checked again against the archive as it stands. Any error row blocks the whole file, and the writes run in one transaction: applied completely, or not at all.
+7. Download a fresh export before editing further. Applying the same file again would add its blank-id rows a second time, which the duplicate warning will say.
+
+Watch what a spreadsheet does on opening the file: a phone number can lose its leading 0, and a long ID can become scientific notation. The dry run is the check, because it names every field that differs, so a mangled phone column shows as updates you never made. Dates are safe whatever the spreadsheet does to them, because the upload ignores them.
+
+Files over 5 MB are refused, and a file over 10,000 rows is refused whole rather than read in part, because this file is meant to hold the whole archive. The frozen-event rule does not block this tool: like the **History entries** controls, it corrects history records, not the event. The MERGED import above is untouched, and its warning still stands: re-running an old MERGED file can overwrite corrections made here to the entries it matches.
+
 ### History entries and association
 
 **History entries** shows 20 entries per page. Filter by **Year**, **Account** (**All entries**, **Matched to an account** or **Text-only**) and **Search**, then choose **Filter**. Search covers person, character and email. Columns are **Year**, **Event**, **Person**, **Character**, **Account**, **Stored details** and **Actions**.
@@ -1279,12 +1299,13 @@ Under **Compare events**, choose **First event**, **Second event** and **Compare
 | **Download members CSV** | **Reports**, **Export members** | Name, town, postcode area, characters claimed, profile completeness and events registered for. |
 | **Download catalogue CSV** | **Catalogue tools**, **Export catalogue** | Active and archived characters, including status and same-site image attachment ID. It is not a portable image backup and has no member emails. |
 | **Download sample CSV** | **Historical import** | Headers and one example row only. It is not an export of history. |
+| **Download all history records CSV** | **Historical import**, **All history records** | Every history entry and every stored field, contact details and notes included, plus three read-only reference columns. Personal data: keep it private. It is also the file **Update history from an edited CSV** takes back, dry run first (section 4.4). |
 | **Download active ZIP and manifest** | **Character cards** | Current photo-ready card PNGs and `manifest.csv`. Missing-photo cards are listed in the manifest without a PNG. See the print checklist. |
 | **Download PNG** | One generated card on **Character cards** | That card front only. |
 
-**Settings**, **Reports & exports**, **Include email addresses in CSV exports** is off by code default. Turning it on adds email to the registrations and members CSVs only. Turn it on for a defined need, store the file securely, and consider turning it off again. CSV cells are guarded against spreadsheet formula injection, but that does not make personal data safe to share.
+**Settings**, **Reports & exports**, **Include email addresses in CSV exports** is off by code default. Turning it on adds email to the registrations and members CSVs only. The all-history CSV always carries the contact columns, setting or not, because it is the record itself. Turn it on for a defined need, store the file securely, and consider turning it off again. CSV cells are guarded against spreadsheet formula injection, but that does not make personal data safe to share.
 
-There is no CEAM export for the full database, history, mail log, settings, templates, FAQs, awards, groups or enquiries. Enquiries have status counts and a retention review count in their inbox only; there is no enquiry report, dashboard or CSV in 0.54.0, and organiser personal data should never be copied into a sponsor figure. CSVs are working extracts, not backups.
+There is no CEAM export for the full database, mail log, settings, templates, FAQs, awards, groups or enquiries. Enquiries have status counts and a retention review count in their inbox only; there is no enquiry report, dashboard or CSV in 0.54.0, and organiser personal data should never be copied into a sponsor figure. CSVs are working extracts, not backups.
 
 ## 4.7 Statistics shortcode
 
@@ -3352,6 +3373,78 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 15,
 - **How to fix:** Fix that row in the spreadsheet, export again and re-import; the rest of the file was still processed
 - **Source:** includes/class-ceam-archive.php
 
+#### CEAM-HIST-016 - Blocked - admin
+
+**Message:** The history CSV could not be read, or its headers are not the exported history columns. Nothing was changed.
+
+- **When:** All-history CSV upload missing, unreadable, or its headers missing, renamed, duplicated or carrying an extra column (the three reference columns may be absent, and order may change)
+- **Why:** Wrong file, a MERGED-format file, or a spreadsheet that renamed or added a column
+- **How to fix:** Start from a fresh Download all history records CSV export and keep its headers; use the MERGED form above for a MERGED file
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-017 - Blocked - admin
+
+**Message:** The history CSV has more than 10,000 rows, so it was refused whole rather than read in part. Nothing was changed.
+
+- **When:** All-history CSV over 10,000 non-blank rows; unlike the other importers it is refused whole, never truncated
+- **Why:** A file far larger than the archive, or stray spreadsheet rows
+- **How to fix:** Check the file for stray rows; if the archive really has grown past 10,000 entries, the limit needs a code change before this tool can take the whole file
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-018 - Blocked - admin
+
+**Message:** Row [n]: [every problem on that row].
+
+- **When:** All-history CSV report line: wrong number of columns, an id that is not blank or an existing entry, a duplicated id, a missing or unknown event_id, entry_year outside 1900 to 2100, an unknown user_id or character_id, a value longer than its column, no person_name, an invalid email, or a source that is not a lower-case token
+- **Why:** A typing error, a shifted row, an event, account or character that does not exist yet, or a value the column cannot hold
+- **How to fix:** Fix every listed row in the spreadsheet and dry run again. Create a missing archived event first and use its ID from the Events screen. Nothing is applied while any error row remains
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-019 - Warning - admin
+
+**Message:** Row [n]: warning - a new entry that looks like one already recorded (same event, year, person, character and franchise), or like an earlier new row in this file. It will still be added. / Row [n]: warning - event_id [n] is not an archived event.
+
+- **When:** All-history CSV report warning: a blank-id row matching an existing or earlier new entry, or a new or moved entry pointed at an event that is not archived. Warnings never block an apply
+- **Why:** The same file applied twice, a row copied instead of edited, or the wrong event ID
+- **How to fix:** Check the row before applying. A genuine second entry is fine; a file applied twice adds its blank-id rows again, so download a fresh export after applying
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-020 - Blocked - admin
+
+**Message:** The history CSV was not applied, because the confirmation box was not ticked. Run the dry run, review its report, then tick the box and apply.
+
+- **When:** Apply history CSV pressed without the confirmation tick; the file is not read
+- **Why:** The tick is the deliberate second step after the dry run
+- **How to fix:** Dry run first, read the report, then choose the same file again, tick the box and apply
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-021 - Serious - admin
+
+**Message:** The history CSV could not be applied and nothing was changed. Please check the error log and try again.
+
+- **When:** The all-history CSV transaction could not start, a write failed or changed other than exactly one entry, or the commit failed; the transaction is rolled back
+- **Why:** Database error, or an entry deleted while the file was being applied
+- **How to fix:** Check the error log, download a fresh export to see the archive as it stands, then dry run again
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-022 - Info - admin
+
+**Message:** History CSV dry run on [date] (nothing was changed): [n] update(s), [n] new, [n] unchanged, [n] error row(s), [n] warning(s). / History CSV not applied on [date] (nothing was changed - fix every error row and try again): [the same counts]. / History CSV applied on [date]: [the same counts]. / …and [n] more line(s) not listed.
+
+- **When:** All-history CSV report summary, stored on the Historical import screen; error lines list first, then warnings, then update and new rows, capped at 50 lines
+- **Why:** The record of what a dry run found or an apply did, with report truncation
+- **How to fix:** Read the counts before applying. If lines are not listed, fix the listed error rows first and dry run again; the next batch will list
+- **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-023 - Serious - admin
+
+**Message:** The history records could not be read, so no export file was produced.
+
+- **When:** The all-history export's first database read fails, before any download headers are sent
+- **Why:** Database error
+- **How to fix:** Check the error log and the database version on the Overview, then try again
+- **Source:** includes/class-ceam-archive.php
+
 ### FILE: Event files and galleries
 
 #### CEAM-FILE-001 - Blocked - member
@@ -3948,7 +4041,7 @@ The codes arrived in 0.53.0, built and tested away from live first. Adding a cod
 3. **One generic security pair.** Every permission failure shown is CEAM-GEN-001 and every nonce failure shown is CEAM-GEN-002, whichever screen or check produced it. Admin and AJAX nonce checks go through central helpers that verify exactly what WordPress core verifies, fire the same core actions, and then refuse with the coded generic message rather than the core expired-link screen. Member forms with a notice mechanism that used to return silently on a nonce failure now show that message, and still save nothing. The two exceptions are named in Known gaps below: the profile-prompt dismissal link and the member account-closure form show no message on a stale nonce and change nothing.
 4. **Admin Help.** The guide and register are bundled with the plugin and shown under **Event Attendees > Admin Help**, one section at a time, with a search that covers the whole guide and register and a page per fault code. Every CEAM admin screen links to its own section, and a code in a message on a CEAM admin screen links to its register entry when JavaScript is available.
 5. **Keeping code and register in step.** A new message allocates its number in the register first, in the same change as the code, with condition, source, why and fix filled in, and the guide, CSV and JSON are updated together. Codes are never reused or renumbered; a condition that stops existing keeps its row with status retired.
-6. **Status.** Every code in this register was active in 0.54.0. 0.54.0 added the ENQ area, CEAM-ENQ-001 to CEAM-ENQ-021, plus CEAM-REG-050 for the tightened planned-event vote, and reworded CEAM-GEN-015 so the reset warning says enquiries survive; no code was reused or renumbered. 0.54.1 uncoded the normal login, empty, status and not-open page-load prompts: CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 are retired and not displayed, and CEAM-GEN-006, CEAM-REG-002, CEAM-CHAR-008, CEAM-MEMBER-028, CEAM-REG-025 and CEAM-CARD-003 stay active only on the refusal or administrator path named in their Status line. The register still holds 271 codes, with nothing deleted, reused or renumbered. Anything that cannot be implemented in a later release stays in the register and is named in the release notes, not quietly dropped.
+6. **Status.** Every code in this register was active in 0.54.0. 0.54.0 added the ENQ area, CEAM-ENQ-001 to CEAM-ENQ-021, plus CEAM-REG-050 for the tightened planned-event vote, and reworded CEAM-GEN-015 so the reset warning says enquiries survive; no code was reused or renumbered. 0.54.1 uncoded the normal login, empty, status and not-open page-load prompts: CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 are retired and not displayed, and CEAM-GEN-006, CEAM-REG-002, CEAM-CHAR-008, CEAM-MEMBER-028, CEAM-REG-025 and CEAM-CARD-003 stay active only on the refusal or administrator path named in their Status line. 0.55.0 added CEAM-HIST-016 to CEAM-HIST-023 for the all-history CSV export, dry run and apply, taking the register to 279 codes, with nothing deleted, reused or renumbered. Anything that cannot be implemented in a later release stays in the register and is named in the release notes, not quietly dropped.
 
 ## Known gaps found while extracting
 
