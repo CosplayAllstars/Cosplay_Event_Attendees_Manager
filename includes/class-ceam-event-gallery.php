@@ -75,10 +75,10 @@ class CEAM_Event_Gallery {
 	 */
 	private function access() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to manage event galleries.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to manage event galleries.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			wp_die( esc_html__( 'The CEAM database is not ready.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The CEAM database is not ready.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 	}
 
@@ -357,13 +357,19 @@ class CEAM_Event_Gallery {
 			return;
 		}
 		if ( ! isset( $_POST['ceam_event_gallery_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['ceam_event_gallery_nonce'] ) ), 'ceam_submit_event_gallery_photo' ) ) {
-			return;
+			// 0.53.0: a stale form gets the coded nonce message
+			// through the same result transient as every other
+			// refusal, instead of silence. Event 0, so the
+			// page-top rendering (which takes any event's
+			// result) shows it; nothing was uploaded or saved.
+			$this->leave_submission_result( get_current_user_id(), 0, 'error', CEAM_Faults::nonce_message() );
+			$this->redirect_back_from_submission();
 		}
 		$user_id  = get_current_user_id();
 		$event_id = isset( $_POST['ceam_gallery_event_id'] ) ? absint( $_POST['ceam_gallery_event_id'] ) : 0;
 
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			$this->leave_submission_result( $user_id, $event_id, 'error', __( 'Photo uploads are unavailable at the moment. Please try again later.', 'cosplay-event-attendees-manager' ) );
+			$this->leave_submission_result( $user_id, $event_id, 'error', CEAM_Faults::tag( 'CEAM-FILE-006', __( 'Photo uploads are unavailable at the moment. Please try again later.', 'cosplay-event-attendees-manager' ) ) );
 			$this->redirect_back_from_submission();
 		}
 
@@ -371,11 +377,11 @@ class CEAM_Event_Gallery {
 		$tables = CEAM_Database::get_table_names();
 		$event  = $event_id ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['events']} WHERE id = %d", $event_id ) ) : null;
 		if ( ! $event ) {
-			$this->leave_submission_result( $user_id, $event_id, 'error', __( 'That event could not be found, so your photo was not added.', 'cosplay-event-attendees-manager' ) );
+			$this->leave_submission_result( $user_id, $event_id, 'error', CEAM_Faults::tag( 'CEAM-FILE-007', __( 'That event could not be found, so your photo was not added.', 'cosplay-event-attendees-manager' ) ) );
 			$this->redirect_back_from_submission();
 		}
 		if ( ! CEAM_Event_Files::user_is_registered( $event_id, $user_id ) ) {
-			$this->leave_submission_result( $user_id, $event_id, 'error', __( 'Only members registered for this event can add photos to its gallery.', 'cosplay-event-attendees-manager' ) );
+			$this->leave_submission_result( $user_id, $event_id, 'error', CEAM_Faults::tag( 'CEAM-FILE-008', __( 'Only members registered for this event can add photos to its gallery.', 'cosplay-event-attendees-manager' ) ) );
 			$this->redirect_back_from_submission();
 		}
 
@@ -396,7 +402,7 @@ class CEAM_Event_Gallery {
 			),
 			array( '%d', '%d', '%d', '%s', '%s' )
 		);
-		$this->leave_submission_result( $user_id, $event_id, $ok ? 'success' : 'error', $ok ? __( 'Thank you - your photo has been sent to the administrators. Once it is approved it will appear in this event\'s gallery, credited to you.', 'cosplay-event-attendees-manager' ) : __( 'Your photo could not be saved. Please try again.', 'cosplay-event-attendees-manager' ) );
+		$this->leave_submission_result( $user_id, $event_id, $ok ? 'success' : 'error', $ok ? __( 'Thank you - your photo has been sent to the administrators. Once it is approved it will appear in this event\'s gallery, credited to you.', 'cosplay-event-attendees-manager' ) : CEAM_Faults::tag( 'CEAM-FILE-013', __( 'Your photo could not be saved. Please try again.', 'cosplay-event-attendees-manager' ) ) );
 		$this->redirect_back_from_submission();
 	}
 
@@ -468,29 +474,29 @@ class CEAM_Event_Gallery {
 	 */
 	public static function handle_gallery_upload( $file_key ) {
 		if ( empty( $_FILES[ $file_key ]['name'] ) ) {
-			return new WP_Error( 'ceam_gallery_no_file', __( 'Choose a photo to upload first.', 'cosplay-event-attendees-manager' ) );
+			return new WP_Error( 'ceam_gallery_no_file', CEAM_Faults::tag( 'CEAM-FILE-009', __( 'Choose a photo to upload first.', 'cosplay-event-attendees-manager' ) ) );
 		}
 		$file       = $_FILES[ $file_key ]; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- file array is passed to media_handle_upload(), which validates it.
 		$error_code = isset( $file['error'] ) ? (int) $file['error'] : UPLOAD_ERR_NO_FILE;
 		if ( UPLOAD_ERR_OK !== $error_code ) {
-			return new WP_Error( 'ceam_gallery_upload_failed', __( 'The photo upload failed. Please try again.', 'cosplay-event-attendees-manager' ) );
+			return new WP_Error( 'ceam_gallery_upload_failed', CEAM_Faults::tag( 'CEAM-FILE-010', __( 'The photo upload failed. Please try again.', 'cosplay-event-attendees-manager' ) ) );
 		}
 		if ( ! empty( $file['size'] ) && (int) $file['size'] > 8 * MB_IN_BYTES ) {
-			return new WP_Error( 'ceam_gallery_too_large', __( 'That photo is too large: photos must be no larger than 8 MB. Please resize it first - longest side 1920 px or less, JPG, roughly 300-600 KB - and try again.', 'cosplay-event-attendees-manager' ) );
+			return new WP_Error( 'ceam_gallery_too_large', CEAM_Faults::tag( 'CEAM-FILE-011', __( 'That photo is too large: photos must be no larger than 8 MB. Please resize it first - longest side 1920 px or less, JPG, roughly 300-600 KB - and try again.', 'cosplay-event-attendees-manager' ) ) );
 		}
 		require_once ABSPATH . 'wp-admin/includes/file.php';
 		require_once ABSPATH . 'wp-admin/includes/media.php';
 		require_once ABSPATH . 'wp-admin/includes/image.php';
 		$upload = media_handle_upload( $file_key, 0 );
 		if ( is_wp_error( $upload ) ) {
-			return new WP_Error( 'ceam_gallery_upload_failed', __( 'The photo upload failed. Please try again.', 'cosplay-event-attendees-manager' ) );
+			return new WP_Error( 'ceam_gallery_upload_failed', CEAM_Faults::tag( 'CEAM-FILE-010', __( 'The photo upload failed. Please try again.', 'cosplay-event-attendees-manager' ) ) );
 		}
 		$mime = get_post_mime_type( $upload );
 		if ( in_array( $mime, array( 'image/jpeg', 'image/png', 'image/webp' ), true ) ) {
 			return (int) $upload;
 		}
 		wp_delete_attachment( $upload, true );
-		return new WP_Error( 'ceam_gallery_not_image', __( 'That file is not a photo we can use. Please choose a JPG, PNG or WebP image.', 'cosplay-event-attendees-manager' ) );
+		return new WP_Error( 'ceam_gallery_not_image', CEAM_Faults::tag( 'CEAM-FILE-012', __( 'That file is not a photo we can use. Please choose a JPG, PNG or WebP image.', 'cosplay-event-attendees-manager' ) ) );
 	}
 
 	// ---------------------------------------------------------------
@@ -551,11 +557,11 @@ class CEAM_Event_Gallery {
 			<?php elseif ( 'photo_deleted' === $message ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Photo removed from the gallery. The photo itself stays in the Media Library.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( 'photo_too_large' === $message ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'That photo is too large: photos must be no larger than 8 MB. Please resize it first - longest side 1920 px or less, JPG, roughly 300-600 KB - and try again. Nothing was added.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-FILE-011', __( 'That photo is too large: photos must be no larger than 8 MB. Please resize it first - longest side 1920 px or less, JPG, roughly 300-600 KB - and try again. Nothing was added.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( 'photo_not_image' === $message ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'That file is not a photo we can use. Please choose a JPG, PNG or WebP image. Nothing was added.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-FILE-012', __( 'That file is not a photo we can use. Please choose a JPG, PNG or WebP image. Nothing was added.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( 'photo_error' === $message ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The photo could not be added. Choose a photo and try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-FILE-014', __( 'The photo could not be added. Choose a photo and try again.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php endif; ?>
 
 			<?php if ( ! $events ) : ?>
@@ -673,13 +679,13 @@ class CEAM_Event_Gallery {
 		$this->access();
 
 		$event_id = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
-		check_admin_referer( 'ceam_save_event_gallery_photo_' . $event_id, 'ceam_gallery_nonce' );
+		CEAM_Faults::check_admin_referer( 'ceam_save_event_gallery_photo_' . $event_id, 'ceam_gallery_nonce' );
 
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 
 		if ( ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['events']} WHERE id = %d", $event_id ) ) ) {
-			wp_die( esc_html__( 'Invalid event.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-EVENT-012', __( 'Invalid event.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
 			wp_die( esc_html( CEAM_Archive::frozen_message() ) );
@@ -718,13 +724,13 @@ class CEAM_Event_Gallery {
 		$this->access();
 
 		$event_id = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
-		check_admin_referer( 'ceam_upload_event_gallery_photo_' . $event_id, 'ceam_gallery_upload_nonce' );
+		CEAM_Faults::check_admin_referer( 'ceam_upload_event_gallery_photo_' . $event_id, 'ceam_gallery_upload_nonce' );
 
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 
 		if ( ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['events']} WHERE id = %d", $event_id ) ) ) {
-			wp_die( esc_html__( 'Invalid event.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-EVENT-012', __( 'Invalid event.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
 			wp_die( esc_html( CEAM_Archive::frozen_message() ) );
@@ -759,7 +765,7 @@ class CEAM_Event_Gallery {
 		$this->access();
 
 		$photo_id = isset( $_GET['photo_id'] ) ? absint( $_GET['photo_id'] ) : 0;
-		check_admin_referer( 'ceam_approve_event_gallery_photo_' . $photo_id );
+		CEAM_Faults::check_admin_referer( 'ceam_approve_event_gallery_photo_' . $photo_id );
 
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
@@ -788,7 +794,7 @@ class CEAM_Event_Gallery {
 		$this->access();
 
 		$photo_id = isset( $_GET['photo_id'] ) ? absint( $_GET['photo_id'] ) : 0;
-		check_admin_referer( 'ceam_delete_event_gallery_photo_' . $photo_id );
+		CEAM_Faults::check_admin_referer( 'ceam_delete_event_gallery_photo_' . $photo_id );
 
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();

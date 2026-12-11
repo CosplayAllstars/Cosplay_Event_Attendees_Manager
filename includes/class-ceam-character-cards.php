@@ -223,16 +223,16 @@ class CEAM_Character_Cards {
 				}
 				$info = $photo_id ? self::photo_info( $photo_id ) : null;
 				$readiness = 'missing';
-				$warning = $info ? '' : __( 'No real member photo yet.', 'cosplay-event-attendees-manager' );
+				$warning = $info ? '' : CEAM_Faults::tag( 'CEAM-CARD-003', __( 'No real member photo yet.', 'cosplay-event-attendees-manager' ) );
 				if ( $info ) {
 					$scale = max( 654 / max( 1, $info['w'] ), 482 / max( 1, $info['h'] ) );
 					if ( $scale > 3.5 ) {
-						$warning = __( 'Photo is too small to print.', 'cosplay-event-attendees-manager' );
+						$warning = CEAM_Faults::tag( 'CEAM-CARD-004', __( 'Photo is too small to print.', 'cosplay-event-attendees-manager' ) );
 						$info = null;
 						$photo_id = 0;
 					} elseif ( $scale > 1 ) {
 						$readiness = 'low_res';
-						$warning = __( 'Low resolution for the card frame; it will print, but a larger photo would be sharper.', 'cosplay-event-attendees-manager' );
+						$warning = CEAM_Faults::tag( 'CEAM-CARD-005', __( 'Low resolution for the card frame; it will print, but a larger photo would be sharper.', 'cosplay-event-attendees-manager' ) );
 					} else {
 						$readiness = 'ready';
 					}
@@ -625,7 +625,7 @@ class CEAM_Character_Cards {
 		$name = self::upper( $text['name'] );
 		$size = self::fit_size( $name, $bang, 54, 498, 24 );
 		if ( $size < 24 ) {
-			$warnings[] = __( 'Character name is very long and was shrunk below the design size.', 'cosplay-event-attendees-manager' );
+			$warnings[] = CEAM_Faults::tag( 'CEAM-CARD-006', __( 'Character name is very long and was shrunk below the design size.', 'cosplay-event-attendees-manager' ) );
 		}
 		self::draw_box( $card, 58, 43, $name, $size, $bang, $yellow, 'left', 498, 10, true );
 		$member = self::upper( 'COSPLAYER  •  ' . $text['member'] );
@@ -741,21 +741,21 @@ class CEAM_Character_Cards {
 
 	public function render_admin() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		global $wpdb;
 		$t = CEAM_Database::get_table_names();
 		wp_enqueue_style( 'ceam-admin' );
 		echo '<div class="wrap"><h1>' . esc_html__( 'Character cards', 'cosplay-event-attendees-manager' ) . '</h1>';
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			echo '<div class="notice notice-error"><p>' . esc_html__( 'The plugin database is not ready.', 'cosplay-event-attendees-manager' ) . '</p></div></div>';
+			echo '<div class="notice notice-error"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The plugin database is not ready.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div></div>';
 			return;
 		}
 		$messages = array(
 			'generated' => __( 'Card batch generated. Generate again if cards still say Not generated.', 'cosplay-event-attendees-manager' ),
 			'crop' => __( 'Crop saved and the card regenerated.', 'cosplay-event-attendees-manager' ),
-			'export_blocked' => __( 'The ZIP was not made because photo-ready cards still need generating. Generate every batch first, so an incomplete print set can never look complete.', 'cosplay-event-attendees-manager' ),
-			'failed' => __( 'That card action could not be completed. Check GD, the photo and the error log.', 'cosplay-event-attendees-manager' ),
+			'export_blocked' => CEAM_Faults::tag( 'CEAM-CARD-008', __( 'The ZIP was not made because photo-ready cards still need generating. Generate every batch first, so an incomplete print set can never look complete.', 'cosplay-event-attendees-manager' ) ),
+			'failed' => CEAM_Faults::tag( 'CEAM-CARD-009', __( 'That card action could not be completed. Check GD, the photo and the error log.', 'cosplay-event-attendees-manager' ) ),
 		);
 		$message = isset( $_GET['ceam_cards_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_cards_message'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- status flag only.
 		if ( isset( $messages[ $message ] ) ) {
@@ -773,11 +773,11 @@ class CEAM_Character_Cards {
 		echo '</select></label> <button class="button">' . esc_html__( 'Show', 'cosplay-event-attendees-manager' ) . '</button></form>';
 		$event = $event_id ? self::get_event( $event_id ) : null;
 		if ( ! $event ) {
-			echo '<p>' . esc_html__( 'No event has character cards switched on. Tick Character cards on a Sunday to Monday event first.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+			echo '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-CARD-001', __( 'No event has character cards switched on. Tick Character cards on a Sunday to Monday event first.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
 			return;
 		}
 		if ( ! self::event_enabled( $event ) ) {
-			echo '<div class="notice notice-error"><p>' . esc_html__( 'Character cards only support an event starting on a Sunday and ending the following Monday.', 'cosplay-event-attendees-manager' ) . '</p></div></div>';
+			echo '<div class="notice notice-error"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-CARD-002', __( 'Character cards only support an event starting on a Sunday and ending the following Monday.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div></div>';
 			return;
 		}
 		$rows = self::reconcile( $event_id );
@@ -788,7 +788,7 @@ class CEAM_Character_Cards {
 				$counts['generated']++;
 			}
 		}
-		echo '<h2>' . esc_html( $event->title ) . '</h2><p>' . esc_html( sprintf( __( '%1$d active cards: %2$d ready, %3$d low resolution, %4$d missing a usable photo, %5$d generated and current. Staff, pending and withdrawn registrations have no active card.', 'cosplay-event-attendees-manager' ), count( $rows ), $counts['ready'], $counts['low_res'], $counts['missing'], $counts['generated'] ) ) . '</p>';
+		echo '<h2>' . esc_html( $event->title ) . '</h2><p>' . esc_html( CEAM_Faults::tag( 'CEAM-CARD-007', sprintf( __( '%1$d active cards: %2$d ready, %3$d low resolution, %4$d missing a usable photo, %5$d generated and current. Staff, pending and withdrawn registrations have no active card.', 'cosplay-event-attendees-manager' ), count( $rows ), $counts['ready'], $counts['low_res'], $counts['missing'], $counts['generated'] ) ) ) . '</p>';
 		echo '<p>';
 		foreach ( array( 'ceam_cards_generate' => sprintf( __( 'Generate next %d cards', 'cosplay-event-attendees-manager' ), self::BATCH ), 'ceam_cards_export' => __( 'Download active ZIP and manifest', 'cosplay-event-attendees-manager' ) ) as $action => $label ) {
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:inline-block;margin-right:8px"><input type="hidden" name="action" value="' . esc_attr( $action ) . '"><input type="hidden" name="event_id" value="' . absint( $event_id ) . '">';
@@ -804,7 +804,7 @@ class CEAM_Character_Cards {
 				echo '<img src="' . esc_url( self::file_url( $row ) ) . '" alt="' . esc_attr( $row->card_id ) . '" style="width:100%;height:auto">';
 				echo '<p><a href="' . esc_url( self::file_url( $row, true ) ) . '">' . esc_html__( 'Download PNG', 'cosplay-event-attendees-manager' ) . '</a></p>';
 			} else {
-				echo '<p><em>' . esc_html( 'missing' === $row->readiness ? __( 'Missing photo', 'cosplay-event-attendees-manager' ) : __( 'Not generated', 'cosplay-event-attendees-manager' ) ) . '</em></p>';
+				echo '<p><em>' . esc_html( 'missing' === $row->readiness ? CEAM_Faults::tag( 'CEAM-CARD-003', __( 'Missing photo', 'cosplay-event-attendees-manager' ) ) : CEAM_Faults::tag( 'CEAM-CARD-007', __( 'Not generated', 'cosplay-event-attendees-manager' ) ) ) . '</em></p>';
 			}
 			if ( $row->warning ) {
 				echo '<p>' . esc_html( $row->warning ) . '</p>';
@@ -833,10 +833,10 @@ class CEAM_Character_Cards {
 
 	public function generate_batch() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		$event_id = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
-		check_admin_referer( 'ceam_cards_generate_' . $event_id );
+		CEAM_Faults::check_admin_referer( 'ceam_cards_generate_' . $event_id );
 		$done = 0;
 		$failed = false;
 		foreach ( self::reconcile( $event_id ) as $row ) {
@@ -853,15 +853,15 @@ class CEAM_Character_Cards {
 
 	public function save_crop() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		global $wpdb;
 		$card_id = isset( $_POST['card'] ) ? absint( $_POST['card'] ) : 0;
-		check_admin_referer( 'ceam_cards_crop_' . $card_id );
+		CEAM_Faults::check_admin_referer( 'ceam_cards_crop_' . $card_id );
 		$t = CEAM_Database::get_table_names();
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t['character_cards']} WHERE id = %d AND status = 'active'", $card_id ) );
 		if ( ! $row ) {
-			wp_die( esc_html__( 'Card not found.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-CARD-010', __( 'Card not found.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		$wpdb->update(
 			$t['character_cards'],
@@ -901,7 +901,7 @@ class CEAM_Character_Cards {
 			$name = $row->desired ? $row->desired['text']['name'] : '';
 			$out .= '<li>' . esc_html( $row->card_id . ' - ' . $name ) . ' ';
 			$out .= 'missing' === $row->readiness
-				? esc_html__( '(add a costume or personal character photo to make this card)', 'cosplay-event-attendees-manager' )
+				? esc_html( CEAM_Faults::tag( 'CEAM-CARD-003', __( '(add a costume or personal character photo to make this card)', 'cosplay-event-attendees-manager' ) ) )
 				: '<a href="' . esc_url( self::file_url( $row, true ) ) . '">' . esc_html__( 'Download card', 'cosplay-event-attendees-manager' ) . '</a>';
 			$out .= '</li>';
 		}
@@ -911,11 +911,11 @@ class CEAM_Character_Cards {
 	public function serve_file() {
 		global $wpdb;
 		$card_id = isset( $_GET['card'] ) ? absint( $_GET['card'] ) : 0;
-		check_admin_referer( 'ceam_card_file_' . $card_id );
+		CEAM_Faults::check_admin_referer( 'ceam_card_file_' . $card_id );
 		$t = CEAM_Database::get_table_names();
 		$stored = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t['character_cards']} WHERE id = %d", $card_id ) );
 		if ( ! $stored || ( ! current_user_can( 'manage_options' ) && (int) $stored->user_id !== get_current_user_id() ) ) {
-			wp_die( esc_html__( 'Card not found.', 'cosplay-event-attendees-manager' ), '', array( 'response' => 404 ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-CARD-010', __( 'Card not found.', 'cosplay-event-attendees-manager' ) ) ), '', array( 'response' => 404 ) );
 		}
 		$row = null;
 		foreach ( self::reconcile( (int) $stored->event_id ) as $fresh ) {
@@ -926,7 +926,7 @@ class CEAM_Character_Cards {
 		// Superseded and switched-off cards are never served,
 		// even to an administrator holding an old link.
 		if ( ! $row || 'missing' === $row->readiness || ( ! self::is_current( $row ) && ! self::render_card( $row ) ) ) {
-			wp_die( esc_html__( 'Card not found.', 'cosplay-event-attendees-manager' ), '', array( 'response' => 404 ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-CARD-010', __( 'Card not found.', 'cosplay-event-attendees-manager' ) ) ), '', array( 'response' => 404 ) );
 		}
 		$path = self::file_path( $row );
 		nocache_headers();
@@ -944,10 +944,10 @@ class CEAM_Character_Cards {
 
 	public function export_zip() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		$event_id = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
-		check_admin_referer( 'ceam_cards_export_' . $event_id );
+		CEAM_Faults::check_admin_referer( 'ceam_cards_export_' . $event_id );
 		$event = self::get_event( $event_id );
 		$rows = self::reconcile( $event_id );
 		foreach ( $rows as $row ) {

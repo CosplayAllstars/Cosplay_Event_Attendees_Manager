@@ -20,12 +20,12 @@ class CEAM_Character_Proposals {
 	}
 	public function form() {
 		wp_enqueue_style('ceam-public');
-		if(!is_user_logged_in())return CEAM_Login_Box::render(__('Please log in to propose a character.','cosplay-event-attendees-manager'));
-		if(CEAM_DB_VERSION!==get_option('ceam_db_version'))return '<p>'.esc_html__('Character proposals are unavailable.','cosplay-event-attendees-manager').'</p>';
+		if(!is_user_logged_in())return CEAM_Login_Box::render(CEAM_Faults::tag( 'CEAM-GEN-006', __('Please log in to propose a character.','cosplay-event-attendees-manager') ));
+		if(CEAM_DB_VERSION!==get_option('ceam_db_version'))return '<p>'.esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __('Character proposals are unavailable.','cosplay-event-attendees-manager') ) ).'</p>';
 		// 0.24.0 (Stage 7, Q10): proposing is for CA Members -
 		// the same gate as event registration - unless the
 		// Settings toggle turns members-only off.
-		if(!self::user_can_propose(get_current_user_id()))return '<div class="ceam-character-proposal"><p>'.esc_html__('Character proposals are for Cosplay Allstars members. Your account does not hold the CA Member role yet - once an administrator has approved your membership you will be able to propose characters here.','cosplay-event-attendees-manager').'</p></div>';
+		if(!self::user_can_propose(get_current_user_id()))return '<div class="ceam-character-proposal"><p>'.esc_html( CEAM_Faults::tag( 'CEAM-CHAR-008', __('Character proposals are for Cosplay Allstars members. Your account does not hold the CA Member role yet - once an administrator has approved your membership you will be able to propose characters here.','cosplay-event-attendees-manager') ) ).'</p></div>';
 		$msg=get_transient('ceam_proposal_result_'.get_current_user_id());if($msg)delete_transient('ceam_proposal_result_'.get_current_user_id());
 		$out='<div class="ceam-character-proposal">';
 		if($msg){$type=is_array($msg)&&isset($msg['type'])?$msg['type']:'info';$text=is_array($msg)&&isset($msg['message'])?$msg['message']:$msg;$class='error'===$type?'ceam-notice-error':'ceam-notice-success';$role='error'===$type?'alert':'status';$out.='<div class="ceam-notice '.$class.'" role="'.$role.'"><p>'.esc_html($text).'</p></div>';}
@@ -45,13 +45,13 @@ class CEAM_Character_Proposals {
 	}
 	public function submit() {
 		if(empty($_POST['ceam_submit_proposal'])||!is_user_logged_in())return;
-		if(!isset($_POST['ceam_proposal_nonce'])||!wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['ceam_proposal_nonce'])),'ceam_submit_proposal'))return;
+		if(!isset($_POST['ceam_proposal_nonce'])||!wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['ceam_proposal_nonce'])),'ceam_submit_proposal')){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>CEAM_Faults::nonce_message()),60);return;}
 		// 0.24.0 (Stage 7, Q10): the members-only gate is checked
 		// here as well as in form(), so a proposal posted directly
 		// (without the form) is refused too.
-		if(!self::user_can_propose(get_current_user_id())){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>__('Character proposals are for Cosplay Allstars members. Your account does not hold the CA Member role yet.','cosplay-event-attendees-manager')),60);return;}
+		if(!self::user_can_propose(get_current_user_id())){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>CEAM_Faults::tag( 'CEAM-CHAR-008', __('Character proposals are for Cosplay Allstars members. Your account does not hold the CA Member role yet.','cosplay-event-attendees-manager') )),60);return;}
 		global $wpdb;$t=CEAM_Database::get_table_names();$name=isset($_POST['ceam_proposal_name'])?wp_strip_all_tags(sanitize_text_field(wp_unslash($_POST['ceam_proposal_name']))):'';$fr=isset($_POST['ceam_proposal_franchise'])?wp_strip_all_tags(sanitize_text_field(wp_unslash($_POST['ceam_proposal_franchise']))):'';$desc=isset($_POST['ceam_proposal_description'])?wp_strip_all_tags(sanitize_textarea_field(wp_unslash($_POST['ceam_proposal_description']))):'';
-		if(!$name){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>__('Enter a character name.','cosplay-event-attendees-manager')),60);return;}
+		if(!$name){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>CEAM_Faults::tag( 'CEAM-CHAR-009', __('Enter a character name.','cosplay-event-attendees-manager') )),60);return;}
 		// Item 10 (live inspection): the catalogue check required the
 		// franchise to match as well, so a proposal with no franchise
 		// slipped past a catalogue character that does have one
@@ -70,8 +70,8 @@ class CEAM_Character_Proposals {
 		// whenever any matching character is not Reserved; only
 		// when every match is Reserved does the proposal
 		// proceed.
-		$dupe=$wpdb->get_row($wpdb->prepare("SELECT id,is_reserved FROM {$t['characters']} WHERE LOWER(TRIM(character_name))=LOWER(TRIM(%s)) AND status='active' AND (%s='' OR LOWER(TRIM(franchise))=LOWER(TRIM(%s))) ORDER BY is_reserved ASC LIMIT 1",$name,$fr,$fr));if($dupe&&empty($dupe->is_reserved)){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>__('This character already appears in the active catalogue. Contact an administrator if you believe a separate entry is required.','cosplay-event-attendees-manager')),60);return;}
-		$pending_dupe=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['proposals']} WHERE LOWER(TRIM(character_name))=LOWER(TRIM(%s)) AND status='pending' AND (%s='' OR LOWER(TRIM(franchise))=LOWER(TRIM(%s))) LIMIT 1",$name,$fr,$fr));if($pending_dupe){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>__('This character has already been proposed and is awaiting administrator review.','cosplay-event-attendees-manager')),60);return;}
+		$dupe=$wpdb->get_row($wpdb->prepare("SELECT id,is_reserved FROM {$t['characters']} WHERE LOWER(TRIM(character_name))=LOWER(TRIM(%s)) AND status='active' AND (%s='' OR LOWER(TRIM(franchise))=LOWER(TRIM(%s))) ORDER BY is_reserved ASC LIMIT 1",$name,$fr,$fr));if($dupe&&empty($dupe->is_reserved)){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>CEAM_Faults::tag( 'CEAM-CHAR-010', __('This character already appears in the active catalogue. Contact an administrator if you believe a separate entry is required.','cosplay-event-attendees-manager') )),60);return;}
+		$pending_dupe=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['proposals']} WHERE LOWER(TRIM(character_name))=LOWER(TRIM(%s)) AND status='pending' AND (%s='' OR LOWER(TRIM(franchise))=LOWER(TRIM(%s))) LIMIT 1",$name,$fr,$fr));if($pending_dupe){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>CEAM_Faults::tag( 'CEAM-CHAR-011', __('This character has already been proposed and is awaiting administrator review.','cosplay-event-attendees-manager') )),60);return;}
 		// 0.24.0 (Stage 7, Q4): the optional image and reference
 		// links. The upload follows the profile-image pattern -
 		// 5 MB limit, JPG/PNG/WebP only, a rejected type deletes
@@ -82,20 +82,20 @@ class CEAM_Character_Proposals {
 		if(self::proposal_attachments_enabled()){
 			$links=isset($_POST['ceam_proposal_links'])?self::clean_reference_links(sanitize_textarea_field(wp_unslash($_POST['ceam_proposal_links']))):'';
 			if(!empty($_FILES['ceam_proposal_image']['name'])){
-				if(!empty($_FILES['ceam_proposal_image']['size'])&&(int)$_FILES['ceam_proposal_image']['size']>5*MB_IN_BYTES){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>__('The character image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.','cosplay-event-attendees-manager')),60);return;}
+				if(!empty($_FILES['ceam_proposal_image']['size'])&&(int)$_FILES['ceam_proposal_image']['size']>5*MB_IN_BYTES){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>CEAM_Faults::tag( 'CEAM-CHAR-014', __('The character image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.','cosplay-event-attendees-manager') )),60);return;}
 				require_once ABSPATH.'wp-admin/includes/file.php';require_once ABSPATH.'wp-admin/includes/media.php';require_once ABSPATH.'wp-admin/includes/image.php';
 				$upload=media_handle_upload('ceam_proposal_image',0);
-				if(is_wp_error($upload)){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>__('The character image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.','cosplay-event-attendees-manager')),60);return;}
+				if(is_wp_error($upload)){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>CEAM_Faults::tag( 'CEAM-CHAR-014', __('The character image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.','cosplay-event-attendees-manager') )),60);return;}
 				$mime=get_post_mime_type($upload);
 				if(in_array($mime,array('image/jpeg','image/png','image/webp'),true)){$image_id=(int)$upload;}
-				else{wp_delete_attachment($upload,true);set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>__('The character image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.','cosplay-event-attendees-manager')),60);return;}
+				else{wp_delete_attachment($upload,true);set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>CEAM_Faults::tag( 'CEAM-CHAR-014', __('The character image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.','cosplay-event-attendees-manager') )),60);return;}
 			}
 		}
 		$now=current_time('mysql');$ok=$wpdb->insert($t['proposals'],array('proposed_by'=>get_current_user_id(),'character_name'=>$name,'franchise'=>$fr,'description'=>$desc,'image_attachment_id'=>$image_id,'reference_links'=>$links,'status'=>'pending','created_at'=>$now,'updated_at'=>$now),array('%d','%s','%s','%s','%d','%s','%s','%s','%s'));
 		// 0.23.0 (Stage 6, Q6): tell the admin recipient a new
 		// proposal has arrived - after the proposal has saved.
 		if($ok){CEAM_Mail::notify_admin_proposal(get_current_user_id(),$name,$fr);}
-		set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>$ok?'success':'error','message'=>$ok?__('Your proposal has been submitted for administrator review.','cosplay-event-attendees-manager'):__('The proposal could not be saved. Please try again.','cosplay-event-attendees-manager')),60);
+		set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>$ok?'success':'error','message'=>$ok?__('Your proposal has been submitted for administrator review.','cosplay-event-attendees-manager'):CEAM_Faults::tag( 'CEAM-CHAR-015', __('The proposal could not be saved. Please try again.','cosplay-event-attendees-manager') )),60);
 	}
 	/**
 	 * Load the WordPress media modal on the proposals screen
@@ -330,7 +330,7 @@ class CEAM_Character_Proposals {
 		return $out;
 	}
 	public function page(){
-		if(!current_user_can('manage_options'))wp_die(esc_html__('Permission denied.','cosplay-event-attendees-manager'));
+		if(!current_user_can('manage_options'))wp_die(esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __('Permission denied.','cosplay-event-attendees-manager') ) ));
 		wp_enqueue_style('ceam-admin');
 		$filter=isset($_GET['ceam_filter'])?sanitize_key(wp_unslash($_GET['ceam_filter'])):'all';if(!in_array($filter,array('all','pending','approved','rejected','hidden'),true))$filter='all';
 		global $wpdb;$t=CEAM_Database::get_table_names();$rows=$wpdb->get_results("SELECT p.*,u.display_name FROM {$t['proposals']} p LEFT JOIN {$wpdb->users} u ON u.ID=p.proposed_by ORDER BY FIELD(p.status,'pending','approved','rejected'),p.created_at DESC");
@@ -341,11 +341,11 @@ class CEAM_Character_Proposals {
 		if(isset($_GET['updated']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Moderation decision saved.','cosplay-event-attendees-manager').'</p></div>';
 		if(isset($_GET['ceam_hidden']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Proposal hidden from this list. It is still stored in the database and can be shown again.','cosplay-event-attendees-manager').'</p></div>';
 		if(isset($_GET['ceam_cleared']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Actioned proposals hidden from this list. They are still stored in the database and can be shown again.','cosplay-event-attendees-manager').'</p></div>';
-		if(isset($_GET['ceam_revoked']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Decision revoked. The proposal is pending again.','cosplay-event-attendees-manager').(isset($_GET['ceam_character_archived'])?' '.esc_html__('The catalogue character was in use, so it was archived instead of removed.','cosplay-event-attendees-manager'):'').'</p></div>';
-		if(isset($_GET['ceam_deleted']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Proposal permanently deleted.','cosplay-event-attendees-manager').(isset($_GET['ceam_character_archived'])?' '.esc_html__('The catalogue character was in use, so it was archived instead of removed.','cosplay-event-attendees-manager'):'').(isset($_GET['ceam_character_kept'])?' '.esc_html__('Its catalogue character was kept because it is in use.','cosplay-event-attendees-manager'):'').'</p></div>';
-		if(isset($_GET['ceam_bulk']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html(sprintf(__('Bulk action applied: %1$d hidden, %2$d revoked, %3$d deleted, %4$d skipped.','cosplay-event-attendees-manager'),isset($_GET['hidden'])?absint($_GET['hidden']):0,isset($_GET['revoked'])?absint($_GET['revoked']):0,isset($_GET['deleted'])?absint($_GET['deleted']):0,isset($_GET['skipped'])?absint($_GET['skipped']):0)).(isset($_GET['ceam_character_kept'])?' '.esc_html__('A catalogue character was kept because it is in use.','cosplay-event-attendees-manager'):'').'</p></div>';
-		if(isset($_GET['ceam_error']))echo '<div class="notice notice-error is-dismissible"><p>'.esc_html('revoke'===sanitize_key(wp_unslash($_GET['ceam_error']))?__('The decision could not be revoked because the catalogue character could not be removed. The proposal is unchanged - please check the error log and try again.','cosplay-event-attendees-manager'):__('The proposal could not be deleted because the catalogue character could not be removed. The proposal is unchanged - please check the error log and try again.','cosplay-event-attendees-manager')).'</p></div>';
-		if(isset($_GET['ceam_bulk_errors'])&&absint($_GET['ceam_bulk_errors'])>0)echo '<div class="notice notice-error is-dismissible"><p>'.esc_html(sprintf(__('The bulk action could not be completed for %d proposal(s) because their catalogue characters could not be removed. Those proposals are unchanged - please check the error log and try again.','cosplay-event-attendees-manager'),absint($_GET['ceam_bulk_errors']))).'</p></div>';
+		if(isset($_GET['ceam_revoked']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Decision revoked. The proposal is pending again.','cosplay-event-attendees-manager').(isset($_GET['ceam_character_archived'])?' '.esc_html( CEAM_Faults::tag( 'CEAM-CHAR-028', __('The catalogue character was in use, so it was archived instead of removed.','cosplay-event-attendees-manager') ) ):'').'</p></div>';
+		if(isset($_GET['ceam_deleted']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html__('Proposal permanently deleted.','cosplay-event-attendees-manager').(isset($_GET['ceam_character_archived'])?' '.esc_html( CEAM_Faults::tag( 'CEAM-CHAR-028', __('The catalogue character was in use, so it was archived instead of removed.','cosplay-event-attendees-manager') ) ):'').(isset($_GET['ceam_character_kept'])?' '.esc_html( CEAM_Faults::tag( 'CEAM-CHAR-028', __('Its catalogue character was kept because it is in use.','cosplay-event-attendees-manager') ) ):'').'</p></div>';
+		if(isset($_GET['ceam_bulk']))echo '<div class="notice notice-success is-dismissible"><p>'.esc_html(sprintf(__('Bulk action applied: %1$d hidden, %2$d revoked, %3$d deleted, %4$d skipped.','cosplay-event-attendees-manager'),isset($_GET['hidden'])?absint($_GET['hidden']):0,isset($_GET['revoked'])?absint($_GET['revoked']):0,isset($_GET['deleted'])?absint($_GET['deleted']):0,isset($_GET['skipped'])?absint($_GET['skipped']):0)).(isset($_GET['ceam_character_kept'])?' '.esc_html( CEAM_Faults::tag( 'CEAM-CHAR-028', __('A catalogue character was kept because it is in use.','cosplay-event-attendees-manager') ) ):'').'</p></div>';
+		if(isset($_GET['ceam_error']))echo '<div class="notice notice-error is-dismissible"><p>'.esc_html('revoke'===sanitize_key(wp_unslash($_GET['ceam_error']))?CEAM_Faults::tag( 'CEAM-CHAR-025', __('The decision could not be revoked because the catalogue character could not be removed. The proposal is unchanged - please check the error log and try again.','cosplay-event-attendees-manager') ):CEAM_Faults::tag( 'CEAM-CHAR-026', __('The proposal could not be deleted because the catalogue character could not be removed. The proposal is unchanged - please check the error log and try again.','cosplay-event-attendees-manager') )).'</p></div>';
+		if(isset($_GET['ceam_bulk_errors'])&&absint($_GET['ceam_bulk_errors'])>0)echo '<div class="notice notice-error is-dismissible"><p>'.esc_html(CEAM_Faults::tag( 'CEAM-CHAR-027', sprintf(__('The bulk action could not be completed for %d proposal(s) because their catalogue characters could not be removed. Those proposals are unchanged - please check the error log and try again.','cosplay-event-attendees-manager'),absint($_GET['ceam_bulk_errors'])) )).'</p></div>';
 		$base=admin_url('admin.php?page=ceam-proposals');
 		echo '<h2 class="nav-tab-wrapper">';
 		foreach(array('all'=>__('Visible','cosplay-event-attendees-manager'),'pending'=>__('Pending','cosplay-event-attendees-manager'),'approved'=>__('Approved','cosplay-event-attendees-manager'),'rejected'=>__('Rejected','cosplay-event-attendees-manager'),'hidden'=>__('Hidden','cosplay-event-attendees-manager')) as $key=>$label){$n='all'===$key?count($rows)-$counts['hidden']:$counts[$key];echo '<a href="'.esc_url(add_query_arg('ceam_filter',$key,$base)).'" class="nav-tab'.($filter===$key?' nav-tab-active':'').'">'.esc_html($label).' ('.absint($n).')</a>';}
@@ -448,12 +448,12 @@ class CEAM_Character_Proposals {
 					// happens. "Use existing" is pre-chosen because
 					// it is the choice that cannot duplicate.
 					if($matches){
-						echo '<div class="ceam-proposal-matches"><p><strong>'.esc_html__('This proposal looks like a character already in the catalogue. If you approve, which should happen?','cosplay-event-attendees-manager').'</strong></p>';
+						echo '<div class="ceam-proposal-matches"><p><strong>'.esc_html( CEAM_Faults::tag( 'CEAM-CHAR-013', __('This proposal looks like a character already in the catalogue. If you approve, which should happen?','cosplay-event-attendees-manager') ) ).'</strong></p>';
 						foreach($matches as $i=>$match){echo '<p><label><input type="radio" name="match_choice" value="existing:'.absint($match->id).'"'.checked(0===$i,true,false).'> '.esc_html(sprintf(__('Use the existing character: %1$s (%2$s)','cosplay-event-attendees-manager'),$match->character_name,$match->franchise)).'</label></p>';}
 						echo '<p><label><input type="radio" name="match_choice" value="new"> '.esc_html__('Create a new character anyway','cosplay-event-attendees-manager').'</label></p></div>';
 					}
 					$reserved_flag=self::reserved_flag_for_matches($matches);
-					if(''!==$reserved_flag)echo '<p>'.$reserved_flag.' '.esc_html__('This proposal matches a Reserved character. It is allowed (the admin decides here), but the reservation still applies: approving it does not give the proposer the character unless they are the assigned member.','cosplay-event-attendees-manager').'</p>';
+					if(''!==$reserved_flag)echo '<p>'.$reserved_flag.' '.esc_html( CEAM_Faults::tag( 'CEAM-CHAR-012', __('This proposal matches a Reserved character. It is allowed (the admin decides here), but the reservation still applies: approving it does not give the proposer the character unless they are the assigned member.','cosplay-event-attendees-manager') ) ).'</p>';
 					echo '<p><button class="button button-primary">'.esc_html__('Save moderation decision','cosplay-event-attendees-manager').'</button></p></form></section>';
 				}
 			}
@@ -520,9 +520,9 @@ class CEAM_Character_Proposals {
 		return 'deleted';
 	}
 	public function revoke(){
-		if(!current_user_can('manage_options'))wp_die(esc_html__('Permission denied.','cosplay-event-attendees-manager'));
-		$id=isset($_REQUEST['proposal_id'])?absint($_REQUEST['proposal_id']):0;check_admin_referer('ceam_revoke_proposal_'.$id,'ceam_proposal_admin_nonce');
-		global $wpdb;$t=CEAM_Database::get_table_names();$p=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['proposals']} WHERE id=%d AND status IN ('approved','rejected')",$id));if(!$p)wp_die(esc_html__('Only an approved or rejected proposal can be revoked.','cosplay-event-attendees-manager'));
+		if(!current_user_can('manage_options'))wp_die(esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __('Permission denied.','cosplay-event-attendees-manager') ) ));
+		$id=isset($_REQUEST['proposal_id'])?absint($_REQUEST['proposal_id']):0;CEAM_Faults::check_admin_referer('ceam_revoke_proposal_'.$id,'ceam_proposal_admin_nonce');
+		global $wpdb;$t=CEAM_Database::get_table_names();$p=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['proposals']} WHERE id=%d AND status IN ('approved','rejected')",$id));if(!$p)wp_die(esc_html( CEAM_Faults::tag( 'CEAM-CHAR-017', __('Only an approved or rejected proposal can be revoked.','cosplay-event-attendees-manager') ) ));
 		$archived=false;
 		if($p->approved_character_id){$res=$this->remove_catalogue_character($p->approved_character_id);if('error'===$res){wp_safe_redirect(admin_url('admin.php?page=ceam-proposals&ceam_error=revoke'));exit;}if('archived'===$res)$archived=true;}
 		$wpdb->update($t['proposals'],array('status'=>'pending','approved_character_id'=>0,'updated_at'=>current_time('mysql')),array('id'=>$id),array('%s','%d','%s'),array('%d'));
@@ -530,9 +530,9 @@ class CEAM_Character_Proposals {
 		wp_safe_redirect(admin_url('admin.php?page=ceam-proposals&ceam_revoked=1'.($archived?'&ceam_character_archived=1':'')));exit;
 	}
 	public function delete_proposal(){
-		if(!current_user_can('manage_options'))wp_die(esc_html__('Permission denied.','cosplay-event-attendees-manager'));
-		$id=isset($_REQUEST['proposal_id'])?absint($_REQUEST['proposal_id']):0;check_admin_referer('ceam_delete_proposal_'.$id,'ceam_proposal_admin_nonce');
-		global $wpdb;$t=CEAM_Database::get_table_names();$p=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['proposals']} WHERE id=%d",$id));if(!$p)wp_die(esc_html__('Proposal not found.','cosplay-event-attendees-manager'));
+		if(!current_user_can('manage_options'))wp_die(esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __('Permission denied.','cosplay-event-attendees-manager') ) ));
+		$id=isset($_REQUEST['proposal_id'])?absint($_REQUEST['proposal_id']):0;CEAM_Faults::check_admin_referer('ceam_delete_proposal_'.$id,'ceam_proposal_admin_nonce');
+		global $wpdb;$t=CEAM_Database::get_table_names();$p=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['proposals']} WHERE id=%d",$id));if(!$p)wp_die(esc_html( CEAM_Faults::tag( 'CEAM-CHAR-016', __('Proposal not found.','cosplay-event-attendees-manager') ) ));
 		// 0.24.0 fix round (Fix E): the Delete path uses the
 		// stricter helper - the linked character is deleted
 		// with the proposal only when nothing else refers to
@@ -546,8 +546,8 @@ class CEAM_Character_Proposals {
 		wp_safe_redirect(admin_url('admin.php?page=ceam-proposals&ceam_deleted=1'.($kept?'&ceam_character_kept=1':'')));exit;
 	}
 	public function bulk(){
-		if(!current_user_can('manage_options'))wp_die(esc_html__('Permission denied.','cosplay-event-attendees-manager'));
-		check_admin_referer('ceam_bulk_proposals','ceam_bulk_nonce');
+		if(!current_user_can('manage_options'))wp_die(esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __('Permission denied.','cosplay-event-attendees-manager') ) ));
+		CEAM_Faults::check_admin_referer('ceam_bulk_proposals','ceam_bulk_nonce');
 		$action=isset($_POST['ceam_bulk_action'])?sanitize_key(wp_unslash($_POST['ceam_bulk_action'])):'';if(!in_array($action,array('hide','revoke','delete'),true)){wp_safe_redirect(admin_url('admin.php?page=ceam-proposals'));exit;}
 		$ids=isset($_POST['proposal_ids'])?array_map('absint',(array)wp_unslash($_POST['proposal_ids'])):array();
 		global $wpdb;$t=CEAM_Database::get_table_names();$hidden=0;$revoked=0;$deleted=0;$skipped=0;$errors=0;$archived=false;$kept=false;
@@ -563,24 +563,24 @@ class CEAM_Character_Proposals {
 		wp_safe_redirect(admin_url('admin.php?page=ceam-proposals&ceam_bulk=1&hidden='.absint($hidden).'&revoked='.absint($revoked).'&deleted='.absint($deleted).'&skipped='.absint($skipped).($archived?'&ceam_character_archived=1':'').($kept?'&ceam_character_kept=1':'').($errors?'&ceam_bulk_errors='.absint($errors):'')));exit;
 	}
 	public function hide(){
-		if(!current_user_can('manage_options'))wp_die(esc_html__('Permission denied.','cosplay-event-attendees-manager'));
-		$id=isset($_REQUEST['proposal_id'])?absint($_REQUEST['proposal_id']):0;check_admin_referer('ceam_hide_proposal_'.$id,'ceam_proposal_admin_nonce');
-		global $wpdb;$t=CEAM_Database::get_table_names();$p=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['proposals']} WHERE id=%d AND status IN ('approved','rejected')",$id));if(!$p)wp_die(esc_html__('Only actioned proposals can be hidden.','cosplay-event-attendees-manager'));
+		if(!current_user_can('manage_options'))wp_die(esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __('Permission denied.','cosplay-event-attendees-manager') ) ));
+		$id=isset($_REQUEST['proposal_id'])?absint($_REQUEST['proposal_id']):0;CEAM_Faults::check_admin_referer('ceam_hide_proposal_'.$id,'ceam_proposal_admin_nonce');
+		global $wpdb;$t=CEAM_Database::get_table_names();$p=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['proposals']} WHERE id=%d AND status IN ('approved','rejected')",$id));if(!$p)wp_die(esc_html( CEAM_Faults::tag( 'CEAM-CHAR-018', __('Only actioned proposals can be hidden.','cosplay-event-attendees-manager') ) ));
 		if(!empty($_REQUEST['ceam_unhide'])){$hidden=array_values(array_diff($this->hidden_ids(),array($id)));update_option('ceam_proposals_hidden',$hidden);}
 		else{$this->hide_ids(array($id));}
 		wp_safe_redirect(admin_url('admin.php?page=ceam-proposals&ceam_filter=hidden&ceam_hidden=1'));exit;
 	}
 	public function clear_actioned(){
-		if(!current_user_can('manage_options'))wp_die(esc_html__('Permission denied.','cosplay-event-attendees-manager'));
-		check_admin_referer('ceam_clear_actioned_proposals','ceam_clear_actioned_nonce');
+		if(!current_user_can('manage_options'))wp_die(esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __('Permission denied.','cosplay-event-attendees-manager') ) ));
+		CEAM_Faults::check_admin_referer('ceam_clear_actioned_proposals','ceam_clear_actioned_nonce');
 		global $wpdb;$t=CEAM_Database::get_table_names();$ids=$wpdb->get_col("SELECT id FROM {$t['proposals']} WHERE status IN ('approved','rejected')");
 		$this->hide_ids($ids);wp_safe_redirect(admin_url('admin.php?page=ceam-proposals&ceam_cleared=1'));exit;
 	}
 	public function moderate(){
-		if(!current_user_can('manage_options'))wp_die(esc_html__('Permission denied.','cosplay-event-attendees-manager'));$id=isset($_POST['proposal_id'])?absint($_POST['proposal_id']):0;check_admin_referer('ceam_moderate_proposal_'.$id,'ceam_proposal_admin_nonce');global $wpdb;$t=CEAM_Database::get_table_names();$p=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['proposals']} WHERE id=%d AND status='pending'",$id));if(!$p)wp_die(esc_html__('Pending proposal not found.','cosplay-event-attendees-manager'));
+		if(!current_user_can('manage_options'))wp_die(esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __('Permission denied.','cosplay-event-attendees-manager') ) ));$id=isset($_POST['proposal_id'])?absint($_POST['proposal_id']):0;CEAM_Faults::check_admin_referer('ceam_moderate_proposal_'.$id,'ceam_proposal_admin_nonce');global $wpdb;$t=CEAM_Database::get_table_names();$p=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['proposals']} WHERE id=%d AND status='pending'",$id));if(!$p)wp_die(esc_html( CEAM_Faults::tag( 'CEAM-CHAR-016', __('Pending proposal not found.','cosplay-event-attendees-manager') ) ));
 		$decision=isset($_POST['decision'])?sanitize_key(wp_unslash($_POST['decision'])):'reject';$name=isset($_POST['character_name'])?wp_strip_all_tags(sanitize_text_field(wp_unslash($_POST['character_name']))):$p->character_name;$fr=isset($_POST['franchise'])?wp_strip_all_tags(sanitize_text_field(wp_unslash($_POST['franchise']))):$p->franchise;$notes=isset($_POST['admin_notes'])?wp_strip_all_tags(sanitize_textarea_field(wp_unslash($_POST['admin_notes']))):'';
-		if(!in_array($decision,array('approve','merge','reject'),true))wp_die('Invalid decision');$approved=0;$status='rejected';$now=current_time('mysql');$used_existing=false;
-		if($decision==='approve'){if(!$name)wp_die(esc_html__('Character name is required.','cosplay-event-attendees-manager'));
+		if(!in_array($decision,array('approve','merge','reject'),true))wp_die(esc_html( CEAM_Faults::tag( 'CEAM-CHAR-019', 'Invalid decision' ) ));$approved=0;$status='rejected';$now=current_time('mysql');$used_existing=false;
+		if($decision==='approve'){if(!$name)wp_die(esc_html( CEAM_Faults::tag( 'CEAM-CHAR-020', __('Character name is required.','cosplay-event-attendees-manager') ) ));
 			// 0.24.0 (R7 fix): if the (possibly corrected) name
 			// looks like a character already in the catalogue,
 			// the admin's in-page choice decides - use the
@@ -597,7 +597,7 @@ class CEAM_Character_Proposals {
 			}
 			if($use_existing){$approved=$use_existing;$status='approved';$used_existing=true;}
 			else{
-				$duplicate=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['characters']} WHERE LOWER(TRIM(character_name))=LOWER(TRIM(%s)) AND status='active' AND (%s='' OR LOWER(TRIM(franchise))=LOWER(TRIM(%s))) LIMIT 1",$name,$fr,$fr));if($duplicate)wp_die(esc_html__('A matching active catalogue entry already exists. Use the existing character instead.','cosplay-event-attendees-manager'));
+				$duplicate=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['characters']} WHERE LOWER(TRIM(character_name))=LOWER(TRIM(%s)) AND status='active' AND (%s='' OR LOWER(TRIM(franchise))=LOWER(TRIM(%s))) LIMIT 1",$name,$fr,$fr));if($duplicate)wp_die(esc_html( CEAM_Faults::tag( 'CEAM-CHAR-021', __('A matching active catalogue entry already exists. Use the existing character instead.','cosplay-event-attendees-manager') ) ));
 				// 0.24.0 (Stage 7, Q9): the new character is
 				// created with the image and allocation rule set
 				// on the moderation card, not with no image and a
@@ -607,10 +607,10 @@ class CEAM_Character_Proposals {
 				if($new_image_id&&('attachment'!==get_post_type($new_image_id)||!wp_attachment_is_image($new_image_id)))$new_image_id=0;
 				$new_alloc_type=isset($_POST['allocation_type'])?sanitize_key(wp_unslash($_POST['allocation_type'])):'single';if(!in_array($new_alloc_type,array('single','multiple','capped'),true))$new_alloc_type='single';
 				$new_alloc_limit=isset($_POST['allocation_limit'])?absint($_POST['allocation_limit']):1;
-				$ok=$wpdb->insert($t['characters'],array('character_name'=>$name,'franchise'=>$fr,'description'=>$p->description,'image_attachment_id'=>$new_image_id,'allocation_type'=>$new_alloc_type,'allocation_limit'=>('multiple'===$new_alloc_type?0:('single'===$new_alloc_type?1:max(1,$new_alloc_limit))),'is_wanted'=>0,'status'=>'active','admin_notes'=>$notes,'created_at'=>$now,'updated_at'=>$now),array('%s','%s','%s','%d','%s','%d','%d','%s','%s','%s','%s'));if(false===$ok)wp_die(esc_html__('Could not create the catalogue character.','cosplay-event-attendees-manager'));$approved=(int)$wpdb->insert_id;$status='approved';
+				$ok=$wpdb->insert($t['characters'],array('character_name'=>$name,'franchise'=>$fr,'description'=>$p->description,'image_attachment_id'=>$new_image_id,'allocation_type'=>$new_alloc_type,'allocation_limit'=>('multiple'===$new_alloc_type?0:('single'===$new_alloc_type?1:max(1,$new_alloc_limit))),'is_wanted'=>0,'status'=>'active','admin_notes'=>$notes,'created_at'=>$now,'updated_at'=>$now),array('%s','%s','%s','%d','%s','%d','%d','%s','%s','%s','%s'));if(false===$ok)wp_die(esc_html( CEAM_Faults::tag( 'CEAM-CHAR-023', __('Could not create the catalogue character.','cosplay-event-attendees-manager') ) ));$approved=(int)$wpdb->insert_id;$status='approved';
 			}
-		}elseif($decision==='merge'){$approved=isset($_POST['merge_character_id'])?absint($_POST['merge_character_id']):0;$exists=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['characters']} WHERE id=%d",$approved));if(!$exists)wp_die(esc_html__('Select a valid existing character to merge with.','cosplay-event-attendees-manager'));$status='approved';}
-		$updated=$wpdb->update($t['proposals'],array('character_name'=>$name,'franchise'=>$fr,'status'=>$status,'approved_character_id'=>$approved,'admin_notes'=>$notes,'updated_at'=>$now),array('id'=>$id));if(false===$updated)wp_die(esc_html__('Moderation update failed.','cosplay-event-attendees-manager'));
+		}elseif($decision==='merge'){$approved=isset($_POST['merge_character_id'])?absint($_POST['merge_character_id']):0;$exists=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['characters']} WHERE id=%d",$approved));if(!$exists)wp_die(esc_html( CEAM_Faults::tag( 'CEAM-CHAR-022', __('Select a valid existing character to merge with.','cosplay-event-attendees-manager') ) ));$status='approved';}
+		$updated=$wpdb->update($t['proposals'],array('character_name'=>$name,'franchise'=>$fr,'status'=>$status,'approved_character_id'=>$approved,'admin_notes'=>$notes,'updated_at'=>$now),array('id'=>$id));if(false===$updated)wp_die(esc_html( CEAM_Faults::tag( 'CEAM-CHAR-024', __('Moderation update failed.','cosplay-event-attendees-manager') ) ));
 		// 0.21.0 (regardless-fix): an approved proposal also links
 		// the proposer to the new (or merged) catalogue character
 		// in member_characters - they proposed it because they can

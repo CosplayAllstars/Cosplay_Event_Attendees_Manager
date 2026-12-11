@@ -49,11 +49,11 @@ class CEAM_Event_Admin {
 	 */
 	public function render_page() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			echo '<div class="wrap"><div class="notice notice-error"><p>' . esc_html__( 'The plugin database is not ready. Check the Event Attendees dashboard for installation details.', 'cosplay-event-attendees-manager' ) . '</p></div></div>';
+			echo '<div class="wrap"><div class="notice notice-error"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The plugin database is not ready. Check the Event Attendees dashboard for installation details.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div></div>';
 			return;
 		}
 
@@ -105,39 +105,39 @@ class CEAM_Event_Admin {
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'deleted' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Event deleted, together with its activities, registrations and question responses.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'delete_blocked' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be deleted because it has imported history entries attached. Imported history is never deleted by the event tools - individual entries can be removed on the History entries screen.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-EVENT-003', __( 'The event could not be deleted because it has imported history entries attached. Imported history is never deleted by the event tools - individual entries can be removed on the History entries screen.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'delete_failed' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be deleted. Nothing was changed - please check the error log and try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-EVENT-004', __( 'The event could not be deleted. Nothing was changed - please check the error log and try again.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'date_range_conflict' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The event dates were not changed because one or more activities would fall outside the new date range. Edit those activities first, then update the event dates.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-EVENT-005', __( 'The event dates were not changed because one or more activities would fall outside the new date range. Edit those activities first, then update the event dates.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'planned_activities' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The event was not changed to planned dates because it still has activities. Remove those activities first, then save the event again.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-EVENT-006', __( 'The event was not changed to planned dates because it still has activities. Remove those activities first, then save the event again.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'planned_registrations' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The event was not changed to planned dates because it still has registrations or character allocations. Remove those records first, then save the event again.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-EVENT-007', __( 'The event was not changed to planned dates because it still has registrations or character allocations. Remove those records first, then save the event again.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'planned_history' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The event was not changed to planned dates because it has imported history entries attached. Imported history keeps its dated event.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-EVENT-008', __( 'The event was not changed to planned dates because it has imported history entries attached. Imported history keeps its dated event.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'planned_month_error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The planned month was not a real month. Nothing was changed - choose a month and year, or leave it empty.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-EVENT-009', __( 'The planned month was not a real month. Nothing was changed - choose a month and year, or leave it empty.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'cards_shape' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'Character cards were not switched on: they only support an event starting on a Sunday and ending the following Monday, because the card IDs are defined for those days. Nothing was changed.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-EVENT-010', __( 'Character cards were not switched on: they only support an event starting on a Sunday and ending the following Monday, because the card IDs are defined for those days. Nothing was changed.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The event could not be saved. Check the details and try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-EVENT-011', __( 'The event could not be saved. Check the details and try again.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'frozen' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Archive::frozen_message() ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'mailshot_sent' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php echo esc_html( sprintf( __( 'Event mailshot sent. wp_mail() accepted %d email(s); every send is recorded in the Mail log.', 'cosplay-event-attendees-manager' ), isset( $_GET['ceam_mailshot_count'] ) ? absint( $_GET['ceam_mailshot_count'] ) : 0 ) ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'mailshot_empty' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The mailshot was not sent: there are no CA Members to send it to (there are no CA Members yet, or every member has opted out of announcement emails). Nothing was sent.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-005', __( 'The mailshot was not sent: there are no CA Members to send it to (there are no CA Members yet, or every member has opted out of announcement emails). Nothing was sent.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'mailshot_failed' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The mailshot could not be sent because the event could not be found. Nothing was sent.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-006', __( 'The mailshot could not be sent because the event could not be found. Nothing was sent.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'mailshot_test_sent' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Test mailshot sent to the admin recipient only. No members were emailed, and the event is not marked as sent.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'mailshot_test_failed' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The test mailshot could not be sent - wp_mail() reported failure. Check the Mail log for the entry, and the site\'s mail setup.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-007', __( 'The test mailshot could not be sent - wp_mail() reported failure. Check the Mail log for the entry, and the site\'s mail setup.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php endif; ?>
 
 			<?php if ( $event && CEAM_Archive::event_is_frozen( (int) $event->id ) ) : ?>
-				<div class="notice notice-warning inline"><p><?php esc_html_e( 'This event is archived and frozen. The only change that can be saved is a different status, which un-archives it and unfreezes it.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-warning inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-EVENT-002', __( 'This event is archived and frozen. The only change that can be saved is a different status, which un-archives it and unfreezes it.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php endif; ?>
 
 			<h2><?php echo $event ? esc_html__( 'Edit event', 'cosplay-event-attendees-manager' ) : esc_html__( 'Add an event', 'cosplay-event-attendees-manager' ); ?></h2>
@@ -343,10 +343,10 @@ class CEAM_Event_Admin {
 	 */
 	public function save_event() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 
-		check_admin_referer( 'ceam_save_event', 'ceam_event_nonce' );
+		CEAM_Faults::check_admin_referer( 'ceam_save_event', 'ceam_event_nonce' );
 
 		$title              = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';
 		$description        = isset( $_POST['description'] ) ? wp_kses_post( wp_unslash( $_POST['description'] ) ) : '';
@@ -546,11 +546,11 @@ class CEAM_Event_Admin {
 	 */
 	public function delete_event() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 
 		$event_id = isset( $_GET['event_id'] ) ? absint( $_GET['event_id'] ) : 0;
-		check_admin_referer( 'ceam_delete_event_' . $event_id );
+		CEAM_Faults::check_admin_referer( 'ceam_delete_event_' . $event_id );
 
 		// 0.34.3: no frozen refusal here any more. The
 		// owner's ruling (2026-12-09) is that Delete plus
@@ -599,11 +599,11 @@ class CEAM_Event_Admin {
 	 */
 	public function mailshot_event() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 
 		$event_id = isset( $_GET['event_id'] ) ? absint( $_GET['event_id'] ) : 0;
-		check_admin_referer( 'ceam_event_mailshot_' . $event_id );
+		CEAM_Faults::check_admin_referer( 'ceam_event_mailshot_' . $event_id );
 
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
@@ -650,11 +650,11 @@ class CEAM_Event_Admin {
 	 */
 	public function mailshot_test_event() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 
 		$event_id = isset( $_GET['event_id'] ) ? absint( $_GET['event_id'] ) : 0;
-		check_admin_referer( 'ceam_event_mailshot_test_' . $event_id );
+		CEAM_Faults::check_admin_referer( 'ceam_event_mailshot_test_' . $event_id );
 
 		$sent = CEAM_Mail::send_event_mailshot_test( $event_id );
 		if ( null === $sent ) {
@@ -759,9 +759,9 @@ class CEAM_Event_Admin {
 	 */
 	public function reset_event_data() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
-		check_admin_referer( 'ceam_reset_event_data' );
+		CEAM_Faults::check_admin_referer( 'ceam_reset_event_data' );
 
 		global $wpdb;
 		$tables    = CEAM_Database::get_table_names();
@@ -1021,7 +1021,7 @@ class CEAM_Event_Admin {
 			<?php
 			if ( ! $source ) {
 				?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'That event could not be found, so there is nothing to duplicate.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-EVENT-013', __( 'That event could not be found, so there is nothing to duplicate.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 				<p><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-events' ) ); ?>"><?php esc_html_e( 'Back to Events', 'cosplay-event-attendees-manager' ); ?></a></p>
 				</div>
 				<?php
@@ -1029,11 +1029,11 @@ class CEAM_Event_Admin {
 			}
 
 			$messages = array(
-				'duplicate_title'   => __( 'Give the copy an event name of no more than 200 characters. Nothing was copied.', 'cosplay-event-attendees-manager' ),
-				'duplicate_date'    => __( 'Choose a real new start date for the copy. Nothing was copied.', 'cosplay-event-attendees-manager' ),
-				'duplicate_month'   => __( 'The planned month was not a real month. Nothing was copied - choose a month and year, or leave it empty.', 'cosplay-event-attendees-manager' ),
-				'duplicate_invalid' => __( 'The source event carries a date or linked record the plugin cannot copy safely, for example an activity outside the event dates or a rule pointing at a character that no longer exists. Nothing was copied - check the source event and its activities, then try again.', 'cosplay-event-attendees-manager' ),
-				'duplicate_failed'  => __( 'The event could not be duplicated. Nothing was copied - please check the error log and try again.', 'cosplay-event-attendees-manager' ),
+				'duplicate_title'   => CEAM_Faults::tag( 'CEAM-EVENT-014', __( 'Give the copy an event name of no more than 200 characters. Nothing was copied.', 'cosplay-event-attendees-manager' ) ),
+				'duplicate_date'    => CEAM_Faults::tag( 'CEAM-EVENT-015', __( 'Choose a real new start date for the copy. Nothing was copied.', 'cosplay-event-attendees-manager' ) ),
+				'duplicate_month'   => CEAM_Faults::tag( 'CEAM-EVENT-016', __( 'The planned month was not a real month. Nothing was copied - choose a month and year, or leave it empty.', 'cosplay-event-attendees-manager' ) ),
+				'duplicate_invalid' => CEAM_Faults::tag( 'CEAM-EVENT-017', __( 'The source event carries a date or linked record the plugin cannot copy safely, for example an activity outside the event dates or a rule pointing at a character that no longer exists. Nothing was copied - check the source event and its activities, then try again.', 'cosplay-event-attendees-manager' ) ),
+				'duplicate_failed'  => CEAM_Faults::tag( 'CEAM-EVENT-018', __( 'The event could not be duplicated. Nothing was copied - please check the error log and try again.', 'cosplay-event-attendees-manager' ) ),
 			);
 			$message  = isset( $_GET['ceam_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) : '';
 			if ( isset( $messages[ $message ] ) ) {
@@ -1149,12 +1149,12 @@ class CEAM_Event_Admin {
 	 */
 	public function duplicate_event() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		$source_id = isset( $_POST['source_event_id'] ) ? absint( $_POST['source_event_id'] ) : 0;
-		check_admin_referer( 'ceam_duplicate_event_' . $source_id, 'ceam_duplicate_nonce' );
+		CEAM_Faults::check_admin_referer( 'ceam_duplicate_event_' . $source_id, 'ceam_duplicate_nonce' );
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			wp_die( esc_html__( 'The plugin database is not ready. Check the Event Attendees dashboard for installation details.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The plugin database is not ready. Check the Event Attendees dashboard for installation details.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 
 		$title     = isset( $_POST['title'] ) ? sanitize_text_field( wp_unslash( $_POST['title'] ) ) : '';

@@ -191,6 +191,12 @@ class CEAM_Admin {
 				'label'       => __( 'Reports', 'cosplay-event-attendees-manager' ),
 				'description' => __( 'Planning summaries, event comparisons and the CSV exports.', 'cosplay-event-attendees-manager' ),
 			),
+			array(
+				'key'         => 'admin-help',
+				'slug'        => 'ceam-admin-help',
+				'label'       => __( 'Admin Help', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'The administrator guide and the fault-code register bundled with the plugin, searchable by words or by a code from the end of a message.', 'cosplay-event-attendees-manager' ),
+			),
 		);
 	}
 
@@ -239,8 +245,25 @@ class CEAM_Admin {
 			'ceam-history-import'       => 'history',
 			'ceam-previous-events'      => 'history',
 			'ceam-reports'              => 'reports',
+			'ceam-admin-help'           => 'admin-help',
 		);
 		return isset( $map[ $page ] ) ? $map[ $page ] : null;
+	}
+
+	/**
+	 * Whether a page slug is a CEAM admin screen (0.53.0).
+	 *
+	 * The same map the tab bar uses, so anything that must
+	 * keep itself to CEAM screens - the fault-code link
+	 * script in CEAM_Admin_Help - agrees with the tab bar
+	 * about which screens those are, and a new screen is
+	 * added in one place.
+	 *
+	 * @param string $page The admin page slug.
+	 * @return bool
+	 */
+	public static function is_ceam_admin_page( $page ) {
+		return null !== self::hub_step_key_for_page( $page );
 	}
 
 	/**
@@ -276,6 +299,17 @@ class CEAM_Admin {
 			<?php endforeach; ?>
 		</h2>
 		<?php
+		// 0.53.0: every CEAM screen links to the Admin Help
+		// section about that screen. The mapping lives in
+		// CEAM_Admin_Help, beside the guide it points into;
+		// on Admin Help itself the button goes to the section
+		// that describes Admin Help, and says so.
+		$help_section = CEAM_Admin_Help::section_for_page( $page );
+		if ( null !== $help_section ) :
+			?>
+			<p class="ceam-admin-help-button"><a class="button" href="<?php echo esc_url( CEAM_Admin_Help::section_url( $help_section ) ); ?>"><?php echo esc_html( CEAM_Admin_Help::PAGE_SLUG === $page ? __( 'How Admin Help works', 'cosplay-event-attendees-manager' ) : __( 'Help for this screen', 'cosplay-event-attendees-manager' ) ); ?></a></p>
+			<?php
+		endif;
 	}
 
 	/**
@@ -570,7 +604,7 @@ class CEAM_Admin {
 	 */
 	public function render_settings() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		global $wpdb;
 		$tables   = CEAM_Database::get_table_names();
@@ -597,9 +631,9 @@ class CEAM_Admin {
 			<?php if ( isset( $_GET['ceam_test_mail'] ) && 'sent' === sanitize_key( wp_unslash( $_GET['ceam_test_mail'] ) ) ) : ?>
 				<div class="notice notice-success inline"><p><?php esc_html_e( 'Test email sent - check the admin recipient mailbox. wp_mail() reporting success means WordPress handed the message to the mail system; if it does not arrive, the problem is the site\'s mail transport, not the plugin. The send is recorded in the Mail log.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_test_mail'] ) ) : ?>
-				<div class="notice notice-error inline"><p><?php esc_html_e( 'The test email could not be sent - wp_mail() reported failure. Check the Mail log for the entry, and the site\'s mail setup.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-001', __( 'The test email could not be sent - wp_mail() reported failure. Check the Mail log for the entry, and the site\'s mail setup.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php endif; ?>
-			<p><?php esc_html_e( 'Plugin version', 'cosplay-event-attendees-manager' ); ?>: <strong><?php echo esc_html( CEAM_VERSION ); ?></strong> &middot; <?php esc_html_e( 'Database version', 'cosplay-event-attendees-manager' ); ?>: <strong><?php echo esc_html( $db_ready ? get_option( 'ceam_db_version' ) : __( 'Not ready', 'cosplay-event-attendees-manager' ) ); ?></strong></p>
+			<p><?php esc_html_e( 'Plugin version', 'cosplay-event-attendees-manager' ); ?>: <strong><?php echo esc_html( CEAM_VERSION ); ?></strong> &middot; <?php esc_html_e( 'Database version', 'cosplay-event-attendees-manager' ); ?>: <strong><?php echo esc_html( $db_ready ? get_option( 'ceam_db_version' ) : CEAM_Faults::tag( 'CEAM-GEN-003', __( 'Not ready', 'cosplay-event-attendees-manager' ) ) ); ?></strong></p>
 			<h2><?php esc_html_e( 'Mandatory profile fields', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'Tick the profile fields members must fill in before their profile can be saved. Name and email are always required, because they belong to the WordPress account. Nothing is ticked by default, which keeps the current behaviour.', 'cosplay-event-attendees-manager' ); ?></p>
 			<form method="post" action="options.php">
@@ -699,7 +733,7 @@ class CEAM_Admin {
 	 */
 	public function render_dashboard() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 
 		global $wpdb;
@@ -813,7 +847,7 @@ class CEAM_Admin {
 					</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Database version', 'cosplay-event-attendees-manager' ); ?></th>
-						<td><?php echo esc_html( $db_ready ? get_option( 'ceam_db_version' ) : __( 'Not ready', 'cosplay-event-attendees-manager' ) ); ?></td>
+						<td><?php echo esc_html( $db_ready ? get_option( 'ceam_db_version' ) : CEAM_Faults::tag( 'CEAM-GEN-003', __( 'Not ready', 'cosplay-event-attendees-manager' ) ) ); ?></td>
 					</tr>
 				</tbody>
 			</table>
@@ -834,11 +868,11 @@ class CEAM_Admin {
 			<p><a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-events' ) ); ?>"><?php esc_html_e( 'Manage events', 'cosplay-event-attendees-manager' ); ?></a> <a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-reports' ) ); ?>"><?php esc_html_e( 'View reports', 'cosplay-event-attendees-manager' ); ?></a></p>
 
 			<?php if ( isset( $_GET['ceam_reset'] ) && 'done' === sanitize_key( wp_unslash( $_GET['ceam_reset'] ) ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- status flag only. ?>
-				<div class="notice notice-success inline"><p><?php echo esc_html( sprintf( __( 'Event data reset complete: %1$d event(s) deleted. %2$d protected event(s) were skipped - events with imported history entries, and frozen archived events, are never touched by the reset.', 'cosplay-event-attendees-manager' ), isset( $_GET['ceam_reset_deleted'] ) ? absint( $_GET['ceam_reset_deleted'] ) : 0, isset( $_GET['ceam_reset_skipped'] ) ? absint( $_GET['ceam_reset_skipped'] ) : 0 ) ); ?></p></div>
+				<div class="notice notice-success inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-GEN-014', sprintf( __( 'Event data reset complete: %1$d event(s) deleted. %2$d protected event(s) were skipped - events with imported history entries, and frozen archived events, are never touched by the reset.', 'cosplay-event-attendees-manager' ), isset( $_GET['ceam_reset_deleted'] ) ? absint( $_GET['ceam_reset_deleted'] ) : 0, isset( $_GET['ceam_reset_skipped'] ) ? absint( $_GET['ceam_reset_skipped'] ) : 0 ) ) ); ?></p></div>
 			<?php endif; ?>
 
 			<h2><?php esc_html_e( 'Reset event data', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'Delete ALL event data - every event, activity, registration and question - and start from new, for example after testing. The character catalogue, character proposals, members and their claimed characters, settings and the sent-mail log are NOT cleared. Events with imported history entries, and frozen archived events, are protected and skipped: the imported history is never deleted.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-GEN-015', __( 'Delete ALL event data - every event, activity, registration and question - and start from new, for example after testing. The character catalogue, character proposals, members and their claimed characters, settings and the sent-mail log are NOT cleared. Events with imported history entries, and frozen archived events, are protected and skipped: the imported history is never deleted.', 'cosplay-event-attendees-manager' ) ) ); ?></p>
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="ceam_reset_event_data">
 				<?php wp_nonce_field( 'ceam_reset_event_data' ); ?>

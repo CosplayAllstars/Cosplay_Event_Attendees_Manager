@@ -324,11 +324,11 @@ class CEAM_Groups {
 	 */
 	public function render_page() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			echo '<div class="wrap"><div class="notice notice-error"><p>' . esc_html__( 'The plugin database is not ready. Check the Event Attendees dashboard for installation details.', 'cosplay-event-attendees-manager' ) . '</p></div></div>';
+			echo '<div class="wrap"><div class="notice notice-error"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The plugin database is not ready. Check the Event Attendees dashboard for installation details.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div></div>';
 			return;
 		}
 
@@ -528,7 +528,7 @@ class CEAM_Groups {
 			'deleted'  => array( 'success', __( 'Group deleted, together with its member links.', 'cosplay-event-attendees-manager' ) ),
 			'approved' => array( 'success', __( 'Group approved. It now appears in the public directory and the member picker.', 'cosplay-event-attendees-manager' ) ),
 			'rejected' => array( 'success', __( 'Group rejected. The record is kept here and can be approved again; it no longer appears in the directory or the picker.', 'cosplay-event-attendees-manager' ) ),
-			'error'    => array( 'error', __( 'The group could not be saved or changed. Check the details - a group name is required, and any web addresses must be real addresses - and try again.', 'cosplay-event-attendees-manager' ) ),
+			'error'    => array( 'error', CEAM_Faults::tag( 'CEAM-GROUP-001', __( 'The group could not be saved or changed. Check the details - a group name is required, and any web addresses must be real addresses - and try again.', 'cosplay-event-attendees-manager' ) ) ),
 		);
 
 		if ( isset( $messages[ $message ] ) ) {
@@ -551,7 +551,7 @@ class CEAM_Groups {
 	 */
 	public function save_group() {
 		$this->check_access();
-		check_admin_referer( 'ceam_save_group', 'ceam_group_nonce' );
+		CEAM_Faults::check_admin_referer( 'ceam_save_group', 'ceam_group_nonce' );
 
 		global $wpdb;
 		$tables   = CEAM_Database::get_table_names();
@@ -643,7 +643,7 @@ class CEAM_Groups {
 		$this->check_access();
 		$group_id = isset( $_GET['group_id'] ) ? absint( $_GET['group_id'] ) : 0;
 		$action   = 'approved' === $status ? 'ceam_approve_group_' : 'ceam_reject_group_';
-		check_admin_referer( $action . $group_id );
+		CEAM_Faults::check_admin_referer( $action . $group_id );
 
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
@@ -671,7 +671,7 @@ class CEAM_Groups {
 	public function delete_group() {
 		$this->check_access();
 		$group_id = isset( $_GET['group_id'] ) ? absint( $_GET['group_id'] ) : 0;
-		check_admin_referer( 'ceam_delete_group_' . $group_id );
+		CEAM_Faults::check_admin_referer( 'ceam_delete_group_' . $group_id );
 
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
@@ -689,10 +689,10 @@ class CEAM_Groups {
 	 */
 	private function check_access() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			wp_die( esc_html__( 'The plugin database is not ready.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The plugin database is not ready.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 	}
 
@@ -739,11 +739,15 @@ class CEAM_Groups {
 			return;
 		}
 		if ( ! isset( $_POST['ceam_group_suggest_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['ceam_group_suggest_nonce'] ) ), 'ceam_suggest_group' ) ) {
+			// 0.53.0: a stale form gets the coded nonce message
+			// through the same result transient as every other
+			// refusal, instead of silence; nothing was saved.
+			set_transient( 'ceam_group_suggestion_result_' . get_current_user_id(), array( 'type' => 'error', 'message' => CEAM_Faults::nonce_message() ), 60 );
 			return;
 		}
 		$user_id = get_current_user_id();
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			set_transient( 'ceam_group_suggestion_result_' . $user_id, array( 'type' => 'error', 'message' => __( 'Group suggestions are unavailable at the moment. Please try again later.', 'cosplay-event-attendees-manager' ) ), 60 );
+			set_transient( 'ceam_group_suggestion_result_' . $user_id, array( 'type' => 'error', 'message' => CEAM_Faults::tag( 'CEAM-GROUP-002', __( 'Group suggestions are unavailable at the moment. Please try again later.', 'cosplay-event-attendees-manager' ) ) ), 60 );
 			return;
 		}
 		// A member's text is plain text: tags are stripped, as
@@ -754,14 +758,14 @@ class CEAM_Groups {
 		$description = isset( $_POST['ceam_group_suggest_description'] ) ? wp_strip_all_tags( sanitize_textarea_field( wp_unslash( $_POST['ceam_group_suggest_description'] ) ) ) : '';
 		$location    = isset( $_POST['ceam_group_suggest_location'] ) ? wp_strip_all_tags( sanitize_text_field( wp_unslash( $_POST['ceam_group_suggest_location'] ) ) ) : '';
 		if ( '' === $name ) {
-			set_transient( 'ceam_group_suggestion_result_' . $user_id, array( 'type' => 'error', 'message' => __( 'Enter the group name.', 'cosplay-event-attendees-manager' ) ), 60 );
+			set_transient( 'ceam_group_suggestion_result_' . $user_id, array( 'type' => 'error', 'message' => CEAM_Faults::tag( 'CEAM-GROUP-003', __( 'Enter the group name.', 'cosplay-event-attendees-manager' ) ) ), 60 );
 			return;
 		}
 		$website   = self::clean_web_address( isset( $_POST['ceam_group_suggest_website'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_group_suggest_website'] ) ) : '' );
 		$facebook  = self::clean_web_address( isset( $_POST['ceam_group_suggest_facebook'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_group_suggest_facebook'] ) ) : '' );
 		$instagram = self::clean_web_address( isset( $_POST['ceam_group_suggest_instagram'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_group_suggest_instagram'] ) ) : '' );
 		if ( null === $website || null === $facebook || null === $instagram ) {
-			set_transient( 'ceam_group_suggestion_result_' . $user_id, array( 'type' => 'error', 'message' => __( 'One of the web addresses does not look right. Check them and try again.', 'cosplay-event-attendees-manager' ) ), 60 );
+			set_transient( 'ceam_group_suggestion_result_' . $user_id, array( 'type' => 'error', 'message' => CEAM_Faults::tag( 'CEAM-GROUP-004', __( 'One of the web addresses does not look right. Check them and try again.', 'cosplay-event-attendees-manager' ) ) ), 60 );
 			return;
 		}
 
@@ -789,7 +793,7 @@ class CEAM_Groups {
 			'ceam_group_suggestion_result_' . $user_id,
 			array(
 				'type'    => $ok ? 'success' : 'error',
-				'message' => $ok ? __( 'Thank you - your suggestion has been sent to the administrators. Once it is approved, the group will appear in the list above and you can tick it to add it to your profile.', 'cosplay-event-attendees-manager' ) : __( 'Your suggestion could not be saved. Please try again.', 'cosplay-event-attendees-manager' ),
+				'message' => $ok ? __( 'Thank you - your suggestion has been sent to the administrators. Once it is approved, the group will appear in the list above and you can tick it to add it to your profile.', 'cosplay-event-attendees-manager' ) : CEAM_Faults::tag( 'CEAM-GROUP-005', __( 'Your suggestion could not be saved. Please try again.', 'cosplay-event-attendees-manager' ) ),
 			),
 			60
 		);
@@ -883,7 +887,7 @@ class CEAM_Groups {
 	public function render_groups_public() {
 		wp_enqueue_style( 'ceam-public' );
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			return '<div class="ceam-groups-public"><p>' . esc_html__( 'The groups directory is temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+			return '<div class="ceam-groups-public"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The groups directory is temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
 		}
 
 		global $wpdb;

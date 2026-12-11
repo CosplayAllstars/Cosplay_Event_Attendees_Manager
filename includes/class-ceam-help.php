@@ -288,9 +288,9 @@ class CEAM_Help {
 			'faq_deleted'   => __( 'Question deleted.', 'cosplay-event-attendees-manager' ),
 			'faq_moved'     => __( 'Question moved.', 'cosplay-event-attendees-manager' ),
 			'faqs_reset'    => __( 'FAQs reset to the built-in questions.', 'cosplay-event-attendees-manager' ),
-			'faq_invalid'   => __( 'That question could not be saved. A question needs both a question and an answer.', 'cosplay-event-attendees-manager' ),
-			'faq_not_found' => __( 'That question no longer exists.', 'cosplay-event-attendees-manager' ),
-			'faq_stale'     => __( 'The questions have changed since this page was loaded, so nothing was changed. Please check the current list and try again.', 'cosplay-event-attendees-manager' ),
+			'faq_invalid'   => CEAM_Faults::tag( 'CEAM-HELP-001', __( 'That question could not be saved. A question needs both a question and an answer.', 'cosplay-event-attendees-manager' ) ),
+			'faq_not_found' => CEAM_Faults::tag( 'CEAM-HELP-002', __( 'That question no longer exists.', 'cosplay-event-attendees-manager' ) ),
+			'faq_stale'     => CEAM_Faults::tag( 'CEAM-HELP-003', __( 'The questions have changed since this page was loaded, so nothing was changed. Please check the current list and try again.', 'cosplay-event-attendees-manager' ) ),
 		);
 		return isset( $messages[ $key ] ) ? $messages[ $key ] : '';
 	}
@@ -315,11 +315,11 @@ class CEAM_Help {
 	 */
 	private function access( $nonce_action ) {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
-		check_admin_referer( $nonce_action );
+		CEAM_Faults::check_admin_referer( $nonce_action );
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			wp_die( esc_html__( 'The database is not ready.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The database is not ready.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 	}
 
@@ -376,7 +376,7 @@ class CEAM_Help {
 	 */
 	public function render_admin() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		CEAM_Reorder::enqueue();
 		$msg    = isset( $_GET['ceam_help_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_help_message'] ) ) : '';
@@ -513,7 +513,7 @@ class CEAM_Help {
 		<h2><?php esc_html_e( 'Delete this question', 'cosplay-event-attendees-manager' ); ?></h2>
 		<div class="notice notice-error inline"><p><?php
 			// translators: %s: the question text.
-			echo esc_html( sprintf( __( 'Deleting the question "%s" cannot be undone.', 'cosplay-event-attendees-manager' ), $faq['question'] ) );
+			echo esc_html( CEAM_Faults::tag( 'CEAM-HELP-006', sprintf( __( 'Deleting the question "%s" cannot be undone.', 'cosplay-event-attendees-manager' ), $faq['question'] ) ) );
 		?></p></div>
 		<ul>
 			<li><?php esc_html_e( 'It will no longer appear on the Member Help page.', 'cosplay-event-attendees-manager' ); ?></li>
@@ -643,11 +643,11 @@ class CEAM_Help {
 		CEAM_Reorder::ajax_access( 'ceam_help_reorder_faqs' );
 		$faqs = self::get_faqs();
 		if ( ! self::reorder_is_current( $faqs ) ) {
-			CEAM_Reorder::ajax_error( __( 'The questions have changed since this page was loaded, so the order was not changed. Please reload the page and try again.', 'cosplay-event-attendees-manager' ), 409 );
+			CEAM_Reorder::ajax_error( CEAM_Faults::tag( 'CEAM-HELP-004', __( 'The questions have changed since this page was loaded, so the order was not changed. Please reload the page and try again.', 'cosplay-event-attendees-manager' ) ), 409 );
 		}
 		$indexes = CEAM_Reorder::valid_order( CEAM_Reorder::posted_order(), array_keys( $faqs ) );
 		if ( null === $indexes ) {
-			CEAM_Reorder::ajax_error( __( 'That question order does not match the current list, so the order was not changed. Please reload the page and try again.', 'cosplay-event-attendees-manager' ) );
+			CEAM_Reorder::ajax_error( CEAM_Faults::tag( 'CEAM-HELP-005', __( 'That question order does not match the current list, so the order was not changed. Please reload the page and try again.', 'cosplay-event-attendees-manager' ) ) );
 		}
 		$ordered = self::faqs_in_order( $faqs, $indexes );
 		update_option( self::FAQS_OPTION, $ordered );

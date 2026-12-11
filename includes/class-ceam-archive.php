@@ -116,11 +116,11 @@ class CEAM_Archive {
 	 */
 	private function access( $nonce_action ) {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
-		check_admin_referer( $nonce_action );
+		CEAM_Faults::check_admin_referer( $nonce_action );
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			wp_die( esc_html__( 'The database is not ready.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The database is not ready.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 	}
 
@@ -170,7 +170,7 @@ class CEAM_Archive {
 	 * @return string
 	 */
 	public static function frozen_message() {
-		return __( 'This event is archived and frozen, so it cannot be changed. Un-archive it first (Events screen - saving it with a different status), or turn off "Freeze archived events" in Settings.', 'cosplay-event-attendees-manager' );
+		return CEAM_Faults::tag( 'CEAM-EVENT-001', __( 'This event is archived and frozen, so it cannot be changed. Un-archive it first (Events screen - saving it with a different status), or turn off "Freeze archived events" in Settings.', 'cosplay-event-attendees-manager' ) );
 	}
 
 	// ---------------------------------------------------------------
@@ -336,13 +336,13 @@ class CEAM_Archive {
 	 */
 	public function render_history() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		echo '<div class="wrap"><h1>' . esc_html__( 'History entries', 'cosplay-event-attendees-manager' ) . '</h1>';
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			echo '<div class="notice notice-error"><p>' . esc_html__( 'The database is not ready.', 'cosplay-event-attendees-manager' ) . '</p></div></div>';
+			echo '<div class="notice notice-error"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The database is not ready.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div></div>';
 			return;
 		}
 
@@ -350,13 +350,13 @@ class CEAM_Archive {
 			'assigned'      => array( 'success', __( 'History entry assigned.', 'cosplay-event-attendees-manager' ) ),
 			'unassigned'    => array( 'success', __( 'History entry unassigned. It is now a text-only archive entry.', 'cosplay-event-attendees-manager' ) ),
 			'created'       => array( 'success', __( 'Account created and assigned to every text-only entry with that email address. No email was sent - the member sets their password with the Forgot password link on the login page.', 'cosplay-event-attendees-manager' ) ),
-			'exists'        => array( 'error', __( 'An account with that email address already exists. Use the assign control on the entry instead.', 'cosplay-event-attendees-manager' ) ),
-			'no_email'      => array( 'error', __( 'That entry has no usable email address, so no account can be created from it.', 'cosplay-event-attendees-manager' ) ),
-			'create_failed' => array( 'error', __( 'The account could not be created. The entry is unchanged - please check the error log and try again.', 'cosplay-event-attendees-manager' ) ),
+			'exists'        => array( 'error', CEAM_Faults::tag( 'CEAM-HIST-001', __( 'An account with that email address already exists. Use the assign control on the entry instead.', 'cosplay-event-attendees-manager' ) ) ),
+			'no_email'      => array( 'error', CEAM_Faults::tag( 'CEAM-HIST-002', __( 'That entry has no usable email address, so no account can be created from it.', 'cosplay-event-attendees-manager' ) ) ),
+			'create_failed' => array( 'error', CEAM_Faults::tag( 'CEAM-HIST-003', __( 'The account could not be created. The entry is unchanged - please check the error log and try again.', 'cosplay-event-attendees-manager' ) ) ),
 			'deleted'       => array( 'success', __( 'History entry deleted.', 'cosplay-event-attendees-manager' ) ),
 			'email_cleared' => array( 'success', __( 'History entry email cleared.', 'cosplay-event-attendees-manager' ) ),
 			'email_set'     => array( 'success', __( 'History entry email updated.', 'cosplay-event-attendees-manager' ) ),
-			'email_invalid' => array( 'error', __( 'That is not a valid email address, so the entry is unchanged.', 'cosplay-event-attendees-manager' ) ),
+			'email_invalid' => array( 'error', CEAM_Faults::tag( 'CEAM-HIST-004', __( 'That is not a valid email address, so the entry is unchanged.', 'cosplay-event-attendees-manager' ) ) ),
 		);
 		$message_key = isset( $_GET['ceam_history_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_history_message'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- status flag only.
 		if ( isset( $messages[ $message_key ] ) ) {
@@ -672,14 +672,14 @@ class CEAM_Archive {
 	 */
 	public function render_previous_events() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		wp_enqueue_style( 'ceam-admin' );
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Previous events', 'cosplay-event-attendees-manager' ); ?></h1>
 			<?php if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) : ?>
-				<div class="notice notice-error inline"><p><?php esc_html_e( 'The database is not ready, so previous events are unavailable.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The database is not ready, so previous events are unavailable.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php else : ?>
 				<p><?php esc_html_e( 'Every archived event: the historical events created by the import, and events that have rolled into the archive automatically the day after they ended. An archived event is frozen while "Freeze archived events" is on in Settings - un-archive an event on the Events screen to change it.', 'cosplay-event-attendees-manager' ); ?></p>
 				<?php
@@ -754,7 +754,7 @@ class CEAM_Archive {
 	 */
 	public function render_import() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		$message = isset( $_GET['ceam_history_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_history_message'] ) ) : '';
 		wp_enqueue_style( 'ceam-admin' );
@@ -764,9 +764,9 @@ class CEAM_Archive {
 			<?php if ( 'imported' === $message ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Historical import completed. Review the import report below.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( 'bad_file' === $message ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The CSV file could not be read, or its headers do not match the expected format. No records were imported.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-HIST-005', __( 'The CSV file could not be read, or its headers do not match the expected format. No records were imported.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( 'file_too_large' === $message ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The CSV file is larger than the 5 MB import limit. No records were imported.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-HIST-006', __( 'The CSV file is larger than the 5 MB import limit. No records were imported.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php endif; ?>
 			<?php $report = get_option( self::REPORT_OPTION ); if ( $report ) : ?>
 				<div class="notice notice-info"><p><?php echo nl2br( esc_html( $report ) ); ?></p></div>
@@ -1066,13 +1066,13 @@ class CEAM_Archive {
 				++$skipped;
 				if ( ! $cap_noted ) {
 					$cap_noted = true;
-					$add_reason( 'Import limit: only the first 10,000 rows were read; the rest of the file was counted as skipped.' );
+					$add_reason( CEAM_Faults::tag( 'CEAM-HIST-007', 'Import limit: only the first 10,000 rows were read; the rest of the file was counted as skipped.' ) );
 				}
 				continue;
 			}
 			if ( count( $data ) !== count( $headers ) ) {
 				++$skipped;
-				$add_reason( sprintf( 'Row %d: skipped - wrong number of columns.', $row_number ) );
+				$add_reason( CEAM_Faults::tag( 'CEAM-HIST-015', sprintf( 'Row %d: skipped - wrong number of columns.', $row_number ) ) );
 				continue;
 			}
 			$row = array_combine( $headers, $data );
@@ -1083,22 +1083,22 @@ class CEAM_Archive {
 			$email     = strtolower( trim( sanitize_email( (string) $row['email address'] ) ) );
 			if ( '' === $name ) {
 				++$skipped;
-				$add_reason( sprintf( 'Row %d: skipped - no name recorded.', $row_number ) );
+				$add_reason( CEAM_Faults::tag( 'CEAM-HIST-008', sprintf( 'Row %d: skipped - no name recorded.', $row_number ) ) );
 				continue;
 			}
 			$years = self::parse_years( $years_raw );
 			if ( ! $years['valid'] ) {
 				++$skipped;
 				if ( '' === trim( $years_raw ) ) {
-					$add_reason( sprintf( 'Row %d (%s): skipped - no Years value.', $row_number, $name ) );
+					$add_reason( CEAM_Faults::tag( 'CEAM-HIST-009', sprintf( 'Row %d (%s): skipped - no Years value.', $row_number, $name ) ) );
 				} else {
-					$add_reason( sprintf( 'Row %d (%s): skipped - no year in 2024–2026 (Years: "%s").', $row_number, $name, trim( $years_raw ) ) );
+					$add_reason( CEAM_Faults::tag( 'CEAM-HIST-010', sprintf( 'Row %d (%s): skipped - no year in 2024–2026 (Years: "%s").', $row_number, $name, trim( $years_raw ) ) ) );
 				}
 				continue;
 			}
 			if ( $years['flagged'] ) {
 				++$flagged_rows;
-				$add_reason( sprintf( 'Row %d (%s): imported %s; ignored year token(s): %s.', $row_number, $name, implode( ', ', $years['valid'] ), implode( ', ', $years['flagged'] ) ) );
+				$add_reason( CEAM_Faults::tag( 'CEAM-HIST-011', sprintf( 'Row %d (%s): imported %s; ignored year token(s): %s.', $row_number, $name, implode( ', ', $years['valid'] ), implode( ', ', $years['flagged'] ) ) ) );
 			}
 
 			if ( ! isset( $user_cache[ $email ] ) ) {
@@ -1131,7 +1131,7 @@ class CEAM_Archive {
 				}
 				if ( ! $event_ids[ $year ] ) {
 					++$skipped;
-					$add_reason( sprintf( 'Row %d (%s): skipped for %d - the historical event could not be created.', $row_number, $name, $year ) );
+					$add_reason( CEAM_Faults::tag( 'CEAM-HIST-012', sprintf( 'Row %d (%s): skipped for %d - the historical event could not be created.', $row_number, $name, $year ) ) );
 					continue;
 				}
 				$dedupe = md5( $year . '|' . $identity . '|' . self::normalise_name( $character ) . '|' . self::normalise_name( $franchise ) );
@@ -1148,19 +1148,19 @@ class CEAM_Archive {
 						++$added;
 					} else {
 						++$skipped;
-						$add_reason( sprintf( 'Row %d (%s): skipped for %d - the entry could not be saved.', $row_number, $name, $year ) );
+						$add_reason( CEAM_Faults::tag( 'CEAM-HIST-013', sprintf( 'Row %d (%s): skipped for %d - the entry could not be saved.', $row_number, $name, $year ) ) );
 					}
 				}
 			}
 		}
 		fclose( $file );
 
-		$report = sprintf( 'Historical import results: %d added, %d updated, %d skipped, %d row(s) with flagged year tokens.', $added, $updated, $skipped, $flagged_rows );
+		$report = CEAM_Faults::tag( 'CEAM-HIST-014', sprintf( 'Historical import results: %d added, %d updated, %d skipped, %d row(s) with flagged year tokens.', $added, $updated, $skipped, $flagged_rows ) );
 		if ( $reasons ) {
 			$report .= "\n" . implode( "\n", $reasons );
 		}
 		if ( $suppressed ) {
-			$report .= "\n" . sprintf( '…and %d more row(s) not listed.', $suppressed );
+			$report .= "\n" . CEAM_Faults::tag( 'CEAM-HIST-014', sprintf( '…and %d more row(s) not listed.', $suppressed ) );
 		}
 		update_option( self::REPORT_OPTION, $report, false );
 		$this->redirect_import( 'imported' );

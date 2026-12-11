@@ -4,8 +4,8 @@ class CEAM_Character_Directory{
 public function init(){add_shortcode('ceam_character_directory',array($this,'render'));}
 public function render(){
 wp_enqueue_style('ceam-public');
-if(!is_user_logged_in())return CEAM_Login_Box::render(__('Please log in to view the character directory.','cosplay-event-attendees-manager'));
-if(CEAM_DB_VERSION!==get_option('ceam_db_version'))return '<p>'.esc_html__('The character directory is unavailable because the database is not ready.','cosplay-event-attendees-manager').'</p>';
+if(!is_user_logged_in())return CEAM_Login_Box::render(CEAM_Faults::tag( 'CEAM-GEN-006', __('Please log in to view the character directory.','cosplay-event-attendees-manager') ));
+if(CEAM_DB_VERSION!==get_option('ceam_db_version'))return '<p>'.esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __('The character directory is unavailable because the database is not ready.','cosplay-event-attendees-manager') ) ).'</p>';
 global $wpdb;$t=CEAM_Database::get_table_names();
 $q=isset($_GET['ceam_dir_search'])?sanitize_text_field(wp_unslash($_GET['ceam_dir_search'])):'';
 $f=isset($_GET['ceam_dir_franchise'])?sanitize_text_field(wp_unslash($_GET['ceam_dir_franchise'])):'';

@@ -556,10 +556,13 @@ class CEAM_Database {
 		if ( ! empty( $missing_tables ) ) {
 			update_option(
 				'ceam_db_error',
-				sprintf(
-					/* translators: %s: comma-separated list of missing database tables. */
-					__( 'The following plugin tables could not be created: %s', 'cosplay-event-attendees-manager' ),
-					implode( ', ', $missing_tables )
+				CEAM_Faults::tag(
+					'CEAM-GEN-004',
+					sprintf(
+						/* translators: %s: comma-separated list of missing database tables. */
+						__( 'The following plugin tables could not be created: %s', 'cosplay-event-attendees-manager' ),
+						implode( ', ', $missing_tables )
+					)
 				)
 			);
 			return;
@@ -577,7 +580,7 @@ class CEAM_Database {
 		if ( ! self::backfill_event_slugs( $tables['events'] ) ) {
 			update_option(
 				'ceam_db_error',
-				__( 'An event with no web address (slug) could not be given one, so the database upgrade was not finished. Check the error log and reload.', 'cosplay-event-attendees-manager' )
+				CEAM_Faults::tag( 'CEAM-GEN-005', __( 'An event with no web address (slug) could not be given one, so the database upgrade was not finished. Check the error log and reload.', 'cosplay-event-attendees-manager' ) )
 			);
 			return;
 		}

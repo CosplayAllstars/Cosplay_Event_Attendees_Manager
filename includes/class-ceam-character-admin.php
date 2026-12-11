@@ -132,11 +132,11 @@ class CEAM_Character_Admin {
 	 */
 	public function render_page() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			echo '<div class="wrap"><div class="notice notice-error"><p>' . esc_html__( 'The plugin database is not ready. Check the Event Attendees dashboard for installation details.', 'cosplay-event-attendees-manager' ) . '</p></div></div>';
+			echo '<div class="wrap"><div class="notice notice-error"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The plugin database is not ready. Check the Event Attendees dashboard for installation details.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div></div>';
 			return;
 		}
 
@@ -462,10 +462,10 @@ class CEAM_Character_Admin {
 											<input type="hidden" name="character_id" value="<?php echo esc_attr( $listed->id ); ?>">
 											<?php wp_nonce_field( 'ceam_cleanup_delete_character_' . absint( $listed->id ) ); ?>
 											<button type="submit" class="button button-small ceam-confirm-submit" data-ceam-confirm-label="<?php esc_attr_e( 'Click again to delete character and associations', 'cosplay-event-attendees-manager' ); ?>"><?php esc_html_e( 'Cleanup delete', 'cosplay-event-attendees-manager' ); ?></button>
-											<p class="description"><?php echo esc_html( sprintf( __( 'Permanently removes this archived character, %1$d member claim(s) including personal character details, %2$d slot rule(s), %3$d inactive allocation(s) and %4$d linked proposal(s). %5$d imported history entr(ies) stay, unlinked from the character. Members and media are not deleted.', 'cosplay-event-attendees-manager' ), (int) $listed->member_count, (int) $listed->rule_count, (int) $listed->inactive_allocation_count, (int) $listed->proposal_count, (int) $listed->history_count ) ); ?></p>
+											<p class="description"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-CHAR-033', sprintf( __( 'Permanently removes this archived character, %1$d member claim(s) including personal character details, %2$d slot rule(s), %3$d inactive allocation(s) and %4$d linked proposal(s). %5$d imported history entr(ies) stay, unlinked from the character. Members and media are not deleted.', 'cosplay-event-attendees-manager' ), (int) $listed->member_count, (int) $listed->rule_count, (int) $listed->inactive_allocation_count, (int) $listed->proposal_count, (int) $listed->history_count ) ) ); ?></p>
 										</form>
 									<?php elseif ( 'archived' === $listed->status ) : ?>
-										<p class="description"><?php echo esc_html( sprintf( __( 'Cleanup unavailable: %1$d live allocation(s), %2$d legacy allocation(s) and %3$d allocation(s) with an unrecognised status.', 'cosplay-event-attendees-manager' ), (int) $listed->allocation_count, (int) $listed->legacy_allocation_count, (int) $listed->unknown_allocation_count ) ); ?></p>
+										<p class="description"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-CHAR-004', sprintf( __( 'Cleanup unavailable: %1$d live allocation(s), %2$d legacy allocation(s) and %3$d allocation(s) with an unrecognised status.', 'cosplay-event-attendees-manager' ), (int) $listed->allocation_count, (int) $listed->legacy_allocation_count, (int) $listed->unknown_allocation_count ) ) ); ?></p>
 									<?php endif; ?>
 								</td>
 							</tr>
@@ -489,11 +489,11 @@ class CEAM_Character_Admin {
 			'saved'           => array( 'success', __( 'Character saved.', 'cosplay-event-attendees-manager' ) ),
 			'deleted'         => array( 'success', __( 'Character deleted.', 'cosplay-event-attendees-manager' ) ),
 			'archived'        => array( 'success', __( 'Character archived. Existing allocation history has been retained.', 'cosplay-event-attendees-manager' ) ),
-			'cap_reached'     => array( 'error', __( 'The active character-entry limit for this name and franchise has been reached. Increase the cap or archive an existing entry before adding another.', 'cosplay-event-attendees-manager' ) ),
-			'delete_blocked'  => array( 'error', __( 'This character cannot be deleted because allocations, slot rules, member claims or approved proposals refer to it. Archive it instead.', 'cosplay-event-attendees-manager' ) ),
+			'cap_reached'     => array( 'error', CEAM_Faults::tag( 'CEAM-CHAR-001', __( 'The active character-entry limit for this name and franchise has been reached. Increase the cap or archive an existing entry before adding another.', 'cosplay-event-attendees-manager' ) ) ),
+			'delete_blocked'  => array( 'error', CEAM_Faults::tag( 'CEAM-CHAR-002', __( 'This character cannot be deleted because allocations, slot rules, member claims or approved proposals refer to it. Archive it instead.', 'cosplay-event-attendees-manager' ) ) ),
 			'cleanup_deleted' => array( 'success', __( 'Archived character and its associations deleted. Imported history entries were kept and unlinked.', 'cosplay-event-attendees-manager' ) ),
-			'cleanup_blocked' => array( 'error', __( 'Cleanup delete was refused and nothing was changed. It is available only for an archived character with no live, legacy or unrecognised-status allocations.', 'cosplay-event-attendees-manager' ) ),
-			'error'           => array( 'error', __( 'The character could not be saved or deleted. Check the details and try again.', 'cosplay-event-attendees-manager' ) ),
+			'cleanup_blocked' => array( 'error', CEAM_Faults::tag( 'CEAM-CHAR-003', __( 'Cleanup delete was refused and nothing was changed. It is available only for an archived character with no live, legacy or unrecognised-status allocations.', 'cosplay-event-attendees-manager' ) ) ),
+			'error'           => array( 'error', CEAM_Faults::tag( 'CEAM-CHAR-005', __( 'The character could not be saved or deleted. Check the details and try again.', 'cosplay-event-attendees-manager' ) ) ),
 		);
 
 		if ( isset( $messages[ $message ] ) ) {
@@ -513,7 +513,7 @@ class CEAM_Character_Admin {
 	 */
 	public function save_character() {
 		$this->check_access();
-		check_admin_referer( 'ceam_save_character', 'ceam_character_nonce' );
+		CEAM_Faults::check_admin_referer( 'ceam_save_character', 'ceam_character_nonce' );
 
 		global $wpdb;
 		$tables       = CEAM_Database::get_table_names();
@@ -627,7 +627,7 @@ class CEAM_Character_Admin {
 	public function archive_character() {
 		$this->check_access();
 		$character_id = isset( $_GET['character_id'] ) ? absint( $_GET['character_id'] ) : 0;
-		check_admin_referer( 'ceam_archive_character_' . $character_id );
+		CEAM_Faults::check_admin_referer( 'ceam_archive_character_' . $character_id );
 
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
@@ -653,7 +653,7 @@ class CEAM_Character_Admin {
 	public function delete_character() {
 		$this->check_access();
 		$character_id = isset( $_GET['character_id'] ) ? absint( $_GET['character_id'] ) : 0;
-		check_admin_referer( 'ceam_delete_character_' . $character_id );
+		CEAM_Faults::check_admin_referer( 'ceam_delete_character_' . $character_id );
 
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
@@ -721,7 +721,7 @@ class CEAM_Character_Admin {
 	public function cleanup_delete_character() {
 		$this->check_access();
 		$character_id = isset( $_POST['character_id'] ) ? absint( $_POST['character_id'] ) : 0;
-		check_admin_referer( 'ceam_cleanup_delete_character_' . $character_id );
+		CEAM_Faults::check_admin_referer( 'ceam_cleanup_delete_character_' . $character_id );
 
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
@@ -786,10 +786,10 @@ class CEAM_Character_Admin {
 	 */
 	private function check_access() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			wp_die( esc_html__( 'The plugin database is not ready.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The plugin database is not ready.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 	}
 

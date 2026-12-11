@@ -23,7 +23,7 @@ class CEAM_Catalogue_Tools {
 
 	public function render() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		$msg = isset( $_GET['ceam_tool_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_tool_message'] ) ) : '';
 		?>
@@ -66,21 +66,21 @@ class CEAM_Catalogue_Tools {
 		$messages = array(
 			'exported' => __( 'CSV export started.', 'cosplay-event-attendees-manager' ),
 			'imported' => __( 'CSV import completed. Review the import report.', 'cosplay-event-attendees-manager' ),
-			'bad_file' => __( 'CSV file could not be read or its headers were invalid.', 'cosplay-event-attendees-manager' ),
-			'file_too_large' => __( 'The CSV file is larger than the 5 MB import limit. No records were imported.', 'cosplay-event-attendees-manager' ),
+			'bad_file' => CEAM_Faults::tag( 'CEAM-CHAR-029', __( 'CSV file could not be read or its headers were invalid.', 'cosplay-event-attendees-manager' ) ),
+			'file_too_large' => CEAM_Faults::tag( 'CEAM-CHAR-030', __( 'The CSV file is larger than the 5 MB import limit. No records were imported.', 'cosplay-event-attendees-manager' ) ),
 			'demo_created' => __( 'Demo event, three attendance slots and sample characters have been created or checked.', 'cosplay-event-attendees-manager' ),
-			'demo_exists' => __( 'The demo event already exists. No duplicate event was created.', 'cosplay-event-attendees-manager' ),
+			'demo_exists' => CEAM_Faults::tag( 'CEAM-CHAR-032', __( 'The demo event already exists. No duplicate event was created.', 'cosplay-event-attendees-manager' ) ),
 		);
 		return isset( $messages[ $key ] ) ? $messages[ $key ] : '';
 	}
 
 	private function access( $nonce_action ) {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
-		check_admin_referer( $nonce_action );
+		CEAM_Faults::check_admin_referer( $nonce_action );
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			wp_die( esc_html__( 'The database is not ready.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The database is not ready.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 	}
 
@@ -180,7 +180,7 @@ class CEAM_Catalogue_Tools {
 		}
 		fclose( $file );
 		$report = sprintf( 'Import results: %d added, %d updated, %d skipped.', $added, $changed, $skipped );
-		if ( $capped ) { $report .= ' ' . __( 'The file had more than 5,000 rows; rows past the limit were counted as skipped and not imported.', 'cosplay-event-attendees-manager' ); }
+		if ( $capped ) { $report = CEAM_Faults::tag( 'CEAM-CHAR-031', $report . ' ' . __( 'The file had more than 5,000 rows; rows past the limit were counted as skipped and not imported.', 'cosplay-event-attendees-manager' ) ); }
 		update_option( 'ceam_import_report', $report, false );
 		$this->redirect( 'imported' );
 	}

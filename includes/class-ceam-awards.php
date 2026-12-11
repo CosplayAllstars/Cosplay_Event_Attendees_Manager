@@ -352,13 +352,13 @@ class CEAM_Awards {
 			'type_saved'     => __( 'Award type saved.', 'cosplay-event-attendees-manager' ),
 			'type_added'     => __( 'Award type added. You can now tick it for members on their Members screen record.', 'cosplay-event-attendees-manager' ),
 			'type_deleted'   => __( 'Award type deleted, and removed from every member who held it.', 'cosplay-event-attendees-manager' ),
-			'type_invalid'   => __( 'That award type could not be saved. An award type needs a name.', 'cosplay-event-attendees-manager' ),
-			'type_not_found' => __( 'That award type no longer exists.', 'cosplay-event-attendees-manager' ),
+			'type_invalid'   => CEAM_Faults::tag( 'CEAM-AWARD-001', __( 'That award type could not be saved. An award type needs a name.', 'cosplay-event-attendees-manager' ) ),
+			'type_not_found' => CEAM_Faults::tag( 'CEAM-AWARD-002', __( 'That award type no longer exists.', 'cosplay-event-attendees-manager' ) ),
 			'imported'       => __( 'Awards import completed. Review the import report below.', 'cosplay-event-attendees-manager' ),
-			'bad_file'       => __( 'The CSV file could not be read or its headers were invalid. Nothing was imported.', 'cosplay-event-attendees-manager' ),
-			'file_too_large' => __( 'The CSV file is larger than the 5 MB import limit. Nothing was imported.', 'cosplay-event-attendees-manager' ),
+			'bad_file'       => CEAM_Faults::tag( 'CEAM-AWARD-003', __( 'The CSV file could not be read or its headers were invalid. Nothing was imported.', 'cosplay-event-attendees-manager' ) ),
+			'file_too_large' => CEAM_Faults::tag( 'CEAM-AWARD-004', __( 'The CSV file is larger than the 5 MB import limit. Nothing was imported.', 'cosplay-event-attendees-manager' ) ),
 			'order_saved'    => __( 'Award type order saved.', 'cosplay-event-attendees-manager' ),
-			'order_stale'    => __( 'The award types have changed since this page was loaded, so the order was not changed. Please try again.', 'cosplay-event-attendees-manager' ),
+			'order_stale'    => CEAM_Faults::tag( 'CEAM-AWARD-005', __( 'The award types have changed since this page was loaded, so the order was not changed. Please try again.', 'cosplay-event-attendees-manager' ) ),
 		);
 		return isset( $messages[ $key ] ) ? $messages[ $key ] : '';
 	}
@@ -383,11 +383,11 @@ class CEAM_Awards {
 	 */
 	private function access( $nonce_action ) {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to perform this action.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
-		check_admin_referer( $nonce_action );
+		CEAM_Faults::check_admin_referer( $nonce_action );
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			wp_die( esc_html__( 'The database is not ready.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The database is not ready.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 	}
 
@@ -400,7 +400,7 @@ class CEAM_Awards {
 	 */
 	public function render() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		CEAM_Reorder::enqueue();
 		wp_enqueue_media();
@@ -527,7 +527,7 @@ class CEAM_Awards {
 		<h2><?php esc_html_e( 'Delete this award type', 'cosplay-event-attendees-manager' ); ?></h2>
 		<div class="notice notice-error inline"><p><?php
 			// translators: %s: award type label.
-			echo esc_html( sprintf( __( 'Deleting the %s award type cannot be undone.', 'cosplay-event-attendees-manager' ), $type['label'] ) );
+			echo esc_html( CEAM_Faults::tag( 'CEAM-AWARD-012', sprintf( __( 'Deleting the %s award type cannot be undone.', 'cosplay-event-attendees-manager' ), $type['label'] ) ) );
 		?></p></div>
 		<ul>
 			<li><?php
@@ -707,11 +707,11 @@ class CEAM_Awards {
 		CEAM_Reorder::ajax_access( 'ceam_awards_reorder_types' );
 		$types = self::get_types();
 		if ( $this->reorder_is_stale( $types ) ) {
-			CEAM_Reorder::ajax_error( __( 'The award types have changed since this page was loaded, so the order was not changed. Reload the page and try again.', 'cosplay-event-attendees-manager' ), 409 );
+			CEAM_Reorder::ajax_error( CEAM_Faults::tag( 'CEAM-AWARD-005', __( 'The award types have changed since this page was loaded, so the order was not changed. Reload the page and try again.', 'cosplay-event-attendees-manager' ) ), 409 );
 		}
 		$ordered_keys = CEAM_Reorder::valid_order( CEAM_Reorder::posted_order(), array_keys( $types ) );
 		if ( null === $ordered_keys ) {
-			CEAM_Reorder::ajax_error( __( 'The award type order does not match the current award types, so the order was not changed. Reload the page and try again.', 'cosplay-event-attendees-manager' ), 400 );
+			CEAM_Reorder::ajax_error( CEAM_Faults::tag( 'CEAM-AWARD-006', __( 'The award type order does not match the current award types, so the order was not changed. Reload the page and try again.', 'cosplay-event-attendees-manager' ) ), 400 );
 		}
 		$this->save_type_order( $types, $ordered_keys );
 		CEAM_Reorder::ajax_success( CEAM_Reorder::fingerprint( $ordered_keys ) );
@@ -859,19 +859,19 @@ class CEAM_Awards {
 			if ( $row_number > 10001 ) {
 				if ( ! $cap_noted ) {
 					$cap_noted = true;
-					$add_reason( 'Import limit: only the first 10,000 rows were read; the rest of the file was not imported.' );
+					$add_reason( CEAM_Faults::tag( 'CEAM-AWARD-007', 'Import limit: only the first 10,000 rows were read; the rest of the file was not imported.' ) );
 				}
 				continue;
 			}
 			if ( count( $data ) !== count( $headers ) ) {
-				$add_reason( sprintf( 'Row %d: skipped - wrong number of columns.', $row_number ) );
+				$add_reason( CEAM_Faults::tag( 'CEAM-AWARD-013', sprintf( 'Row %d: skipped - wrong number of columns.', $row_number ) ) );
 				continue;
 			}
 			$row   = array_combine( $headers, $data );
 			$name  = sanitize_text_field( $row['name'] );
 			$email = strtolower( trim( sanitize_email( (string) $row['email'] ) ) );
 			if ( '' === $name && '' === $email ) {
-				$add_reason( sprintf( 'Row %d: skipped - no name or email recorded.', $row_number ) );
+				$add_reason( CEAM_Faults::tag( 'CEAM-AWARD-008', sprintf( 'Row %d: skipped - no name or email recorded.', $row_number ) ) );
 				continue;
 			}
 			$who = '' !== $name ? $name : $email;
@@ -885,13 +885,13 @@ class CEAM_Awards {
 					$user_id = $candidates[0];
 				} elseif ( count( $candidates ) > 1 ) {
 					++$unmatched;
-					$add_reason( sprintf( 'No single account matched: %s (%s) - the name matches more than one account.', $who, '' !== $email ? $email : 'no email given' ) );
+					$add_reason( CEAM_Faults::tag( 'CEAM-AWARD-009', sprintf( 'No single account matched: %s (%s) - the name matches more than one account.', $who, '' !== $email ? $email : 'no email given' ) ) );
 					continue;
 				}
 			}
 			if ( ! $user_id ) {
 				++$unmatched;
-				$add_reason( sprintf( 'No account matched: %s (%s).', $who, '' !== $email ? $email : 'no email given' ) );
+				$add_reason( CEAM_Faults::tag( 'CEAM-AWARD-010', sprintf( 'No account matched: %s (%s).', $who, '' !== $email ? $email : 'no email given' ) ) );
 				continue;
 			}
 
@@ -919,19 +919,19 @@ class CEAM_Awards {
 				if ( is_numeric( $carnivals_raw ) && (int) $carnivals_raw >= 0 ) {
 					update_user_meta( $user_id, self::CARNIVALS_META, (int) $carnivals_raw );
 				} else {
-					$add_reason( sprintf( 'Row %d (%s): Carnivals value "%s" is not a number - the count was left unchanged.', $row_number, $who, $carnivals_raw ) );
+					$add_reason( CEAM_Faults::tag( 'CEAM-AWARD-011', sprintf( 'Row %d (%s): Carnivals value "%s" is not a number - the count was left unchanged.', $row_number, $who, $carnivals_raw ) ) );
 				}
 			}
 			$updated_ids[ $user_id ] = true;
 		}
 		fclose( $file );
 
-		$report = sprintf( 'Awards import results: %d rows processed, %d members updated, %d rows matched nobody.', $processed, count( $updated_ids ), $unmatched );
+		$report = CEAM_Faults::tag( 'CEAM-AWARD-014', sprintf( 'Awards import results: %d rows processed, %d members updated, %d rows matched nobody.', $processed, count( $updated_ids ), $unmatched ) );
 		if ( $reasons ) {
 			$report .= "\n" . implode( "\n", $reasons );
 		}
 		if ( $suppressed ) {
-			$report .= "\n" . sprintf( '...and %d more row(s) not listed.', $suppressed );
+			$report .= "\n" . CEAM_Faults::tag( 'CEAM-AWARD-014', sprintf( '...and %d more row(s) not listed.', $suppressed ) );
 		}
 		update_option( self::REPORT_OPTION, $report, false );
 		$this->redirect( 'imported' );
