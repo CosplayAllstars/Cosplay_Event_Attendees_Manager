@@ -242,7 +242,7 @@ class CEAM_Character_Cards {
 					'registration_id' => $registration_id,
 					'user_id' => (int) $row->user_id,
 					'character_id' => (int) $row->character_id,
-					'card_id' => 'CA' . str_pad( (string) (int) $row->user_id, 4, '0', STR_PAD_LEFT ) . $suffix,
+					'card_id' => 'CA' . str_pad( (string) (int) $row->user_id, 3, '0', STR_PAD_LEFT ) . $suffix,
 					'day_key' => $day_key,
 					'allocation_dates' => implode( ',', $dates ),
 					'source_attachment_id' => $photo_id,
@@ -265,7 +265,7 @@ class CEAM_Character_Cards {
 	}
 
 	private static function fingerprint( $data, $crop ) {
-		return hash( 'sha256', wp_json_encode( array( 'v' => 1, 'data' => $data, 'crop' => $crop ) ) );
+		return hash( 'sha256', wp_json_encode( array( 'v' => 2, 'data' => $data, 'crop' => $crop ) ) );
 	}
 
 	/**
@@ -291,9 +291,17 @@ class CEAM_Character_Cards {
 			$desired = self::desired_cards( $event );
 			$existing = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t['character_cards']} WHERE event_id = %d AND status = 'active'", (int) $event_id ) );
 			$by_identity = array();
+			$predecessors = array();
 			$now = current_time( 'mysql' );
 			foreach ( (array) $existing as $row ) {
 				$identity = implode( '|', array( (int) $row->registration_id, $row->card_id, (int) $row->character_id, $row->day_key, $row->allocation_dates ) );
+				// Same registration, character, day and dates under an
+				// older card ID (CA0181 before 0.52.1): the row is
+				// superseded below, but its admin crop carries over.
+				$same_card = implode( '|', array( (int) $row->registration_id, (int) $row->character_id, $row->day_key, $row->allocation_dates ) );
+				if ( ! isset( $predecessors[ $same_card ] ) ) {
+					$predecessors[ $same_card ] = $row;
+				}
 				if ( isset( $desired[ $identity ] ) && ! isset( $by_identity[ $identity ] ) ) {
 					$by_identity[ $identity ] = $row;
 				} else {
@@ -302,7 +310,16 @@ class CEAM_Character_Cards {
 			}
 			foreach ( $desired as $identity => $data ) {
 				$row = isset( $by_identity[ $identity ] ) ? $by_identity[ $identity ] : null;
-				$crop = $row ? array( (int) $row->focal_x, (int) $row->focal_y, (int) $row->zoom ) : array( 50, 35, 100 );
+				if ( ! $row ) {
+					$same_card = implode( '|', array( $data['registration_id'], $data['character_id'], $data['day_key'], $data['allocation_dates'] ) );
+					$row = isset( $predecessors[ $same_card ] ) && isset( $desired[ $identity ] ) && ! in_array( $predecessors[ $same_card ], $by_identity, true ) ? $predecessors[ $same_card ] : null;
+					// Crop source only: a new row is still inserted,
+					// so the old ID stays superseded, never revived.
+					$crop = $row ? array( (int) $row->focal_x, (int) $row->focal_y, (int) $row->zoom ) : array( 50, 35, 100 );
+					$row = null;
+				} else {
+					$crop = array( (int) $row->focal_x, (int) $row->focal_y, (int) $row->zoom );
+				}
 				$fields = array(
 					'event_id' => $data['event_id'], 'registration_id' => $data['registration_id'],
 					'user_id' => $data['user_id'], 'character_id' => $data['character_id'],
@@ -314,9 +331,9 @@ class CEAM_Character_Cards {
 				if ( $row ) {
 					$wpdb->update( $t['character_cards'], $fields, array( 'id' => (int) $row->id ) );
 				} else {
-					$fields['focal_x'] = 50;
-					$fields['focal_y'] = 35;
-					$fields['zoom'] = 100;
+					$fields['focal_x'] = $crop[0];
+					$fields['focal_y'] = $crop[1];
+					$fields['zoom'] = $crop[2];
 					$fields['file_name'] = wp_generate_password( 32, false ) . '.png';
 					$fields['created_at'] = $now;
 					$wpdb->insert( $t['character_cards'], $fields );
@@ -377,8 +394,17 @@ class CEAM_Character_Cards {
 		self::rounded_fill( $im, $x0 + $width, $y0 + $width, $x1 - $width, $y1 - $width, max( 2, $r - $width ), self::colour( $im, $fill ) );
 	}
 
+	// Template A sizes are design pixels from the Pillow proof.
+	// GD takes points at 96 dpi, so passing them straight through
+	// rendered every unfitted line a third larger - the clipped
+	// HP 100 and Carnival Spirit seen live in 0.52.0. Convert
+	// once, here, so measurement and drawing always agree.
+	private static function gd_size( $pixels ) {
+		return $pixels * 72 / 96;
+	}
+
 	private static function text_width( $size, $font, $text ) {
-		$b = imagettfbbox( $size, 0, $font, $text );
+		$b = imagettfbbox( self::gd_size( $size ), 0, $font, $text );
 		return $b ? (int) ceil( $b[2] - $b[0] ) : 0;
 	}
 
@@ -406,7 +432,7 @@ class CEAM_Character_Cards {
 	}
 
 	private static function draw_text( $im, $x, $y, $text, $size, $font, $rgb, $align = 'left', $stroke = false ) {
-		$b = imagettfbbox( $size, 0, $font, $text );
+		$b = imagettfbbox( self::gd_size( $size ), 0, $font, $text );
 		if ( ! $b ) {
 			return;
 		}
@@ -421,10 +447,20 @@ class CEAM_Character_Cards {
 		if ( $stroke ) {
 			$black = self::colour( $im, array( 12, 14, 24 ) );
 			foreach ( array( array( -1, 0 ), array( 1, 0 ), array( 0, -1 ), array( 0, 1 ) ) as $o ) {
-				imagettftext( $im, $size, 0, $x + $o[0], $baseline + $o[1], $black, $font, $text );
+				imagettftext( $im, self::gd_size( $size ), 0, $x + $o[0], $baseline + $o[1], $black, $font, $text );
 			}
 		}
-		imagettftext( $im, $size, 0, $x, $baseline, self::colour( $im, $rgb ), $font, $text );
+		imagettftext( $im, self::gd_size( $size ), 0, $x, $baseline, self::colour( $im, $rgb ), $font, $text );
+	}
+
+	// Every line on the card goes through a safe box: shrink by
+	// GD's own bounding box first, clip with an ellipsis only if
+	// even the smallest size will not fit. Nothing is drawn at a
+	// fixed size on trust.
+	private static function draw_box( $im, $x, $y, $text, $size, $font, $rgb, $align, $max, $floor = 11, $stroke = false ) {
+		$size = self::fit_size( $text, $font, $size, $max, $floor );
+		self::draw_text( $im, $x, $y, self::clip_text( $text, $size, $font, $max ), $size, $font, $rgb, $align, $stroke );
+		return $size;
 	}
 
 	private static function upper( $text ) {
@@ -591,12 +627,13 @@ class CEAM_Character_Cards {
 		if ( $size < 24 ) {
 			$warnings[] = __( 'Character name is very long and was shrunk below the design size.', 'cosplay-event-attendees-manager' );
 		}
-		self::draw_text( $card, 58, 43, self::clip_text( $name, $size, $bang, 498 ), $size, $bang, $yellow, 'left', true );
+		self::draw_box( $card, 58, 43, $name, $size, $bang, $yellow, 'left', 498, 10, true );
 		$member = self::upper( 'COSPLAYER  •  ' . $text['member'] );
-		self::draw_text( $card, 60, 101, $member, self::fit_size( $member, $extra, 18, 500, 12 ), $extra, $white );
+		self::draw_box( $card, 60, 101, $member, 18, $extra, $white, 'left', 500, 12 );
 		self::rounded_fill( $card, 580, 52, 696, 114, 16, self::colour( $card, $black ) );
 		self::rounded_fill( $card, 583, 55, 693, 111, 14, self::colour( $card, $yellow ) );
-		self::draw_text( $card, 638, 58, 'HP 100', 42, $bang, $navy, 'centre' );
+		// Reserved box inside the yellow pill (583 to 693).
+		self::draw_box( $card, 638, 60, 'HP 100', 42, $bang, $navy, 'centre', 92, 20 );
 		// Photo, 654 x 482 at 48,152, cover crop with crop controls.
 		self::panel( $card, array( 40, 144, 710, 642 ), $white, 22, 4 );
 		$fw = 654;
@@ -639,7 +676,7 @@ class CEAM_Character_Cards {
 		$w = self::text_width( $fsize, $extra, $franchise ) + 52;
 		$x = (int) ( ( 750 - $w ) / 2 );
 		self::panel( $card, array( $x, 612, $x + $w, 658 ), $pink, 23, 3 );
-		self::draw_text( $card, 375, 620, self::clip_text( $franchise, $fsize, $extra, 470 ), $fsize, $extra, $white, 'centre' );
+		self::draw_box( $card, 375, 622, $franchise, $fsize, $extra, $white, 'centre', 470, 10 );
 		// Moves and bio.
 		self::panel( $card, array( 40, 672, 710, 942 ), $cream, 20, 4 );
 		$moves = array(
@@ -650,9 +687,9 @@ class CEAM_Character_Cards {
 		foreach ( $moves as $move ) {
 			self::star( $card, 76, $y + 20, 17, $move[3] );
 			self::star( $card, 112, $y + 20, 17, $yellow );
-			self::draw_text( $card, 142, $y, $move[0], 36, $bang, $navy );
-			self::draw_text( $card, 684, $y - 2, $move[1], 42, $bang, $navy, 'right' );
-			self::draw_text( $card, 68, $y + 43, $move[2], 19, $regular, $grey );
+			self::draw_box( $card, 142, $y, $move[0], 36, $bang, $navy, 'left', 440, 18 );
+			self::draw_box( $card, 684, $y - 2, $move[1], 42, $bang, $navy, 'right', 80, 20 );
+			self::draw_box( $card, 68, $y + 43, $move[2], 19, $regular, $grey, 'left', 612, 12 );
 			$y += 82;
 			if ( 'PHOTO POSE' === $move[0] ) {
 				imagesetthickness( $card, 2 );
@@ -665,17 +702,19 @@ class CEAM_Character_Cards {
 		imageline( $card, 66, 846, 684, 846, self::colour( $card, array( 190, 190, 200 ) ) );
 		imagesetthickness( $card, 1 );
 		foreach ( self::wrap_text( $bio, 19, $regular, 612, 3 ) as $i => $line ) {
-			self::draw_text( $card, 375, 856 + $i * 24, $line, 19, $regular, $navy, 'centre' );
+			self::draw_box( $card, 375, 856 + $i * 24, $line, 19, $regular, $navy, 'centre', 612, 12 );
 		}
 		// Footer.
 		self::panel( $card, array( 36, 956, 714, 1016 ), $navy, 16, 3 );
-		self::draw_text( $card, 58, 968, $row->card_id, 24, $extra, $yellow );
+		// Three non-overlapping boxes: ID 54-154, event and tagline
+		// centred in 165-575, day 585-696, with clear baselines.
+		self::draw_box( $card, 54, 972, $row->card_id, 24, $extra, $yellow, 'left', 100, 12 );
 		$event_title = self::upper( $text['event'] );
-		self::draw_text( $card, 405, 966, $event_title, self::fit_size( $event_title, $extra, 20, 350, 12 ), $extra, $white, 'centre' );
-		self::draw_text( $card, 405, 991, 'COSPLAY ALLSTARS  •  CREATE • INSPIRE • UNITE', 14, $extra, $white, 'centre' );
+		self::draw_box( $card, 370, 963, $event_title, 20, $extra, $white, 'centre', 400, 11 );
+		self::draw_box( $card, 370, 992, 'COSPLAY ALLSTARS  •  CREATE • INSPIRE • UNITE', 14, $extra, $white, 'centre', 400, 10 );
 		$days = array( 'both' => 'BOTH DAYS', 'sunday' => 'SUNDAY', 'monday' => 'MONDAY' );
 		$day = isset( $days[ $row->day_key ] ) ? $days[ $row->day_key ] : '';
-		self::draw_text( $card, 696, 972, $day, self::fit_size( $day, $extra, 15, 120, 11 ), $extra, $white, 'right' );
+		self::draw_box( $card, 696, 976, $day, 15, $extra, $white, 'right', 108, 10 );
 		$target = self::file_path( $row );
 		if ( ! $target ) {
 			imagedestroy( $card );
