@@ -69,10 +69,10 @@ class CEAM_Event_Info {
 	 */
 	private function access() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to manage event information.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to manage event information.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			wp_die( esc_html__( 'The CEAM database is not ready.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The CEAM database is not ready.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 	}
 
@@ -138,7 +138,7 @@ class CEAM_Event_Info {
 	 * @return string
 	 */
 	private function stale_message() {
-		return __( 'The information fields have changed since this page was loaded, so the order was not saved. Reload the page and try again.', 'cosplay-event-attendees-manager' );
+		return CEAM_Faults::tag( 'CEAM-EVENT-044', __( 'The information fields have changed since this page was loaded, so the order was not saved. Reload the page and try again.', 'cosplay-event-attendees-manager' ) );
 	}
 
 	/**
@@ -173,14 +173,14 @@ class CEAM_Event_Info {
 			'values_saved'  => __( 'Event information saved.', 'cosplay-event-attendees-manager' ),
 		);
 		$errors = array(
-			'invalid_field'  => __( 'Enter a label and choose a valid type and default access. Nothing was changed.', 'cosplay-event-attendees-manager' ),
-			'field_missing'  => __( 'That information field no longer exists. Nothing was changed.', 'cosplay-event-attendees-manager' ),
-			'type_locked'    => __( 'The field type cannot be changed while events already have values for it. Nothing was changed - clear those values first, or add a new field.', 'cosplay-event-attendees-manager' ),
-			'delete_blocked' => __( 'The field was not deleted and nothing was changed. Only an inactive field can be deleted.', 'cosplay-event-attendees-manager' ),
+			'invalid_field'  => CEAM_Faults::tag( 'CEAM-EVENT-039', __( 'Enter a label and choose a valid type and default access. Nothing was changed.', 'cosplay-event-attendees-manager' ) ),
+			'field_missing'  => CEAM_Faults::tag( 'CEAM-EVENT-040', __( 'That information field no longer exists. Nothing was changed.', 'cosplay-event-attendees-manager' ) ),
+			'type_locked'    => CEAM_Faults::tag( 'CEAM-EVENT-041', __( 'The field type cannot be changed while events already have values for it. Nothing was changed - clear those values first, or add a new field.', 'cosplay-event-attendees-manager' ) ),
+			'delete_blocked' => CEAM_Faults::tag( 'CEAM-EVENT-042', __( 'The field was not deleted and nothing was changed. Only an inactive field can be deleted.', 'cosplay-event-attendees-manager' ) ),
 			'reorder_stale'  => $this->stale_message(),
-			'invalid_time'   => __( 'A time was not a real time. Nothing was changed - enter times as HH:MM, or leave them empty.', 'cosplay-event-attendees-manager' ),
+			'invalid_time'   => CEAM_Faults::tag( 'CEAM-EVENT-043', __( 'A time was not a real time. Nothing was changed - enter times as HH:MM, or leave them empty.', 'cosplay-event-attendees-manager' ) ),
 			'frozen'         => CEAM_Archive::frozen_message(),
-			'error'          => __( 'The change could not be saved. Nothing was changed - please check the error log and try again.', 'cosplay-event-attendees-manager' ),
+			'error'          => CEAM_Faults::tag( 'CEAM-EVENT-045', __( 'The change could not be saved. Nothing was changed - please check the error log and try again.', 'cosplay-event-attendees-manager' ) ),
 		);
 		if ( isset( $success[ $key ] ) ) {
 			return '<div class="notice notice-success is-dismissible"><p>' . esc_html( $success[ $key ] ) . '</p></div>';
@@ -286,7 +286,7 @@ class CEAM_Event_Info {
 		}
 		echo '</select>';
 		if ( $edit && ! empty( $edit->value_count ) ) {
-			echo '<p class="description">' . esc_html( sprintf( __( 'Events already have %d value(s) for this field, so its type cannot be changed.', 'cosplay-event-attendees-manager' ), (int) $edit->value_count ) ) . '</p>';
+			echo '<p class="description">' . esc_html( CEAM_Faults::tag( 'CEAM-EVENT-041', sprintf( __( 'Events already have %d value(s) for this field, so its type cannot be changed.', 'cosplay-event-attendees-manager' ), (int) $edit->value_count ) ) ) . '</p>';
 		}
 		echo '</td></tr>';
 		echo '<tr><th scope="row"><label for="ceam-info-default-access">' . esc_html__( 'Default access', 'cosplay-event-attendees-manager' ) . '</label></th><td>';
@@ -438,7 +438,7 @@ class CEAM_Event_Info {
 	 */
 	public function save_field() {
 		$this->access();
-		check_admin_referer( 'ceam_save_event_info_field', 'ceam_info_field_nonce' );
+		CEAM_Faults::check_admin_referer( 'ceam_save_event_info_field', 'ceam_info_field_nonce' );
 		global $wpdb;
 		$t = CEAM_Database::get_table_names();
 		$id = isset( $_POST['field_id'] ) ? absint( $_POST['field_id'] ) : 0;
@@ -510,7 +510,7 @@ class CEAM_Event_Info {
 		$this->access();
 		$field_id = isset( $_POST['field_id'] ) ? absint( $_POST['field_id'] ) : 0;
 		$event_id = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
-		check_admin_referer( 'ceam_delete_event_info_field_' . $field_id );
+		CEAM_Faults::check_admin_referer( 'ceam_delete_event_info_field_' . $field_id );
 		global $wpdb;
 		$t = CEAM_Database::get_table_names();
 		$wpdb->query( 'START TRANSACTION' );
@@ -556,7 +556,7 @@ class CEAM_Event_Info {
 		}
 		if ( ! CEAM_Reorder::renumber_database( $t['event_info_fields'], $ordered ) ) {
 			$wpdb->query( 'ROLLBACK' );
-			CEAM_Reorder::ajax_error( __( 'The order could not be saved.', 'cosplay-event-attendees-manager' ), 500 );
+			CEAM_Reorder::ajax_error( CEAM_Faults::tag( 'CEAM-GEN-007', __( 'The order could not be saved.', 'cosplay-event-attendees-manager' ) ), 500 );
 		}
 		$wpdb->query( 'COMMIT' );
 		CEAM_Reorder::ajax_success( CEAM_Reorder::fingerprint( array_map( 'intval', $ordered ) ) );
@@ -572,7 +572,7 @@ class CEAM_Event_Info {
 	 */
 	public function move_field() {
 		$this->access();
-		check_admin_referer( self::REORDER_NONCE );
+		CEAM_Faults::check_admin_referer( self::REORDER_NONCE );
 		global $wpdb;
 		$t = CEAM_Database::get_table_names();
 		$context = CEAM_Reorder::context();
@@ -613,7 +613,7 @@ class CEAM_Event_Info {
 	public function save_values() {
 		$this->access();
 		$event_id = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
-		check_admin_referer( 'ceam_save_event_info_values_' . $event_id, 'ceam_info_values_nonce' );
+		CEAM_Faults::check_admin_referer( 'ceam_save_event_info_values_' . $event_id, 'ceam_info_values_nonce' );
 		global $wpdb;
 		$t = CEAM_Database::get_table_names();
 		$posted_values = isset( $_POST['ceam_info_value'] ) && is_array( $_POST['ceam_info_value'] ) ? wp_unslash( $_POST['ceam_info_value'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each value is sanitised by its field type below.
@@ -624,7 +624,7 @@ class CEAM_Event_Info {
 		$event = $event_id ? $wpdb->get_row( $wpdb->prepare( "SELECT id FROM {$t['events']} WHERE id = %d FOR UPDATE", $event_id ) ) : null;
 		if ( ! $event ) {
 			$wpdb->query( 'ROLLBACK' );
-			wp_die( esc_html__( 'Invalid event.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-EVENT-012', __( 'Invalid event.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
 			$wpdb->query( 'ROLLBACK' );

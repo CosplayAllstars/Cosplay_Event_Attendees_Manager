@@ -64,10 +64,10 @@ class CEAM_Event_Files {
 	 */
 	private function access() {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You do not have permission to manage event files.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to manage event files.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			wp_die( esc_html__( 'The CEAM database is not ready.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The CEAM database is not ready.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 	}
 
@@ -225,10 +225,10 @@ class CEAM_Event_Files {
 	 */
 	public function download_file() {
 		if ( ! is_user_logged_in() ) {
-			wp_die( esc_html__( 'Please log in to open event files.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-006', __( 'Please log in to open event files.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
-			wp_die( esc_html__( 'Event files are unavailable.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'Event files are unavailable.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 
 		$file_id = isset( $_GET['file_id'] ) ? absint( $_GET['file_id'] ) : 0;
@@ -237,18 +237,18 @@ class CEAM_Event_Files {
 		$tables = CEAM_Database::get_table_names();
 		$file   = $file_id ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['event_files']} WHERE id = %d", $file_id ) ) : null;
 		if ( ! $file ) {
-			wp_die( esc_html__( 'That file could not be found.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-FILE-001', __( 'That file could not be found.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 
 		$user_id = get_current_user_id();
 		if ( ! self::user_can_access_file( $file, $user_id ) ) {
-			wp_die( esc_html__( 'You do not have access to this file. Event files are available to members registered for the event, unless a file is marked as available to all members.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-FILE-002', __( 'You do not have access to this file. Event files are available to members registered for the event, unless a file is marked as available to all members.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 
 		$attachment_id = (int) $file->attachment_id;
 		$path          = $attachment_id ? get_attached_file( $attachment_id ) : '';
 		if ( ! $path || ! file_exists( $path ) ) {
-			wp_die( esc_html__( 'That file is no longer available. Please contact an administrator.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-FILE-003', __( 'That file is no longer available. Please contact an administrator.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 
 		// The view is logged before the file is streamed,
@@ -345,7 +345,7 @@ class CEAM_Event_Files {
 			<?php elseif ( 'file_deleted' === $message ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'File removed from the event, together with its view log. The file itself stays in the Media Library.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( 'file_error' === $message ) : ?>
-				<div class="notice notice-error"><p><?php esc_html_e( 'The file could not be saved. Choose a file from the Media Library and try again.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-FILE-004', __( 'The file could not be saved. Choose a file from the Media Library and try again.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php endif; ?>
 
 			<?php if ( ! $events ) : ?>
@@ -488,13 +488,13 @@ class CEAM_Event_Files {
 		$this->access();
 
 		$event_id = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
-		check_admin_referer( 'ceam_save_event_file_' . $event_id, 'ceam_file_nonce' );
+		CEAM_Faults::check_admin_referer( 'ceam_save_event_file_' . $event_id, 'ceam_file_nonce' );
 
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 
 		if ( ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['events']} WHERE id = %d", $event_id ) ) ) {
-			wp_die( esc_html__( 'Invalid event.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-EVENT-012', __( 'Invalid event.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		// A frozen archived event's files cannot be
 		// changed, as its questions cannot (0.26.0 rule).
@@ -511,7 +511,7 @@ class CEAM_Event_Files {
 			$this->redirect( $event_id, 'file_error' );
 		}
 		if ( $file_id && ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['event_files']} WHERE id = %d AND event_id = %d", $file_id, $event_id ) ) ) {
-			wp_die( esc_html__( 'File not found for this event.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-FILE-005', __( 'File not found for this event.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 
 		// The title defaults to the attachment's own
@@ -558,7 +558,7 @@ class CEAM_Event_Files {
 
 		$file_id  = isset( $_GET['file_id'] ) ? absint( $_GET['file_id'] ) : 0;
 		$event_id = isset( $_GET['event_id'] ) ? absint( $_GET['event_id'] ) : 0;
-		check_admin_referer( 'ceam_delete_event_file_' . $file_id );
+		CEAM_Faults::check_admin_referer( 'ceam_delete_event_file_' . $file_id );
 
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();

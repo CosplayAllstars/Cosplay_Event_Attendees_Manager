@@ -43,7 +43,7 @@ class CEAM_Login_Box {
 				if ( $current ) { $redirect = $current; }
 			}
 		}
-		$out = '<div class="ceam-login-box"><div class="ceam-notice ceam-notice-info" role="status"><p>' . esc_html( $message ) . '</p></div>';
+		$out = '<div class="ceam-login-box"><div class="ceam-notice ceam-notice-info" role="status"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-006', $message ) ) . '</p></div>';
 		$out .= wp_login_form( array( 'echo' => false, 'redirect' => $redirect ) );
 		$out .= '</div>';
 		return $out;
@@ -149,7 +149,7 @@ class CEAM_Login_Box {
 		$out .= '<span class="screen-reader-text">' . esc_html__( 'Log in', 'cosplay-event-attendees-manager' ) . '</span>';
 		$out .= '</button>';
 		$out .= '<div class="ceam-user-menu-panel ceam-login-menu-panel">';
-		$out .= '<p class="ceam-login-menu-note">' . esc_html__( 'Please log in to access the member area.', 'cosplay-event-attendees-manager' ) . '</p>';
+		$out .= '<p class="ceam-login-menu-note">' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-006', __( 'Please log in to access the member area.', 'cosplay-event-attendees-manager' ) ) ) . '</p>';
 		$out .= wp_login_form( array( 'echo' => false, 'redirect' => $redirect ) );
 		$out .= '</div></div>';
 		return $out;

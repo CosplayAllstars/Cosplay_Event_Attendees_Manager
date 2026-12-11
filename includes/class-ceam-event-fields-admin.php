@@ -25,8 +25,8 @@ class CEAM_Event_Fields_Admin {
 		add_submenu_page( 'ceam-dashboard', __( 'Registration questions', 'cosplay-event-attendees-manager' ), __( 'Registration questions', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-event-fields', array( $this, 'page' ) );
 	}
 	private function access() {
-		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html__( 'You do not have permission to manage event questions.', 'cosplay-event-attendees-manager' ) ); }
-		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) { wp_die( esc_html__( 'The CEAM database is not ready.', 'cosplay-event-attendees-manager' ) ); }
+		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to manage event questions.', 'cosplay-event-attendees-manager' ) ) ) ); }
+		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) { wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The CEAM database is not ready.', 'cosplay-event-attendees-manager' ) ) ) ); }
 	}
 
 	/**
@@ -96,7 +96,7 @@ class CEAM_Event_Fields_Admin {
 	 * @return string
 	 */
 	private function stale_message() {
-		return __( 'The questions for this event have changed since this page was loaded, so the order was not saved. Reload the page and try again.', 'cosplay-event-attendees-manager' );
+		return CEAM_Faults::tag( 'CEAM-EVENT-038', __( 'The questions for this event have changed since this page was loaded, so the order was not saved. Reload the page and try again.', 'cosplay-event-attendees-manager' ) );
 	}
 
 	/**
@@ -161,7 +161,7 @@ class CEAM_Event_Fields_Admin {
 			echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Inactive question and its responses deleted. The remaining questions were renumbered.', 'cosplay-event-attendees-manager' ) . '</p></div>';
 		}
 		if ( isset( $_GET['question_delete_blocked'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- a display-only notice flag after a refused delete.
-			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html__( 'The question was not deleted and nothing was changed. Only an inactive question on an event that is not archived or frozen can be deleted.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+			echo '<div class="notice notice-error is-dismissible"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-EVENT-036', __( 'The question was not deleted and nothing was changed. Only an inactive question on an event that is not archived or frozen can be deleted.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
 		}
 		if(!$events){echo '<p>'.esc_html__('Create an event before adding registration questions.','cosplay-event-attendees-manager').'</p></div>';return;}
 		echo '<form method="get"><input type="hidden" name="page" value="ceam-event-fields"><label>'.esc_html__('Event','cosplay-event-attendees-manager').' <select name="event_id" onchange="this.form.submit()">';
@@ -250,7 +250,7 @@ class CEAM_Event_Fields_Admin {
 		$wpdb->query( 'START TRANSACTION' );
 		if ( ! $event_id || ! $this->lock_event( $event_id ) ) {
 			$wpdb->query( 'ROLLBACK' );
-			CEAM_Reorder::ajax_error( __( 'Invalid event.', 'cosplay-event-attendees-manager' ), 404 );
+			CEAM_Reorder::ajax_error( CEAM_Faults::tag( 'CEAM-EVENT-012', __( 'Invalid event.', 'cosplay-event-attendees-manager' ) ), 404 );
 		}
 		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
 			$wpdb->query( 'ROLLBACK' );
@@ -264,7 +264,7 @@ class CEAM_Event_Fields_Admin {
 		}
 		if ( ! CEAM_Reorder::renumber_database( $t['event_fields'], $ordered, array( 'event_id' => $event_id ) ) ) {
 			$wpdb->query( 'ROLLBACK' );
-			CEAM_Reorder::ajax_error( __( 'The order could not be saved.', 'cosplay-event-attendees-manager' ), 500 );
+			CEAM_Reorder::ajax_error( CEAM_Faults::tag( 'CEAM-GEN-007', __( 'The order could not be saved.', 'cosplay-event-attendees-manager' ) ), 500 );
 		}
 		$wpdb->query( 'COMMIT' );
 		CEAM_Reorder::ajax_success( CEAM_Reorder::fingerprint( array_map( 'intval', $ordered ) ) );
@@ -281,7 +281,7 @@ class CEAM_Event_Fields_Admin {
 	 */
 	public function move_field() {
 		$this->access();
-		check_admin_referer( self::REORDER_NONCE );
+		CEAM_Faults::check_admin_referer( self::REORDER_NONCE );
 		global $wpdb;
 		$t        = CEAM_Database::get_table_names();
 		$context  = CEAM_Reorder::context();
@@ -289,7 +289,7 @@ class CEAM_Event_Fields_Admin {
 		$wpdb->query( 'START TRANSACTION' );
 		if ( ! $event_id || ! $this->lock_event( $event_id ) ) {
 			$wpdb->query( 'ROLLBACK' );
-			wp_die( esc_html__( 'Invalid event.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-EVENT-012', __( 'Invalid event.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
 			$wpdb->query( 'ROLLBACK' );
@@ -303,16 +303,16 @@ class CEAM_Event_Fields_Admin {
 		}
 		if ( ! CEAM_Reorder::renumber_database( $t['event_fields'], $ordered, array( 'event_id' => $event_id ) ) ) {
 			$wpdb->query( 'ROLLBACK' );
-			wp_die( esc_html__( 'The order could not be saved.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-007', __( 'The order could not be saved.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		$wpdb->query( 'COMMIT' );
 		$this->redirect_to_page( $event_id, array( 'reordered' => 1 ) );
 	}
 
 	public function save() {
-		$this->access(); $event_id=isset($_POST['event_id'])?absint($_POST['event_id']):0; check_admin_referer('ceam_save_event_field_'.$event_id,'ceam_field_nonce');
+		$this->access(); $event_id=isset($_POST['event_id'])?absint($_POST['event_id']):0; CEAM_Faults::check_admin_referer('ceam_save_event_field_'.$event_id,'ceam_field_nonce');
 		global $wpdb; $t=CEAM_Database::get_table_names();
-		if(!$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['events']} WHERE id=%d",$event_id))){wp_die(esc_html__('Invalid event.','cosplay-event-attendees-manager'));}
+		if(!$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['events']} WHERE id=%d",$event_id))){wp_die(esc_html( CEAM_Faults::tag( 'CEAM-EVENT-012', __( 'Invalid event.', 'cosplay-event-attendees-manager' ) ) ));}
 		// 0.26.0 (Stage 8, Q10): a frozen archived event's
 		// registration questions cannot be changed.
 		if(CEAM_Archive::event_is_frozen($event_id)){wp_die(esc_html(CEAM_Archive::frozen_message()));}
@@ -320,10 +320,10 @@ class CEAM_Event_Fields_Admin {
 		$label=isset($_POST['field_label'])?sanitize_text_field(wp_unslash($_POST['field_label'])):'';
 		$type=isset($_POST['field_type'])?sanitize_key(wp_unslash($_POST['field_type'])):'text';
 		$valid=array('text','textarea','yesno','checkbox','select');
-		if(''===$label||!in_array($type,$valid,true)){wp_die(esc_html__('Enter a valid question and answer type.','cosplay-event-attendees-manager'));}
-		if($id&&!$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['event_fields']} WHERE id=%d AND event_id=%d",$id,$event_id))){wp_die(esc_html__('Question not found for this event.','cosplay-event-attendees-manager'));}
+		if(''===$label||!in_array($type,$valid,true)){wp_die(esc_html( CEAM_Faults::tag( 'CEAM-EVENT-032', __( 'Enter a valid question and answer type.', 'cosplay-event-attendees-manager' ) ) ));}
+		if($id&&!$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['event_fields']} WHERE id=%d AND event_id=%d",$id,$event_id))){wp_die(esc_html( CEAM_Faults::tag( 'CEAM-EVENT-034', __( 'Question not found for this event.', 'cosplay-event-attendees-manager' ) ) ));}
 		$options=isset($_POST['field_options'])?sanitize_textarea_field(wp_unslash($_POST['field_options'])):'';
-		if('select'===$type&&!array_filter(array_map('trim',preg_split('/\\r?\\n/',$options)))){wp_die(esc_html__('Add at least one dropdown option.','cosplay-event-attendees-manager'));}
+		if('select'===$type&&!array_filter(array_map('trim',preg_split('/\\r?\\n/',$options)))){wp_die(esc_html( CEAM_Faults::tag( 'CEAM-EVENT-033', __( 'Add at least one dropdown option.', 'cosplay-event-attendees-manager' ) ) ));}
 		// 0.48.0: the form posts an actual Position, not a raw
 		// stored order. Inside one transaction the event and its
 		// questions are locked, the question is inserted or moved
@@ -339,13 +339,13 @@ class CEAM_Event_Fields_Admin {
 		$wpdb->query( 'START TRANSACTION' );
 		if ( ! $this->lock_event( $event_id ) ) {
 			$wpdb->query( 'ROLLBACK' );
-			wp_die( esc_html__( 'Invalid event.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-EVENT-012', __( 'Invalid event.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		$current = $this->ordered_field_ids( $event_id, true );
 		if ( $id ) {
 			if ( ! in_array( $id, $current, true ) ) {
 				$wpdb->query( 'ROLLBACK' );
-				wp_die( esc_html__( 'Question not found for this event.', 'cosplay-event-attendees-manager' ) );
+				wp_die( esc_html( CEAM_Faults::tag( 'CEAM-EVENT-034', __( 'Question not found for this event.', 'cosplay-event-attendees-manager' ) ) ) );
 			}
 			$saved   = false !== $wpdb->update( $t['event_fields'], $data, array( 'id' => $id, 'event_id' => $event_id ) );
 			$ordered = CEAM_Reorder::move( $current, $id, $position );
@@ -361,13 +361,13 @@ class CEAM_Event_Fields_Admin {
 		}
 		if ( ! $saved || null === $ordered || ! CEAM_Reorder::renumber_database( $t['event_fields'], $ordered, array( 'event_id' => $event_id ) ) ) {
 			$wpdb->query( 'ROLLBACK' );
-			wp_die( esc_html__( 'The question could not be saved.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-EVENT-035', __( 'The question could not be saved.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		$wpdb->query( 'COMMIT' );
 		$this->redirect_to_page( $event_id, array( 'saved' => 1 ) );
 	}
 	public function toggle() {
-		$this->access();$id=isset($_GET['field_id'])?absint($_GET['field_id']):0;$event_id=isset($_GET['event_id'])?absint($_GET['event_id']):0;check_admin_referer('ceam_toggle_event_field_'.$id);
+		$this->access();$id=isset($_GET['field_id'])?absint($_GET['field_id']):0;$event_id=isset($_GET['event_id'])?absint($_GET['event_id']):0;CEAM_Faults::check_admin_referer('ceam_toggle_event_field_'.$id);
 		global $wpdb;$t=CEAM_Database::get_table_names();$row=$wpdb->get_row($wpdb->prepare("SELECT is_active FROM {$t['event_fields']} WHERE id=%d AND event_id=%d",$id,$event_id));
 		// 0.26.0 (Stage 8, Q10): toggling a question is an edit,
 		// so a frozen archived event refuses it too.
@@ -402,14 +402,14 @@ class CEAM_Event_Fields_Admin {
 		$this->access();
 		$event_id = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
 		$field_id = isset( $_POST['field_id'] ) ? absint( $_POST['field_id'] ) : 0;
-		check_admin_referer( 'ceam_delete_event_field_' . $field_id );
+		CEAM_Faults::check_admin_referer( 'ceam_delete_event_field_' . $field_id );
 		global $wpdb;
 		$t = CEAM_Database::get_table_names();
 		$wpdb->query( 'START TRANSACTION' );
 		$event = $event_id ? $wpdb->get_row( $wpdb->prepare( "SELECT id, status FROM {$t['events']} WHERE id = %d FOR UPDATE", $event_id ) ) : null;
 		if ( ! $event ) {
 			$wpdb->query( 'ROLLBACK' );
-			wp_die( esc_html__( 'Invalid event.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-EVENT-012', __( 'Invalid event.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		$current = $this->ordered_field_ids( $event_id, true );
 		$field   = $field_id ? $wpdb->get_row( $wpdb->prepare( "SELECT id, is_active FROM {$t['event_fields']} WHERE id = %d AND event_id = %d FOR UPDATE", $field_id, $event_id ) ) : null;
@@ -423,7 +423,7 @@ class CEAM_Event_Fields_Admin {
 		$remaining = array_values( array_diff( $current, array( $field_id ) ) );
 		if ( ! $ok || 1 !== $deleted || ! CEAM_Reorder::renumber_database( $t['event_fields'], $remaining, array( 'event_id' => $event_id ) ) ) {
 			$wpdb->query( 'ROLLBACK' );
-			wp_die( esc_html__( 'The question could not be deleted. Nothing was changed.', 'cosplay-event-attendees-manager' ) );
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-EVENT-037', __( 'The question could not be deleted. Nothing was changed.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		$wpdb->query( 'COMMIT' );
 		$this->redirect_to_page( $event_id, array( 'question_deleted' => 1 ) );
