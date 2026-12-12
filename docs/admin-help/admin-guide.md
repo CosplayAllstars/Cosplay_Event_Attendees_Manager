@@ -1,10 +1,10 @@
 # Cosplay Event Attendees Manager - Admin How To Guide
 
-**Cosplay Allstars | CEAM 0.58.0 | Database 1.9.0 | 11 December 2026**
+**Cosplay Allstars | CEAM 0.59.0 | Database 1.9.0 | 12 December 2026**
 
-This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.58.0. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0, for Member since dating a member from their earliest linked history year in 0.55.1, for the simple historical attendance CSV added in 0.56.0 and for the upcoming-events shortcode added in 0.57.0, for the 16:9 event cover display in 0.57.1 and for adding event gallery photos several at a time in 0.58.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
+This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.59.0. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0, for Member since dating a member from their earliest linked history year in 0.55.1, for the simple historical attendance CSV added in 0.56.0 and for the upcoming-events shortcode added in 0.57.0, for the 16:9 event cover display in 0.57.1 for adding event gallery photos several at a time in 0.58.0 and for the secure read-only dashboard feed in 0.59.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
 
-A build being available is not by itself an instruction to put it on live, and installing 0.58.0 does not open the public enquiry form: it is off by default, and placing its shortcode and switching it on are deliberate, separate decisions (section 3.13). Report issues with the exact message, the screen you were on, and what you were trying to do.
+A build being available is not by itself an instruction to put it on live, and installing 0.59.0 opens neither the public enquiry form nor the dashboard feed: both are off by default, and switching either on is a deliberate, separate decision (sections 3.13 and 4.11). Report issues with the exact message, the screen you were on, and what you were trying to do.
 
 > **Golden rules:** take a backup before imports, deletions or resets; never use the full event-data reset on live; test with clearly labelled TEST data; and if a message blocks you, read it - CEAM usually refuses to protect data, and Chapter 5 explains why and how to fix it.
 
@@ -55,6 +55,7 @@ A build being available is not by itself an instruction to put it on live, and i
   - [4.8 Updates, backups, test data and permissions](#48-updates-backups-test-data-and-permissions)
   - [4.9 Deletion and reset dangers](#49-deletion-and-reset-dangers)
   - [4.10 Routine workflows and checklists](#410-routine-workflows-and-checklists)
+  - [4.11 Dashboard feed](#411-dashboard-feed)
 - [5. Fault Codes and Message Index](#5-fault-codes-and-message-index)
   - [The scheme](#the-scheme)
   - [The register](#the-register)
@@ -220,7 +221,7 @@ Retention periods only drive a review count in the enquiry inbox. Nothing is del
 
 After saving notification settings, use **Send a test email** and then **Send test email**, and check the admin recipient mailbox and **Mail log**. Success only means WordPress handed the message to the mail system; non-arrival points to the site's mail transport.
 
-Below that, **Shortcodes** lists 13 common shortcodes, not the complete code list (see 1.10). **Hidden proposals** gives the count and **View hidden proposals**; hidden proposals remain in the database. **Other settings** repeats that name and email are always required. No other CEAM settings are registered on this screen, although individual screens store their own records, templates and logs.
+**Dashboard feed** is the private counts feed for a dashboard outside WordPress, off until a key is generated; section 4.11 is the whole story, including why the key is shown once. Below that, **Shortcodes** lists 13 common shortcodes, not the complete code list (see 1.10). **Hidden proposals** gives the count and **View hidden proposals**; hidden proposals remain in the database. **Other settings** repeats that name and email are always required. No other CEAM settings are registered on this screen, although individual screens store their own records, templates and logs.
 
 ## 1.6 How people become members
 
@@ -1470,6 +1471,23 @@ Cards are off per event by default and support only a Sunday start ending the fo
 - [ ] Log minor issues for the batch; escalate severe security, data-loss or registration-blocking issues immediately.
 - [ ] Do not run demo data, historical reimport, cleanup delete or reset as housekeeping.
 
+## 4.11 Dashboard feed
+
+Since 0.59.0 CEAM can answer one private question without anybody logging in to the website: how are signups and the coming events doing? **Event Attendees > Settings > Dashboard feed** controls it, and a dashboard outside WordPress - a Muse Space first - reads `GET /wp-json/ceam/v1/dashboard` with the key in an `Authorization: Bearer` header. There is nothing to visit in a browser and no shortcode.
+
+**Off by default, and the key is shown once.** No key exists until an administrator presses **Generate key**. The key appears in that one answer, with **Copy key**, and only a hash of it is kept, so nobody - including CEAM - can show it again. Put it straight into the dashboard's secure key store, never in a page, a chat, an email, a screenshot or the feed address itself. A lost or possibly-seen key is dealt with by **Regenerate key**, which stops the old one at once; **Disable feed** deletes it altogether. Both ask for a second click. Refreshing the page that showed a key changes nothing, deliberately. The screen says when the key was generated and last used, to the nearest few minutes, and stores no address for either.
+
+**Counts only.** The feed carries the site name and address, the time it was generated, member and signup totals, and for each coming event its title, status, dates or planned month, location, votes and counts. No name, username, email address, user ID, profile detail, registration note, question answer or enquiry is in it, and it can change nothing: it is read-only, and approving people stays on **Member onboarding**. Anyone holding the key can still read draft and planned event titles and how many people are waiting, so treat the key like a password.
+
+**What the numbers mean.** They are the admin's own definitions, not new ones:
+
+- **CA Members**, active and inactive, and **members with a CEAM profile** are the Overview figures. **Pending approval** is Member onboarding's pending list, with the age in whole days of the oldest wait and nobody named. **New users** counts WordPress accounts made today, in the last 7 calendar days including today, and in the last 30 including today, in the site timezone.
+- **Coming events** are draft, open and closed, never archived. A dated event drops out by the public pages' past rule, a planned month before this month drops out too, and an undated event stays, because that is what members are voting on. Imported history is never in the feed.
+- Registrations are split confirmed, pending approval and withdrawn, and again into character and staff, never lumped together. A **character place** is one confirmed character on one day - the public event page's confirmed-characters row exactly - so the same member on both carnival days is two places, one character member, and one distinct character if they wore the same costume. **Per-date** figures include active activity dates nobody has chosen yet, as zeroes; confirmed staff are counted once on a date however many of that day's activities they chose.
+
+**When it refuses.** Disabled, missing, malformed and wrong keys all get the same generic refusal, `[CEAM-API-001]`, so the feed never says whether a key exists. More than 30 failed keys in 15 minutes from one address makes further failures `[CEAM-API-002]`; the correct key is checked first and is never locked out. Nothing is cached. If a dashboard that worked stops, check whether the key was regenerated first, then whether the host has started stripping the Authorization header, which looks exactly like a wrong key.
+
+
 # 5. Fault Codes and Message Index
 
 Every failure, refusal and warning in CEAM gets a fault code, the way production software does it. A member or administrator reads the code off the screen, and this chapter says exactly what condition produced it and what to do about it.
@@ -1482,7 +1500,7 @@ The same register ships in machine-usable form beside this file in the plugin: `
 
 **Format.** `CEAM-AREA-NNN`, for example `CEAM-EVENT-014`. The area is a short fixed prefix, the number is three digits, zero padded, and there is nothing else in the code. No version, no date, no severity letter.
 
-**Areas.** GEN (general, security, database, reorder), MEMBER, CHAR (characters and proposals), EVENT (events, activities, questions, information), REG (registrations and voting), CARD, MAIL, HIST (history and imports), FILE (event files and galleries), AWARD, GROUP, HELP and ENQ (event appearance enquiries, added in 0.54.0). A new area is added only for a genuinely new module, as ENQ was, never to tidy up existing codes.
+**Areas.** GEN (general, security, database, reorder), MEMBER, CHAR (characters and proposals), EVENT (events, activities, questions, information), REG (registrations and voting), CARD, MAIL, HIST (history and imports), FILE (event files and galleries), AWARD, GROUP, HELP, ENQ (event appearance enquiries, added in 0.54.0) and API (the dashboard feed, added in 0.59.0). A new area is added only for a genuinely new module, as ENQ was, never to tidy up existing codes.
 
 **Numbering rules.**
 
@@ -1500,7 +1518,7 @@ The same register ships in machine-usable form beside this file in the plugin: `
 
 **Members and administrators see the same codes.** There is no member-only renumbering and no hiding of codes from members. The whole point is that a member can quote CEAM-REG-017 and an administrator can look it straight up. The audience column says who normally meets the message, not who is allowed to know the code; since 0.54.0 that includes the public, because an organiser using the enquiry form is neither a member nor an administrator, and a logged-in user for the planned-event voting refusal.
 
-**Security codes stay generic on purpose.** Every permission failure shown is CEAM-GEN-001 and every nonce failure shown is CEAM-GEN-002, whichever screen or check produced it. Two nonce paths have nowhere to show a message and keep their old behaviour: a stale profile-prompt dismissal link is simply ignored, and a stale member account-closure form redirects home without closing anything. A missing, superseded, switched-off or someone else's card is one code too. The public enquiry form follows the same rule: honeypot, timing, link and rate failures are all CEAM-ENQ-003, and an unknown, expired, revoked or already-used verification link is all CEAM-ENQ-005, so neither says which check tripped or whether an email, reference or token exists. Codes must never become an oracle that tells a prober which check they passed.
+**Security codes stay generic on purpose.** Every permission failure shown is CEAM-GEN-001 and every nonce failure shown is CEAM-GEN-002, whichever screen or check produced it. Two nonce paths have nowhere to show a message and keep their old behaviour: a stale profile-prompt dismissal link is simply ignored, and a stale member account-closure form redirects home without closing anything. A missing, superseded, switched-off or someone else's card is one code too. The public enquiry form follows the same rule: honeypot, timing, link and rate failures are all CEAM-ENQ-003, and an unknown, expired, revoked or already-used verification link is all CEAM-ENQ-005, so neither says which check tripped or whether an email, reference or token exists. The dashboard feed is the same: disabled, missing, malformed and wrong keys are all CEAM-API-001. Codes must never become an oracle that tells a prober which check they passed.
 
 **What does not get a code.** Pure success messages ("Event saved."), ordinary empty states ("No groups are listed yet."), status labels such as Taken and Full in the character directory, and the two-step confirm labels on buttons ("Confirm delete?", "Click again to send the invitations"). The two-step labels are a deliberate CEAM pattern in place of browser confirm boxes: the first click arms the button and renames it, the second click does it, and clicking anywhere else or reloading disarms it. Since 0.54.1 that also covers normal page-load prompts that were coded at first: the login prompts, the not-a-member-yet prompts, no events open and the registration window lines, no activities yet, the enquiry form not open, the full-gallery note, the member self-close confirmation warning, the member add-a-photo card hint and the standing withdraw-closed line. Administrator destructive warning screens and sections still get codes, because people ask about them. If a success message carries a part people query, such as the protected events skipped by the reset, that part is coded.
 
@@ -1508,7 +1526,7 @@ The same register ships in machine-usable form beside this file in the plugin: `
 
 ## The register
 
-Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 31, FILE 16, AWARD 14, GROUP 5, HELP 10, ENQ 21. Total 289 codes.
+Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 31, FILE 16, AWARD 14, GROUP 5, HELP 10, ENQ 21, API 3. Total 292 codes.
 
 ### GEN: General, security, database and reorder
 
@@ -4146,6 +4164,35 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 31,
 - **Why:** Enquiries have been kept longer than the agreed schedule
 - **How to fix:** A review prompt, not a tool: nothing is deleted or anonymised automatically and 0.54.0 has no enquiry delete or anonymise button. Review them, keep what there is a reason to keep, and treat any erasure as a considered administrator procedure rather than an improvised database edit
 - **Source:** includes/class-ceam-enquiries.php
+
+### API: Dashboard feed
+
+#### CEAM-API-001 - Blocked - admin
+
+**Message:** The dashboard feed is not available with that key.
+
+- **When:** GET /wp-json/ceam/v1/dashboard with the feed disabled, or a missing, malformed or wrong Bearer key; one generic 401 for all of them
+- **Why:** No key has been generated, the feed was disabled or regenerated, or the dashboard is sending the wrong key or no Authorization header
+- **How to fix:** Check Event Attendees > Settings > Dashboard feed. Generate a key if it is off, or regenerate and put the new key into the dashboard's secure store; the old key cannot be shown again. Some hosts strip the Authorization header before WordPress, which looks exactly like a wrong key
+- **Source:** includes/class-ceam-dashboard-api.php
+
+#### CEAM-API-002 - Warning - admin
+
+**Message:** Too many failed dashboard requests. Try again later.
+
+- **When:** More than 30 failed dashboard keys in 15 minutes from one hashed network address; a 429. A correct key is checked first and is never refused by this counter
+- **Why:** A dashboard retrying on an old key, or somebody guessing
+- **How to fix:** Fix the key in the dashboard rather than letting it retry. The counter clears by itself within 15 minutes and never locks out the correct key
+- **Source:** includes/class-ceam-dashboard-api.php
+
+#### CEAM-API-003 - Blocked - admin
+
+**Message:** That dashboard key form has already been used or has expired, so nothing was changed. Use the form below. / A dashboard key could not be saved, so the feed was not changed.
+
+- **When:** The one-time Settings form token was already consumed or expired, the action was not generate or disable, randomness failed, or the hashed key option could not be saved
+- **Why:** A refreshed or stale Settings page, another tab, or a database failure
+- **How to fix:** Use the fresh form on the page. Refreshing after a key was shown deliberately changes nothing, so a key is never quietly replaced. Check the error log if saving keeps failing
+- **Source:** includes/class-ceam-dashboard-api.php
 
 ## How the codes are implemented
 
