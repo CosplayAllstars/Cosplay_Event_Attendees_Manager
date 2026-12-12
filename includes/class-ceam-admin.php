@@ -749,6 +749,7 @@ class CEAM_Admin {
 				<?php wp_nonce_field( 'ceam_send_test_email' ); ?>
 				<?php submit_button( __( 'Send test email', 'cosplay-event-attendees-manager' ), 'secondary', 'submit', false ); ?>
 			</form>
+			<?php CEAM_Dashboard_API::render_settings_section(); ?>
 			<h2><?php esc_html_e( 'Shortcodes', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'One shortcode per member page. The registration form shortcode covers every open event; there is no per-event registration shortcode.', 'cosplay-event-attendees-manager' ); ?></p>
 			<table class="widefat striped" style="max-width: 900px;">
