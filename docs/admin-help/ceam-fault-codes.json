@@ -1,9 +1,9 @@
 {
   "plugin": "Cosplay Event Attendees Manager",
-  "version": "0.58.0",
+  "version": "0.59.0",
   "baseline_version": "0.52.2",
-  "status": "active: codes are displayed by 0.58.0 on failure, warning and refusal messages, while normal login, empty, status and not-open page-load prompts are uncoded since 0.54.1 (CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 retired, never deleted or reused); extracted from the 0.52.2 code, which did not show them, plus the 0.53.0 Admin Help messages, the 0.54.0 enquiry and voting messages, the 0.55.0 all-history CSV messages, the 0.56.0 attendance CSV messages and the 0.58.0 gallery batch messages; 0.57.0 and 0.57.1 add no coded message",
-  "count": 289,
+  "status": "active: codes are displayed by 0.59.0 on failure, warning and refusal messages, while normal login, empty, status and not-open page-load prompts are uncoded since 0.54.1 (CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 retired, never deleted or reused); extracted from the 0.52.2 code, which did not show them, plus the 0.53.0 Admin Help messages, the 0.54.0 enquiry and voting messages, the 0.55.0 all-history CSV messages, the 0.56.0 attendance CSV messages, the 0.58.0 gallery batch messages and the 0.59.0 dashboard feed messages; 0.57.0 and 0.57.1 add no coded message",
+  "count": 292,
   "codes": [
     {
       "code": "CEAM-GEN-001",
@@ -3471,6 +3471,42 @@
       "source_file": "includes/class-ceam-enquiries.php",
       "why": "Enquiries have been kept longer than the agreed schedule",
       "fix": "A review prompt, not a tool: nothing is deleted or anonymised automatically and 0.54.0 has no enquiry delete or anonymise button. Review them, keep what there is a reason to keep, and treat any erasure as a considered administrator procedure rather than an improvised database edit",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-API-001",
+      "area": "API",
+      "severity": "Blocked",
+      "audience": "admin",
+      "message": "The dashboard feed is not available with that key.",
+      "condition": "GET /wp-json/ceam/v1/dashboard with the feed disabled, or a missing, malformed or wrong Bearer key; one generic 401 for all of them",
+      "source_file": "includes/class-ceam-dashboard-api.php",
+      "why": "No key has been generated, the feed was disabled or regenerated, or the dashboard is sending the wrong key or no Authorization header",
+      "fix": "Check Event Attendees > Settings > Dashboard feed. Generate a key if it is off, or regenerate and put the new key into the dashboard's secure store; the old key cannot be shown again. Some hosts strip the Authorization header before WordPress, which looks exactly like a wrong key",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-API-002",
+      "area": "API",
+      "severity": "Warning",
+      "audience": "admin",
+      "message": "Too many failed dashboard requests. Try again later.",
+      "condition": "More than 30 failed dashboard keys in 15 minutes from one hashed network address; a 429. A correct key is checked first and is never refused by this counter",
+      "source_file": "includes/class-ceam-dashboard-api.php",
+      "why": "A dashboard retrying on an old key, or somebody guessing",
+      "fix": "Fix the key in the dashboard rather than letting it retry. The counter clears by itself within 15 minutes and never locks out the correct key",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-API-003",
+      "area": "API",
+      "severity": "Blocked",
+      "audience": "admin",
+      "message": "That dashboard key form has already been used or has expired, so nothing was changed. Use the form below. / A dashboard key could not be saved, so the feed was not changed.",
+      "condition": "The one-time Settings form token was already consumed or expired, the action was not generate or disable, randomness failed, or the hashed key option could not be saved",
+      "source_file": "includes/class-ceam-dashboard-api.php",
+      "why": "A refreshed or stale Settings page, another tab, or a database failure",
+      "fix": "Use the fresh form on the page. Refreshing after a key was shown deliberately changes nothing, so a key is never quietly replaced. Check the error log if saving keeps failing",
       "status": "active"
     }
   ]
