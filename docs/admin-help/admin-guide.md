@@ -1,10 +1,10 @@
 # Cosplay Event Attendees Manager - Admin How To Guide
 
-**Cosplay Allstars | CEAM 0.60.1 | Database 1.9.0 | 13 December 2026**
+**Cosplay Allstars | CEAM 0.61.0 | Database 1.9.0 | 13 December 2026**
 
-This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.60.1. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0, for Member since dating a member from their earliest linked history year in 0.55.1, for the simple historical attendance CSV added in 0.56.0 and for the upcoming-events shortcode added in 0.57.0, for the 16:9 event cover display in 0.57.1 for adding event gallery photos several at a time in 0.58.0 for the secure read-only dashboard feed in 0.59.0 for the phone header login panel fix in 0.59.1 for the member login redirect guard in 0.59.2 for the member toolbar guard in 0.59.3 for My Favourite Cosplay in 0.60.0 and for its no-default headline and administrator control in 0.60.1, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
+This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.61.0. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0, for Member since dating a member from their earliest linked history year in 0.55.1, for the simple historical attendance CSV added in 0.56.0 and for the upcoming-events shortcode added in 0.57.0, for the 16:9 event cover display in 0.57.1 for adding event gallery photos several at a time in 0.58.0 for the secure read-only dashboard feed in 0.59.0 for the phone header login panel fix in 0.59.1 for the member login redirect guard in 0.59.2 for the member toolbar guard in 0.59.3 for My Favourite Cosplay in 0.60.0 for its no-default headline and administrator control in 0.60.1 and for the automatic Member Feature Notice and sidebar version in 0.61.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
 
-A build being available is not by itself an instruction to put it on live, and installing 0.60.1 opens neither the public enquiry form nor the dashboard feed: both are off by default, and switching either on is a deliberate, separate decision (sections 3.13 and 4.11). Report issues with the exact message, the screen you were on, and what you were trying to do.
+A build being available is not by itself an instruction to put it on live, and installing 0.61.0 opens neither the public enquiry form nor the dashboard feed: both are off by default, and switching either on is a deliberate, separate decision (sections 3.13 and 4.11). Report issues with the exact message, the screen you were on, and what you were trying to do.
 
 > **Golden rules:** take a backup before imports, deletions or resets; never use the full event-data reset on live; test with clearly labelled TEST data; and if a message blocks you, read it - CEAM usually refuses to protect data, and Chapter 5 explains why and how to fix it.
 
@@ -215,13 +215,17 @@ Cautions: the My Profile opt-out covers announcements and the automatic new-even
 
 Retention periods only drive a review count in the enquiry inbox. Nothing is deleted or anonymised automatically, and 0.54.0 has no enquiry delete or anonymise button, so the count is a prompt for a person, not a tidy-up tool. Like the other Settings numbers, a nonsense value is clamped or replaced by the default without a settings error.
 
+### Member notices
+
+**Show automatic new-feature notices to members** defaults to on, and it is only a kill switch. A new feature announces itself where `[ceam_member_notice]` sits, at the very top of My Dashboard: the notice is bundled with the feature release, so there is no text to write and nothing to switch on or remember to switch off. Each active member or administrator can dismiss it once they have read it, and the dismissal records that notice's ID against their own account. The release rule is that a feature release replaces the whole notice under a new ID, which is what makes it appear again, while a point or bug-fix release must not change the ID or the notice, so bug fixes are never announced here and a dismissed notice stays dismissed across them. Unticking the setting stops notices appearing at all; dismissals stay recorded and `[ceam_version]` is unaffected. See section 1.10.
+
 ### Plugin updates, test email and the rest of the screen
 
 **Check GitHub for plugin updates** defaults to on. A newer version on the repository's main branch can then be offered by WordPress; branch builds are not offered. The screen says the check is cached for 12 hours and sends no site data. Unticking stops checking; manual ZIP installs still work. An update offer is not an instruction to update a live site without the normal backup and approval process.
 
 After saving notification settings, use **Send a test email** and then **Send test email**, and check the admin recipient mailbox and **Mail log**. Success only means WordPress handed the message to the mail system; non-arrival points to the site's mail transport.
 
-**Dashboard feed** is the private counts feed for a dashboard outside WordPress, off until a key is generated; section 4.11 is the whole story, including why the key is shown once. Below that, **Shortcodes** lists 13 common shortcodes, not the complete code list (see 1.10). **Hidden proposals** gives the count and **View hidden proposals**; hidden proposals remain in the database. **Other settings** repeats that name and email are always required. No other CEAM settings are registered on this screen, although individual screens store their own records, templates and logs.
+**Dashboard feed** is the private counts feed for a dashboard outside WordPress, off until a key is generated; section 4.11 is the whole story, including why the key is shown once. Below that, **Shortcodes** lists 15 common shortcodes, not the complete code list (see 1.10). **Hidden proposals** gives the count and **View hidden proposals**; hidden proposals remain in the database. **Other settings** repeats that name and email are always required. No other CEAM settings are registered on this screen, although individual screens store their own records, templates and logs.
 
 ## 1.6 How people become members
 
@@ -345,6 +349,7 @@ When setting up pages:
 
 | Shortcode | Purpose and access |
 | --- | --- |
+| `[ceam_member_notice]` | The automatic new-feature notice, for the very top of My Dashboard above the stat cards and portal. Static text with a **Dismiss** button, no scroller and no JavaScript. Active CA Members and administrators only; logged-out, pending and inactive accounts, a member who dismissed this notice ID, and everyone while the Member notices setting is off see nothing. The first notice announces My Favourite Cosplay, version 0.60.0, linking My Profile by its shortcode page. |
 | `[ceam_member_portal]` | Member dashboard: profile summary, incomplete-profile prompt, upcoming events and registered characters. Logged-in users; login box otherwise. |
 | `[ceam_member_profile]` | Own profile editor, characters and account-closure route. Logged-in users. |
 | `[ceam_my_registrations]` | Own registrations, with event filter and sorting. Logged-in users. |
@@ -361,6 +366,7 @@ When setting up pages:
 | `[ceam_groups_public]` | Searchable approved cosplay groups. Public; no member data. |
 | `[ceam_member_help]` | Member Help questions and answers accordion. Public; renders nothing if no usable questions remain. |
 | `[ceam_my_awards]` | Logged-in user's own awards in compact sidebar format. Renders nothing logged out or when there are no awards to show. |
+| `[ceam_version]` | A small "CEAM 0.61.0" from the plugin's own version, for below the awards in the members sidebar. Active CA Members and administrators only, and every future release updates it with no page edit. |
 | `[ceam_login]` | Compact login icon and form, or logged-in account menu. Suitable for a header. |
 | `[ceam_stat type="characters"]` | One live number. See below. |
 
