@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.59.3 - 2026-12-13
+
+Point release: ordinary CEAM members no longer get the front-end WordPress toolbar. The owner rule is that no member should have admin, post or page access under the new CEAM profile. The legacy role permissions were removed separately and 0.59.2 guards where login lands, but a read-only TEST member was still offered the toolbar, with Dashboard and Edit Profile links into wp-admin, and a volunteer tester confirmed that was how she reached wp-admin. No database change - the schema stays 1.9.0 - and no new setting: no toolbar for ordinary members while administrators keep theirs is a structural member access rule rather than behaviour an administrator would plausibly change later.
+
+- **In code, not user preferences.** One show_admin_bar filter beside the login guard returns false only for a logged-in holder of the CEAM member role who cannot manage options, which is WordPress's recommended way to hide the toolbar. The tester's per-user preference did not explain her toolbar, so nobody's stored preference is edited and future members are covered as soon as they hold the role. It runs just after the default filter priority, so an ordinary default or preference does not casually put the toolbar back; a later deliberate filter in other code could still override it.
+- **What it does not do.** Hiding the toolbar removes the easy link, but it does not by itself block a typed wp-admin or wp-admin/profile.php address, and WordPress does not consult this filter inside wp-admin at all. It is not a hard wp-admin block, and admin-post.php and admin-ajax.php are untouched, so CEAM forms and uploads keep working.
+- **Unchanged.** Administrators, logged-out visitors and people without the member role, pending subscribers included, get exactly the value WordPress and earlier filters chose. No user preference, role, capability, wording or other function is touched. No fault code is added or changed; the register stays at 292 codes.
+
 ## 0.59.2 - 2026-12-13
 
 Point release: a member who logs in through WordPress's own login screen no longer lands in wp-admin. A volunteer tester did exactly that: CEAM's forms already asked for the member dashboard or the page she was on, and her approval email linked to the login and profile pages, but the direct WordPress login screen with no destination chooses wp-admin, or the wp-admin profile for a read-only account. No database change - the schema stays 1.9.0 - and no new setting: a member landing outside wp-admin, with administrators unchanged and a safe front-end choice kept, is a structural rule rather than behaviour an administrator would plausibly change later.
