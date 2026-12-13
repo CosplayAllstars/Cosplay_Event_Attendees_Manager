@@ -939,17 +939,19 @@ class CEAM_Member_Portal {
 	 * claim can also have been skipped, while an import
 	 * selection has by then been resolved to a real claim.
 	 * A submitted character that is not a current active
-	 * claim clears the choice. The caller does not call
-	 * this when the field is absent, so an archived
-	 * favourite and the admin edit form, which has no
-	 * favourite control, leave the stored choice alone;
-	 * rendering falls back while it is not an active claim.
+	 * claim clears the choice, as does the administrator
+	 * form's No favourite option (0.60.1). Callers do not
+	 * call this when the field is absent, so an old form
+	 * leaves the stored choice alone; rendering ignores a
+	 * stored choice while it is not an active claim. Public
+	 * so the admin member edit form uses exactly the same
+	 * database validation as the member's own save.
 	 *
 	 * @param int $user_id      Member's user ID.
 	 * @param int $character_id Submitted catalogue character ID.
 	 * @return void
 	 */
-	private static function save_favourite_character( $user_id, $character_id ) {
+	public static function save_favourite_character( $user_id, $character_id ) {
 		global $wpdb;
 		$tables          = CEAM_Database::get_table_names();
 		$character_id    = absint( $character_id );
@@ -1920,7 +1922,7 @@ class CEAM_Member_Portal {
 					<p><small><?php esc_html_e( 'The full web address of your page on each network. The ones you fill in appear on your profile; leave a field empty to show nothing for that network.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				</fieldset>
 				<fieldset class="ceam-character-picker"><legend><?php esc_html_e( 'Characters I can portray', 'cosplay-event-attendees-manager' ); ?></legend>
-					<p><small><?php esc_html_e( 'Tick any characters you can portray, not only ones you have appeared as at a carnival. Then choose one as My Favourite Cosplay: that is the character shown under your name, with its card first on your profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
+					<p><small><?php esc_html_e( 'Tick any characters you can portray, not only ones you have appeared as at a carnival. Choose one as My Favourite Cosplay to show it under your name, with its card first on your profile. With several characters and no favourite, none is shown under your name.', 'cosplay-event-attendees-manager' ); ?></small></p>
 					<?php // 0.24.0 (Stage 7, Q1): a search box filters the checkbox list client-side (ceam-public.js matches on the name and franchise in each row's data-search), and each row shows the catalogue thumbnail, so a member can find one character in a large catalogue without scrolling the whole list. The checkboxes themselves are unchanged, so saving works exactly as before. ?>
 					<p><label for="ceam_character_search"><?php esc_html_e( 'Search characters', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_character_search" class="ceam-character-search" type="search" placeholder="<?php esc_attr_e( 'Type a character or franchise name…', 'cosplay-event-attendees-manager' ); ?>"></p>
 					<?php // 0.40.0: the franchise selector - a display filter only (it has no name attribute, so it never submits), shown when there is more than one group to filter between. The script combines it with the search: a ticked character stays visible under both filters, so a filter can never hide a character the member has claimed. ?>
@@ -2345,9 +2347,12 @@ class CEAM_Member_Portal {
 	 * the profile has always used - franchise, then character
 	 * name - and 0.60.0 then moves the member's My Favourite
 	 * Cosplay, when it is among those active claims, to the
-	 * front without disturbing the rest. No choice, or a choice
-	 * that has been unticked, archived or deleted, therefore
-	 * leaves the established order exactly as it was. This
+	 * front without disturbing the rest, and marks that row
+	 * is_favourite so the hero never has to guess from order
+	 * whether the first card was genuinely chosen (0.60.1).
+	 * No choice, or a choice that has been unticked, archived
+	 * or deleted, marks no row and leaves the established
+	 * card order exactly as it was. This
 	 * shared profile helper feeds My Profile and the public
 	 * member detail only, so directory order is untouched. Before
 	 * 0.35.0 the detail query selected only the name and franchise
@@ -2378,6 +2383,9 @@ class CEAM_Member_Portal {
 			$user_id
 		) );
 		$favourite_id = absint( get_user_meta( $user_id, self::FAVOURITE_CHARACTER_META, true ) );
+		foreach ( $rows as $row ) {
+			$row->is_favourite = $favourite_id && (int) $row->id === $favourite_id ? 1 : 0;
+		}
 		if ( ! $favourite_id || ! $rows ) {
 			return $rows;
 		}
@@ -2395,6 +2403,31 @@ class CEAM_Member_Portal {
 			}
 		}
 		return $first ? array_merge( $first, $rest ) : $rows;
+	}
+
+	/**
+	 * The character the profile headline may name (0.60.1).
+	 *
+	 * Simon's rule, after the 0.60.0 live test: a valid My
+	 * Favourite Cosplay is shown; with no valid favourite the
+	 * only active character is shown, because there is nothing
+	 * to choose between; with several and no favourite, none
+	 * is shown rather than whichever franchise sorts first.
+	 * The favourite is found by the is_favourite flag set in
+	 * get_member_character_rows(), never inferred from card
+	 * order, so an unticked, archived or missing stored choice
+	 * cannot promote the first card by accident.
+	 *
+	 * @param array $characters Rows from get_member_character_rows().
+	 * @return object|null Headline row, or null for no headline.
+	 */
+	private static function profile_headline_character( $characters ) {
+		foreach ( $characters as $character ) {
+			if ( ! empty( $character->is_favourite ) ) {
+				return $character;
+			}
+		}
+		return 1 === count( $characters ) ? $characters[0] : null;
 	}
 
 	/**
@@ -2521,9 +2554,10 @@ class CEAM_Member_Portal {
 	 * The profile hero band (0.35.0), shared by the public member
 	 * detail page and My Profile's view mode so the two cannot
 	 * drift: the member's image large, their name as the heading,
-	 * a headline naming their first profile character (My
-	 * Favourite Cosplay when chosen, otherwise the profile's
-	 * franchise-then-name order), stat chips, and the awards
+	 * a headline naming My Favourite Cosplay when a valid one
+	 * is chosen, or their only active character, and no
+	 * character headline at all with several and no favourite
+	 * (0.60.1), stat chips, and the awards
 	 * section - the shared CEAM_Awards renderer, unchanged - under
 	 * the chips, with the member's social links (0.45.0) under the
 	 * awards. The image keeps the established fallbacks
@@ -2544,12 +2578,12 @@ class CEAM_Member_Portal {
 		$out .= '<div class="ceam-profile-hero-image">' . self::get_member_image( $member_id, 'medium', 192 ) . '</div>';
 		$out .= '<div class="ceam-profile-hero-main">';
 		$out .= '<h2 class="ceam-title">' . esc_html( $member->display_name ) . '</h2>';
-		if ( $characters ) {
-			$first    = $characters[0];
-			// 0.36.0, kept by 0.60.0: the headline names the
-			// member's own version of that first character -
-			// their personal name for it when they have set one.
-			$headline = self::effective_character_name( $first ) . ( $first->franchise ? ' · ' . $first->franchise : '' );
+		$headline_character = self::profile_headline_character( $characters );
+		if ( $headline_character ) {
+			// 0.36.0 personal name, 0.60.1 choice of row: the
+			// genuine favourite, or the only character, never
+			// merely the first card.
+			$headline = self::effective_character_name( $headline_character ) . ( $headline_character->franchise ? ' · ' . $headline_character->franchise : '' );
 			$out     .= '<p class="ceam-profile-headline">' . esc_html( $headline ) . '</p>';
 		}
 		$chips = array();
