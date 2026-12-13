@@ -448,6 +448,12 @@ class CEAM_Admin {
 		foreach ( array( 'ceam_enquiry_token_days', 'ceam_enquiry_rate_ip', 'ceam_enquiry_rate_email', 'ceam_enquiry_retention_spam_days', 'ceam_enquiry_retention_declined_months', 'ceam_enquiry_retention_confirmed_years' ) as $enquiry_number ) {
 			register_setting( 'ceam_settings', $enquiry_number, array( 'sanitize_callback' => 'absint' ) );
 		}
+		// 0.61.0: automatic Member Feature Notices. The notice
+		// itself is bundled in CEAM_Feature_Notice and needs no
+		// routine admin; this is only a default-on kill switch,
+		// the fallback applied in notices_enabled() where the
+		// value is read, as with the settings above.
+		register_setting( 'ceam_settings', CEAM_Feature_Notice::ENABLED_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 	}
 
 	/**
@@ -638,6 +644,8 @@ class CEAM_Admin {
 		$hidden_count = is_array( $hidden ) ? count( $hidden ) : 0;
 		$shortcodes = array(
 			'[ceam_member_portal]'       => __( 'Member dashboard (members only).', 'cosplay-event-attendees-manager' ),
+			'[ceam_member_notice]'       => __( 'Automatic new-feature notice for the very top of My Dashboard (active members and administrators only). Bundled with each feature release, dismissible by each member, and never used for bug fixes.', 'cosplay-event-attendees-manager' ),
+			'[ceam_version]'             => __( 'The current CEAM version in small text, for below the awards in the members sidebar (active members and administrators only). Updates itself every release.', 'cosplay-event-attendees-manager' ),
 			'[ceam_member_profile]'      => __( 'Member profile editor (members only).', 'cosplay-event-attendees-manager' ),
 			'[ceam_my_registrations]'    => __( 'A member\'s own registrations (members only).', 'cosplay-event-attendees-manager' ),
 			'[ceam_event_registration]'  => __( 'Event registration form, all open events (members only).', 'cosplay-event-attendees-manager' ),
@@ -736,6 +744,10 @@ class CEAM_Admin {
 				<label><?php esc_html_e( 'Declined retention months', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_retention_declined_months" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_retention_declined_months', 12, 1, 240 ) ); ?>" step="1" style="width: 5em;"></label>
 				<label><?php esc_html_e( 'Confirmed retention years', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_retention_confirmed_years" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_retention_confirmed_years', 3, 1, 50 ) ); ?>" step="1" style="width: 5em;"></label><br>
 				<span><?php esc_html_e( 'Starting schedule: spam 30 days, declined or withdrawn 12 months, confirmed 3 years. Review counts only; no silent deletion.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<h2><?php esc_html_e( 'Member notices', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'A new feature announces itself at the very top of My Dashboard, where the [ceam_member_notice] shortcode sits: the notice is bundled with the feature release, each member can dismiss it once they have read it, and bug-fix releases never change it, so a dismissed notice stays dismissed. There is no notice text to write and nothing to switch on or off for a release.', 'cosplay-event-attendees-manager' ); ?></p>
+			<input type="hidden" name="ceam_feature_notices_enabled" value="no">
+			<p><label><input type="checkbox" name="ceam_feature_notices_enabled" value="yes"<?php checked( CEAM_Feature_Notice::notices_enabled() ); ?>> <?php esc_html_e( 'Show automatic new-feature notices to members', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. This is only a kill switch: untick to stop feature notices appearing at all. Dismissals already recorded stay recorded, and the [ceam_version] sidebar version is unaffected.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<h2><?php esc_html_e( 'Plugin updates', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'Since 0.27.1 the plugin can update itself from its GitHub repository: when a newer version is published on the repository\'s main branch, it is offered on the Plugins screen and under Dashboard → Updates like any other plugin update. Branch builds are never offered - only main.', 'cosplay-event-attendees-manager' ); ?></p>
 			<input type="hidden" name="ceam_github_updates_enabled" value="no">
