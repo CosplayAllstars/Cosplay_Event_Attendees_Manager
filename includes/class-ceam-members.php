@@ -617,13 +617,22 @@ class CEAM_Members {
 		$all_characters = $wpdb->get_results( "SELECT id, character_name, franchise FROM {$tables['characters']} WHERE status = 'active' ORDER BY franchise, character_name" );
 		$selected = array();
 		$archived = array();
+		$active_claims = array();
 		foreach ( $characters as $character ) {
 			if ( 'active' === $character->status ) {
 				$selected[] = (int) $character->id;
+				$active_claims[] = $character;
 			} else {
 				$archived[] = $character;
 			}
 		}
+		// 0.60.1: the stored favourite is a current choice only
+		// when it is one of those active claims. An archived,
+		// unticked or deleted stored ID is never presented as
+		// current: the dropdown starts at No favourite and the
+		// form says saving clears the stale stored choice.
+		$favourite_character_id = absint( get_user_meta( $member_id, CEAM_Member_Portal::FAVOURITE_CHARACTER_META, true ) );
+		$favourite_is_active = $favourite_character_id && in_array( $favourite_character_id, $selected, true );
 		$visibility = get_user_meta( $member_id, 'ceam_profile_visibility', true );
 		if ( ! $visibility ) {
 			$visibility = 'private';
@@ -652,6 +661,16 @@ class CEAM_Members {
 				<tr><th scope="row"><?php esc_html_e( 'Characters', 'cosplay-event-attendees-manager' ); ?></th><td>
 					<?php foreach ( $all_characters as $character ) : ?><label style="display:block"><input type="checkbox" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>" <?php checked( in_array( $character->id, $selected, false ) ); ?>> <?php echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ); ?></label><?php endforeach; ?>
 					<?php if ( $archived ) : ?><p><small><?php esc_html_e( 'Archived characters kept on this profile (not selectable, not removed by saving):', 'cosplay-event-attendees-manager' ); ?> <?php $archived_labels = array(); foreach ( $archived as $character ) { $archived_labels[] = $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ); } echo esc_html( implode( ', ', $archived_labels ) ); ?></small></p><?php endif; ?>
+				</td></tr>
+				<tr><th scope="row"><label for="ceam_member_favourite"><?php esc_html_e( 'My Favourite Cosplay', 'cosplay-event-attendees-manager' ); ?></label></th><td>
+					<select id="ceam_member_favourite" name="ceam_favourite_character_id">
+						<option value="0" <?php selected( $favourite_is_active ? $favourite_character_id : 0, 0 ); ?>><?php esc_html_e( 'No favourite', 'cosplay-event-attendees-manager' ); ?></option>
+						<?php foreach ( $active_claims as $claim ) : $claim_personal = isset( $claim->personal_name ) ? trim( (string) $claim->personal_name ) : ''; $claim_label = '' !== $claim_personal && $claim_personal !== (string) $claim->character_name ? $claim_personal . ' (' . $claim->character_name . ( $claim->franchise ? ', ' . $claim->franchise : '' ) . ')' : $claim->character_name . ( $claim->franchise ? ' (' . $claim->franchise . ')' : '' ); ?>
+						<option value="<?php echo esc_attr( $claim->id ); ?>" <?php selected( $favourite_is_active ? $favourite_character_id : 0, (int) $claim->id ); ?>><?php echo esc_html( $claim_label ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<p><small><?php esc_html_e( 'The character shown under the member\'s name, with its card first. Only their current active characters are listed; a character ticked in this save can be chosen after the form reloads. With several characters and no favourite, none is shown under their name; a single character is shown either way.', 'cosplay-event-attendees-manager' ); ?></small></p>
+					<?php if ( $favourite_character_id && ! $favourite_is_active ) : ?><p><small><?php esc_html_e( 'A previously stored favourite is not a current active character, so it is not shown on the profile or listed here. Saving this form clears that stale stored choice unless a current character is chosen above.', 'cosplay-event-attendees-manager' ); ?></small></p><?php endif; ?>
 				</td></tr>
 				<tr><th scope="row"><?php esc_html_e( 'Awards', 'cosplay-event-attendees-manager' ); ?></th><td>
 					<?php $award_types = CEAM_Awards::get_types(); $member_award_keys = CEAM_Awards::get_member_award_keys( $member_id ); ?>
@@ -764,6 +783,16 @@ class CEAM_Members {
 		$character_ids = isset( $_POST['ceam_character_ids'] ) ? array_map( 'absint', (array) wp_unslash( $_POST['ceam_character_ids'] ) ) : array();
 		$save_ok = CEAM_Member_Portal::save_member_characters( $member_id, $character_ids );
 		if ( $save_ok ) {
+			// 0.60.1: My Favourite Cosplay, after the claim save
+			// and through the member save's own validation, so
+			// No favourite, a character unticked in this same
+			// save or any other value that is not now an actual
+			// active claim clears the choice. An absent field,
+			// from a form left open over the update, preserves it.
+			if ( isset( $_POST['ceam_favourite_character_id'] ) ) {
+				$favourite_input = wp_unslash( $_POST['ceam_favourite_character_id'] );
+				CEAM_Member_Portal::save_favourite_character( $member_id, is_scalar( $favourite_input ) ? absint( $favourite_input ) : 0 );
+			}
 			update_user_meta( $member_id, self::UPDATED_META, current_time( 'mysql' ) );
 			$this->redirect( 'saved', $member_id );
 		}
