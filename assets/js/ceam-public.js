@@ -352,7 +352,9 @@
 	// 0.36.0: the personal-fields reveal. Ticking a character
 	// that has no personal block yet builds one from the
 	// template in the form - the __ID__ tokens in the field
-	// names are replaced with the character ID, and the name
+	// names and values are replaced with the character ID (the
+	// value matters since 0.60.0, for the My Favourite Cosplay
+	// radio), and the name
 	// field's placeholder is the row's master name. Unticking
 	// hides the block again; its values still submit, but the
 	// save writes personal fields only for characters the
@@ -378,6 +380,9 @@
 						personal.querySelectorAll('input, textarea').forEach(function (field) {
 							if (field.name) {
 								field.name = field.name.replace('__ID__', box.value);
+							}
+							if (field.value && -1 !== field.value.indexOf('__ID__')) {
+								field.value = field.value.replace('__ID__', box.value);
 							}
 						});
 						var nameField = personal.querySelector('input[type="text"]');
