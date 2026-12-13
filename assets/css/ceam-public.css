@@ -2256,6 +2256,68 @@
 	margin-bottom: 0;
 }
 
+/* 0.59.1: phone header panels. Astra's default header
+   breakpoint is 921px; at and below it the header widget can
+   sit inside the off-canvas menu, where the desktop dropdown
+   above was anchored to the right of a roughly 49px icon
+   wrapper. The login panel's 17em minimum therefore ran to
+   the left and was clipped, and the logged-in 12em panel had
+   the same risk. In that range the wrapper takes the width
+   its container actually offers and an open panel sits in
+   normal flow under its toggle, no wider than that container.
+   This needs no guess about the icon's place in the theme,
+   keeps every field and link reachable, and leaves desktop
+   positioning and the no-JavaScript in-place panel intact. */
+@media (max-width: 921px) {
+	.ceam-login-box {
+		max-width: 100%;
+	}
+
+	.ceam-user-menu {
+		display: block;
+		width: 100%;
+		max-width: 100%;
+		box-sizing: border-box;
+	}
+
+	.ceam-user-menu .ceam-user-menu-panel {
+		max-width: 100%;
+		box-sizing: border-box;
+	}
+
+	.ceam-user-menu-js .ceam-user-menu-panel,
+	.ceam-login-menu.ceam-user-menu-js .ceam-user-menu-panel {
+		position: static;
+		right: auto;
+		top: auto;
+		width: 100%;
+		min-width: 0;
+		max-width: 100%;
+		box-sizing: border-box;
+		margin-top: 0.5em;
+		box-shadow: none;
+	}
+
+	.ceam-user-menu-js .ceam-user-menu-who,
+	.ceam-user-menu.ceam-user-menu-js .ceam-user-menu-panel a {
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+
+	.ceam-login-box .ceam-login-menu form input[type="text"],
+	.ceam-login-box .ceam-login-menu form input[type="password"] {
+		width: 100%;
+		max-width: 100%;
+		box-sizing: border-box;
+	}
+
+	.ceam-login-box .ceam-login-menu form input[type="submit"] {
+		max-width: 100%;
+		box-sizing: border-box;
+		white-space: normal;
+	}
+}
+
 /* Member awards (0.33.0): the awards section on the member
    detail page, on My Profile and in the [ceam_my_awards]
    shortcode - one shared renderer, so one set of rules. Since
