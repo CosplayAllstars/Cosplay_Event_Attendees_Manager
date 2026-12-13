@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.59.1 - 2026-12-13
+
+Point release: the phone header login panel no longer runs off the side of the screen. A volunteer tester found the logged-out login details clipped inside Astra's mobile off-canvas menu, although Register was fine and desktop was unaffected. Styling only, in the public stylesheet plus the version, changelog and Admin Help version records. No database change - the schema stays 1.9.0 - and no new setting: a usable panel at the width the theme offers is a structural display rule, not behaviour an administrator would plausibly change later.
+
+- **Cause.** The desktop dropdown is positioned absolutely to the right of a roughly 49px icon wrapper, with a 17em minimum width for the login form. Inside the mobile off-canvas menu that made the panel extend to the left beyond its container, where it was clipped. The logged-in account panel used the same anchoring with a 12em minimum, so it carried the same risk.
+- **Fix.** At Astra's default 921px header breakpoint and below, the menu wrapper takes the full width its container offers and an open panel sits in normal flow under its toggle. Its minimum width is removed, its width and box sizing are capped to the container, and the login fields and submit control are capped likewise. Long logged-in names and links wrap instead of forcing the panel wider.
+- **Unchanged.** Desktop dropdown positioning, the toggle and hover, tap, Escape and outside-click behaviour, the no-JavaScript in-place panel, login destinations, markup, wording, roles and every function. No fault code is added or changed; the register stays at 292 codes.
+
 ## 0.59.0 - 2026-12-12
 
 Feature release: a secure read-only dashboard feed, approved by the owner so a private dashboard outside WordPress - a Muse Space first - can show signup and event numbers without a website login. No database change - the schema stays 1.9.0, the hashed key living in one non-autoloaded option - and the feed is off by default until an administrator generates a key. Nothing else changes.
