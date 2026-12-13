@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.59.2 - 2026-12-13
+
+Point release: a member who logs in through WordPress's own login screen no longer lands in wp-admin. A volunteer tester did exactly that: CEAM's forms already asked for the member dashboard or the page she was on, and her approval email linked to the login and profile pages, but the direct WordPress login screen with no destination chooses wp-admin, or the wp-admin profile for a read-only account. No database change - the schema stays 1.9.0 - and no new setting: a member landing outside wp-admin, with administrators unchanged and a safe front-end choice kept, is a structural rule rather than behaviour an administrator would plausibly change later.
+
+- **Members only, and only where login lands.** For a signed-in holder of the CEAM member role who cannot manage options, a requested destination is kept only when WordPress validates it for this site and its path is neither wp-admin nor wp-login.php. Anything empty, external, invalid or administrative, the wp-admin profile and admin-post.php included, lands on the member dashboard, or the home page where no dashboard page is published. The site's own admin and login paths come from WordPress, so a subdirectory installation is judged by its real addresses, and encoded, backslash, doubled-slash or ../ spellings of the same place cannot slip past. The only price is that a front-end page literally slugged wp-admin or wp-login.php cannot be a login destination.
+- **Safe choices survive.** Front-end pages, their query strings and validated relative front-end destinations are preserved, so the header login, the login page and a login box on a member page behave exactly as before. A query string merely mentioning wp-admin is untouched, because only the path is judged.
+- **Unchanged.** Administrators, people without the member role (pending subscribers included) and a failed or invalid sign-in are returned exactly as WordPress left them. No role, capability, admin bar, wording or function is touched: what permissions a role carries stays a WordPress roles decision, made separately. No fault code is added or changed; the register stays at 292 codes.
+
 ## 0.59.1 - 2026-12-13
 
 Point release: the phone header login panel no longer runs off the side of the screen. A volunteer tester found the logged-out login details clipped inside Astra's mobile off-canvas menu, although Register was fine and desktop was unaffected. Styling only, in the public stylesheet plus the version, changelog and Admin Help version records. No database change - the schema stays 1.9.0 - and no new setting: a usable panel at the width the theme offers is a structural display rule, not behaviour an administrator would plausibly change later.
