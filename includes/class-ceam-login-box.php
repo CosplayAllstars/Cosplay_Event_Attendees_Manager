@@ -20,6 +20,128 @@ class CEAM_Login_Box {
 	 */
 	public static function init() {
 		add_shortcode( 'ceam_login', array( __CLASS__, 'render_login' ) );
+		add_filter( 'login_redirect', array( __CLASS__, 'member_login_redirect' ), 10, 3 );
+	}
+
+	/**
+	 * Keep non-admin CEAM members out of wp-admin after login (0.59.2).
+	 *
+	 * CEAM's own forms already ask for the member dashboard or the
+	 * page the member was on, but WordPress's direct login screen
+	 * with no destination chooses wp-admin, or the wp-admin profile
+	 * for a read-only account. A volunteer tester met exactly that.
+	 * So for a signed-in holder of the CEAM member role who cannot
+	 * manage options, a requested destination is kept only when
+	 * WordPress validates it for this site and its path is neither
+	 * wp-admin nor wp-login.php; anything empty, external, invalid
+	 * or administrative lands on the member dashboard (home where
+	 * no dashboard page is published). Safe front-end pages, their
+	 * query strings and validated relative front-end destinations
+	 * are preserved. Administrators, people without the member
+	 * role (pending subscribers included) and a failed or invalid
+	 * sign-in are returned exactly as WordPress and any earlier
+	 * filter left them. This changes only where login lands: no
+	 * role, capability or admin bar is touched, and there is no
+	 * setting, because a member landing outside wp-admin while a
+	 * safe front-end choice is kept is a structural rule rather
+	 * than a site choice.
+	 *
+	 * @param mixed $redirect_to           Destination WordPress chose.
+	 * @param mixed $requested_redirect_to Destination the login asked for.
+	 * @param mixed $user                  WP_User on success, WP_Error otherwise.
+	 * @return mixed
+	 */
+	public static function member_login_redirect( $redirect_to, $requested_redirect_to, $user ) {
+		if ( ! ( $user instanceof WP_User ) || ! $user->ID || user_can( $user, 'manage_options' ) ) {
+			return $redirect_to;
+		}
+		if ( ! in_array( CEAM_Onboarding::MEMBER_ROLE, (array) $user->roles, true ) ) {
+			return $redirect_to;
+		}
+		if ( ! is_string( $requested_redirect_to ) || '' === trim( $requested_redirect_to ) ) {
+			return self::dashboard_url();
+		}
+		$validated = wp_validate_redirect( $requested_redirect_to, '' );
+		if ( ! is_string( $validated ) || '' === $validated ) {
+			return self::dashboard_url();
+		}
+		$parts = parse_url( $validated );
+		if ( ! is_array( $parts ) ) {
+			return self::dashboard_url();
+		}
+		// wp_validate_redirect() also accepts any host another
+		// plugin added to allowed_redirect_hosts. A member login
+		// stays on this site, so an absolute destination must be
+		// on the home or site host; a validated relative
+		// destination has no host and is already a local path.
+		if ( ! empty( $parts['host'] ) ) {
+			$hosts = array();
+			foreach ( array( home_url( '/' ), site_url( '/' ) ) as $site_address ) {
+				$host = parse_url( $site_address, PHP_URL_HOST );
+				if ( is_string( $host ) && '' !== $host ) { $hosts[] = strtolower( $host ); }
+			}
+			if ( ! in_array( strtolower( $parts['host'] ), $hosts, true ) ) {
+				return self::dashboard_url();
+			}
+		}
+		$path = isset( $parts['path'] ) && is_string( $parts['path'] ) ? $parts['path'] : '/';
+		if ( self::is_admin_or_login_path( $path ) ) {
+			return self::dashboard_url();
+		}
+		return $validated;
+	}
+
+	/**
+	 * Whether a URL path leads to wp-admin or wp-login.php.
+	 *
+	 * The site's own addresses come from admin_url() and site_url(),
+	 * so a site installed in a subdirectory is judged by its real
+	 * paths. A wp-admin or wp-login.php segment anywhere else in
+	 * the path is refused too: a member login has no business
+	 * landing on another installation's admin either, and the only
+	 * price is that a front-end page literally slugged wp-admin or
+	 * wp-login.php cannot be a login destination. Comparison is on
+	 * the path alone, so a query string merely mentioning wp-admin
+	 * is untouched, and on a decoded, dot-segment-free, lower-case
+	 * copy, so encoded, backslash, doubled-slash or ../ spellings
+	 * of the same place cannot slip past.
+	 *
+	 * @param string $path URL path.
+	 * @return bool
+	 */
+	private static function is_admin_or_login_path( $path ) {
+		$normalised = self::normalise_redirect_path( $path );
+		$admin_path = self::normalise_redirect_path( (string) parse_url( admin_url( '/' ), PHP_URL_PATH ) );
+		if ( '' !== $admin_path && ( $normalised === $admin_path || 0 === strpos( $normalised, $admin_path . '/' ) ) ) {
+			return true;
+		}
+		$login_path = self::normalise_redirect_path( (string) parse_url( site_url( 'wp-login.php' ), PHP_URL_PATH ) );
+		if ( '' !== $login_path && $normalised === $login_path ) {
+			return true;
+		}
+		foreach ( explode( '/', trim( $normalised, '/' ) ) as $segment ) {
+			if ( 'wp-admin' === $segment || 'wp-login.php' === $segment ) { return true; }
+		}
+		return false;
+	}
+
+	/**
+	 * One comparable spelling of a URL path: decoded, forward
+	 * slashes, no empty, . or .. segments, lower case, no
+	 * trailing slash. The root becomes an empty string.
+	 *
+	 * @param string $path URL path.
+	 * @return string
+	 */
+	private static function normalise_redirect_path( $path ) {
+		$path     = str_replace( '\\', '/', rawurldecode( (string) $path ) );
+		$segments = array();
+		foreach ( explode( '/', $path ) as $segment ) {
+			if ( '' === $segment || '.' === $segment ) { continue; }
+			if ( '..' === $segment ) { array_pop( $segments ); continue; }
+			$segments[] = strtolower( $segment );
+		}
+		return $segments ? '/' . implode( '/', $segments ) : '';
 	}
 
 	/**
