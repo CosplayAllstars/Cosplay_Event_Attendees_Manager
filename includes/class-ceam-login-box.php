@@ -21,6 +21,7 @@ class CEAM_Login_Box {
 	public static function init() {
 		add_shortcode( 'ceam_login', array( __CLASS__, 'render_login' ) );
 		add_filter( 'login_redirect', array( __CLASS__, 'member_login_redirect' ), 10, 3 );
+		add_filter( 'show_admin_bar', array( __CLASS__, 'member_admin_bar' ), 20 );
 	}
 
 	/**
@@ -142,6 +143,55 @@ class CEAM_Login_Box {
 			$segments[] = strtolower( $segment );
 		}
 		return $segments ? '/' . implode( '/', $segments ) : '';
+	}
+
+	/**
+	 * Hide the front-end WordPress toolbar from CEAM members (0.59.3).
+	 *
+	 * The owner rule is that no ordinary member should have admin,
+	 * post or page access under the CEAM profile. The legacy role
+	 * permissions were removed separately and 0.59.2 guards where
+	 * login lands, but a read-only member could still be offered
+	 * the front-end toolbar, with Dashboard and Edit Profile links
+	 * into wp-admin: a volunteer tester reached wp-admin that way,
+	 * and her per-user toolbar preference did not explain it. So
+	 * this is decided in code, not by editing user preferences,
+	 * and future members are covered as soon as they hold the role.
+	 * Returning false to show_admin_bar is WordPress's recommended
+	 * way to hide the toolbar. It runs at priority 20, after the
+	 * default priority, so an ordinary default or preference does
+	 * not casually put the toolbar back; it is not an extreme
+	 * priority, and a later deliberate filter could still override
+	 * it. Only a logged-in holder of the CEAM member role who
+	 * cannot manage options is changed. Administrators, logged-out
+	 * visitors and people without the member role, pending
+	 * subscribers included, get the incoming value exactly.
+	 *
+	 * Hiding the toolbar removes the easy link; it does not by
+	 * itself block a typed wp-admin or wp-admin/profile.php
+	 * address, and WordPress does not consult this filter inside
+	 * wp-admin at all. No user preference, role or capability is
+	 * touched, and admin-post.php and admin-ajax.php are
+	 * untouched, so CEAM forms keep working. There is no setting,
+	 * because no toolbar for ordinary members while administrators
+	 * keep theirs is a structural member access rule rather than
+	 * behaviour an administrator would plausibly change later.
+	 *
+	 * @param bool $show_admin_bar Whether WordPress would show it.
+	 * @return bool
+	 */
+	public static function member_admin_bar( $show_admin_bar ) {
+		if ( ! is_user_logged_in() ) {
+			return $show_admin_bar;
+		}
+		$user = wp_get_current_user();
+		if ( ! $user || ! $user->ID || user_can( $user, 'manage_options' ) ) {
+			return $show_admin_bar;
+		}
+		if ( in_array( CEAM_Onboarding::MEMBER_ROLE, (array) $user->roles, true ) ) {
+			return false;
+		}
+		return $show_admin_bar;
 	}
 
 	/**
