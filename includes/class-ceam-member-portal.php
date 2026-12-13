@@ -391,6 +391,9 @@ class CEAM_Member_Portal {
 	/** User meta (0.45.0): the member's profile gallery - an ordered list of attachment IDs. */
 	const GALLERY_META = 'ceam_profile_gallery';
 
+	/** User meta (0.60.0): the catalogue ID of the member's My Favourite Cosplay, when they have chosen one. Profile display only. */
+	const FAVOURITE_CHARACTER_META = 'ceam_favourite_character_id';
+
 	/** The most photos a member's profile gallery can hold (0.45.0). */
 	const GALLERY_MAX = 12;
 
@@ -922,6 +925,47 @@ class CEAM_Member_Portal {
 			$wpdb->query( 'ROLLBACK' );
 		}
 		return $save_ok;
+	}
+
+	/**
+	 * Save My Favourite Cosplay (0.60.0).
+	 *
+	 * Called only after save_member_characters() has
+	 * succeeded, and judged against the member's actual
+	 * active claims in the database, never the submitted
+	 * form alone. That matters because unticking a
+	 * character only hides its personal block, so a checked
+	 * favourite radio can still submit; a new Reserved
+	 * claim can also have been skipped, while an import
+	 * selection has by then been resolved to a real claim.
+	 * A submitted character that is not a current active
+	 * claim clears the choice. The caller does not call
+	 * this when the field is absent, so an archived
+	 * favourite and the admin edit form, which has no
+	 * favourite control, leave the stored choice alone;
+	 * rendering falls back while it is not an active claim.
+	 *
+	 * @param int $user_id      Member's user ID.
+	 * @param int $character_id Submitted catalogue character ID.
+	 * @return void
+	 */
+	private static function save_favourite_character( $user_id, $character_id ) {
+		global $wpdb;
+		$tables          = CEAM_Database::get_table_names();
+		$character_id    = absint( $character_id );
+		$is_active_claim = $character_id && $wpdb->get_var( $wpdb->prepare(
+			"SELECT mc.character_id FROM {$tables['member_characters']} mc
+			INNER JOIN {$tables['characters']} c ON c.id = mc.character_id
+			WHERE mc.user_id = %d AND mc.character_id = %d AND c.status = 'active'
+			LIMIT 1",
+			$user_id,
+			$character_id
+		) );
+		if ( $is_active_claim ) {
+			update_user_meta( $user_id, self::FAVOURITE_CHARACTER_META, $character_id );
+		} else {
+			delete_user_meta( $user_id, self::FAVOURITE_CHARACTER_META );
+		}
 	}
 
 	/**
@@ -1618,6 +1662,15 @@ class CEAM_Member_Portal {
 		$save_ok = self::save_member_characters( $user_id, $character_ids );
 		$character_upload_error = false;
 		if ( $save_ok ) {
+			// 0.60.0: My Favourite Cosplay, only when the
+			// radio field was submitted. Absence preserves
+			// the stored choice; save_favourite_character()
+			// validates a submitted one against the claims
+			// the save above has just settled.
+			if ( isset( $_POST['ceam_favourite_character_id'] ) ) {
+				$favourite_input = wp_unslash( $_POST['ceam_favourite_character_id'] );
+				self::save_favourite_character( $user_id, is_scalar( $favourite_input ) ? absint( $favourite_input ) : 0 );
+			}
 			// 0.36.0: the member's personal versions of their
 			// characters save against the rows the claim save
 			// has just settled (see save_member_character_personal()).
@@ -1765,6 +1818,10 @@ class CEAM_Member_Portal {
 		// with the claimable import-list characters - see
 		// build_character_picker_groups().
 		$picker_groups = self::build_character_picker_groups( $characters, $user_id );
+		// 0.60.0: the member's stored My Favourite Cosplay,
+		// so its radio starts chosen when that character is
+		// still a ticked active entry.
+		$favourite_character_id = absint( get_user_meta( $user_id, self::FAVOURITE_CHARACTER_META, true ) );
 		// 0.37.0: the "My other groups" picker lists the
 		// approved cosplay groups (CEAM_Groups owns the
 		// records); the member's current links decide the
@@ -1863,6 +1920,7 @@ class CEAM_Member_Portal {
 					<p><small><?php esc_html_e( 'The full web address of your page on each network. The ones you fill in appear on your profile; leave a field empty to show nothing for that network.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				</fieldset>
 				<fieldset class="ceam-character-picker"><legend><?php esc_html_e( 'Characters I can portray', 'cosplay-event-attendees-manager' ); ?></legend>
+					<p><small><?php esc_html_e( 'Tick any characters you can portray, not only ones you have appeared as at a carnival. Then choose one as My Favourite Cosplay: that is the character shown under your name, with its card first on your profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
 					<?php // 0.24.0 (Stage 7, Q1): a search box filters the checkbox list client-side (ceam-public.js matches on the name and franchise in each row's data-search), and each row shows the catalogue thumbnail, so a member can find one character in a large catalogue without scrolling the whole list. The checkboxes themselves are unchanged, so saving works exactly as before. ?>
 					<p><label for="ceam_character_search"><?php esc_html_e( 'Search characters', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_character_search" class="ceam-character-search" type="search" placeholder="<?php esc_attr_e( 'Type a character or franchise name…', 'cosplay-event-attendees-manager' ); ?>"></p>
 					<?php // 0.40.0: the franchise selector - a display filter only (it has no name attribute, so it never submits), shown when there is more than one group to filter between. The script combines it with the search: a ticked character stays visible under both filters, so a filter can never hide a character the member has claimed. ?>
@@ -1912,6 +1970,7 @@ class CEAM_Member_Portal {
 					// record first (resolve_import_character_ids()).
 					?><div class="ceam-character-entry" data-search="<?php echo esc_attr( strtolower( $character->character_name . ' ' . $character->franchise ) ); ?>" data-master-name="<?php echo esc_attr( $character->character_name ); ?>"><label class="ceam-character-option"><input type="checkbox" name="ceam_import_character_ids[]" value="<?php echo esc_attr( $character->picker_value ); ?>" <?php checked( $is_held ); ?>> <?php if ( $character->image_attachment_id ) : ?><?php echo wp_get_attachment_image( (int) $character->image_attachment_id, array( 40, 40 ), false, array( 'class' => 'ceam-character-thumb', 'alt' => '' ) ); ?> <?php else : ?><?php $picker_placeholder = self::get_character_placeholder_image( 'ceam-character-thumb', '', 40, 40 ); if ( $picker_placeholder ) { echo $picker_placeholder . ' '; } ?><?php endif; ?><?php echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ); ?></label></div><?php else : ?><div class="ceam-character-entry" data-search="<?php echo esc_attr( strtolower( $character->character_name . ' ' . $character->franchise ) ); ?>" data-master-name="<?php echo esc_attr( $character->character_name ); ?>"><label class="ceam-character-option"><?php if ( $reserved_blocked && ! $is_held ) : ?><input type="checkbox" disabled> <?php elseif ( $reserved_blocked && $is_held ) : ?><input type="checkbox" checked disabled><input type="hidden" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>"> <?php else : ?><input type="checkbox" name="ceam_character_ids[]" value="<?php echo esc_attr( $character->id ); ?>" <?php checked( $is_held ); ?>> <?php endif; ?><?php if ( $character->image_attachment_id ) : ?><?php echo wp_get_attachment_image( (int) $character->image_attachment_id, array( 40, 40 ), false, array( 'class' => 'ceam-character-thumb', 'alt' => '' ) ); ?> <?php else : ?><?php $picker_placeholder = self::get_character_placeholder_image( 'ceam-character-thumb', '', 40, 40 ); if ( $picker_placeholder ) { echo $picker_placeholder . ' '; } ?><?php endif; ?><?php echo esc_html( $character->character_name . ( $character->franchise ? ' (' . $character->franchise . ')' : '' ) ); ?><?php if ( $reserved_blocked ) : ?> <span class="ceam-reserved-tag"><?php esc_html_e( 'Reserved', 'cosplay-event-attendees-manager' ); ?></span><?php endif; ?></label><?php if ( $personal_row ) : ?>
 					<div class="ceam-character-personal" data-personal-for="<?php echo esc_attr( $character->id ); ?>">
+						<p><label><input type="radio" name="ceam_favourite_character_id" value="<?php echo esc_attr( $character->id ); ?>" <?php checked( $favourite_character_id, (int) $character->id ); ?>> <?php esc_html_e( 'My Favourite Cosplay', 'cosplay-event-attendees-manager' ); ?></label><br><small><?php esc_html_e( 'The character shown under your name, with its card first on your profile. You can choose only one.', 'cosplay-event-attendees-manager' ); ?></small></p>
 						<p><label><?php esc_html_e( 'Your name for this character', 'cosplay-event-attendees-manager' ); ?><br><input type="text" name="ceam_personal_name[<?php echo esc_attr( $character->id ); ?>]" value="<?php echo esc_attr( (string) $personal_row->personal_name ); ?>" maxlength="200" placeholder="<?php echo esc_attr( $character->character_name ); ?>"></label><br><small><?php esc_html_e( 'Your own name for this character - a TK number, for example. Leave blank to use the catalogue name.', 'cosplay-event-attendees-manager' ); ?></small></p>
 						<?php $effective_image_id = (int) $personal_row->personal_image_id ? (int) $personal_row->personal_image_id : (int) $character->image_attachment_id; ?>
 						<?php if ( $effective_image_id ) : ?><p class="ceam-personal-photo-preview"><?php echo wp_get_attachment_image( $effective_image_id, array( 80, 80 ), false, array( 'class' => 'ceam-personal-thumb', 'alt' => '' ) ); ?> <small><?php echo esc_html( (int) $personal_row->personal_image_id ? __( 'Your photo - this is the one your profile shows.', 'cosplay-event-attendees-manager' ) : __( 'The catalogue photo - your profile shows this one until you add your own.', 'cosplay-event-attendees-manager' ) ); ?></small></p><?php elseif ( $personal_placeholder = self::get_character_placeholder_image( 'ceam-personal-thumb', '', 80, 80 ) ) : ?><p class="ceam-personal-photo-preview"><?php echo $personal_placeholder; ?> <small><?php esc_html_e( 'No photo yet - your profile shows the awaiting image until you add your own.', 'cosplay-event-attendees-manager' ); ?></small></p><?php endif; ?>
@@ -1927,6 +1986,7 @@ class CEAM_Member_Portal {
 					<?php // 0.36.0: the personal-fields block for a character ticked during this visit, cloned by ceam-public.js (the __ID__ tokens and the name placeholder are filled in from the row). Without JavaScript there is no block for a new character: the member saves, and the reloaded form carries the block for the now-held character. ?>
 					<template id="ceam-character-personal-template">
 						<div class="ceam-character-personal" data-personal-for="__ID__">
+							<p><label><input type="radio" name="ceam_favourite_character_id" value="__ID__"> <?php esc_html_e( 'My Favourite Cosplay', 'cosplay-event-attendees-manager' ); ?></label><br><small><?php esc_html_e( 'The character shown under your name, with its card first on your profile. You can choose only one.', 'cosplay-event-attendees-manager' ); ?></small></p>
 							<p><label><?php esc_html_e( 'Your name for this character', 'cosplay-event-attendees-manager' ); ?><br><input type="text" name="ceam_personal_name[__ID__]" maxlength="200"></label><br><small><?php esc_html_e( 'Your own name for this character - a TK number, for example. Leave blank to use the catalogue name.', 'cosplay-event-attendees-manager' ); ?></small></p>
 							<p><label><?php esc_html_e( 'Your photo for this character', 'cosplay-event-attendees-manager' ); ?><br><input type="file" name="ceam_character_image[__ID__]" accept="image/jpeg,image/png,image/webp"></label><br><small><?php esc_html_e( 'JPG, PNG or WebP, no larger than 5 MB. Adding a photo replaces the one your profile shows; leave empty to keep it.', 'cosplay-event-attendees-manager' ); ?></small></p>
 							<p><label><?php esc_html_e( 'Your bio for this character', 'cosplay-event-attendees-manager' ); ?><br><textarea name="ceam_personal_bio[__ID__]" rows="3" placeholder="<?php esc_attr_e( 'Your own short bio for this character', 'cosplay-event-attendees-manager' ); ?>"></textarea></label><br><small><?php esc_html_e( 'A short bio in your own words. Leave blank to use the catalogue description.', 'cosplay-event-attendees-manager' ); ?></small></p>
@@ -2281,8 +2341,15 @@ class CEAM_Member_Portal {
 	 * A member's claimed characters with the catalogue data the
 	 * profile layout shows (0.35.0).
 	 *
-	 * Active catalogue characters only, in the order the profile
-	 * has always used - franchise, then character name. Before
+	 * Active catalogue characters only. The query keeps the order
+	 * the profile has always used - franchise, then character
+	 * name - and 0.60.0 then moves the member's My Favourite
+	 * Cosplay, when it is among those active claims, to the
+	 * front without disturbing the rest. No choice, or a choice
+	 * that has been unticked, archived or deleted, therefore
+	 * leaves the established order exactly as it was. This
+	 * shared profile helper feeds My Profile and the public
+	 * member detail only, so directory order is untouched. Before
 	 * 0.35.0 the detail query selected only the name and franchise
 	 * for a text list; the card grid also needs the catalogue
 	 * image and description, which the character directory already
@@ -2303,13 +2370,31 @@ class CEAM_Member_Portal {
 	private static function get_member_character_rows( $user_id ) {
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
-		return $wpdb->get_results( $wpdb->prepare(
-			"SELECT c.character_name, c.franchise, c.image_attachment_id, c.description, mc.personal_name, mc.personal_image_id, mc.personal_bio FROM {$tables['member_characters']} mc
+		$rows   = (array) $wpdb->get_results( $wpdb->prepare(
+			"SELECT c.id, c.character_name, c.franchise, c.image_attachment_id, c.description, mc.personal_name, mc.personal_image_id, mc.personal_bio FROM {$tables['member_characters']} mc
 			INNER JOIN {$tables['characters']} c ON c.id = mc.character_id
 			WHERE mc.user_id = %d AND c.status = 'active'
 			ORDER BY c.franchise, c.character_name",
 			$user_id
 		) );
+		$favourite_id = absint( get_user_meta( $user_id, self::FAVOURITE_CHARACTER_META, true ) );
+		if ( ! $favourite_id || ! $rows ) {
+			return $rows;
+		}
+		// A partition, not another sort: the query order is
+		// already the fallback and the order of every card
+		// after the favourite, so nothing here depends on
+		// sorting being stable.
+		$first = array();
+		$rest  = array();
+		foreach ( $rows as $row ) {
+			if ( (int) $row->id === $favourite_id ) {
+				$first[] = $row;
+			} else {
+				$rest[] = $row;
+			}
+		}
+		return $first ? array_merge( $first, $rest ) : $rows;
 	}
 
 	/**
@@ -2436,7 +2521,8 @@ class CEAM_Member_Portal {
 	 * The profile hero band (0.35.0), shared by the public member
 	 * detail page and My Profile's view mode so the two cannot
 	 * drift: the member's image large, their name as the heading,
-	 * a headline naming their first character (in the profile's
+	 * a headline naming their first profile character (My
+	 * Favourite Cosplay when chosen, otherwise the profile's
 	 * franchise-then-name order), stat chips, and the awards
 	 * section - the shared CEAM_Awards renderer, unchanged - under
 	 * the chips, with the member's social links (0.45.0) under the
@@ -2460,9 +2546,9 @@ class CEAM_Member_Portal {
 		$out .= '<h2 class="ceam-title">' . esc_html( $member->display_name ) . '</h2>';
 		if ( $characters ) {
 			$first    = $characters[0];
-			// 0.36.0: the headline names the member's own
-			// version of their first character - their
-			// personal name for it when they have set one.
+			// 0.36.0, kept by 0.60.0: the headline names the
+			// member's own version of that first character -
+			// their personal name for it when they have set one.
 			$headline = self::effective_character_name( $first ) . ( $first->franchise ? ' · ' . $first->franchise : '' );
 			$out     .= '<p class="ceam-profile-headline">' . esc_html( $headline ) . '</p>';
 		}
