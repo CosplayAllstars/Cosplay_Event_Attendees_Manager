@@ -50,30 +50,31 @@ class CEAM_Feature_Notice {
 	}
 
 	/**
-	 * The one bundled current feature notice (0.62.0).
+	 * The one bundled current feature notice (0.63.0).
 	 *
 	 * See the release rule at the top of this file before
 	 * touching anything here. This notice announces the
-	 * Jarvis display dashboard, the 0.62.0 feature, so its
-	 * version is the feature's own version and never the
-	 * version of a later fix that happens to be installed.
-	 * {link} in the message is replaced by the link label.
-	 * A notice may carry a direct plugin address, as Jarvis
-	 * does, or name a shortcode whose published page is
-	 * found at render time.
+	 * Star Wars inspired display dashboard, the 0.63.0
+	 * feature, so its version is the feature's own version
+	 * and never the version of a later fix that happens to
+	 * be installed. It stays hidden while that console is
+	 * switched off. {link} in the message is replaced by
+	 * the link label. A notice may carry a direct plugin
+	 * address, as this console does, or name a shortcode
+	 * whose published page is found at render time.
 	 *
 	 * @return array id, feature_version, message, link_label
 	 *               and link_shortcode.
 	 */
 	private static function current_notice() {
 		return array(
-			'id'              => 'jarvis-display-dashboard-0.62.0',
-			'feature_version' => '0.62.0',
-			'message'         => __( 'New feature added. The Jarvis display dashboard, see {link}. Version: 0.62.0', 'cosplay-event-attendees-manager' ),
-			'link_label'      => __( 'R.E.G.G.I.E.', 'cosplay-event-attendees-manager' ),
+			'id'              => 'star-wars-display-dashboard-0.63.0',
+			'feature_version' => '0.63.0',
+			'message'         => __( 'New feature added. The Star Wars inspired display dashboard, see {link}. Version: 0.63.0', 'cosplay-event-attendees-manager' ),
+			'link_label'      => __( 'the Star Wars console', 'cosplay-event-attendees-manager' ),
 			'link_shortcode'  => '',
-			'link_url'        => CEAM_Display_Dashboards::jarvis_url(),
-			'available'       => CEAM_Display_Dashboards::jarvis_enabled(),
+			'link_url'        => CEAM_Display_Dashboards::star_wars_url(),
+			'available'       => CEAM_Display_Dashboards::star_wars_enabled(),
 		);
 	}
 
@@ -186,7 +187,7 @@ class CEAM_Feature_Notice {
 	/**
 	 * The [ceam_version] shortcode (0.61.0).
 	 *
-	 * A small "CEAM 0.62.0" for below the awards in the members
+	 * A small "CEAM 0.63.0" for below the awards in the members
 	 * sidebar, read from CEAM_VERSION so every future release
 	 * updates it by itself. The same audience as the notice:
 	 * active CEAM members and administrators, nobody else.
