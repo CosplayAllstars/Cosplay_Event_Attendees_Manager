@@ -454,6 +454,19 @@ class CEAM_Admin {
 		// the fallback applied in notices_enabled() where the
 		// value is read, as with the settings above.
 		register_setting( 'ceam_settings', CEAM_Feature_Notice::ENABLED_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		// 0.62.0: display dashboards. Jarvis is the first skin
+		// over one shared data contract. No defaults are
+		// registered: CEAM_Display_Dashboards applies Simon's
+		// chosen defaults and clamps numbers where they are
+		// read, as with the settings above.
+		foreach ( array( CEAM_Display_Dashboards::JARVIS_ENABLED_OPTION, CEAM_Display_Dashboards::MEMBERS_PANEL_OPTION, CEAM_Display_Dashboards::SOUND_ALLOWED_OPTION ) as $display_toggle ) {
+			register_setting( 'ceam_settings', $display_toggle, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		}
+		foreach ( array( CEAM_Display_Dashboards::MAX_EVENTS_OPTION, CEAM_Display_Dashboards::AUTO_CYCLE_OPTION, CEAM_Display_Dashboards::SEASON_YEAR_OPTION, CEAM_Display_Dashboards::WORTHING_EVENT_OPTION, CEAM_Display_Dashboards::CARNIVAL_QTY_OPTION, CEAM_Display_Dashboards::MAX_ATTENDANCE_YEAR_OPTION ) as $display_number ) {
+			register_setting( 'ceam_settings', $display_number, array( 'sanitize_callback' => 'absint' ) );
+		}
+		register_setting( 'ceam_settings', CEAM_Display_Dashboards::MAX_ATTENDANCE_OPTION, array( 'sanitize_callback' => 'sanitize_text_field' ) );
+		register_setting( 'ceam_settings', CEAM_Display_Dashboards::JARVIS_IMAGE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
 	}
 
 	/**
@@ -748,6 +761,27 @@ class CEAM_Admin {
 			<p><?php esc_html_e( 'A new feature announces itself at the very top of My Dashboard, where the [ceam_member_notice] shortcode sits: the notice is bundled with the feature release, each member can dismiss it once they have read it, and bug-fix releases never change it, so a dismissed notice stays dismissed. There is no notice text to write and nothing to switch on or off for a release.', 'cosplay-event-attendees-manager' ); ?></p>
 			<input type="hidden" name="ceam_feature_notices_enabled" value="no">
 			<p><label><input type="checkbox" name="ceam_feature_notices_enabled" value="yes"<?php checked( CEAM_Feature_Notice::notices_enabled() ); ?>> <?php esc_html_e( 'Show automatic new-feature notices to members', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. This is only a kill switch: untick to stop feature notices appearing at all. Dismissals already recorded stay recorded, and the [ceam_version] sidebar version is unaffected.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<h2><?php esc_html_e( 'Display dashboards', 'cosplay-event-attendees-manager' ); ?></h2>
+			<?php $display_settings = CEAM_Display_Dashboards::settings(); ?>
+			<p><?php esc_html_e( 'Jarvis is the first full screen console over one shared display data contract, ready for later themes to use the same events and counts. It is public at the address below. Planned events appear there only, marked UNCONFIRMED with no invented exact date or countdown; drafts and undated private enquiry conversions never appear, and every other public CEAM page is unchanged.', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( CEAM_Display_Dashboards::jarvis_url() ); ?>"><?php echo esc_html( CEAM_Display_Dashboards::jarvis_url() ); ?></a></p>
+			<input type="hidden" name="ceam_display_jarvis_enabled" value="no">
+			<p><label><input type="checkbox" name="ceam_display_jarvis_enabled" value="yes"<?php checked( $display_settings['jarvis_enabled'] ); ?>> <?php esc_html_e( 'Jarvis console enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Untick to return a plain not available page at the Jarvis address.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<input type="hidden" name="ceam_display_members_panel_enabled" value="no">
+			<p><label><input type="checkbox" name="ceam_display_members_panel_enabled" value="yes"<?php checked( $display_settings['members_panel'] ); ?>> <?php esc_html_e( 'Members panel for logged in members', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Active CEAM members and administrators may see random Public or Members only profiles with a local photo, genuine favourite cosplay and bio. Private profiles are excluded, and public visitors receive no member panel data at all.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<input type="hidden" name="ceam_display_sound_allowed" value="no">
+			<p><label><input type="checkbox" name="ceam_display_sound_allowed" value="yes"<?php checked( $display_settings['sound_allowed'] ); ?>> <?php esc_html_e( 'Allow a visitor to switch console sound on', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Sound always starts off and never plays until the visitor uses the control.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<p>
+			<label><?php esc_html_e( 'Maximum events', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_display_max_events" value="<?php echo esc_attr( $display_settings['max_events'] ); ?>" min="3" max="12" step="1" style="width: 5em;"></label>
+			<label><?php esc_html_e( 'Auto cycle seconds', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_display_auto_cycle_seconds" value="<?php echo esc_attr( $display_settings['auto_cycle_seconds'] ); ?>" min="0" max="60" step="1" style="width: 5em;"></label>
+			<label><?php esc_html_e( 'Season year', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_display_season_year" value="<?php echo esc_attr( $display_settings['season_year'] ); ?>" min="2000" max="2100" step="1" style="width: 6em;"></label><br>
+			<span><?php esc_html_e( 'Three events show at a time, with paging and auto cycle through up to 12. Auto cycle 0 means no automatic movement. The season year names and counts the event quantity, so 2027 does not become a stale hard-coded label.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<p>
+			<label><?php esc_html_e( 'Worthing Carnival event ID', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_display_worthing_event_id" value="<?php echo esc_attr( $display_settings['worthing_event_id'] ); ?>" min="0" step="1" style="width: 7em;"></label>
+			<label><?php esc_html_e( 'Carnival Qty override', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_display_carnival_qty_override" value="<?php echo esc_attr( $display_settings['carnival_qty_override'] ); ?>" min="0" max="500" step="1" style="width: 5em;"></label><br>
+			<span><?php esc_html_e( 'Leave both at 0 normally. CEAM finds the next dated Worthing Carnival by title and derives Carnival Qty from distinct finished carnival years, so it increments after the carnival. Use the ID if the next event is renamed, and the override only if the archive and real history disagree.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<p><label for="ceam_display_max_attendance"><?php esc_html_e( 'Max Character Attendance', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_display_max_attendance" name="ceam_display_max_attendance" type="text" class="regular-text" maxlength="50" value="<?php echo esc_attr( $display_settings['max_attendance'] ); ?>">
+			<label><?php esc_html_e( 'Year', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_display_max_attendance_year" value="<?php echo esc_attr( $display_settings['max_attendance_year'] ); ?>" min="2000" max="2100" step="1" style="width: 6em;"></label><br><small><?php esc_html_e( 'A display fact, not a registration count: Over 120 from the 2025 parade by default.', 'cosplay-event-attendees-manager' ); ?></small></p>
+			<p><label for="ceam_display_jarvis_character_image_url"><?php esc_html_e( 'Jarvis Sir Reginald image URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_display_jarvis_character_image_url" name="ceam_display_jarvis_character_image_url" type="url" value="<?php echo esc_attr( get_option( CEAM_Display_Dashboards::JARVIS_IMAGE_OPTION, '' ) ); ?>" size="80"><br><small><?php esc_html_e( 'Optional. Leave empty for the bundled blueprint. Upload a replacement to the Media Library and paste its address here.', 'cosplay-event-attendees-manager' ); ?></small></p>
 			<h2><?php esc_html_e( 'Plugin updates', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'Since 0.27.1 the plugin can update itself from its GitHub repository: when a newer version is published on the repository\'s main branch, it is offered on the Plugins screen and under Dashboard → Updates like any other plugin update. Branch builds are never offered - only main.', 'cosplay-event-attendees-manager' ); ?></p>
 			<input type="hidden" name="ceam_github_updates_enabled" value="no">
