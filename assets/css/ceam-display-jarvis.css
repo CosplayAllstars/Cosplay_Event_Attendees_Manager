@@ -1,5 +1,6 @@
-/* CEAM 0.62.0 Jarvis display. Standalone by design: system
-   fonts, bundled assets, no theme and no external service. */
+/* CEAM 0.62.1 Jarvis display. Prototype type: Orbitron for
+   display, Rajdhani for body text and Share Tech Mono for
+   console labels, loaded by the console document. */
 :root {
 	--bg: #020813;
 	--panel: rgba(6, 24, 42, .78);
@@ -14,8 +15,9 @@
 	--line-soft: rgba(56, 220, 255, .16);
 	--pink: #ff4fa3;
 	--amber: #ffc357;
-	--mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-	--sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+	--mono: "Share Tech Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	--sans: "Rajdhani", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+	--display: "Orbitron", "Rajdhani", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
 html { background: var(--bg); }
@@ -43,6 +45,14 @@ body::after {
 	background: repeating-linear-gradient(0deg, rgba(255,255,255,.018) 0 1px, transparent 1px 4px);
 }
 button, a { font: inherit; }
+.ceam-jarvis-brand strong, .ceam-jarvis-panel-head h2, .ceam-jarvis-event strong,
+.ceam-jarvis-clock, .ceam-jarvis-core-motto, .ceam-jarvis-target h1,
+.ceam-jarvis-countdown strong, .ceam-jarvis-counts strong,
+#ceam-jarvis-character h3, #ceam-jarvis-member h3, #ceam-jarvis-wake { font-family: var(--display); }
+.ceam-jarvis-brand strong, .ceam-jarvis-clock, .ceam-jarvis-target h1,
+.ceam-jarvis-countdown strong, .ceam-jarvis-counts strong { font-weight: 900; }
+.ceam-jarvis-panel-head h2, .ceam-jarvis-event strong, .ceam-jarvis-core-motto,
+#ceam-jarvis-character h3, #ceam-jarvis-member h3, #ceam-jarvis-wake { font-weight: 700; }
 button { min-height: 44px; cursor: pointer; }
 button:focus-visible, a:focus-visible { outline: 3px solid var(--cyan-2); outline-offset: 3px; }
 a { color: var(--cyan-2); }
@@ -128,6 +138,7 @@ a { color: var(--cyan-2); }
 .ceam-jarvis-feed { list-style: none; padding: 0; margin: 0; font-family: var(--mono); font-size: 11px; line-height: 2; color: var(--dim); overflow-wrap: anywhere; }
 .ceam-jarvis-bottom { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(280px,.8fr) 300px; gap: 16px; margin-top: 16px; align-items: stretch; }
 .ceam-jarvis-bottom:has(.ceam-jarvis-members[hidden]) { grid-template-columns: minmax(0,1fr) 320px; }
+#ceam-jarvis-character:not(:has(img)) { grid-template-columns: minmax(0,1fr); }
 #ceam-jarvis-character { display: grid; grid-template-columns: minmax(0,1.35fr) minmax(220px,1fr); gap: 20px; align-items: center; }
 #ceam-jarvis-character img { width: 100%; height: auto; border: 1px solid var(--line-soft); background: #051426; }
 #ceam-jarvis-character h3, #ceam-jarvis-member h3 { margin: 0 0 4px; font-size: 21px; }

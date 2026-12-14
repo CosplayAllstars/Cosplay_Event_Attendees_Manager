@@ -912,10 +912,11 @@ class CEAM_Display_Dashboards {
 	/**
 	 * Serve a display console request.
 	 *
-	 * Jarvis is the only theme in 0.62.0. The document is
-	 * complete in itself: bundled CSS and JavaScript,
-	 * system fonts, no external service, no theme and no
-	 * wp_head. Member data is added only where the server
+	 * Jarvis is the only theme. The document has bundled CSS
+	 * and JavaScript, no theme and no wp_head. Its one external
+	 * dependency is Google Fonts for the prototype Orbitron,
+	 * Rajdhani and Share Tech Mono type. Member data is added
+	 * only where the server
 	 * gate allows it, and no-cache headers are sent either
 	 * way.
 	 *
@@ -939,7 +940,7 @@ class CEAM_Display_Dashboards {
 		$data['character'] = array(
 			'name'        => __( 'Sir Reginald Clawsworth III', 'cosplay-event-attendees-manager' ),
 			'also_known'  => __( 'Reggie the Raptor', 'cosplay-event-attendees-manager' ),
-			'image_url'   => '' !== $image_url ? $image_url : self::asset_url( 'assets/images/ceam-jarvis-reggie.svg' ),
+			'image_url'   => $image_url,
 			'description' => __( 'A full size walk-around dinosaur based in Worthing, about 2.5 metres tall and 4 metres long, with blinking eyes, an opening mouth and realistic sounds.', 'cosplay-event-attendees-manager' ),
 			'facts'       => array(
 				__( 'Top hat, monocle and cravat', 'cosplay-event-attendees-manager' ),
@@ -965,6 +966,9 @@ class CEAM_Display_Dashboards {
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <title><?php esc_html_e( 'R.E.G.G.I.E. Jarvis Display', 'cosplay-event-attendees-manager' ); ?></title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&amp;family=Rajdhani:wght@400;500;600;700&amp;family=Share+Tech+Mono&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-jarvis.css' ) ); ?>">
 </head>
 <body>
