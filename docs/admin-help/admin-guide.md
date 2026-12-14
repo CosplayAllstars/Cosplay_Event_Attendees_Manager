@@ -1,10 +1,10 @@
 # Cosplay Event Attendees Manager - Admin How To Guide
 
-**Cosplay Allstars | CEAM 0.61.0 | Database 1.9.0 | 13 December 2026**
+**Cosplay Allstars | CEAM 0.62.0 | Database 1.9.0 | 14 December 2026**
 
-This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.61.0. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0, for Member since dating a member from their earliest linked history year in 0.55.1, for the simple historical attendance CSV added in 0.56.0 and for the upcoming-events shortcode added in 0.57.0, for the 16:9 event cover display in 0.57.1 for adding event gallery photos several at a time in 0.58.0 for the secure read-only dashboard feed in 0.59.0 for the phone header login panel fix in 0.59.1 for the member login redirect guard in 0.59.2 for the member toolbar guard in 0.59.3 for My Favourite Cosplay in 0.60.0 for its no-default headline and administrator control in 0.60.1 and for the automatic Member Feature Notice and sidebar version in 0.61.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
+This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.62.0. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0, for Member since dating a member from their earliest linked history year in 0.55.1, for the simple historical attendance CSV added in 0.56.0 and for the upcoming-events shortcode added in 0.57.0, for the 16:9 event cover display in 0.57.1 for adding event gallery photos several at a time in 0.58.0 for the secure read-only dashboard feed in 0.59.0 for the phone header login panel fix in 0.59.1 for the member login redirect guard in 0.59.2 for the member toolbar guard in 0.59.3 for My Favourite Cosplay in 0.60.0 for its no-default headline and administrator control in 0.60.1 for the automatic Member Feature Notice and sidebar version in 0.61.0 and for the Jarvis display dashboard in 0.62.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
 
-A build being available is not by itself an instruction to put it on live, and installing 0.61.0 opens neither the public enquiry form nor the dashboard feed: both are off by default, and switching either on is a deliberate, separate decision (sections 3.13 and 4.11). Report issues with the exact message, the screen you were on, and what you were trying to do.
+A build being available is not by itself an instruction to put it on live, and installing 0.62.0 opens neither the public enquiry form nor the dashboard feed: both are off by default, and switching either on is a deliberate, separate decision (sections 3.13 and 4.11). The public Jarvis display is separate and on by default, with its own Settings switch (section 4.12). Report issues with the exact message, the screen you were on, and what you were trying to do.
 
 > **Golden rules:** take a backup before imports, deletions or resets; never use the full event-data reset on live; test with clearly labelled TEST data; and if a message blocks you, read it - CEAM usually refuses to protect data, and Chapter 5 explains why and how to fix it.
 
@@ -56,6 +56,7 @@ A build being available is not by itself an instruction to put it on live, and i
   - [4.9 Deletion and reset dangers](#49-deletion-and-reset-dangers)
   - [4.10 Routine workflows and checklists](#410-routine-workflows-and-checklists)
   - [4.11 Dashboard feed](#411-dashboard-feed)
+  - [4.12 Display dashboards](#412-display-dashboards)
 - [5. Fault Codes and Message Index](#5-fault-codes-and-message-index)
   - [The scheme](#the-scheme)
   - [The register](#the-register)
@@ -219,6 +220,14 @@ Retention periods only drive a review count in the enquiry inbox. Nothing is del
 
 **Show automatic new-feature notices to members** defaults to on, and it is only a kill switch. A new feature announces itself where `[ceam_member_notice]` sits, at the very top of My Dashboard: the notice is bundled with the feature release, so there is no text to write and nothing to switch on or remember to switch off. Each active member or administrator can dismiss it once they have read it, and the dismissal records that notice's ID against their own account. The release rule is that a feature release replaces the whole notice under a new ID, which is what makes it appear again, while a point or bug-fix release must not change the ID or the notice, so bug fixes are never announced here and a dismissed notice stays dismissed across them. Unticking the setting stops notices appearing at all; dismissals stay recorded and `[ceam_version]` is unaffected. See section 1.10.
 
+### Display dashboards
+
+**Display dashboards** controls Jarvis, the first full screen console over one shared display data contract. The console is public at `/dashboards/jarvis/` on pretty permalinks, served by CEAM without the theme. Three events show at a time, with paging and auto cycle through the configured maximum, 12 by default. Planned events appear on consoles only, marked **UNCONFIRMED**, with a planned month where set and no exact date or countdown. Drafts and undated private enquiry conversions never appear, descriptions are never read, and planned events remain private on every other public CEAM page.
+
+The counts are the configured season Event Qty, 2027 by default; distinct confirmed characters for the next Worthing Carnival; Carnival Qty from distinct finished carnival years; and Max Character Attendance, Over 120 from the 2025 parade by default. Leave the Worthing event ID and Carnival Qty override at 0 normally. The ID is for a renamed next carnival, and the override only where the archive and real history disagree. Auto cycle 0 stops automatic movement. Sound always starts off, even where the control is allowed.
+
+The members panel is server gated to active CEAM members and administrators. It rotates random explicit Public or Members only profiles with a local photo, genuine favourite cosplay and bio. Private, missing and unknown visibility are excluded, as are inactive members, email, town, history and registrations. Public visitors receive no member data in the HTML or JSON, and the console is sent no-cache. See section 4.12.
+
 ### Plugin updates, test email and the rest of the screen
 
 **Check GitHub for plugin updates** defaults to on. A newer version on the repository's main branch can then be offered by WordPress; branch builds are not offered. The screen says the check is cached for 12 hours and sends no site data. Unticking stops checking; manual ZIP installs still work. An update offer is not an instruction to update a live site without the normal backup and approval process.
@@ -349,7 +358,7 @@ When setting up pages:
 
 | Shortcode | Purpose and access |
 | --- | --- |
-| `[ceam_member_notice]` | The automatic new-feature notice, for the very top of My Dashboard above the stat cards and portal. Static text with a **Dismiss** button, no scroller and no JavaScript. Active CA Members and administrators only; logged-out, pending and inactive accounts, a member who dismissed this notice ID, and everyone while the Member notices setting is off see nothing. The first notice announces My Favourite Cosplay, version 0.60.0, linking My Profile by its shortcode page. |
+| `[ceam_member_notice]` | The automatic new-feature notice, for the very top of My Dashboard above the stat cards and portal. Static text with a **Dismiss** button, no scroller and no JavaScript. Active CA Members and administrators only; logged-out, pending and inactive accounts, a member who dismissed this notice ID, and everyone while the Member notices setting is off see nothing. The current notice announces the Jarvis display dashboard, version 0.62.0, and stays hidden while that console is switched off. |
 | `[ceam_member_portal]` | Member dashboard: profile summary, incomplete-profile prompt, upcoming events and registered characters. Logged-in users; login box otherwise. |
 | `[ceam_member_profile]` | Own profile editor, characters and account-closure route. Logged-in users. |
 | `[ceam_my_registrations]` | Own registrations, with event filter and sorting. Logged-in users. |
@@ -366,7 +375,7 @@ When setting up pages:
 | `[ceam_groups_public]` | Searchable approved cosplay groups. Public; no member data. |
 | `[ceam_member_help]` | Member Help questions and answers accordion. Public; renders nothing if no usable questions remain. |
 | `[ceam_my_awards]` | Logged-in user's own awards in compact sidebar format. Renders nothing logged out or when there are no awards to show. |
-| `[ceam_version]` | A small "CEAM 0.61.0" from the plugin's own version, for below the awards in the members sidebar. Active CA Members and administrators only, and every future release updates it with no page edit. |
+| `[ceam_version]` | A small "CEAM 0.62.0" from the plugin's own version, for below the awards in the members sidebar. Active CA Members and administrators only, and every future release updates it with no page edit. |
 | `[ceam_login]` | Compact login icon and form, or logged-in account menu. Suitable for a header. |
 | `[ceam_stat type="characters"]` | One live number. See below. |
 
@@ -1493,6 +1502,16 @@ Since 0.59.0 CEAM can answer one private question without anybody logging in to 
 
 **When it refuses.** Disabled, missing, malformed and wrong keys all get the same generic refusal, `[CEAM-API-001]`, so the feed never says whether a key exists. More than 30 failed keys in 15 minutes from one address makes further failures `[CEAM-API-002]`; the correct key is checked first and is never locked out. Nothing is cached. If a dashboard that worked stops, check whether the key was regenerated first, then whether the host has started stripping the Authorization header, which looks exactly like a wrong key.
 
+
+## 4.12 Display dashboards
+
+Jarvis, **R.E.G.G.I.E.**, is a public animated console for a browser, television or wall screen. It shows live clock and core animation, three event targets at a time, selected event intel and countdown, the four agreed counts, corrected group history, parade growth, a system feed and Sir Reginald's character file. Controls wake the core, pause or resume auto cycle and animation, switch sound on where allowed, and enter fullscreen. Reduced motion starts with animation and auto cycle paused. Sound never starts by itself.
+
+Up to 12 events can be carried. **Previous events** and **More events** page through them three at a time, each event can be selected, and auto cycle moves the selection and page together. A planned event reads **UNCONFIRMED** and, where a month is set, for example Planned July 2027. Its exact dates and countdown target are null in the data contract, so a theme cannot count down to the first of the month. Broadwater therefore stays unconfirmed until exact dates are entered. A planned month that has passed is omitted from the public console, while the members month view is unchanged.
+
+The shared contract is the point. Star Wars, Toy Story and later skins must use the same public events, counts and group facts rather than querying their own copies. It contains no private dashboard key or aggregate, no enquiry data, no registration list and no member data. The members spotlight is separate server-gated data for active members and administrators only.
+
+If the console is switched off or the theme is unknown, CEAM returns a plain not available page with no fault code, because that is a normal state. If the database is not ready, it returns CEAM-GEN-003. If a genuine WordPress page already lives at `dashboards/jarvis`, CEAM does not hijack it; Settings links to the query form instead. Plain permalinks also use the query form.
 
 # 5. Fault Codes and Message Index
 
