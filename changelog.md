@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.62.1 - 2026-12-14
+
+Point release: Jarvis now uses the prototype type and no longer shows the crude bundled raptor drawing. No database, data contract, privacy, settings or Member Feature Notice change; the schema stays 1.9.0 and the fault register stays at 292 codes.
+
+- **Prototype fonts.** The plugin-served console loads Orbitron 500, 700 and 900, Rajdhani 400, 500, 600 and 700, and Share Tech Mono from Google Fonts, with preconnect. Orbitron carries the brand, headings, clock, target and numbers, Rajdhani the body text, and Share Tech Mono the console labels. These open source families are under the SIL Open Font License. Google Fonts is the console's one external dependency: a visitor's browser contacts fonts.googleapis.com and fonts.gstatic.com, so Google receives the usual request data such as IP address and user agent. The console Referrer-Policy is same-origin, so the referring page is withheld cross origin, and the API is unauthenticated and sets no cookies.
+- **Sir Reginald image.** The clipped bundled SVG is removed. The approved cyan holographic blueprint is a binary WebP and the GitHub snapshot workflow carries UTF-8 files only, so it belongs in the WordPress Media Library, with its address in **Settings > Display dashboards > Jarvis Sir Reginald image URL**. An empty setting shows the character file without an image rather than a substitute drawing.
+
 ## 0.62.0 - 2026-12-14
 
 Feature release: the Jarvis display dashboard, first skin over one shared CEAM display data contract. Simon approved the site version after the Jarvis, Star Wars and Toy Story prototypes, Jarvis first, with the same agreed data ready for later themes. No database change: the schema stays 1.9.0, settings live in options, and counts are derived from existing rows or small display facts.
