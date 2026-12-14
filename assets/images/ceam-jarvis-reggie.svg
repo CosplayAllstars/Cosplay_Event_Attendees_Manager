@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 520" role="img" aria-labelledby="title desc">
+<title id="title">Sir Reginald Clawsworth III blueprint</title>
+<desc id="desc">Cyan holographic line drawing of a raptor wearing a top hat, monocle and cravat.</desc>
+<defs>
+<pattern id="grid" width="36" height="36" patternUnits="userSpaceOnUse"><path d="M36 0H0V36" fill="none" stroke="#38dcff" stroke-opacity=".14"/></pattern>
+<filter id="glow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="900" height="520" fill="#051426"/>
+<rect width="900" height="520" fill="url(#grid)"/>
+<g fill="none" stroke="#8cecff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)">
+<path d="M92 360 C180 330 245 285 330 250 C390 225 445 205 510 190 L565 150 L650 128 L760 142 L825 170 L760 190 L700 188 L735 220 L650 235 L600 220 C575 270 560 315 575 370 L610 450 L660 450 M575 370 L525 440 L475 450 M430 255 C400 330 405 390 450 450 L500 450 M330 250 C260 300 180 350 92 360 Z" fill="rgba(56,220,255,.07)"/>
+<path d="M510 190 C470 260 475 330 525 390 M390 225 C360 300 370 365 420 420 M650 128 L635 190 M700 188 L665 230 M565 150 C600 180 610 205 600 220"/>
+<path d="M690 170 h90 M705 190 l12 18 l14-18 l13 18 l14-18 l12 14"/>
+<circle cx="682" cy="158" r="8" fill="#ff4fa3" stroke="#ff4fa3"/>
+<circle cx="682" cy="158" r="25" stroke="#ffc357"/>
+<path d="M700 180 C720 225 705 255 675 280" stroke="#ffc357"/>
+<path d="M585 92 h130 M610 92 V28 h82 v64 M610 72 h82" stroke="#ff4fa3" stroke-width="5"/>
+<path d="M555 205 l48 28 l-18 58 l-42-34 Z M565 225 l22 42" stroke="#ffc357"/>
+<path d="M525 270 C575 285 600 275 625 245 M600 255 l42 8 M595 275 l38 22"/>
+<path d="M330 250 l-35-28 M380 228 l-24-36 M440 205 l-12-40 M500 190 l2-38" stroke-opacity=".65"/>
+<path d="M70 470 H830 M70 455 v30 M830 455 v30 M450 455 v30" stroke-opacity=".55"/>
+</g>
+<g fill="#8cecff" font-family="monospace" font-size="15" letter-spacing="3">
+<text x="36" y="42">CHARACTER FILE</text>
+<text x="690" y="42">WORTHING</text>
+<text x="36" y="500">2.5 M TALL</text>
+<text x="710" y="500">4 M LONG</text>
+</g>
+<path d="M18 58V18h40M842 18h40v40M882 462v40h-40M58 502H18v-40" fill="none" stroke="#38dcff" stroke-width="3"/>
+</svg>
