@@ -50,27 +50,30 @@ class CEAM_Feature_Notice {
 	}
 
 	/**
-	 * The one bundled current feature notice (0.61.0).
+	 * The one bundled current feature notice (0.62.0).
 	 *
 	 * See the release rule at the top of this file before
-	 * touching anything here. The first notice announces My
-	 * Favourite Cosplay, the 0.60.0 feature, so its version is
-	 * the feature's own version and never the version of a
-	 * later fix that happens to be installed. {link} in the
-	 * message is replaced by the link label, linked to the
-	 * published page carrying the named shortcode where one
-	 * exists and plain text where none does.
+	 * touching anything here. This notice announces the
+	 * Jarvis display dashboard, the 0.62.0 feature, so its
+	 * version is the feature's own version and never the
+	 * version of a later fix that happens to be installed.
+	 * {link} in the message is replaced by the link label.
+	 * A notice may carry a direct plugin address, as Jarvis
+	 * does, or name a shortcode whose published page is
+	 * found at render time.
 	 *
 	 * @return array id, feature_version, message, link_label
 	 *               and link_shortcode.
 	 */
 	private static function current_notice() {
 		return array(
-			'id'              => 'my-favourite-cosplay-0.60.0',
-			'feature_version' => '0.60.0',
-			'message'         => __( 'New feature added. My Favourite Cosplay, see {link} to configure. Version: 0.60.0', 'cosplay-event-attendees-manager' ),
-			'link_label'      => __( 'My Profile', 'cosplay-event-attendees-manager' ),
-			'link_shortcode'  => 'ceam_member_profile',
+			'id'              => 'jarvis-display-dashboard-0.62.0',
+			'feature_version' => '0.62.0',
+			'message'         => __( 'New feature added. The Jarvis display dashboard, see {link}. Version: 0.62.0', 'cosplay-event-attendees-manager' ),
+			'link_label'      => __( 'R.E.G.G.I.E.', 'cosplay-event-attendees-manager' ),
+			'link_shortcode'  => '',
+			'link_url'        => CEAM_Display_Dashboards::jarvis_url(),
+			'available'       => CEAM_Display_Dashboards::jarvis_enabled(),
 		);
 	}
 
@@ -123,15 +126,18 @@ class CEAM_Feature_Notice {
 			return '';
 		}
 		$notice = self::current_notice();
+		if ( isset( $notice['available'] ) && ! $notice['available'] ) {
+			return '';
+		}
 		if ( $notice['id'] === (string) get_user_meta( $user_id, self::DISMISSED_META, true ) ) {
 			return '';
 		}
 		wp_enqueue_style( 'ceam-public' );
-		// The page is found by its shortcode, never a hard-coded
-		// slug, so renaming My Profile keeps the link working.
-		// With no published page the label stays as plain text
-		// rather than becoming a broken link.
-		$url     = CEAM_Login_Box::page_url_for_shortcode( $notice['link_shortcode'] );
+		// A direct plugin address wins where the notice has
+		// one. Otherwise the page is found by its shortcode,
+		// never a hard-coded slug. With neither, the label
+		// stays plain text rather than a broken link.
+		$url     = ! empty( $notice['link_url'] ) ? $notice['link_url'] : CEAM_Login_Box::page_url_for_shortcode( $notice['link_shortcode'] );
 		$label   = esc_html( $notice['link_label'] );
 		$link    = $url ? '<a href="' . esc_url( $url ) . '">' . $label . '</a>' : $label;
 		$message = str_replace( '{link}', $link, esc_html( $notice['message'] ) );
@@ -180,7 +186,7 @@ class CEAM_Feature_Notice {
 	/**
 	 * The [ceam_version] shortcode (0.61.0).
 	 *
-	 * A small "CEAM 0.61.0" for below the awards in the members
+	 * A small "CEAM 0.62.0" for below the awards in the members
 	 * sidebar, read from CEAM_VERSION so every future release
 	 * updates it by itself. The same audience as the notice:
 	 * active CEAM members and administrators, nobody else.
