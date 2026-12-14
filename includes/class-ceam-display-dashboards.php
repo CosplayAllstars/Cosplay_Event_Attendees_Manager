@@ -25,6 +25,15 @@
  * fighter silhouettes are original code drawn for CEAM, with
  * no official logo, still, artwork or traced asset.
  *
+ * 0.64.0 adds the third skin, a Toy Story inspired child's
+ * room and claw machine at /dashboards/toy-story/, over
+ * exactly the same public_data() contract and the same server
+ * gated members_panel_data(). It runs no events or counts
+ * query of its own. The wallpaper, claw machine, drawing
+ * tablet, toy order menu, spelling toy, building blocks and
+ * boot are original code drawn for CEAM, with no official
+ * logo, still, character artwork or traced asset.
+ *
  * Planned events are the one deliberate console exception to
  * the standing rule that planned events are never public.
  * Simon approved them here marked UNCONFIRMED, with a planned
@@ -97,6 +106,12 @@ class CEAM_Display_Dashboards {
 	/** Option: optional Mr No Stripe hologram image URL. */
 	const STAR_WARS_IMAGE_OPTION = 'ceam_display_star_wars_character_image_url';
 
+	/** Option: the Toy Story inspired console on or off. Default on. */
+	const TOY_STORY_ENABLED_OPTION = 'ceam_display_toy_story_enabled';
+
+	/** Option: optional Sir Reginald wind-up toy image URL. */
+	const TOY_STORY_IMAGE_OPTION = 'ceam_display_toy_story_character_image_url';
+
 	/** Events visible in the console window at one time. */
 	const EVENTS_PER_PAGE = 3;
 
@@ -126,10 +141,11 @@ class CEAM_Display_Dashboards {
 	 *
 	 * Plain permalinks cannot apply a path rule, so the
 	 * query form is used there. A genuine WordPress page at
-	 * dashboards/jarvis or dashboards/star-wars also wins for
-	 * its own console only: the plugin never hijacks a page
-	 * Simon has made, and one such page never takes the other
-	 * console's pretty address away.
+	 * dashboards/jarvis, dashboards/star-wars or
+	 * dashboards/toy-story also wins for its own console
+	 * only: the plugin never hijacks a page Simon has made,
+	 * and one such page never takes another console's pretty
+	 * address away.
 	 *
 	 * @return array List of pattern and target pairs.
 	 */
@@ -138,7 +154,7 @@ class CEAM_Display_Dashboards {
 			return array();
 		}
 		$rules = array();
-		foreach ( array( 'jarvis', 'star-wars' ) as $theme ) {
+		foreach ( array( 'jarvis', 'star-wars', 'toy-story' ) as $theme ) {
 			if ( ! get_page_by_path( 'dashboards/' . $theme ) ) {
 				$rules[] = array(
 					'pattern' => '^dashboards/' . $theme . '/?$',
@@ -172,7 +188,7 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
-	 * Whether the stored rules already match both consoles.
+	 * Whether the stored rules already match all three consoles.
 	 *
 	 * Every expected rule must be stored exactly, and no
 	 * known console pattern may linger where it is no longer
@@ -194,7 +210,7 @@ class CEAM_Display_Dashboards {
 		}
 		$stored = get_option( 'rewrite_rules' );
 		if ( is_array( $stored ) ) {
-			foreach ( array( '^dashboards/jarvis/?$', '^dashboards/star-wars/?$' ) as $known ) {
+			foreach ( array( '^dashboards/jarvis/?$', '^dashboards/star-wars/?$', '^dashboards/toy-story/?$' ) as $known ) {
 				if ( isset( $stored[ $known ] ) && ! isset( $expected[ $known ] ) ) {
 					return false;
 				}
@@ -204,7 +220,7 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
-	 * Make sure both console rules are actually stored.
+	 * Make sure all three console rules are actually stored.
 	 *
 	 * No success stamp is trusted. A mismatch gets one flush
 	 * and a read back; a rule another plugin keeps filtering
@@ -212,8 +228,9 @@ class CEAM_Display_Dashboards {
 	 * flushing on every request. The failure record names
 	 * the whole expected set, so the Jarvis only record from
 	 * 0.62.0 can never suppress the first flush that adds
-	 * Star Wars, and a later page or permalink change is a
-	 * different set again.
+	 * Star Wars, nor the two console record the first flush
+	 * that adds Toy Story, and a later page or permalink
+	 * change is a different set again.
 	 *
 	 * @return void
 	 */
@@ -282,6 +299,18 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
+	 * The Toy Story inspired console address for links.
+	 *
+	 * @return string
+	 */
+	public static function toy_story_url() {
+		if ( '' !== get_option( 'permalink_structure' ) && ! get_page_by_path( 'dashboards/toy-story' ) ) {
+			return home_url( '/dashboards/toy-story/' );
+		}
+		return add_query_arg( self::QUERY_VAR, 'toy-story', home_url( '/' ) );
+	}
+
+	/**
 	 * A yes or no display setting, defaulting to on.
 	 *
 	 * Only a stored no turns one off, the same fallback
@@ -310,6 +339,15 @@ class CEAM_Display_Dashboards {
 	 */
 	public static function star_wars_enabled() {
 		return self::enabled( self::STAR_WARS_ENABLED_OPTION );
+	}
+
+	/**
+	 * Whether the Toy Story inspired console may be served.
+	 *
+	 * @return bool
+	 */
+	public static function toy_story_enabled() {
+		return self::enabled( self::TOY_STORY_ENABLED_OPTION );
 	}
 
 	/**
@@ -364,6 +402,7 @@ class CEAM_Display_Dashboards {
 		return array(
 			'jarvis_enabled'       => self::jarvis_enabled(),
 			'star_wars_enabled'    => self::star_wars_enabled(),
+			'toy_story_enabled'    => self::toy_story_enabled(),
 			'members_panel'        => self::members_panel_enabled(),
 			'max_events'           => self::int_setting( self::MAX_EVENTS_OPTION, 12, 3, 12 ),
 			'events_per_page'      => self::EVENTS_PER_PAGE,
@@ -992,10 +1031,10 @@ class CEAM_Display_Dashboards {
 	/**
 	 * Serve a display console request.
 	 *
-	 * Jarvis and the Star Wars inspired console share this
-	 * gate, then Star Wars hands over to its own renderer
-	 * below and Jarvis continues exactly as it did in
-	 * 0.62.1. The document has bundled CSS
+	 * Jarvis, the Star Wars inspired console and the Toy
+	 * Story inspired console share this gate, then Star Wars
+	 * and Toy Story hand over to their own renderers below
+	 * and Jarvis continues exactly as it did in 0.62.1. The document has bundled CSS
 	 * and JavaScript, no theme and no wp_head. Its one external
 	 * dependency is Google Fonts for the prototype Orbitron,
 	 * Rajdhani and Share Tech Mono type. Member data is added
@@ -1011,7 +1050,7 @@ class CEAM_Display_Dashboards {
 			return;
 		}
 		$theme = is_scalar( $theme ) ? sanitize_key( $theme ) : '';
-		if ( ( 'jarvis' !== $theme && 'star-wars' !== $theme ) || ( 'jarvis' === $theme && ! self::jarvis_enabled() ) || ( 'star-wars' === $theme && ! self::star_wars_enabled() ) ) {
+		if ( ( 'jarvis' !== $theme && 'star-wars' !== $theme && 'toy-story' !== $theme ) || ( 'jarvis' === $theme && ! self::jarvis_enabled() ) || ( 'star-wars' === $theme && ! self::star_wars_enabled() ) || ( 'toy-story' === $theme && ! self::toy_story_enabled() ) ) {
 			self::refuse( 404, __( 'That display is not available.', 'cosplay-event-attendees-manager' ) );
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
@@ -1019,6 +1058,9 @@ class CEAM_Display_Dashboards {
 		}
 		if ( 'star-wars' === $theme ) {
 			self::render_star_wars();
+		}
+		if ( 'toy-story' === $theme ) {
+			self::render_toy_story();
 		}
 
 		$data            = self::public_data();
@@ -1320,6 +1362,185 @@ class CEAM_Display_Dashboards {
 </main>
 <script type="application/json" id="ceam-sw-data"><?php echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode with every HTML hex flag above. ?></script>
 <script src="<?php echo esc_url( self::asset_url( 'assets/js/ceam-display-star-wars.js' ) ); ?>"></script>
+</body>
+</html>
+		<?php
+		exit;
+	}
+
+	/**
+	 * Serve the Toy Story inspired console (0.64.0).
+	 *
+	 * The third skin over public_data(), and nothing more:
+	 * the same events, four counts, corrected history and
+	 * display settings Jarvis and Star Wars receive, plus the
+	 * same members_panel_data() behind the same server gate,
+	 * so a logged out response carries no member data here
+	 * either. No events or counts query runs for this theme,
+	 * and no count is hard coded in the skin.
+	 *
+	 * Inspired, not copied. The cloud wallpaper and the boot
+	 * below are original inline SVG drawn for CEAM, and the
+	 * claw machine in the script is original canvas code,
+	 * with no official logo, still, character artwork or
+	 * traced asset. The drawing tablet and the spelling toy
+	 * are generic toys and carry no brand name.
+	 *
+	 * Type: Fredoka, Nunito and Space Mono from Google Fonts,
+	 * all open source under the SIL Open Font License.
+	 * Fredoka carries the toy headings and numbers, Nunito
+	 * every event name, date and venue, and Space Mono the
+	 * spelling toy screen and small labels, so the facts stay
+	 * readable. Google Fonts is the console's one external
+	 * dependency, recorded in the Admin Help.
+	 *
+	 * The Sir Reginald wind-up toy is a binary image, so like
+	 * the other character files it belongs in the Media
+	 * Library with its address in Settings. An empty setting
+	 * shows the character file without an image, never a
+	 * crude drawing.
+	 *
+	 * @return void
+	 */
+	private static function render_toy_story() {
+		$data            = self::public_data();
+		$data['members'] = self::members_panel_data();
+		$image_url       = trim( (string) get_option( self::TOY_STORY_IMAGE_OPTION, '' ) );
+		$data['character'] = array(
+			'name'        => __( 'Sir Reginald Clawsworth III', 'cosplay-event-attendees-manager' ),
+			'also_known'  => __( 'Reggie the Raptor, wind-up edition', 'cosplay-event-attendees-manager' ),
+			'image_url'   => $image_url,
+			'description' => __( 'Sir Reginald as a wind-up toy for the display. The real Sir Reginald is a full size walk-around dinosaur based in Worthing, about 2.5 metres tall and 4 metres long, with blinking eyes, an opening mouth and realistic sounds.', 'cosplay-event-attendees-manager' ),
+			'facts'       => array(
+				__( 'Top hat, monocle and cravat', 'cosplay-event-attendees-manager' ),
+				__( 'Brass wind-up key, for display only', 'cosplay-event-attendees-manager' ),
+				__( 'Camera in his nose', 'cosplay-event-attendees-manager' ),
+				__( 'Joined Cosplay Allstars in September 2026', 'cosplay-event-attendees-manager' ),
+			),
+		);
+		$json = wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+		if ( false === $json ) {
+			$json = '{}';
+		}
+
+		status_header( 200 );
+		nocache_headers();
+		header( 'Content-Type: text/html; charset=' . get_bloginfo( 'charset' ) );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'Referrer-Policy: same-origin' );
+		?>
+<!doctype html>
+<html lang="<?php echo esc_attr( get_bloginfo( 'language' ) ); ?>">
+<head>
+<meta charset="<?php echo esc_attr( get_bloginfo( 'charset' ) ); ?>">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title><?php esc_html_e( 'Cosplay Allstars Toy Story Inspired Display', 'cosplay-event-attendees-manager' ); ?></title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@400;600;700;800&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-toy-story.css' ) ); ?>">
+</head>
+<body>
+<svg class="ceam-toy-wallpaper" aria-hidden="true" focusable="false"><defs><g id="ceam-toy-cloud" fill="#ffffff"><ellipse cx="78" cy="72" rx="62" ry="20"/><circle cx="50" cy="60" r="24"/><circle cx="82" cy="48" r="31"/><circle cx="112" cy="61" r="22"/></g><pattern id="ceam-toy-clouds" width="330" height="220" patternUnits="userSpaceOnUse"><use href="#ceam-toy-cloud"/><use href="#ceam-toy-cloud" transform="translate(178 112) scale(.82)"/></pattern></defs><rect width="100%" height="100%" fill="url(#ceam-toy-clouds)"/></svg>
+<main class="ceam-toy" id="ceam-toy" data-mode="cowboy">
+	<header class="ceam-toy-strip">
+		<div class="ceam-toy-brand">
+			<span class="ceam-toy-badge" aria-hidden="true">CA</span>
+			<div><strong>Cosplay Allstars</strong><span id="ceam-toy-subtitle"><?php esc_html_e( 'Cowboy toy box', 'cosplay-event-attendees-manager' ); ?></span></div>
+		</div>
+		<p class="ceam-toy-motto"><span id="ceam-toy-motto"></span></p>
+		<p class="ceam-toy-online"><span aria-hidden="true"></span><span id="ceam-toy-online-label"><?php esc_html_e( 'TOY BOX OPEN', 'cosplay-event-attendees-manager' ); ?></span></p>
+	</header>
+
+	<div class="ceam-toy-grid">
+		<section class="ceam-toy-panel ceam-toy-events" aria-labelledby="ceam-toy-events-title">
+			<div class="ceam-toy-panel-head">
+				<h2 id="ceam-toy-events-title"><?php esc_html_e( 'Round up the events', 'cosplay-event-attendees-manager' ); ?></h2>
+				<span id="ceam-toy-event-range"></span>
+			</div>
+			<div id="ceam-toy-event-list"></div>
+			<div class="ceam-toy-pager">
+				<button type="button" id="ceam-toy-events-previous"><?php esc_html_e( 'Previous events', 'cosplay-event-attendees-manager' ); ?></button>
+				<span id="ceam-toy-event-page"></span>
+				<button type="button" id="ceam-toy-events-next"><?php esc_html_e( 'More events', 'cosplay-event-attendees-manager' ); ?></button>
+			</div>
+			<div class="ceam-toy-intel" id="ceam-toy-intel"></div>
+		</section>
+
+		<section class="ceam-toy-centre" aria-label="<?php esc_attr_e( 'Claw machine and countdown', 'cosplay-event-attendees-manager' ); ?>">
+			<div class="ceam-toy-panel ceam-toy-machine-panel">
+				<div class="ceam-toy-stage">
+					<canvas id="ceam-toy-claw" aria-hidden="true"></canvas>
+				</div>
+				<div class="ceam-toy-readout">
+					<p id="ceam-toy-clock-label"><?php esc_html_e( 'BEDROOM CLOCK', 'cosplay-event-attendees-manager' ); ?></p>
+					<p class="ceam-toy-clock" id="ceam-toy-clock"></p>
+					<p id="ceam-toy-date"></p>
+				</div>
+				<p class="ceam-toy-legend"><?php esc_html_e( 'The claw machine carries a numbered capsule for each event on this page, with the chosen capsule ringed in the lights. An unconfirmed capsule carries a question mark. Original artwork drawn for this console.', 'cosplay-event-attendees-manager' ); ?></p>
+				<p class="ceam-toy-voice"><strong id="ceam-toy-host-name"><?php esc_html_e( 'SHERIFF SIR REGINALD', 'cosplay-event-attendees-manager' ); ?></strong> <span id="ceam-toy-status"></span></p>
+			</div>
+			<div class="ceam-toy-tablet">
+				<div class="ceam-toy-tablet-screen">
+					<p class="ceam-toy-lock" id="ceam-toy-lock"></p>
+					<h1 id="ceam-toy-target-title"></h1>
+					<p id="ceam-toy-target-meta"></p>
+					<div class="ceam-toy-countdown" id="ceam-toy-countdown"></div>
+				</div>
+				<span class="ceam-toy-knob ceam-toy-knob-left" aria-hidden="true"></span>
+				<p class="ceam-toy-tablet-word" aria-hidden="true"><?php esc_html_e( 'DRAW THE CARNIVAL', 'cosplay-event-attendees-manager' ); ?></p>
+				<span class="ceam-toy-knob ceam-toy-knob-right" aria-hidden="true"></span>
+			</div>
+		</section>
+
+		<aside class="ceam-toy-side">
+			<section class="ceam-toy-panel ceam-toy-menu" aria-labelledby="ceam-toy-counts-title">
+				<div class="ceam-toy-panel-head"><h2 id="ceam-toy-counts-title"><?php esc_html_e( 'Toy order menu', 'cosplay-event-attendees-manager' ); ?></h2></div>
+				<div id="ceam-toy-counts"></div>
+				<p class="ceam-toy-history" id="ceam-toy-history"></p>
+				<svg class="ceam-toy-boot" viewBox="0 0 340 162" role="img" aria-label="<?php esc_attr_e( 'A toy cowboy boot marked Cosplay Allstars', 'cosplay-event-attendees-manager' ); ?>" focusable="false"><path d="M62 22 C48 8 44 4 50 2 C60 0 66 10 68 20 Z M128 20 C132 8 140 0 148 3 C154 6 146 12 136 24 Z" fill="#64401f"/><path d="M58 12 L138 12 L132 76 C130 92 144 100 172 105 L240 111 C280 115 306 118 310 126 L54 126 C56 88 56 48 58 12 Z" fill="#a9713d" stroke="#4a2c12" stroke-width="3"/><path d="M58 12 L138 12 L133 82 L59 82 C57 58 57 34 58 12 Z" fill="#1d7a72" stroke="#123f3b" stroke-width="3"/><path d="M58 12 L138 12 L137 26 L58 26 Z" fill="#c73e2e"/><g fill="none" stroke="#fff3d6" stroke-width="2.5" stroke-dasharray="5 4"><path d="M72 76 C70 52 84 44 98 34 C112 44 126 52 124 76"/><path d="M82 76 C82 60 90 54 98 48 C106 54 114 60 114 76"/><path d="M214 108 C226 100 244 104 252 114"/><path d="M66 88 L128 88"/></g><circle cx="98" cy="62" r="7" fill="#ffd94d" stroke="#8a5a00" stroke-width="2"/><path d="M54 126 L310 126 L306 146 L112 146 L106 136 L94 136 L90 158 L56 158 Z" fill="#4a2c12"/><text x="204" y="141" text-anchor="middle" font-family="Fredoka, Nunito, sans-serif" font-size="16" font-weight="600" letter-spacing="1" fill="#fff3d6">Cosplay Allstars</text></svg>
+			</section>
+			<section class="ceam-toy-panel" aria-labelledby="ceam-toy-growth-title">
+				<div class="ceam-toy-panel-head"><h2 id="ceam-toy-growth-title"><?php esc_html_e( 'Parade growth', 'cosplay-event-attendees-manager' ); ?></h2></div>
+				<div id="ceam-toy-growth"></div>
+			</section>
+			<section class="ceam-toy-panel ceam-toy-spelling" aria-labelledby="ceam-toy-feed-title">
+				<div class="ceam-toy-panel-head"><h2 id="ceam-toy-feed-title"><?php esc_html_e( 'Spelling toy', 'cosplay-event-attendees-manager' ); ?></h2></div>
+				<ul class="ceam-toy-feed" id="ceam-toy-feed"></ul>
+				<div class="ceam-toy-tiles" aria-hidden="true"><span>C</span><span>R</span><span>E</span><span>A</span><span>T</span><span>E</span><span>!</span></div>
+			</section>
+		</aside>
+	</div>
+
+	<div class="ceam-toy-bottom">
+		<section class="ceam-toy-panel ceam-toy-character" aria-labelledby="ceam-toy-character-title">
+			<div class="ceam-toy-panel-head"><h2 id="ceam-toy-character-title"><?php esc_html_e( 'Wind-up character file', 'cosplay-event-attendees-manager' ); ?></h2></div>
+			<div id="ceam-toy-character"></div>
+		</section>
+		<section class="ceam-toy-panel ceam-toy-members" id="ceam-toy-members-panel" aria-labelledby="ceam-toy-members-title" hidden>
+			<div class="ceam-toy-panel-head"><h2 id="ceam-toy-members-title"><?php esc_html_e( 'Member spotlight', 'cosplay-event-attendees-manager' ); ?></h2><span><?php esc_html_e( 'Members only', 'cosplay-event-attendees-manager' ); ?></span></div>
+			<div id="ceam-toy-member"></div>
+			<button type="button" id="ceam-toy-member-next"><?php esc_html_e( 'Another member', 'cosplay-event-attendees-manager' ); ?></button>
+		</section>
+		<section class="ceam-toy-panel ceam-toy-controls" aria-labelledby="ceam-toy-controls-title">
+			<div class="ceam-toy-panel-head"><h2 id="ceam-toy-controls-title"><?php esc_html_e( 'Toy box controls', 'cosplay-event-attendees-manager' ); ?></h2></div>
+			<div class="ceam-toy-modes" role="group" aria-label="<?php esc_attr_e( 'Console mode', 'cosplay-event-attendees-manager' ); ?>">
+				<button type="button" id="ceam-toy-mode-cowboy" aria-pressed="true"><?php esc_html_e( 'Cowboy', 'cosplay-event-attendees-manager' ); ?></button>
+				<button type="button" id="ceam-toy-mode-ranger" aria-pressed="false"><?php esc_html_e( 'Space ranger', 'cosplay-event-attendees-manager' ); ?></button>
+			</div>
+			<button type="button" id="ceam-toy-drop"><?php esc_html_e( 'Drop the Claw', 'cosplay-event-attendees-manager' ); ?></button>
+			<button type="button" id="ceam-toy-cycle" aria-pressed="false"><?php esc_html_e( 'Auto cycle', 'cosplay-event-attendees-manager' ); ?> <span></span></button>
+			<button type="button" id="ceam-toy-animation" aria-pressed="true"><?php esc_html_e( 'Animation', 'cosplay-event-attendees-manager' ); ?> <span></span></button>
+			<button type="button" id="ceam-toy-sound" aria-pressed="false" hidden><?php esc_html_e( 'Console sound', 'cosplay-event-attendees-manager' ); ?> <span></span></button>
+			<button type="button" id="ceam-toy-fullscreen"><?php esc_html_e( 'Fullscreen', 'cosplay-event-attendees-manager' ); ?></button>
+			<p><a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php esc_html_e( 'Cosplay Allstars home', 'cosplay-event-attendees-manager' ); ?></a></p>
+		</section>
+	</div>
+	<footer><span><?php esc_html_e( 'Cosplay Allstars. A fan made inspired display, not an official Toy Story product.', 'cosplay-event-attendees-manager' ); ?></span><span id="ceam-toy-generated"></span></footer>
+</main>
+<script type="application/json" id="ceam-toy-data"><?php echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode with every HTML hex flag above. ?></script>
+<script src="<?php echo esc_url( self::asset_url( 'assets/js/ceam-display-toy-story.js' ) ); ?>"></script>
 </body>
 </html>
 		<?php
