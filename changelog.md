@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.63.1 - 2026-12-14
+
+Point release: the Star Wars inspired display header stacks cleanly on a phone. Live 0.63.0 passed on the radar, fonts, Rebel and Imperial modes, events and privacy, but at mobile width the one line header collided, the brand wrapping over the Aurebesh motto and the targeting computer online label, messy and partly unreadable. Desktop was fine and is unchanged. No database, data contract, privacy, settings, Jarvis or Member Feature Notice change; the schema stays 1.9.0 and the fault register stays at 292 codes.
+
+- **Stacked header below desktop.** At 980px and below the header strip becomes a centred stack, brand and emblem first, then the Aurebesh motto with its readable line, then the online label, each on its own line with nothing overlapping. The online label may wrap inside the strip instead of forcing one line, and at phone width the motto letter spacing and strip padding tighten so nothing pushes past the edge. Stylesheet only, apart from the version and these notes.
+
 ## 0.63.0 - 2026-12-14
 
 Feature release: the Star Wars inspired display dashboard, the second skin over the shared CEAM display data contract. Simon asked for Star Wars next, with tie fighter or x wing fighter type silhouettes on the radar screen if they could be done, and had already agreed inspired emblems rather than official Imperial or Resistance logos. No database change: the schema stays 1.9.0, settings live in options, and Jarvis keeps its route, settings and output.
