@@ -17,6 +17,14 @@
  *    template, child theme, Astra header or page container is
  *    involved.
  *
+ * 0.63.0 adds the second skin, a Star Wars inspired targeting
+ * computer and radar at /dashboards/star-wars/, over exactly
+ * the same public_data() contract and the same server gated
+ * members_panel_data(). It runs no events or counts query of
+ * its own. Inspired means inspired: the emblems and the radar
+ * fighter silhouettes are original code drawn for CEAM, with
+ * no official logo, still, artwork or traced asset.
+ *
  * Planned events are the one deliberate console exception to
  * the standing rule that planned events are never public.
  * Simon approved them here marked UNCONFIRMED, with a planned
@@ -83,6 +91,12 @@ class CEAM_Display_Dashboards {
 	/** Option: optional Sir Reginald image URL for Jarvis. */
 	const JARVIS_IMAGE_OPTION = 'ceam_display_jarvis_character_image_url';
 
+	/** Option: the Star Wars inspired console on or off. Default on. */
+	const STAR_WARS_ENABLED_OPTION = 'ceam_display_star_wars_enabled';
+
+	/** Option: optional Mr No Stripe hologram image URL. */
+	const STAR_WARS_IMAGE_OPTION = 'ceam_display_star_wars_character_image_url';
+
 	/** Events visible in the console window at one time. */
 	const EVENTS_PER_PAGE = 3;
 
@@ -108,34 +122,40 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
-	 * The exact Jarvis rewrite rule this site should store,
-	 * or null when there should be none.
+	 * Every console rewrite rule this site should store.
 	 *
 	 * Plain permalinks cannot apply a path rule, so the
 	 * query form is used there. A genuine WordPress page at
-	 * dashboards/jarvis also wins: the plugin never hijacks
-	 * a page Simon has made.
+	 * dashboards/jarvis or dashboards/star-wars also wins for
+	 * its own console only: the plugin never hijacks a page
+	 * Simon has made, and one such page never takes the other
+	 * console's pretty address away.
 	 *
-	 * @return array|null Pattern and target, or null.
+	 * @return array List of pattern and target pairs.
 	 */
-	private static function expected_rewrite_rule() {
-		if ( '' === get_option( 'permalink_structure' ) || get_page_by_path( 'dashboards/jarvis' ) ) {
-			return null;
+	private static function expected_rewrite_rules() {
+		if ( '' === get_option( 'permalink_structure' ) ) {
+			return array();
 		}
-		return array(
-			'pattern' => '^dashboards/jarvis/?$',
-			'target'  => 'index.php?' . self::QUERY_VAR . '=jarvis',
-		);
+		$rules = array();
+		foreach ( array( 'jarvis', 'star-wars' ) as $theme ) {
+			if ( ! get_page_by_path( 'dashboards/' . $theme ) ) {
+				$rules[] = array(
+					'pattern' => '^dashboards/' . $theme . '/?$',
+					'target'  => 'index.php?' . self::QUERY_VAR . '=' . $theme,
+				);
+			}
+		}
+		return $rules;
 	}
 
 	/**
-	 * Register the pretty Jarvis address.
+	 * Register the pretty console addresses.
 	 *
 	 * @return void
 	 */
 	public static function register_rewrite_rules() {
-		$rule = self::expected_rewrite_rule();
-		if ( $rule ) {
+		foreach ( self::expected_rewrite_rules() as $rule ) {
 			add_rewrite_rule( $rule['pattern'], $rule['target'], 'top' );
 		}
 	}
@@ -152,31 +172,69 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
-	 * Make sure the Jarvis rule is actually stored.
+	 * Whether the stored rules already match both consoles.
 	 *
-	 * No success stamp is trusted. A missing rule gets one
-	 * flush and a read back; a rule another plugin keeps
-	 * filtering out is retried at most once an hour rather
-	 * than flushing on every request.
+	 * Every expected rule must be stored exactly, and no
+	 * known console pattern may linger where it is no longer
+	 * expected, for example after a genuine page is made at
+	 * that address or permalinks go plain. That second half
+	 * is what stops a stale stored rule hijacking a page the
+	 * registration above has already stood aside for.
+	 *
+	 * @param array $rules Expected rules.
+	 * @return bool
+	 */
+	private static function stored_rewrite_rules_match( $rules ) {
+		$expected = array();
+		foreach ( $rules as $rule ) {
+			if ( ! self::stored_rewrite_rules_carry( $rule ) ) {
+				return false;
+			}
+			$expected[ $rule['pattern'] ] = true;
+		}
+		$stored = get_option( 'rewrite_rules' );
+		if ( is_array( $stored ) ) {
+			foreach ( array( '^dashboards/jarvis/?$', '^dashboards/star-wars/?$' ) as $known ) {
+				if ( isset( $stored[ $known ] ) && ! isset( $expected[ $known ] ) ) {
+					return false;
+				}
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Make sure both console rules are actually stored.
+	 *
+	 * No success stamp is trusted. A mismatch gets one flush
+	 * and a read back; a rule another plugin keeps filtering
+	 * out is retried at most once an hour rather than
+	 * flushing on every request. The failure record names
+	 * the whole expected set, so the Jarvis only record from
+	 * 0.62.0 can never suppress the first flush that adds
+	 * Star Wars, and a later page or permalink change is a
+	 * different set again.
 	 *
 	 * @return void
 	 */
 	public static function maybe_flush_rewrite_rules() {
-		$rule = self::expected_rewrite_rule();
-		if ( ! $rule ) {
-			return;
+		$rules    = self::expected_rewrite_rules();
+		$patterns = array();
+		foreach ( $rules as $rule ) {
+			$patterns[] = $rule['pattern'];
 		}
-		if ( ! self::stored_rewrite_rules_carry( $rule ) ) {
+		$signature = implode( '|', $patterns );
+		if ( ! self::stored_rewrite_rules_match( $rules ) ) {
 			$failure = get_option( 'ceam_display_rewrite_flush_failure' );
-			if ( is_array( $failure ) && isset( $failure['pattern'], $failure['time'] ) && $rule['pattern'] === $failure['pattern'] && time() >= (int) $failure['time'] && time() - (int) $failure['time'] < HOUR_IN_SECONDS ) {
+			if ( is_array( $failure ) && isset( $failure['pattern'], $failure['time'] ) && $signature === $failure['pattern'] && time() >= (int) $failure['time'] && time() - (int) $failure['time'] < HOUR_IN_SECONDS ) {
 				return;
 			}
 			flush_rewrite_rules();
-			if ( ! self::stored_rewrite_rules_carry( $rule ) ) {
+			if ( ! self::stored_rewrite_rules_match( $rules ) ) {
 				update_option(
 					'ceam_display_rewrite_flush_failure',
 					array(
-						'pattern' => $rule['pattern'],
+						'pattern' => $signature,
 						'time'    => time(),
 					)
 				);
@@ -212,6 +270,18 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
+	 * The Star Wars inspired console address for links.
+	 *
+	 * @return string
+	 */
+	public static function star_wars_url() {
+		if ( '' !== get_option( 'permalink_structure' ) && ! get_page_by_path( 'dashboards/star-wars' ) ) {
+			return home_url( '/dashboards/star-wars/' );
+		}
+		return add_query_arg( self::QUERY_VAR, 'star-wars', home_url( '/' ) );
+	}
+
+	/**
 	 * A yes or no display setting, defaulting to on.
 	 *
 	 * Only a stored no turns one off, the same fallback
@@ -231,6 +301,15 @@ class CEAM_Display_Dashboards {
 	 */
 	public static function jarvis_enabled() {
 		return self::enabled( self::JARVIS_ENABLED_OPTION );
+	}
+
+	/**
+	 * Whether the Star Wars inspired console may be served.
+	 *
+	 * @return bool
+	 */
+	public static function star_wars_enabled() {
+		return self::enabled( self::STAR_WARS_ENABLED_OPTION );
 	}
 
 	/**
@@ -284,6 +363,7 @@ class CEAM_Display_Dashboards {
 		$max_attendance = trim( (string) get_option( self::MAX_ATTENDANCE_OPTION, '' ) );
 		return array(
 			'jarvis_enabled'       => self::jarvis_enabled(),
+			'star_wars_enabled'    => self::star_wars_enabled(),
 			'members_panel'        => self::members_panel_enabled(),
 			'max_events'           => self::int_setting( self::MAX_EVENTS_OPTION, 12, 3, 12 ),
 			'events_per_page'      => self::EVENTS_PER_PAGE,
@@ -912,7 +992,10 @@ class CEAM_Display_Dashboards {
 	/**
 	 * Serve a display console request.
 	 *
-	 * Jarvis is the only theme. The document has bundled CSS
+	 * Jarvis and the Star Wars inspired console share this
+	 * gate, then Star Wars hands over to its own renderer
+	 * below and Jarvis continues exactly as it did in
+	 * 0.62.1. The document has bundled CSS
 	 * and JavaScript, no theme and no wp_head. Its one external
 	 * dependency is Google Fonts for the prototype Orbitron,
 	 * Rajdhani and Share Tech Mono type. Member data is added
@@ -927,11 +1010,15 @@ class CEAM_Display_Dashboards {
 		if ( '' === $theme || null === $theme ) {
 			return;
 		}
-		if ( ! is_scalar( $theme ) || 'jarvis' !== sanitize_key( $theme ) || ! self::jarvis_enabled() ) {
+		$theme = is_scalar( $theme ) ? sanitize_key( $theme ) : '';
+		if ( ( 'jarvis' !== $theme && 'star-wars' !== $theme ) || ( 'jarvis' === $theme && ! self::jarvis_enabled() ) || ( 'star-wars' === $theme && ! self::star_wars_enabled() ) ) {
 			self::refuse( 404, __( 'That display is not available.', 'cosplay-event-attendees-manager' ) );
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
 			self::refuse( 503, CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The display is temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) ) );
+		}
+		if ( 'star-wars' === $theme ) {
+			self::render_star_wars();
 		}
 
 		$data            = self::public_data();
@@ -1057,6 +1144,182 @@ class CEAM_Display_Dashboards {
 </main>
 <script type="application/json" id="ceam-jarvis-data"><?php echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode with every HTML hex flag above. ?></script>
 <script src="<?php echo esc_url( self::asset_url( 'assets/js/ceam-display-jarvis.js' ) ); ?>"></script>
+</body>
+</html>
+		<?php
+		exit;
+	}
+
+	/**
+	 * Serve the Star Wars inspired console (0.63.0).
+	 *
+	 * The second skin over public_data(), and nothing more:
+	 * the same events, four counts, corrected history and
+	 * display settings Jarvis receives, plus the same
+	 * members_panel_data() behind the same server gate, so a
+	 * logged out response carries no member data here either.
+	 * No events or counts query runs for this theme.
+	 *
+	 * Inspired, not copied. The two emblems below are
+	 * original inline SVG drawn for CEAM, an orange chevron
+	 * ring and a red hexagon ring, never an official Imperial
+	 * or Resistance logo, and the radar fighters in the
+	 * script are original twin panel and four wing outlines
+	 * in canvas code, with no still, artwork or traced asset.
+	 *
+	 * Type: Rajdhani and Share Tech Mono from Google Fonts
+	 * carry every event name, date and venue, so the facts
+	 * stay readable. Star Jedi and Aurebesh Bold are embedded
+	 * as base64 WOFF2 in the console stylesheet, because the
+	 * snapshot workflow carries UTF-8 only. Star Jedi is used
+	 * sparingly for headings, shown in its cleaner lowercase
+	 * letterforms while the readable words stay in the
+	 * document, and Aurebesh is decorative labelling only,
+	 * hidden from screen readers beside plain text headings.
+	 * Licences are recorded in the Admin Help. No direct font
+	 * download is offered beyond normal webfont loading.
+	 *
+	 * The Mr No Stripe hologram is a binary image, so like
+	 * Sir Reginald it belongs in the Media Library with its
+	 * address in Settings. An empty setting shows the
+	 * character file without an image, never a crude drawing.
+	 *
+	 * @return void
+	 */
+	private static function render_star_wars() {
+		$data            = self::public_data();
+		$data['members'] = self::members_panel_data();
+		$image_url       = trim( (string) get_option( self::STAR_WARS_IMAGE_OPTION, '' ) );
+		$data['character'] = array(
+			'name'        => __( 'Mr No Stripe', 'cosplay-event-attendees-manager' ),
+			'also_known'  => __( 'The trooper who started it all', 'cosplay-event-attendees-manager' ),
+			'image_url'   => $image_url,
+			'description' => __( 'A Stormtrooper from A New Hope with no blue tube stripes, which is exactly where the name came from. Mr No Stripe started in 2018, the first Worthing Carnival, with 3 participants.', 'cosplay-event-attendees-manager' ),
+			'facts'       => array(
+				__( 'No blue tube stripes', 'cosplay-event-attendees-manager' ),
+				__( 'First Worthing Carnival, 2018', 'cosplay-event-attendees-manager' ),
+				__( 'Cosplay Allstars started in June 2024', 'cosplay-event-attendees-manager' ),
+			),
+		);
+		$json = wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+		if ( false === $json ) {
+			$json = '{}';
+		}
+
+		status_header( 200 );
+		nocache_headers();
+		header( 'Content-Type: text/html; charset=' . get_bloginfo( 'charset' ) );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'Referrer-Policy: same-origin' );
+		?>
+<!doctype html>
+<html lang="<?php echo esc_attr( get_bloginfo( 'language' ) ); ?>">
+<head>
+<meta charset="<?php echo esc_attr( get_bloginfo( 'charset' ) ); ?>">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title><?php esc_html_e( 'Cosplay Allstars Star Wars Inspired Display', 'cosplay-event-attendees-manager' ); ?></title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&amp;family=Share+Tech+Mono&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-star-wars.css' ) ); ?>">
+</head>
+<body>
+<main class="ceam-sw" id="ceam-sw" data-faction="rebel">
+	<header class="ceam-sw-strip">
+		<div class="ceam-sw-brand">
+			<span class="ceam-sw-emblem" aria-hidden="true">
+				<svg class="ceam-sw-emblem-rebel" viewBox="0 0 64 64" focusable="false"><circle cx="32" cy="32" r="28" fill="none" stroke="currentColor" stroke-width="3"/><path d="M12 40 L32 20 L52 40 L44 40 L32 29 L20 40 Z" fill="currentColor"/><path d="M20 49 L32 38 L44 49 L38 49 L32 44 L26 49 Z" fill="currentColor"/><rect x="29" y="8" width="6" height="9" fill="currentColor"/></svg>
+				<svg class="ceam-sw-emblem-imperial" viewBox="0 0 64 64" focusable="false"><path d="M32 4 L56 18 L56 46 L32 60 L8 46 L8 18 Z" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32" cy="32" r="9" fill="none" stroke="currentColor" stroke-width="3"/><path d="M32 12 L32 21 M32 43 L32 52 M13 22 L21 27 M43 37 L51 42 M51 22 L43 27 M21 37 L13 42" stroke="currentColor" stroke-width="4"/></svg>
+			</span>
+			<div><strong>Cosplay Allstars</strong><span id="ceam-sw-subtitle"><?php esc_html_e( 'Rebel mission computer', 'cosplay-event-attendees-manager' ); ?></span></div>
+		</div>
+		<p class="ceam-sw-motto"><span class="ceam-sw-aurebesh" aria-hidden="true">create inspire unite</span><span id="ceam-sw-motto"></span></p>
+		<p class="ceam-sw-online"><span aria-hidden="true"></span><span id="ceam-sw-online-label"><?php esc_html_e( 'TARGETING COMPUTER ONLINE', 'cosplay-event-attendees-manager' ); ?></span></p>
+	</header>
+
+	<div class="ceam-sw-grid">
+		<section class="ceam-sw-panel ceam-sw-events" aria-labelledby="ceam-sw-events-title">
+			<div class="ceam-sw-panel-head">
+				<h2 id="ceam-sw-events-title"><?php esc_html_e( 'Mission targets', 'cosplay-event-attendees-manager' ); ?></h2>
+				<span class="ceam-sw-aurebesh" aria-hidden="true">missions</span>
+				<span id="ceam-sw-event-range"></span>
+			</div>
+			<div id="ceam-sw-event-list"></div>
+			<div class="ceam-sw-pager">
+				<button type="button" id="ceam-sw-events-previous"><?php esc_html_e( 'Previous events', 'cosplay-event-attendees-manager' ); ?></button>
+				<span id="ceam-sw-event-page"></span>
+				<button type="button" id="ceam-sw-events-next"><?php esc_html_e( 'More events', 'cosplay-event-attendees-manager' ); ?></button>
+			</div>
+			<div class="ceam-sw-intel" id="ceam-sw-intel"></div>
+		</section>
+
+		<section class="ceam-sw-centre" aria-label="<?php esc_attr_e( 'Targeting radar and countdown', 'cosplay-event-attendees-manager' ); ?>">
+			<div class="ceam-sw-panel ceam-sw-radar-panel">
+				<div class="ceam-sw-stage">
+					<canvas id="ceam-sw-radar" aria-hidden="true"></canvas>
+					<div class="ceam-sw-readout">
+						<p id="ceam-sw-clock-label"><?php esc_html_e( 'MISSION CLOCK', 'cosplay-event-attendees-manager' ); ?></p>
+						<p class="ceam-sw-clock" id="ceam-sw-clock"></p>
+						<p id="ceam-sw-date"></p>
+					</div>
+				</div>
+				<p class="ceam-sw-legend"><?php esc_html_e( 'Radar contacts: twin panel fighter and four wing fighter, original outlines drawn for this console.', 'cosplay-event-attendees-manager' ); ?></p>
+				<p class="ceam-sw-voice"><strong id="ceam-sw-droid-name">R2-CEAM</strong> <span id="ceam-sw-status"></span></p>
+			</div>
+			<div class="ceam-sw-panel ceam-sw-target">
+				<p class="ceam-sw-lock" id="ceam-sw-lock"></p>
+				<h1 id="ceam-sw-target-title"></h1>
+				<p id="ceam-sw-target-meta"></p>
+				<div class="ceam-sw-countdown" id="ceam-sw-countdown"></div>
+			</div>
+		</section>
+
+		<aside class="ceam-sw-side">
+			<section class="ceam-sw-panel" aria-labelledby="ceam-sw-counts-title">
+				<div class="ceam-sw-panel-head"><h2 id="ceam-sw-counts-title"><?php esc_html_e( 'Fleet intel', 'cosplay-event-attendees-manager' ); ?></h2><span class="ceam-sw-aurebesh" aria-hidden="true">intel</span></div>
+				<div class="ceam-sw-counts" id="ceam-sw-counts"></div>
+				<p class="ceam-sw-history" id="ceam-sw-history"></p>
+			</section>
+			<section class="ceam-sw-panel" aria-labelledby="ceam-sw-growth-title">
+				<div class="ceam-sw-panel-head"><h2 id="ceam-sw-growth-title"><?php esc_html_e( 'Parade growth', 'cosplay-event-attendees-manager' ); ?></h2><span class="ceam-sw-aurebesh" aria-hidden="true">parade</span></div>
+				<div id="ceam-sw-growth"></div>
+			</section>
+			<section class="ceam-sw-panel" aria-labelledby="ceam-sw-feed-title">
+				<div class="ceam-sw-panel-head"><h2 id="ceam-sw-feed-title"><?php esc_html_e( 'Droid feed', 'cosplay-event-attendees-manager' ); ?></h2><span class="ceam-sw-aurebesh" aria-hidden="true">droid</span></div>
+				<ul class="ceam-sw-feed" id="ceam-sw-feed"></ul>
+			</section>
+		</aside>
+	</div>
+
+	<div class="ceam-sw-bottom">
+		<section class="ceam-sw-panel ceam-sw-character" aria-labelledby="ceam-sw-character-title">
+			<div class="ceam-sw-panel-head"><h2 id="ceam-sw-character-title"><?php esc_html_e( 'Hologram character file', 'cosplay-event-attendees-manager' ); ?></h2><span class="ceam-sw-aurebesh" aria-hidden="true">hologram</span></div>
+			<div id="ceam-sw-character"></div>
+		</section>
+		<section class="ceam-sw-panel ceam-sw-members" id="ceam-sw-members-panel" aria-labelledby="ceam-sw-members-title" hidden>
+			<div class="ceam-sw-panel-head"><h2 id="ceam-sw-members-title"><?php esc_html_e( 'Member spotlight', 'cosplay-event-attendees-manager' ); ?></h2><span><?php esc_html_e( 'Members only', 'cosplay-event-attendees-manager' ); ?></span></div>
+			<div id="ceam-sw-member"></div>
+			<button type="button" id="ceam-sw-member-next"><?php esc_html_e( 'Another member', 'cosplay-event-attendees-manager' ); ?></button>
+		</section>
+		<section class="ceam-sw-panel ceam-sw-controls" aria-labelledby="ceam-sw-controls-title">
+			<div class="ceam-sw-panel-head"><h2 id="ceam-sw-controls-title"><?php esc_html_e( 'Cockpit controls', 'cosplay-event-attendees-manager' ); ?></h2><span class="ceam-sw-aurebesh" aria-hidden="true">cockpit</span></div>
+			<div class="ceam-sw-factions" role="group" aria-label="<?php esc_attr_e( 'Console faction', 'cosplay-event-attendees-manager' ); ?>">
+				<button type="button" id="ceam-sw-faction-rebel" aria-pressed="true"><?php esc_html_e( 'Rebel orange', 'cosplay-event-attendees-manager' ); ?></button>
+				<button type="button" id="ceam-sw-faction-imperial" aria-pressed="false"><?php esc_html_e( 'Imperial red', 'cosplay-event-attendees-manager' ); ?></button>
+			</div>
+			<button type="button" id="ceam-sw-punch"><?php esc_html_e( 'Punch it', 'cosplay-event-attendees-manager' ); ?></button>
+			<button type="button" id="ceam-sw-cycle" aria-pressed="false"><?php esc_html_e( 'Auto cycle', 'cosplay-event-attendees-manager' ); ?> <span></span></button>
+			<button type="button" id="ceam-sw-animation" aria-pressed="true"><?php esc_html_e( 'Animation', 'cosplay-event-attendees-manager' ); ?> <span></span></button>
+			<button type="button" id="ceam-sw-sound" aria-pressed="false" hidden><?php esc_html_e( 'Console sound', 'cosplay-event-attendees-manager' ); ?> <span></span></button>
+			<button type="button" id="ceam-sw-fullscreen"><?php esc_html_e( 'Fullscreen', 'cosplay-event-attendees-manager' ); ?></button>
+			<p><a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php esc_html_e( 'Cosplay Allstars home', 'cosplay-event-attendees-manager' ); ?></a></p>
+		</section>
+	</div>
+	<footer><span><?php esc_html_e( 'Cosplay Allstars. A fan made inspired display, not an official Star Wars product.', 'cosplay-event-attendees-manager' ); ?></span><span id="ceam-sw-generated"></span></footer>
+</main>
+<script type="application/json" id="ceam-sw-data"><?php echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode with every HTML hex flag above. ?></script>
+<script src="<?php echo esc_url( self::asset_url( 'assets/js/ceam-display-star-wars.js' ) ); ?>"></script>
 </body>
 </html>
 		<?php
