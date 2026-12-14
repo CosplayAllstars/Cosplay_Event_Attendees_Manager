@@ -1,0 +1,1061 @@
+<?php
+/**
+ * Display dashboards and their shared data contract (0.62.0).
+ *
+ * Simon asked for the animated Jarvis console on the website
+ * first, with Star Wars, Toy Story and later themes displaying
+ * the same agreed data rather than separate copies that can
+ * drift apart. This class therefore has two jobs and keeps
+ * them apart:
+ *
+ * 1. public_data() is the one shared display contract. It
+ *    contains only events and facts a public visitor may see.
+ *    A future theme is a new skin over this array, not a new
+ *    set of queries.
+ * 2. The Jarvis renderer serves one full screen document at
+ *    /dashboards/jarvis/, directly from the plugin. No theme
+ *    template, child theme, Astra header or page container is
+ *    involved.
+ *
+ * Planned events are the one deliberate console exception to
+ * the standing rule that planned events are never public.
+ * Simon approved them here marked UNCONFIRMED, with a planned
+ * month where one is set and never an invented exact date or
+ * countdown. The exception is narrow: drafts never appear,
+ * descriptions are never read, and an undated event converted
+ * from a private appearance enquiry never appears at all,
+ * because its title, member-safe summary and location were
+ * written for members voting on it, not for a public wall
+ * screen. Every other public CEAM surface is unchanged.
+ *
+ * The members panel is not part of public_data(). It is built
+ * separately, only after the server has proved that the
+ * viewer is an active CEAM member or an administrator, and
+ * the whole document is sent with no-cache headers so a host
+ * cache can never hand a member response to a visitor.
+ *
+ * No database change: settings live in options, and every
+ * count is derived from existing rows or from a small display
+ * fact an administrator can correct.
+ *
+ * @package CosplayEventAttendeesManager
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class CEAM_Display_Dashboards {
+
+	/** Query var carrying the theme name. */
+	const QUERY_VAR = 'ceam_display';
+
+	/** Option: the Jarvis console on or off. Default on. */
+	const JARVIS_ENABLED_OPTION = 'ceam_display_jarvis_enabled';
+
+	/** Option: the logged in members panel on or off. Default on. */
+	const MEMBERS_PANEL_OPTION = 'ceam_display_members_panel_enabled';
+
+	/** Option: most events a console may carry. Default 12. */
+	const MAX_EVENTS_OPTION = 'ceam_display_max_events';
+
+	/** Option: auto cycle seconds, or 0 for no auto cycle. Default 8. */
+	const AUTO_CYCLE_OPTION = 'ceam_display_auto_cycle_seconds';
+
+	/** Option: whether a visitor may switch console sound on. Default on. */
+	const SOUND_ALLOWED_OPTION = 'ceam_display_sound_allowed';
+
+	/** Option: the season year in the event quantity label. Default 2027. */
+	const SEASON_YEAR_OPTION = 'ceam_display_season_year';
+
+	/** Option: Worthing Carnival event ID, or 0 to find it. */
+	const WORTHING_EVENT_OPTION = 'ceam_display_worthing_event_id';
+
+	/** Option: carnival quantity override, or 0 to derive it. */
+	const CARNIVAL_QTY_OPTION = 'ceam_display_carnival_qty_override';
+
+	/** Option: maximum character attendance display text. */
+	const MAX_ATTENDANCE_OPTION = 'ceam_display_max_attendance';
+
+	/** Option: year of the maximum character attendance. */
+	const MAX_ATTENDANCE_YEAR_OPTION = 'ceam_display_max_attendance_year';
+
+	/** Option: optional Sir Reginald image URL for Jarvis. */
+	const JARVIS_IMAGE_OPTION = 'ceam_display_jarvis_character_image_url';
+
+	/** Events visible in the console window at one time. */
+	const EVENTS_PER_PAGE = 3;
+
+	/** Most random member profiles sent to an eligible viewer. */
+	const MEMBER_PANEL_LIMIT = 12;
+
+	/**
+	 * Register the console route and renderer.
+	 *
+	 * The stored rule check follows the public event rule:
+	 * it runs on wp_loaded, after every CEAM rule is
+	 * registered for the request, so an update can heal a
+	 * missing rule without an administrator saving the
+	 * Permalinks screen by hand.
+	 *
+	 * @return void
+	 */
+	public static function init() {
+		add_action( 'init', array( __CLASS__, 'register_rewrite_rules' ) );
+		add_action( 'wp_loaded', array( __CLASS__, 'maybe_flush_rewrite_rules' ), 20 );
+		add_filter( 'query_vars', array( __CLASS__, 'add_query_var' ) );
+		add_action( 'template_redirect', array( __CLASS__, 'handle_request' ), 5 );
+	}
+
+	/**
+	 * The exact Jarvis rewrite rule this site should store,
+	 * or null when there should be none.
+	 *
+	 * Plain permalinks cannot apply a path rule, so the
+	 * query form is used there. A genuine WordPress page at
+	 * dashboards/jarvis also wins: the plugin never hijacks
+	 * a page Simon has made.
+	 *
+	 * @return array|null Pattern and target, or null.
+	 */
+	private static function expected_rewrite_rule() {
+		if ( '' === get_option( 'permalink_structure' ) || get_page_by_path( 'dashboards/jarvis' ) ) {
+			return null;
+		}
+		return array(
+			'pattern' => '^dashboards/jarvis/?$',
+			'target'  => 'index.php?' . self::QUERY_VAR . '=jarvis',
+		);
+	}
+
+	/**
+	 * Register the pretty Jarvis address.
+	 *
+	 * @return void
+	 */
+	public static function register_rewrite_rules() {
+		$rule = self::expected_rewrite_rule();
+		if ( $rule ) {
+			add_rewrite_rule( $rule['pattern'], $rule['target'], 'top' );
+		}
+	}
+
+	/**
+	 * Whether the stored rewrite rules carry a rule exactly.
+	 *
+	 * @param array $rule Expected pattern and target.
+	 * @return bool
+	 */
+	private static function stored_rewrite_rules_carry( $rule ) {
+		$stored = get_option( 'rewrite_rules' );
+		return is_array( $stored ) && isset( $stored[ $rule['pattern'] ] ) && $rule['target'] === $stored[ $rule['pattern'] ];
+	}
+
+	/**
+	 * Make sure the Jarvis rule is actually stored.
+	 *
+	 * No success stamp is trusted. A missing rule gets one
+	 * flush and a read back; a rule another plugin keeps
+	 * filtering out is retried at most once an hour rather
+	 * than flushing on every request.
+	 *
+	 * @return void
+	 */
+	public static function maybe_flush_rewrite_rules() {
+		$rule = self::expected_rewrite_rule();
+		if ( ! $rule ) {
+			return;
+		}
+		if ( ! self::stored_rewrite_rules_carry( $rule ) ) {
+			$failure = get_option( 'ceam_display_rewrite_flush_failure' );
+			if ( is_array( $failure ) && isset( $failure['pattern'], $failure['time'] ) && $rule['pattern'] === $failure['pattern'] && time() >= (int) $failure['time'] && time() - (int) $failure['time'] < HOUR_IN_SECONDS ) {
+				return;
+			}
+			flush_rewrite_rules();
+			if ( ! self::stored_rewrite_rules_carry( $rule ) ) {
+				update_option(
+					'ceam_display_rewrite_flush_failure',
+					array(
+						'pattern' => $rule['pattern'],
+						'time'    => time(),
+					)
+				);
+				return;
+			}
+		}
+		if ( false !== get_option( 'ceam_display_rewrite_flush_failure' ) ) {
+			delete_option( 'ceam_display_rewrite_flush_failure' );
+		}
+	}
+
+	/**
+	 * Expose the display query var to WordPress.
+	 *
+	 * @param array $vars Registered query vars.
+	 * @return array
+	 */
+	public static function add_query_var( $vars ) {
+		$vars[] = self::QUERY_VAR;
+		return $vars;
+	}
+
+	/**
+	 * The Jarvis console address for links and Settings.
+	 *
+	 * @return string
+	 */
+	public static function jarvis_url() {
+		if ( '' !== get_option( 'permalink_structure' ) && ! get_page_by_path( 'dashboards/jarvis' ) ) {
+			return home_url( '/dashboards/jarvis/' );
+		}
+		return add_query_arg( self::QUERY_VAR, 'jarvis', home_url( '/' ) );
+	}
+
+	/**
+	 * A yes or no display setting, defaulting to on.
+	 *
+	 * Only a stored no turns one off, the same fallback
+	 * shape as the other CEAM settings.
+	 *
+	 * @param string $option Option name.
+	 * @return bool
+	 */
+	private static function enabled( $option ) {
+		return 'no' !== get_option( $option, 'yes' );
+	}
+
+	/**
+	 * Whether the Jarvis console may be served.
+	 *
+	 * @return bool
+	 */
+	public static function jarvis_enabled() {
+		return self::enabled( self::JARVIS_ENABLED_OPTION );
+	}
+
+	/**
+	 * Whether eligible viewers may receive the members panel.
+	 *
+	 * @return bool
+	 */
+	public static function members_panel_enabled() {
+		return self::enabled( self::MEMBERS_PANEL_OPTION );
+	}
+
+	/**
+	 * Whether a visitor may switch console sound on.
+	 *
+	 * Sound itself always starts off in the browser. This
+	 * setting only decides whether the control exists.
+	 *
+	 * @return bool
+	 */
+	public static function sound_allowed() {
+		return self::enabled( self::SOUND_ALLOWED_OPTION );
+	}
+
+	/**
+	 * One whole number setting, clamped where it is read.
+	 *
+	 * A missing or blank option uses the default. Zero is
+	 * kept where the caller allows it, for auto cycle off
+	 * and for the two automatic count choices.
+	 *
+	 * @param string $option  Option name.
+	 * @param int    $default Default value.
+	 * @param int    $minimum Smallest allowed value.
+	 * @param int    $maximum Largest allowed value.
+	 * @return int
+	 */
+	public static function int_setting( $option, $default, $minimum, $maximum ) {
+		$value = get_option( $option, false );
+		if ( false === $value || '' === $value || ! is_scalar( $value ) || ! preg_match( '/^-?\d+$/', trim( (string) $value ) ) ) {
+			$value = $default;
+		}
+		return max( $minimum, min( $maximum, (int) $value ) );
+	}
+
+	/**
+	 * Every display setting in the shape themes consume.
+	 *
+	 * @return array
+	 */
+	public static function settings() {
+		$max_attendance = trim( (string) get_option( self::MAX_ATTENDANCE_OPTION, '' ) );
+		return array(
+			'jarvis_enabled'       => self::jarvis_enabled(),
+			'members_panel'        => self::members_panel_enabled(),
+			'max_events'           => self::int_setting( self::MAX_EVENTS_OPTION, 12, 3, 12 ),
+			'events_per_page'      => self::EVENTS_PER_PAGE,
+			'auto_cycle_seconds'   => self::int_setting( self::AUTO_CYCLE_OPTION, 8, 0, 60 ),
+			'sound_allowed'        => self::sound_allowed(),
+			'season_year'          => self::int_setting( self::SEASON_YEAR_OPTION, 2027, 2000, 2100 ),
+			'worthing_event_id'    => self::int_setting( self::WORTHING_EVENT_OPTION, 0, 0, 2147483647 ),
+			'carnival_qty_override' => self::int_setting( self::CARNIVAL_QTY_OPTION, 0, 0, 500 ),
+			'max_attendance'       => '' !== $max_attendance ? $max_attendance : __( 'Over 120', 'cosplay-event-attendees-manager' ),
+			'max_attendance_year'  => self::int_setting( self::MAX_ATTENDANCE_YEAR_OPTION, 2025, 2000, 2100 ),
+		);
+	}
+
+	/**
+	 * Whether a stored date is a real calendar date.
+	 *
+	 * @param mixed $value Stored value.
+	 * @return bool
+	 */
+	private static function valid_date( $value ) {
+		if ( ! is_string( $value ) || ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $value, $parts ) ) {
+			return false;
+		}
+		return checkdate( (int) $parts[2], (int) $parts[3], (int) $parts[1] );
+	}
+
+	/**
+	 * Whether a stored date counts as no date.
+	 *
+	 * @param mixed $value Stored value.
+	 * @return bool
+	 */
+	private static function empty_date( $value ) {
+		return null === $value || '' === $value || '0000-00-00' === $value;
+	}
+
+	/**
+	 * A stored planned month as YYYY-MM, or an empty string.
+	 *
+	 * The event save writes the first of a real month.
+	 * Anything else is treated as no month rather than
+	 * trusted, exactly as the members month view does.
+	 *
+	 * @param mixed $value Stored planned month.
+	 * @return string
+	 */
+	private static function planned_month_key( $value ) {
+		if ( ! self::valid_date( $value ) || '01' !== substr( $value, 8, 2 ) ) {
+			return '';
+		}
+		return substr( $value, 0, 7 );
+	}
+
+	/**
+	 * The event columns a console may read.
+	 *
+	 * Description is deliberately absent. A dated event
+	 * description is public on its own page, but a planned
+	 * description can be a member-safe summary, and no
+	 * console needs either one.
+	 *
+	 * @return string SQL column list with the e alias.
+	 */
+	private static function event_columns() {
+		return 'e.id, e.title, e.slug, e.event_type, e.location, e.postcode, e.cover_image_id, e.start_date, e.end_date, e.planned_month, e.status';
+	}
+
+	/**
+	 * Dated console events: upcoming open or closed only.
+	 *
+	 * @return array Event rows.
+	 */
+	private static function dated_event_rows() {
+		global $wpdb;
+		$t     = CEAM_Database::get_table_names();
+		$today = current_time( 'Y-m-d' );
+		$rows  = (array) $wpdb->get_results(
+			"SELECT " . self::event_columns() . " FROM {$t['events']} e
+			WHERE e.status IN ('open','closed') AND e.start_date IS NOT NULL AND e.start_date <> '0000-00-00'
+			ORDER BY e.start_date ASC, e.id ASC"
+		);
+		$events = array();
+		foreach ( $rows as $row ) {
+			if ( ! self::valid_date( $row->start_date ) ) {
+				continue;
+			}
+			$end = self::empty_date( $row->end_date ) ? $row->start_date : $row->end_date;
+			if ( ! self::valid_date( $end ) || $end < $row->start_date || $end < $today ) {
+				continue;
+			}
+			$row->ceam_display_end = $end;
+			$events[]              = $row;
+		}
+		return $events;
+	}
+
+	/**
+	 * Planned console events under Simon's narrow exception.
+	 *
+	 * Open or closed, no exact dates, never a draft, and
+	 * never an undated event converted from a private
+	 * appearance enquiry. A planned month that has already
+	 * passed is stale on a public screen and is omitted;
+	 * the members month view still keeps it, unchanged.
+	 *
+	 * @return array Event rows.
+	 */
+	private static function planned_event_rows() {
+		global $wpdb;
+		$t    = CEAM_Database::get_table_names();
+		$rows = (array) $wpdb->get_results(
+			"SELECT " . self::event_columns() . " FROM {$t['events']} e
+			WHERE e.status IN ('open','closed')
+			AND (e.start_date IS NULL OR e.start_date = '0000-00-00')
+			AND (e.end_date IS NULL OR e.end_date = '0000-00-00')
+			AND NOT EXISTS (SELECT 1 FROM {$t['enquiries']} q WHERE q.converted_event_id = e.id)
+			ORDER BY e.planned_month ASC, e.title ASC, e.id ASC"
+		);
+		$this_month = current_time( 'Y-m' );
+		$events     = array();
+		foreach ( $rows as $row ) {
+			$month = self::planned_month_key( $row->planned_month );
+			if ( '' !== $month && $month < $this_month ) {
+				continue;
+			}
+			$row->ceam_display_month = $month;
+			$events[]                = $row;
+		}
+		return $events;
+	}
+
+	/**
+	 * Midnight at the start of an event date in site time.
+	 *
+	 * The offset travels with the contract, so a wall screen
+	 * in another timezone still counts down to the site's
+	 * event date rather than its own midnight.
+	 *
+	 * @param string $date Valid event start date.
+	 * @return string ISO 8601 date and time.
+	 */
+	private static function countdown_target( $date ) {
+		$target = date_create_immutable( $date . ' 00:00:00', wp_timezone() );
+		return $target ? $target->format( 'c' ) : $date . 'T00:00:00';
+	}
+
+	/**
+	 * One event in the shared display contract.
+	 *
+	 * A planned event carries null exact dates and a null
+	 * countdown target by construction, so no theme can
+	 * accidentally count down to the first of its month.
+	 * It also carries no event page link, because planned
+	 * events have no public event page.
+	 *
+	 * @param object $event   Event row.
+	 * @param bool   $planned Whether this is a planned event.
+	 * @return array
+	 */
+	private static function event_contract( $event, $planned ) {
+		$cover = '';
+		if ( ! empty( $event->cover_image_id ) ) {
+			$cover = (string) wp_get_attachment_image_url( (int) $event->cover_image_id, 'medium_large' );
+		}
+		$month = $planned && isset( $event->ceam_display_month ) ? $event->ceam_display_month : '';
+		if ( $planned ) {
+			$date_label = '' !== $month
+				? sprintf(
+					/* translators: %s: planned month and year. */
+					__( 'Planned %s', 'cosplay-event-attendees-manager' ),
+					date_i18n( 'F Y', strtotime( $month . '-01 12:00:00' ) )
+				)
+				: __( 'Date to be confirmed', 'cosplay-event-attendees-manager' );
+		} else {
+			$start_label = date_i18n( get_option( 'date_format' ), strtotime( $event->start_date . ' 12:00:00' ) );
+			$date_label  = $event->ceam_display_end === $event->start_date
+				? $start_label
+				: sprintf(
+					/* translators: 1: first date, 2: last date. */
+					__( '%1$s to %2$s', 'cosplay-event-attendees-manager' ),
+					$start_label,
+					date_i18n( get_option( 'date_format' ), strtotime( $event->ceam_display_end . ' 12:00:00' ) )
+				);
+		}
+		return array(
+			'title'            => (string) $event->title,
+			'state'            => $planned ? 'unconfirmed' : 'confirmed',
+			'state_label'      => $planned ? __( 'UNCONFIRMED', 'cosplay-event-attendees-manager' ) : __( 'CONFIRMED', 'cosplay-event-attendees-manager' ),
+			'start_date'       => $planned ? null : $event->start_date,
+			'end_date'         => $planned ? null : $event->ceam_display_end,
+			'countdown_target' => $planned ? null : self::countdown_target( $event->start_date ),
+			'planned_month'    => $planned && '' !== $month ? $month : null,
+			'date_label'       => $date_label,
+			'location'         => trim( (string) $event->location ),
+			'postcode'         => trim( (string) $event->postcode ),
+			'event_type'       => trim( (string) $event->event_type ),
+			'cover_url'        => $cover,
+			'url'              => $planned ? '' : CEAM_Public::get_public_event_url( $event ),
+			'_sort'            => $planned ? ( '' !== $month ? $month . '-01' : '9999-12-31' ) : $event->start_date,
+			'_planned'         => $planned ? 1 : 0,
+			'_id'              => (int) $event->id,
+		);
+	}
+
+	/**
+	 * Compare two contract events before sort fields are removed.
+	 *
+	 * @param array $a First event.
+	 * @param array $b Second event.
+	 * @return int
+	 */
+	private static function compare_display_events( $a, $b ) {
+		if ( $a['_sort'] !== $b['_sort'] ) {
+			return $a['_sort'] < $b['_sort'] ? -1 : 1;
+		}
+		if ( $a['_planned'] !== $b['_planned'] ) {
+			return $a['_planned'] < $b['_planned'] ? -1 : 1;
+		}
+		return $a['_id'] < $b['_id'] ? -1 : ( $a['_id'] > $b['_id'] ? 1 : 0 );
+	}
+
+	/**
+	 * Console events in display order, capped by Settings.
+	 *
+	 * Dated and planned events share one order. A planned
+	 * month sorts by that month without ever exposing the
+	 * first as a date, a dated event wins a tie, and an
+	 * event with no month closes the list.
+	 *
+	 * @param int $maximum Most events to carry.
+	 * @return array Contract events.
+	 */
+	private static function display_events( $maximum ) {
+		$events = array();
+		foreach ( self::dated_event_rows() as $event ) {
+			$events[] = self::event_contract( $event, false );
+		}
+		foreach ( self::planned_event_rows() as $event ) {
+			$events[] = self::event_contract( $event, true );
+		}
+		usort( $events, array( __CLASS__, 'compare_display_events' ) );
+		$events = array_slice( $events, 0, $maximum );
+		foreach ( $events as $index => $event ) {
+			unset( $events[ $index ]['_sort'], $events[ $index ]['_planned'], $events[ $index ]['_id'] );
+		}
+		return $events;
+	}
+
+	/**
+	 * Events in one season year, without the display cap.
+	 *
+	 * A dated event counts in its start year whether it is
+	 * open, closed or archived, so the season quantity does
+	 * not shrink as the year passes. A planned event counts
+	 * only where its planned month names the year and only
+	 * under the same public console exception, so drafts,
+	 * enquiry conversions and no-month events never count.
+	 *
+	 * @param int $year Season year.
+	 * @return int
+	 */
+	private static function season_event_count( $year ) {
+		global $wpdb;
+		$t = CEAM_Database::get_table_names();
+		return (int) $wpdb->get_var( $wpdb->prepare(
+			"SELECT COUNT(*) FROM {$t['events']} e WHERE
+			(e.status IN ('open','closed','archived') AND e.start_date IS NOT NULL AND YEAR(e.start_date) = %d)
+			OR (e.status IN ('open','closed')
+				AND (e.start_date IS NULL OR e.start_date = '0000-00-00')
+				AND (e.end_date IS NULL OR e.end_date = '0000-00-00')
+				AND e.planned_month IS NOT NULL AND YEAR(e.planned_month) = %d
+				AND NOT EXISTS (SELECT 1 FROM {$t['enquiries']} q WHERE q.converted_event_id = e.id))",
+			$year,
+			$year
+		) );
+	}
+
+	/**
+	 * Worthing Carnival rows by title, for the automatic counts.
+	 *
+	 * Both words must be in the title. The event ID setting
+	 * exists for the next carnival if its title ever stops
+	 * saying Worthing Carnival; the historical quantity has
+	 * its own override for the same reason.
+	 *
+	 * @return array Event rows.
+	 */
+	private static function worthing_carnival_rows() {
+		global $wpdb;
+		$t = CEAM_Database::get_table_names();
+		return (array) $wpdb->get_results( $wpdb->prepare(
+			"SELECT " . self::event_columns() . " FROM {$t['events']} e
+			WHERE e.status IN ('open','closed','archived') AND e.title LIKE %s AND e.title LIKE %s
+			AND e.start_date IS NOT NULL AND e.start_date <> '0000-00-00'
+			ORDER BY e.start_date ASC, e.id ASC",
+			'%' . $wpdb->esc_like( 'Worthing' ) . '%',
+			'%' . $wpdb->esc_like( 'Carnival' ) . '%'
+		) );
+	}
+
+	/**
+	 * The next Worthing Carnival, or null.
+	 *
+	 * An administrator chosen event ID wins where it still
+	 * names an upcoming open or closed dated event. Otherwise
+	 * the soonest upcoming open or closed Worthing Carnival
+	 * is used.
+	 *
+	 * @param array $settings Display settings.
+	 * @return object|null
+	 */
+	private static function next_worthing_carnival( $settings ) {
+		global $wpdb;
+		$t     = CEAM_Database::get_table_names();
+		$today = current_time( 'Y-m-d' );
+		if ( $settings['worthing_event_id'] > 0 ) {
+			$chosen = $wpdb->get_row( $wpdb->prepare(
+				"SELECT " . self::event_columns() . " FROM {$t['events']} e WHERE e.id = %d AND e.status IN ('open','closed') LIMIT 1",
+				$settings['worthing_event_id']
+			) );
+			if ( $chosen && self::valid_date( $chosen->start_date ) ) {
+				$end = self::empty_date( $chosen->end_date ) ? $chosen->start_date : $chosen->end_date;
+				if ( self::valid_date( $end ) && $end >= $today ) {
+					return $chosen;
+				}
+			}
+		}
+		foreach ( self::worthing_carnival_rows() as $event ) {
+			if ( ! in_array( $event->status, array( 'open', 'closed' ), true ) || ! self::valid_date( $event->start_date ) ) {
+				continue;
+			}
+			$end = self::empty_date( $event->end_date ) ? $event->start_date : $event->end_date;
+			if ( self::valid_date( $end ) && $end >= $today ) {
+				return $event;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Distinct confirmed characters for one event.
+	 *
+	 * The public event page definition, counted: active
+	 * daily allocations on confirmed character
+	 * registrations. Staff, pending and withdrawn
+	 * registrations add nothing, and a character on two
+	 * days or with two members counts once.
+	 *
+	 * @param int $event_id Event ID, or 0.
+	 * @return int
+	 */
+	private static function confirmed_character_count( $event_id ) {
+		if ( ! $event_id ) {
+			return 0;
+		}
+		global $wpdb;
+		$t = CEAM_Database::get_table_names();
+		return (int) $wpdb->get_var( $wpdb->prepare(
+			"SELECT COUNT(DISTINCT da.character_id) FROM {$t['daily_allocations']} da
+			INNER JOIN {$t['registrations']} r ON r.id = da.registration_id AND r.event_id = da.event_id AND r.user_id = da.user_id
+			INNER JOIN {$t['characters']} c ON c.id = da.character_id
+			WHERE da.event_id = %d AND da.status = 'active' AND r.status = 'confirmed' AND r.attendee_role = 'character'",
+			$event_id
+		) );
+	}
+
+	/**
+	 * Worthing Carnivals already attended.
+	 *
+	 * Distinct years of finished Worthing Carnival events,
+	 * so the quantity increments by itself after the next
+	 * carnival and duplicate rows in one year cannot inflate
+	 * it. The override setting is there if the archive and
+	 * the real history ever disagree.
+	 *
+	 * @param array $settings Display settings.
+	 * @return int
+	 */
+	private static function carnival_quantity( $settings ) {
+		if ( $settings['carnival_qty_override'] > 0 ) {
+			return $settings['carnival_qty_override'];
+		}
+		$today = current_time( 'Y-m-d' );
+		$years = array();
+		foreach ( self::worthing_carnival_rows() as $event ) {
+			if ( ! self::valid_date( $event->start_date ) ) {
+				continue;
+			}
+			$end = self::empty_date( $event->end_date ) ? $event->start_date : $event->end_date;
+			if ( self::valid_date( $end ) && $end < $today ) {
+				$years[ substr( $event->start_date, 0, 4 ) ] = true;
+			}
+		}
+		return count( $years );
+	}
+
+	/**
+	 * An English ordinal for a small positive number.
+	 *
+	 * @param int $number Number.
+	 * @return string
+	 */
+	private static function ordinal( $number ) {
+		$number = (int) $number;
+		$last_two = $number % 100;
+		if ( $last_two >= 11 && $last_two <= 13 ) {
+			return $number . 'th';
+		}
+		$suffixes = array( 1 => 'st', 2 => 'nd', 3 => 'rd' );
+		$last     = $number % 10;
+		return $number . ( isset( $suffixes[ $last ] ) ? $suffixes[ $last ] : 'th' );
+	}
+
+	/**
+	 * The one shared public display data contract.
+	 *
+	 * Jarvis consumes this now. Star Wars, Toy Story and
+	 * later themes must consume the same array rather than
+	 * querying events or counts for themselves. It carries
+	 * no member data, no private dashboard aggregate, no
+	 * enquiry data and no registration list.
+	 *
+	 * @return array
+	 */
+	public static function public_data() {
+		$settings = self::settings();
+		$next     = self::next_worthing_carnival( $settings );
+		$quantity = self::carnival_quantity( $settings );
+		$next_detail = __( 'Worthing Carnivals attended', 'cosplay-event-attendees-manager' );
+		if ( $next ) {
+			$next_detail = sprintf(
+				/* translators: 1: next carnival year, 2: ordinal such as 9th. */
+				__( '%1$s is the %2$s', 'cosplay-event-attendees-manager' ),
+				substr( $next->start_date, 0, 4 ),
+				self::ordinal( $quantity + 1 )
+			);
+		}
+		return array(
+			'schema_version' => 1,
+			'generated_at'   => wp_date( 'c' ),
+			'settings'       => array(
+				'max_events'         => $settings['max_events'],
+				'events_per_page'    => $settings['events_per_page'],
+				'auto_cycle_seconds' => $settings['auto_cycle_seconds'],
+				'sound_allowed'      => $settings['sound_allowed'],
+			),
+			'events'         => self::display_events( $settings['max_events'] ),
+			'counts'         => array(
+				array(
+					'key'    => 'season_events',
+					'label'  => sprintf(
+						/* translators: %d: season year. */
+						__( '%d Event Qty', 'cosplay-event-attendees-manager' ),
+						$settings['season_year']
+					),
+					'value'  => (string) self::season_event_count( $settings['season_year'] ),
+					'detail' => __( 'Confirmed and unconfirmed', 'cosplay-event-attendees-manager' ),
+				),
+				array(
+					'key'    => 'worthing_characters',
+					'label'  => __( 'Worthing Carnival Character Count', 'cosplay-event-attendees-manager' ),
+					'value'  => (string) self::confirmed_character_count( $next ? (int) $next->id : 0 ),
+					'detail' => $next ? (string) $next->title : __( 'No next carnival set', 'cosplay-event-attendees-manager' ),
+				),
+				array(
+					'key'    => 'carnival_quantity',
+					'label'  => __( 'Carnival Qty', 'cosplay-event-attendees-manager' ),
+					'value'  => (string) $quantity,
+					'detail' => $next_detail,
+				),
+				array(
+					'key'    => 'max_attendance',
+					'label'  => __( 'Max Character Attendance', 'cosplay-event-attendees-manager' ),
+					'value'  => $settings['max_attendance'],
+					'detail' => sprintf(
+						/* translators: %d: parade year. */
+						__( '%d parade', 'cosplay-event-attendees-manager' ),
+						$settings['max_attendance_year']
+					),
+				),
+			),
+			'group'          => array(
+				'name'    => 'Cosplay Allstars',
+				'motto'   => __( 'Create. Inspire. Unite.', 'cosplay-event-attendees-manager' ),
+				'history' => __( 'Mr No Stripe started in 2018, the first Worthing Carnival. Cosplay Allstars started in June 2024.', 'cosplay-event-attendees-manager' ),
+				'growth'  => array(
+					array( 'year' => 2018, 'value' => 3, 'label' => '3' ),
+					array( 'year' => 2022, 'value' => 20, 'label' => '20' ),
+					array( 'year' => 2023, 'value' => 39, 'label' => '39' ),
+					array( 'year' => 2024, 'value' => 65, 'label' => '65' ),
+					array( 'year' => 2025, 'value' => 120, 'label' => __( 'Over 120', 'cosplay-event-attendees-manager' ) ),
+				),
+			),
+		);
+	}
+
+	/**
+	 * Whether this viewer may receive the members panel.
+	 *
+	 * Active CEAM members and administrators only, through
+	 * the registration gate, with inactive checked first.
+	 * A logged in pending subscriber is a public visitor
+	 * here.
+	 *
+	 * @return bool
+	 */
+	private static function viewer_may_see_members() {
+		$user_id = get_current_user_id();
+		return $user_id > 0 && ! CEAM_Members::is_member_inactive( $user_id ) && CEAM_Public::user_can_register( $user_id );
+	}
+
+	/**
+	 * A member's genuine favourite cosplay name, or blank.
+	 *
+	 * The stored choice counts only while it is still an
+	 * active claim. The personal name wins where set. No
+	 * favourite is invented from card order.
+	 *
+	 * @param int $user_id Member user ID.
+	 * @return string
+	 */
+	private static function favourite_cosplay( $user_id ) {
+		$favourite_id = absint( get_user_meta( $user_id, CEAM_Member_Portal::FAVOURITE_CHARACTER_META, true ) );
+		if ( ! $favourite_id ) {
+			return '';
+		}
+		global $wpdb;
+		$t   = CEAM_Database::get_table_names();
+		$row = $wpdb->get_row( $wpdb->prepare(
+			"SELECT c.character_name, mc.personal_name FROM {$t['member_characters']} mc
+			INNER JOIN {$t['characters']} c ON c.id = mc.character_id
+			WHERE mc.user_id = %d AND mc.character_id = %d AND c.status = 'active' LIMIT 1",
+			$user_id,
+			$favourite_id
+		) );
+		if ( ! $row ) {
+			return '';
+		}
+		$personal = isset( $row->personal_name ) ? trim( (string) $row->personal_name ) : '';
+		return '' !== $personal ? $personal : (string) $row->character_name;
+	}
+
+	/**
+	 * Random member profiles for an eligible viewer only.
+	 *
+	 * The audience is proved again inside this method, so a
+	 * future theme cannot leak the panel by calling it for
+	 * a visitor. Profiles must carry an explicit Public or
+	 * Members only visibility: Private, missing and unknown
+	 * values are all excluded, with no default visibility
+	 * fallback. Inactive members and accounts without the
+	 * CEAM member role are excluded. Only display name,
+	 * local profile photo, genuine favourite cosplay, bio
+	 * and profile link are returned. Email, town, postcode,
+	 * history, registrations and approval state are never
+	 * read for the panel. A missing photo stays missing
+	 * rather than calling Gravatar or another service.
+	 *
+	 * @return array
+	 */
+	private static function members_panel_data() {
+		if ( ! self::members_panel_enabled() || ! self::viewer_may_see_members() ) {
+			return array();
+		}
+		$ids = array_map( 'intval', (array) get_users( array( 'role' => CEAM_Onboarding::MEMBER_ROLE, 'fields' => 'ID' ) ) );
+		shuffle( $ids );
+		$members = array();
+		foreach ( $ids as $user_id ) {
+			$visibility = get_user_meta( $user_id, 'ceam_profile_visibility', true );
+			if ( ! in_array( $visibility, array( 'public', 'members' ), true ) || CEAM_Members::is_member_inactive( $user_id ) ) {
+				continue;
+			}
+			$user = get_userdata( $user_id );
+			if ( ! $user || '' === trim( (string) $user->display_name ) ) {
+				continue;
+			}
+			$photo    = '';
+			$photo_id = absint( get_user_meta( $user_id, 'ceam_profile_image_id', true ) );
+			if ( $photo_id ) {
+				$photo = (string) wp_get_attachment_image_url( $photo_id, 'medium' );
+			}
+			$members[] = array(
+				'name'      => (string) $user->display_name,
+				'photo_url' => $photo,
+				'favourite' => self::favourite_cosplay( $user_id ),
+				'bio'       => trim( wp_strip_all_tags( (string) get_user_meta( $user_id, 'ceam_biography', true ) ) ),
+				'url'       => CEAM_Member_Portal::get_member_detail_url( $user_id, (string) $user->user_nicename ),
+			);
+			if ( count( $members ) >= self::MEMBER_PANEL_LIMIT ) {
+				break;
+			}
+		}
+		return $members;
+	}
+
+	/**
+	 * An asset URL versioned by file modification time.
+	 *
+	 * @param string $relative_path Path inside the plugin.
+	 * @return string
+	 */
+	private static function asset_url( $relative_path ) {
+		$mtime = @filemtime( CEAM_PATH . $relative_path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a missing file falls back to the plugin version.
+		return add_query_arg( 'ver', false !== $mtime ? (string) $mtime : CEAM_VERSION, CEAM_URL . $relative_path );
+	}
+
+	/**
+	 * Send a small standalone refusal document and stop.
+	 *
+	 * A switched off or unknown console is a normal state
+	 * and carries no fault code. A database that is not
+	 * ready is a real problem and keeps CEAM-GEN-003.
+	 *
+	 * @param int    $status  HTTP status.
+	 * @param string $message Plain message.
+	 * @return void
+	 */
+	private static function refuse( $status, $message ) {
+		status_header( $status );
+		nocache_headers();
+		header( 'Content-Type: text/html; charset=' . get_bloginfo( 'charset' ) );
+		echo '<!doctype html><html lang="' . esc_attr( get_bloginfo( 'language' ) ) . '"><head><meta charset="' . esc_attr( get_bloginfo( 'charset' ) ) . '"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' . esc_html__( 'Cosplay Allstars display', 'cosplay-event-attendees-manager' ) . '</title></head><body><main><h1>' . esc_html__( 'Cosplay Allstars display', 'cosplay-event-attendees-manager' ) . '</h1><p>' . esc_html( $message ) . '</p><p><a href="' . esc_url( home_url( '/' ) ) . '">' . esc_html__( 'Cosplay Allstars home', 'cosplay-event-attendees-manager' ) . '</a></p></main></body></html>';
+		exit;
+	}
+
+	/**
+	 * Serve a display console request.
+	 *
+	 * Jarvis is the only theme in 0.62.0. The document is
+	 * complete in itself: bundled CSS and JavaScript,
+	 * system fonts, no external service, no theme and no
+	 * wp_head. Member data is added only where the server
+	 * gate allows it, and no-cache headers are sent either
+	 * way.
+	 *
+	 * @return void
+	 */
+	public static function handle_request() {
+		$theme = get_query_var( self::QUERY_VAR );
+		if ( '' === $theme || null === $theme ) {
+			return;
+		}
+		if ( ! is_scalar( $theme ) || 'jarvis' !== sanitize_key( $theme ) || ! self::jarvis_enabled() ) {
+			self::refuse( 404, __( 'That display is not available.', 'cosplay-event-attendees-manager' ) );
+		}
+		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
+			self::refuse( 503, CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The display is temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) ) );
+		}
+
+		$data            = self::public_data();
+		$data['members'] = self::members_panel_data();
+		$image_url       = trim( (string) get_option( self::JARVIS_IMAGE_OPTION, '' ) );
+		$data['character'] = array(
+			'name'        => __( 'Sir Reginald Clawsworth III', 'cosplay-event-attendees-manager' ),
+			'also_known'  => __( 'Reggie the Raptor', 'cosplay-event-attendees-manager' ),
+			'image_url'   => '' !== $image_url ? $image_url : self::asset_url( 'assets/images/ceam-jarvis-reggie.svg' ),
+			'description' => __( 'A full size walk-around dinosaur based in Worthing, about 2.5 metres tall and 4 metres long, with blinking eyes, an opening mouth and realistic sounds.', 'cosplay-event-attendees-manager' ),
+			'facts'       => array(
+				__( 'Top hat, monocle and cravat', 'cosplay-event-attendees-manager' ),
+				__( 'Camera in his nose', 'cosplay-event-attendees-manager' ),
+				__( 'Joined Cosplay Allstars in September 2026', 'cosplay-event-attendees-manager' ),
+			),
+		);
+		$json = wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+		if ( false === $json ) {
+			$json = '{}';
+		}
+
+		status_header( 200 );
+		nocache_headers();
+		header( 'Content-Type: text/html; charset=' . get_bloginfo( 'charset' ) );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'Referrer-Policy: same-origin' );
+		?>
+<!doctype html>
+<html lang="<?php echo esc_attr( get_bloginfo( 'language' ) ); ?>">
+<head>
+<meta charset="<?php echo esc_attr( get_bloginfo( 'charset' ) ); ?>">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title><?php esc_html_e( 'R.E.G.G.I.E. Jarvis Display', 'cosplay-event-attendees-manager' ); ?></title>
+<link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-jarvis.css' ) ); ?>">
+</head>
+<body>
+<main class="ceam-jarvis" id="ceam-jarvis">
+	<header class="ceam-jarvis-strip">
+		<div class="ceam-jarvis-brand"><strong>R.E.G.G.I.E.</strong><span><?php esc_html_e( 'Cosplay Allstars display system', 'cosplay-event-attendees-manager' ); ?></span></div>
+		<p class="ceam-jarvis-motto" id="ceam-jarvis-motto"></p>
+		<p class="ceam-jarvis-online"><span aria-hidden="true"></span><?php esc_html_e( 'SYSTEM ONLINE', 'cosplay-event-attendees-manager' ); ?></p>
+	</header>
+
+	<div class="ceam-jarvis-grid">
+		<section class="ceam-jarvis-panel ceam-jarvis-events" aria-labelledby="ceam-jarvis-events-title">
+			<div class="ceam-jarvis-panel-head">
+				<h2 class="ceam-title" id="ceam-jarvis-events-title"><?php esc_html_e( 'Event targets', 'cosplay-event-attendees-manager' ); ?></h2>
+				<span id="ceam-jarvis-event-range"></span>
+			</div>
+			<div id="ceam-jarvis-event-list"></div>
+			<div class="ceam-jarvis-pager">
+				<button type="button" id="ceam-jarvis-events-previous"><?php esc_html_e( 'Previous events', 'cosplay-event-attendees-manager' ); ?></button>
+				<span id="ceam-jarvis-event-page"></span>
+				<button type="button" id="ceam-jarvis-events-next"><?php esc_html_e( 'More events', 'cosplay-event-attendees-manager' ); ?></button>
+			</div>
+			<div class="ceam-jarvis-intel" id="ceam-jarvis-intel"></div>
+		</section>
+
+		<section class="ceam-jarvis-centre" aria-label="<?php esc_attr_e( 'Jarvis core and countdown', 'cosplay-event-attendees-manager' ); ?>">
+			<div class="ceam-jarvis-panel ceam-jarvis-core-panel">
+				<div class="ceam-jarvis-stage">
+					<canvas id="ceam-jarvis-core" aria-hidden="true"></canvas>
+					<div class="ceam-jarvis-readout">
+						<p id="ceam-jarvis-greeting"></p>
+						<p class="ceam-jarvis-clock" id="ceam-jarvis-clock"></p>
+						<p id="ceam-jarvis-date"></p>
+						<p class="ceam-jarvis-core-motto"><?php esc_html_e( 'CREATE. INSPIRE. UNITE.', 'cosplay-event-attendees-manager' ); ?></p>
+					</div>
+				</div>
+				<p class="ceam-jarvis-voice"><strong>R.E.G.G.I.E.</strong> <span id="ceam-jarvis-status"></span></p>
+				<canvas id="ceam-jarvis-wave" aria-hidden="true"></canvas>
+			</div>
+			<div class="ceam-jarvis-panel ceam-jarvis-target">
+				<p class="ceam-jarvis-lock" id="ceam-jarvis-lock"></p>
+				<h1 id="ceam-jarvis-target-title"></h1>
+				<p id="ceam-jarvis-target-meta"></p>
+				<div class="ceam-jarvis-countdown" id="ceam-jarvis-countdown"></div>
+			</div>
+		</section>
+
+		<aside class="ceam-jarvis-side">
+			<section class="ceam-jarvis-panel" aria-labelledby="ceam-jarvis-counts-title">
+				<div class="ceam-jarvis-panel-head"><h2 class="ceam-title" id="ceam-jarvis-counts-title"><?php esc_html_e( 'Allstar intel', 'cosplay-event-attendees-manager' ); ?></h2></div>
+				<div class="ceam-jarvis-counts" id="ceam-jarvis-counts"></div>
+				<p class="ceam-jarvis-history" id="ceam-jarvis-history"></p>
+			</section>
+			<section class="ceam-jarvis-panel" aria-labelledby="ceam-jarvis-growth-title">
+				<div class="ceam-jarvis-panel-head"><h2 class="ceam-title" id="ceam-jarvis-growth-title"><?php esc_html_e( 'Parade growth', 'cosplay-event-attendees-manager' ); ?></h2></div>
+				<div id="ceam-jarvis-growth"></div>
+			</section>
+			<section class="ceam-jarvis-panel" aria-labelledby="ceam-jarvis-feed-title">
+				<div class="ceam-jarvis-panel-head"><h2 class="ceam-title" id="ceam-jarvis-feed-title"><?php esc_html_e( 'System feed', 'cosplay-event-attendees-manager' ); ?></h2></div>
+				<ul class="ceam-jarvis-feed" id="ceam-jarvis-feed"></ul>
+			</section>
+		</aside>
+	</div>
+
+	<div class="ceam-jarvis-bottom">
+		<section class="ceam-jarvis-panel ceam-jarvis-character" aria-labelledby="ceam-jarvis-character-title">
+			<div class="ceam-jarvis-panel-head"><h2 class="ceam-title" id="ceam-jarvis-character-title"><?php esc_html_e( 'Character file', 'cosplay-event-attendees-manager' ); ?></h2></div>
+			<div id="ceam-jarvis-character"></div>
+		</section>
+		<section class="ceam-jarvis-panel ceam-jarvis-members" id="ceam-jarvis-members-panel" aria-labelledby="ceam-jarvis-members-title" hidden>
+			<div class="ceam-jarvis-panel-head"><h2 class="ceam-title" id="ceam-jarvis-members-title"><?php esc_html_e( 'Member spotlight', 'cosplay-event-attendees-manager' ); ?></h2><span><?php esc_html_e( 'Members only', 'cosplay-event-attendees-manager' ); ?></span></div>
+			<div id="ceam-jarvis-member"></div>
+			<button type="button" id="ceam-jarvis-member-next"><?php esc_html_e( 'Another member', 'cosplay-event-attendees-manager' ); ?></button>
+		</section>
+		<section class="ceam-jarvis-panel ceam-jarvis-controls" aria-labelledby="ceam-jarvis-controls-title">
+			<div class="ceam-jarvis-panel-head"><h2 class="ceam-title" id="ceam-jarvis-controls-title"><?php esc_html_e( 'Display controls', 'cosplay-event-attendees-manager' ); ?></h2></div>
+			<button type="button" id="ceam-jarvis-wake"><?php esc_html_e( 'Wake the core', 'cosplay-event-attendees-manager' ); ?></button>
+			<button type="button" id="ceam-jarvis-cycle" aria-pressed="false"><?php esc_html_e( 'Auto cycle', 'cosplay-event-attendees-manager' ); ?> <span></span></button>
+			<button type="button" id="ceam-jarvis-animation" aria-pressed="true"><?php esc_html_e( 'Animation', 'cosplay-event-attendees-manager' ); ?> <span></span></button>
+			<button type="button" id="ceam-jarvis-sound" aria-pressed="false" hidden><?php esc_html_e( 'Console sound', 'cosplay-event-attendees-manager' ); ?> <span></span></button>
+			<button type="button" id="ceam-jarvis-fullscreen"><?php esc_html_e( 'Fullscreen', 'cosplay-event-attendees-manager' ); ?></button>
+			<p><a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php esc_html_e( 'Cosplay Allstars home', 'cosplay-event-attendees-manager' ); ?></a></p>
+		</section>
+	</div>
+	<footer><span><?php esc_html_e( 'Cosplay Allstars', 'cosplay-event-attendees-manager' ); ?></span><span id="ceam-jarvis-generated"></span></footer>
+</main>
+<script type="application/json" id="ceam-jarvis-data"><?php echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode with every HTML hex flag above. ?></script>
+<script src="<?php echo esc_url( self::asset_url( 'assets/js/ceam-display-jarvis.js' ) ); ?>"></script>
+</body>
+</html>
+		<?php
+		exit;
+	}
+}
