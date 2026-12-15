@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.68.1 - 2026-12-15
+
+Point fix: two phone clock styling fixes found in the live 0.68.0 check. Stylesheet only apart from version and notes. No database change: the schema stays 1.9.0, and data, privacy, settings, routes and the Member Feature Notice are unchanged.
+
+- **Back to the Future present time.** At phone width the eight character present time LED was clipped at its right edge, with the final digit cut off. The circuit columns now give the time column the room the month and day do not need, and the LED size eases on the narrowest phones. Desktop is unchanged.
+- **Ghostbusters station clock.** At phone width the clock wrapped so AM sat on its own line under the time. The phone clock is now sized to the screen and kept on one line. Desktop is unchanged.
+- No new coded message, so the fault register stays at 292 codes.
+
 ## 0.68.0 - 2026-12-14
 
 Feature release: the dashboards index page, one page showing the different display dashboard types with links to the pages. No database change: the schema stays 1.9.0, settings live in options, no CEAM table query is added, and Jarvis, Star Wars, Toy Story, Ghostbusters, Back to the Future and Doctor Who keep their routes, settings and output.
