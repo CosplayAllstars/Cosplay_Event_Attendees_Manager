@@ -1798,7 +1798,7 @@ class CEAM_Display_Dashboards {
 					</div>
 				</div>
 				<p class="ceam-sw-legend"><?php esc_html_e( 'Radar contacts: twin panel fighter and four wing fighter, original outlines drawn for this console.', 'cosplay-event-attendees-manager' ); ?></p>
-				<p class="ceam-sw-voice"><strong id="ceam-sw-droid-name">R2-CEAM</strong> <span id="ceam-sw-status"></span></p>
+				<p class="ceam-sw-voice"><strong id="ceam-sw-droid-name">R2-ALLSTARS</strong> <span id="ceam-sw-status"></span></p>
 			</div>
 			<div class="ceam-sw-panel ceam-sw-target">
 				<p class="ceam-sw-lock" id="ceam-sw-lock"></p>
