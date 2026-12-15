@@ -725,13 +725,44 @@ class CEAM_Database {
 			KEY activity_type (activity_type)
 		) $charset_collate;";
 
+		// 0.69.0: the privacy light dashboard visit counter
+		// (schema 1.10.0). One row per dashboard per day,
+		// holding a dashboard key, a date in the site timezone
+		// and a count, and nothing else: no cookie, no IP
+		// address, no user agent, no referrer, no user ID, no
+		// session and no row per visit. The dashboard and the
+		// date are the primary key together, so a second row
+		// for the same day is impossible and one atomic insert
+		// can start the day or add to it. A new table, so there
+		// is no data to migrate and no existing row is touched.
+		$sql[] = "CREATE TABLE {$tables['dashboard_visits']} (
+			dashboard_key varchar(32) NOT NULL,
+			visit_date date NOT NULL,
+			visit_count bigint(20) unsigned NOT NULL DEFAULT 0,
+			PRIMARY KEY  (dashboard_key,visit_date),
+			KEY visit_date (visit_date)
+		) $charset_collate;";
+
 		foreach ( $sql as $statement ) {
 			dbDelta( $statement );
 		}
 
 		$missing_tables = array();
 
-		foreach ( $tables as $table_name ) {
+		foreach ( $tables as $table_key => $table_name ) {
+			// 0.69.0: the visit counter table is deliberately
+			// not one of the tables the upgrade refuses to
+			// finish without. Every other table holds the
+			// group's records, so a missing one must stop the
+			// new schema being stamped. This one holds counts
+			// only, and a counter must never take the site or
+			// the dashboards down with it: counting quietly
+			// does nothing while it is missing, and the Reports
+			// screen retries the install once and says so
+			// plainly if it is still not there.
+			if ( 'dashboard_visits' === $table_key ) {
+				continue;
+			}
 			$found = $wpdb->get_var(
 				$wpdb->prepare(
 					'SHOW TABLES LIKE %s',
@@ -873,6 +904,7 @@ class CEAM_Database {
 			'enquiry_messages' => $wpdb->prefix . 'ceam_enquiry_messages',
 			'enquiry_tokens'   => $wpdb->prefix . 'ceam_enquiry_tokens',
 			'enquiry_activity' => $wpdb->prefix . 'ceam_enquiry_activity',
+			'dashboard_visits' => $wpdb->prefix . 'ceam_dashboard_visits',
 		);
 	}
 }

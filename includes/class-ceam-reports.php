@@ -44,6 +44,12 @@
  * live-registrations only, as do the cross-event character
  * report and both exports.
  *
+ * 0.69.0: dashboard visits join this screen, because it is
+ * already the administrators only home for figures and CSV
+ * exports, and a settings screen is the wrong place for a
+ * report. They are page loads, not registrations and not
+ * unique visitors, and the screen says so where they are.
+ *
  * @package CosplayEventAttendeesManager
  */
 
@@ -65,6 +71,7 @@ class CEAM_Reports {
 		add_action( 'admin_menu', array( $this, 'add_menu' ) );
 		add_action( 'admin_post_ceam_export_event_registrations', array( $this, 'export_event_registrations' ) );
 		add_action( 'admin_post_ceam_export_members', array( $this, 'export_members' ) );
+		add_action( 'admin_post_ceam_export_dashboard_visits', array( $this, 'export_dashboard_visits' ) );
 	}
 
 	/**
@@ -694,6 +701,38 @@ class CEAM_Reports {
 		exit;
 	}
 
+	/**
+	 * Export the dashboard visit counts to CSV (0.69.0).
+	 *
+	 * The same access pattern as every other export here:
+	 * administrators only, a valid nonce and a ready
+	 * database. One row per dashboard per day counted,
+	 * date, dashboard key, dashboard and visits, which is
+	 * everything the table holds. There is no personal data
+	 * in this file to protect, because none was ever stored,
+	 * but it stays an administrator download all the same.
+	 * A missing table is the database not ready condition
+	 * CEAM already codes, so it keeps CEAM-GEN-003 rather
+	 * than inventing a code for one table.
+	 *
+	 * @return void
+	 */
+	public function export_dashboard_visits() {
+		$this->access( 'ceam_export_dashboard_visits' );
+		$report = CEAM_Dashboard_Visits::report();
+		if ( null === $report ) {
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The dashboard visits table is not available, so no visit figures can be exported. The dashboards themselves are unaffected.', 'cosplay-event-attendees-manager' ) ) ) );
+		}
+		$labels = CEAM_Dashboard_Visits::labels();
+		$out    = $this->csv_start( 'ceam-dashboard-visits-' . $report['today'] . '.csv' );
+		self::csv_row( $out, array( 'date', 'dashboard_key', 'dashboard', 'visits' ) );
+		foreach ( $report['rows'] as $row ) {
+			self::csv_row( $out, array( $row['visit_date'], $row['dashboard_key'], $labels[ $row['dashboard_key'] ], $row['visit_count'] ) );
+		}
+		fclose( $out );
+		exit;
+	}
+
 	// ---------------------------------------------------------------
 	// The Reports screen
 	// ---------------------------------------------------------------
@@ -763,7 +802,7 @@ class CEAM_Reports {
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Reports', 'cosplay-event-attendees-manager' ); ?></h1>
 			<div class="notice notice-info inline">
-				<p><?php esc_html_e( 'Every figure on this screen counts registrations, not attendance. A confirmed registration means a member registered and was approved - the plugin does not record who actually came, so no figure here says anything about turnout. Pending-approval and withdrawn registrations are always counted separately from confirmed ones.', 'cosplay-event-attendees-manager' ); ?></p>
+				<p><?php esc_html_e( 'Every event and member figure on this screen counts registrations, not attendance. Dashboard visits at the end of the screen are page loads, a different thing again, and say so there. A confirmed registration means a member registered and was approved - the plugin does not record who actually came, so no figure here says anything about turnout. Pending-approval and withdrawn registrations are always counted separately from confirmed ones.', 'cosplay-event-attendees-manager' ); ?></p>
 				<p><?php esc_html_e( 'Profile visibility does not affect these reports: administrators see every CA Member, including members whose profile is private, because event planning needs complete counts. Per-member detail stays on the Members screen.', 'cosplay-event-attendees-manager' ); ?></p>
 			</div>
 			<?php if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) : ?>
@@ -774,6 +813,7 @@ class CEAM_Reports {
 				<?php $this->render_member_report(); ?>
 				<?php $this->render_character_report(); ?>
 				<?php $this->render_proposals_report(); ?>
+				<?php $this->render_dashboard_visits(); ?>
 			<?php endif; ?>
 		</div>
 		<?php
@@ -1151,6 +1191,124 @@ class CEAM_Reports {
 				</tbody>
 			</table>
 		<?php endif; ?>
+		<?php
+	}
+
+	/**
+	 * One leading console sentence for a window (0.69.0).
+	 *
+	 * Consoles only, never the index that links to them. A
+	 * tie is said as a tie, and an empty window says nothing
+	 * has been counted, so the screen never names a winner
+	 * the figures do not support.
+	 *
+	 * @param array  $report Report from CEAM_Dashboard_Visits.
+	 * @param string $window last_30 or all_time.
+	 * @param string $label  Plain window label.
+	 * @return string
+	 */
+	private function visit_leader_text( $report, $window, $label ) {
+		$labels  = CEAM_Dashboard_Visits::labels();
+		$leaders = CEAM_Dashboard_Visits::leaders( $report['totals'], $window );
+		if ( ! $leaders ) {
+			return sprintf(
+				/* translators: %s: window, such as the last 30 days. */
+				__( 'No console visits counted %s yet.', 'cosplay-event-attendees-manager' ),
+				$label
+			);
+		}
+		$names = array();
+		foreach ( $leaders as $key ) {
+			$names[] = $labels[ $key ];
+		}
+		$count = number_format_i18n( $report['totals'][ $leaders[0] ][ $window ] );
+		if ( 1 === count( $leaders ) ) {
+			return sprintf(
+				/* translators: 1: window, 2: dashboard name, 3: visits. */
+				__( 'Leading console %1$s: %2$s, %3$s visits.', 'cosplay-event-attendees-manager' ),
+				$label,
+				$names[0],
+				$count
+			);
+		}
+		return sprintf(
+			/* translators: 1: window, 2: dashboard names, 3: visits each. */
+			__( 'Leading consoles %1$s, tied: %2$s, %3$s visits each.', 'cosplay-event-attendees-manager' ),
+			$label,
+			implode( ', ', $names ),
+			$count
+		);
+	}
+
+	/**
+	 * The dashboard visits report (0.69.0).
+	 *
+	 * Plain WordPress, administrators only through the
+	 * Reports screen gate above, and no chart library: a
+	 * totals table with a simple bar beside the all time
+	 * figure shows which dashboard wins at a glance, and
+	 * the daily table under it is the evidence. The wording
+	 * is the honest part and is not decoration. These are
+	 * visits or page loads, never unique visitors, the
+	 * windows include today, and the limits are stated
+	 * rather than left for a sponsor to discover.
+	 *
+	 * @return void
+	 */
+	private function render_dashboard_visits() {
+		$labels = CEAM_Dashboard_Visits::labels();
+		$report = CEAM_Dashboard_Visits::report();
+		?>
+		<h2 id="ceam-dashboard-visits"><?php esc_html_e( 'Dashboard visits', 'cosplay-event-attendees-manager' ); ?></h2>
+		<p><?php esc_html_e( 'Page loads for the dashboards index and each console, counted by CEAM because those pages are served without the theme and site analytics probably never see them. One count per dashboard per day in the site timezone, and nothing else: no cookies, no IP addresses, no user agents, no referrers, no member tracking and no row per visit. These are visits or page loads, never unique visitors: without tracking CEAM cannot know how many people they were, so please do not quote them as people.', 'cosplay-event-attendees-manager' ); ?></p>
+		<p><?php esc_html_e( 'Only a served page counts, never a switched off console, a missing page, a database not ready answer or a HEAD check. Obvious bots and health checks are skipped without storing anything about them, and logged in administrators are not counted unless Settings says otherwise, so testing does not inflate the figures. The limits, plainly: some bots will still count, some real loads may be answered by a cache before CEAM sees them, and one person reloading a console counts every time. Last 7 days and last 30 days are calendar days including today.', 'cosplay-event-attendees-manager' ); ?></p>
+		<?php if ( null === $report ) : ?>
+			<div class="notice notice-error inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The dashboard visits table is not available, so no visit figures can be shown. The dashboards themselves are unaffected. Check the database and reload this screen.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
+			<?php return; ?>
+		<?php endif; ?>
+		<?php if ( ! CEAM_Dashboard_Visits::counter_enabled() ) : ?>
+			<p><strong><?php esc_html_e( 'The visit counter is switched off in Settings, so no new visits are being counted. Figures already counted stay below.', 'cosplay-event-attendees-manager' ); ?></strong></p>
+		<?php endif; ?>
+		<p><strong><?php echo esc_html( $this->visit_leader_text( $report, 'last_30', __( 'in the last 30 days', 'cosplay-event-attendees-manager' ) ) ); ?></strong><br><strong><?php echo esc_html( $this->visit_leader_text( $report, 'all_time', __( 'since counting began', 'cosplay-event-attendees-manager' ) ) ); ?></strong></p>
+		<?php
+		$busiest = 0;
+		$overall = array( 'today' => 0, 'last_7' => 0, 'last_30' => 0, 'all_time' => 0 );
+		foreach ( $report['totals'] as $total ) {
+			$busiest = max( $busiest, $total['all_time'] );
+			foreach ( $overall as $window => $sum ) {
+				$overall[ $window ] = $sum + $total[ $window ];
+			}
+		}
+		?>
+		<table class="widefat striped" style="max-width: 1000px;">
+			<thead><tr><th><?php esc_html_e( 'Dashboard', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Today', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Last 7 days', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Last 30 days', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'All time', 'cosplay-event-attendees-manager' ); ?></th><th style="width: 30%;"><?php esc_html_e( 'All time, compared with the busiest page', 'cosplay-event-attendees-manager' ); ?></th></tr></thead>
+			<tbody>
+				<?php foreach ( $labels as $key => $label ) : ?>
+					<?php $total = $report['totals'][ $key ]; ?>
+					<tr><th scope="row"><?php echo esc_html( $label ); ?></th><td><?php echo esc_html( number_format_i18n( $total['today'] ) ); ?></td><td><?php echo esc_html( number_format_i18n( $total['last_7'] ) ); ?></td><td><?php echo esc_html( number_format_i18n( $total['last_30'] ) ); ?></td><td><?php echo esc_html( number_format_i18n( $total['all_time'] ) ); ?></td><td><span aria-hidden="true" style="display: block; height: 1em; background: #2271b1; width: <?php echo esc_attr( $busiest ? (int) round( $total['all_time'] * 100 / $busiest ) : 0 ); ?>%;"></span></td></tr>
+				<?php endforeach; ?>
+			</tbody>
+			<tfoot><tr><th scope="row"><?php esc_html_e( 'All dashboard pages', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( number_format_i18n( $overall['today'] ) ); ?></td><td><?php echo esc_html( number_format_i18n( $overall['last_7'] ) ); ?></td><td><?php echo esc_html( number_format_i18n( $overall['last_30'] ) ); ?></td><td><?php echo esc_html( number_format_i18n( $overall['all_time'] ) ); ?></td><td></td></tr></tfoot>
+		</table>
+		<h3><?php esc_html_e( 'Visits by day, last 30 days', 'cosplay-event-attendees-manager' ); ?></h3>
+		<p><?php esc_html_e( 'Newest first, in the site timezone, with quiet days shown as zeros rather than left out. The CSV below carries every day counted, not only these 30.', 'cosplay-event-attendees-manager' ); ?></p>
+		<div style="overflow-x: auto;">
+		<table class="widefat striped">
+			<thead><tr><th><?php esc_html_e( 'Date', 'cosplay-event-attendees-manager' ); ?></th><?php foreach ( $labels as $label ) : ?><th><?php echo esc_html( $label ); ?></th><?php endforeach; ?><th><?php esc_html_e( 'Total', 'cosplay-event-attendees-manager' ); ?></th></tr></thead>
+			<tbody>
+				<?php foreach ( array_reverse( $report['dates'] ) as $date ) : ?>
+					<tr><th scope="row"><?php echo esc_html( $this->format_date( $date ) ); ?></th><?php foreach ( $labels as $key => $label ) : ?><?php unset( $label ); ?><td><?php echo esc_html( number_format_i18n( $report['daily'][ $date ][ $key ] ) ); ?></td><?php endforeach; ?><td><?php echo esc_html( number_format_i18n( array_sum( $report['daily'][ $date ] ) ) ); ?></td></tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		</div>
+		<h3><?php esc_html_e( 'Export dashboard visits', 'cosplay-event-attendees-manager' ); ?></h3>
+		<p><?php esc_html_e( 'Download every day counted as a CSV: date, dashboard key, dashboard and visits. That is everything the counter holds, so the file carries no personal data.', 'cosplay-event-attendees-manager' ); ?></p>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="ceam_export_dashboard_visits">
+			<?php wp_nonce_field( 'ceam_export_dashboard_visits' ); ?>
+			<?php submit_button( __( 'Download dashboard visits CSV', 'cosplay-event-attendees-manager' ), 'secondary', 'submit', false ); ?>
+		</form>
 		<?php
 	}
 }
