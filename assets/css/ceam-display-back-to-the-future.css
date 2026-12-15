@@ -1,0 +1,404 @@
+/* CEAM 0.66.0 Back to the Future inspired display.
+   Audiowide, Barlow and Share Tech Mono are loaded by the
+   console document from Google Fonts. All three families are
+   open source under the SIL Open Font License, and the external
+   request position is recorded in the Admin Help. Audiowide
+   carries the dashboard headings, Barlow every event name, date
+   and venue so the facts stay plainly readable, and Share Tech
+   Mono the time circuits, log and small labels. No personal use
+   font is used, embedded or copied.
+   The time circuits, dashboard, speedometer, time field, clock
+   tower, town square and destination plates are original CEAM
+   code. No official logo, still, car artwork, character
+   artwork, traced asset or branded name is used. */
+:root {
+	--night: #0d1626;
+	--ink: #e8f1f8;
+	--display: "Audiowide", "Barlow", system-ui, sans-serif;
+	--sans: "Barlow", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+	--mono: "Share Tech Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--night); }
+body {
+	margin: 0;
+	min-height: 100vh;
+	color: var(--ink);
+	font-family: var(--sans);
+	font-size: 17px;
+	line-height: 1.45;
+	background:
+		radial-gradient(ellipse 70% 40% at 50% 0%, rgba(53,211,255,.15), transparent 70%),
+		radial-gradient(ellipse 46% 26% at 86% 8%, rgba(255,179,71,.12), transparent 70%),
+		repeating-linear-gradient(0deg, rgba(180,200,220,.035) 0 1px, transparent 1px 5px),
+		linear-gradient(180deg, #182740, #101b2e 48%, #0a1220);
+	overflow-x: hidden;
+}
+button, a { font: inherit; }
+button { min-height: 44px; cursor: pointer; }
+
+/* Mode is one attribute and one set of variables. The script
+   relabels, this restyles, and no fact on the console changes.
+   Panels stay dark steel in both modes, so event text keeps its
+   contrast whatever the weather is doing. */
+.ceam-time {
+	--accent: #35d3ff;
+	--accent-dark: #14708f;
+	--accent-2: #9be7ff;
+	--trim: #ffb347;
+	--red: #ff5a47;
+	--card: #1d2735;
+	--card-2: #131c29;
+	--dim: #c3d2e0;
+	--faint: #93a7ba;
+	--line: #3d4e63;
+	position: relative;
+	width: min(1760px, 100%);
+	margin: 0 auto;
+	padding: 16px 18px 22px;
+}
+.ceam-time[data-mode="lightning"] {
+	--accent: #9be7ff;
+	--accent-dark: #2a6f96;
+	--accent-2: #dff3ff;
+	--trim: #ffd166;
+	--line: #46586e;
+}
+.ceam-time button:focus-visible, .ceam-time a:focus-visible { outline: 4px solid var(--trim); outline-offset: 3px; }
+.ceam-time a { color: var(--accent-2); font-weight: 700; }
+
+/* Header: a brushed steel dashboard brow over a light trail.
+   Below desktop it is a clean centred stack from the start,
+   brand, then motto, then the online badge, each on its own
+   line. That is the 0.63.1 lesson applied before a phone ever
+   sees it. */
+.ceam-time-strip {
+	display: flex; align-items: center; justify-content: space-between; gap: 18px;
+	padding: 14px 20px 22px;
+	border: 3px solid #080d18; border-radius: 16px;
+	background:
+		linear-gradient(90deg, #ff5a47, #ffb347 42%, #35d3ff) bottom / 100% 6px no-repeat,
+		repeating-linear-gradient(0deg, rgba(255,255,255,.045) 0 1px, transparent 1px 4px),
+		linear-gradient(180deg, #46525e, #28323e 58%, #1a222d);
+	box-shadow: inset 0 2px 0 rgba(255,255,255,.28), 0 18px 34px rgba(0,0,0,.45);
+	color: #e8f1f8;
+}
+.ceam-time-brand { display: flex; align-items: center; gap: 15px; min-width: 0; }
+.ceam-time-brand > div { min-width: 0; }
+/* An original console badge: a lit dial in a steel ring, drawn
+   in CSS. No official emblem of any kind. */
+.ceam-time-badge {
+	flex: 0 0 auto; width: 58px; height: 58px; display: grid; place-items: center;
+	border-radius: 50%; border: 4px solid #aeb9c2;
+	background:
+		conic-gradient(from 220deg, rgba(53,211,255,.9) 0 62%, rgba(255,90,71,.95) 62% 72%, rgba(120,150,180,.35) 72% 100%),
+		radial-gradient(circle, #16263f 58%, #080d18);
+	background-blend-mode: normal;
+	box-shadow: inset 0 0 0 7px #101a2a, 0 0 20px rgba(53,211,255,.4);
+	color: #dff3ff; font-family: var(--mono); font-size: 13px; font-weight: 700;
+}
+.ceam-time-brand strong {
+	display: block; font-family: var(--display); font-weight: 400;
+	font-size: 27px; line-height: 1.14; letter-spacing: .02em;
+	text-shadow: 0 3px 0 rgba(0,0,0,.5); overflow-wrap: break-word;
+}
+#ceam-time-subtitle { font-family: var(--mono); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--accent-2); }
+.ceam-time-motto { margin: 0; text-align: center; }
+#ceam-time-motto {
+	display: inline-block; padding: 7px 16px; border-radius: 6px;
+	background: #0a1220; color: var(--trim); border: 2px solid var(--line);
+	font-family: var(--mono); font-size: 13px; letter-spacing: .16em;
+}
+.ceam-time-online {
+	display: flex; align-items: center; gap: 9px; margin: 0;
+	padding: 8px 14px; border-radius: 6px; background: rgba(0,0,0,.42); border: 2px solid var(--line);
+	font-family: var(--mono); font-size: 11px; letter-spacing: .14em; color: #e8f1f8;
+}
+.ceam-time-online > span:first-child { flex: 0 0 auto; width: 11px; height: 11px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 13px var(--accent); animation: ceam-time-blink 2.2s infinite; }
+@keyframes ceam-time-blink { 50% { opacity: .35; } }
+
+.ceam-time-grid { display: grid; grid-template-columns: 360px minmax(0, 1fr) 360px; gap: 16px; margin-top: 18px; align-items: start; }
+.ceam-time-side { display: grid; gap: 16px; min-width: 0; }
+.ceam-time-panel {
+	position: relative; min-width: 0; padding: 16px 18px 18px;
+	border: 3px solid #080d18; border-radius: 16px;
+	background:
+		repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 1px, transparent 1px 5px),
+		linear-gradient(180deg, var(--card), var(--card-2));
+	box-shadow: inset 0 2px 0 rgba(255,255,255,.12), inset 0 0 0 2px var(--line), 0 18px 32px rgba(0,0,0,.38);
+}
+.ceam-time-panel-head { display: flex; align-items: baseline; gap: 12px; border-bottom: 2px solid var(--line); padding-bottom: 9px; margin-bottom: 13px; }
+.ceam-time-panel-head h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 17px; line-height: 1.25; color: #e8f1f8; overflow-wrap: anywhere; }
+.ceam-time-panel-head > span:last-child { margin-left: auto; font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: var(--faint); white-space: nowrap; }
+
+/* Events as destinations, each with its steel plate number,
+   and the generic town almanac entry underneath. */
+.ceam-time-event {
+	display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 13px; align-items: center;
+	width: 100%; margin: 0 0 10px; padding: 11px 13px; text-align: left;
+	color: var(--ink); background: #101a2a;
+	border: 2px solid var(--line); border-radius: 12px;
+	box-shadow: inset 0 2px 0 rgba(255,255,255,.07);
+}
+.ceam-time-event:hover { border-color: var(--accent); }
+.ceam-time-event[aria-pressed="true"] { border-color: var(--accent); background: #12283a; box-shadow: 0 0 0 2px var(--accent-dark), 0 0 22px rgba(53,211,255,.22); }
+.ceam-time-event.is-unconfirmed { border-left: 8px solid var(--trim); }
+.ceam-time-event-plate {
+	width: 58px; height: 50px; border-radius: 8px; display: grid; place-items: center;
+	border: 2px solid #222a33;
+	background:
+		linear-gradient(180deg, #16263f 0 30%, transparent 30%),
+		linear-gradient(120deg, #e3e9ed, #aeb9c2 52%, #6d7984);
+	font-family: var(--mono); font-weight: 700; font-size: 18px; color: #16213a;
+	padding-top: 13px;
+	box-shadow: inset 0 2px 0 rgba(255,255,255,.7), 0 4px 8px rgba(0,0,0,.4);
+}
+.ceam-time-event-copy span, .ceam-time-event-copy strong { display: block; overflow-wrap: anywhere; }
+.ceam-time-event-code { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: var(--accent-2); }
+.ceam-time-event-copy strong { margin: 3px 0 1px; font-size: 20px; font-weight: 700; line-height: 1.18; }
+.ceam-time-event-date { color: var(--trim); font-weight: 700; }
+.ceam-time-event-place { color: var(--dim); font-size: 14px; }
+.ceam-time-empty { color: var(--dim); }
+.ceam-time-pager { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-top: 12px; }
+.ceam-time-pager span { font-family: var(--mono); font-size: 11px; color: var(--dim); white-space: nowrap; }
+.ceam-time-pager button, .ceam-time-controls button, .ceam-time-members > button {
+	color: var(--ink); background: #2b3848; border: 2px solid var(--line); border-radius: 9px;
+	padding: 8px 14px; font-weight: 700; box-shadow: inset 0 2px 0 rgba(255,255,255,.14), 0 4px 0 rgba(0,0,0,.4);
+}
+.ceam-time-pager button:hover:not(:disabled), .ceam-time-controls button:hover, .ceam-time-members > button:hover { border-color: var(--accent); }
+.ceam-time-pager button:disabled { opacity: .45; cursor: default; box-shadow: none; }
+/* A plain cream town almanac page, generic cover and all: no
+   official cover, title or artwork is copied here. */
+.ceam-time-intel {
+	margin-top: 16px; padding: 15px 15px 16px 20px; border-radius: 5px 12px 12px 5px;
+	border: 2px solid #8a7a52; border-left: 10px solid #7a2e22;
+	background:
+		repeating-linear-gradient(0deg, transparent 0 27px, rgba(122,100,60,.14) 27px 28px),
+		linear-gradient(180deg, #f2e9d2, #e4d7b4);
+	color: #2c2718;
+	box-shadow: 0 8px 18px rgba(0,0,0,.35);
+}
+.ceam-time-intel img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; border: 3px solid #fffdf2; box-shadow: 0 4px 12px rgba(44,39,24,.3); margin-bottom: 12px; }
+.ceam-time-file-head { margin: 0 0 10px; font-family: var(--mono); font-size: 11px; letter-spacing: .2em; color: #7a2e22; text-align: center; border-bottom: 2px double #8a7a52; padding-bottom: 8px; }
+.ceam-time-intel dl { display: grid; grid-template-columns: 92px minmax(0,1fr); gap: 6px 12px; margin: 0; }
+.ceam-time-intel dt { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: #6e6244; text-transform: uppercase; padding-top: 3px; }
+.ceam-time-intel dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.ceam-time-intel a { color: #7a2e22; }
+.ceam-time-link { display: inline-block; margin-top: 12px; }
+
+/* The time circuits: three LED rows in a steel housing. They
+   are real HTML text, not canvas, so a screen reader gets the
+   same dates and the same dashes. Red destination, green
+   present, amber last time departed. */
+.ceam-time-circuits {
+	margin-bottom: 12px; padding: 12px 14px 13px; border-radius: 12px;
+	border: 3px solid #080d18;
+	background:
+		repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 1px, transparent 1px 4px),
+		linear-gradient(180deg, #39434e, #222b36 58%, #171f29);
+	box-shadow: inset 0 2px 0 rgba(255,255,255,.22), inset 0 0 0 2px #46525e;
+}
+.ceam-time-circuit { padding: 7px 0 8px; border-bottom: 2px solid rgba(0,0,0,.5); }
+.ceam-time-circuit:last-child { border-bottom: 0; padding-bottom: 2px; }
+.ceam-time-circuit-label {
+	display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+	margin: 0 2px 6px; font-family: var(--mono); font-size: 10px;
+	letter-spacing: .22em; color: #d7dde2;
+}
+.ceam-time-circuit-label span:last-child { letter-spacing: .12em; color: var(--faint); text-align: right; }
+.ceam-time-circuit-fields { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)) minmax(0,1.35fr); gap: 8px; }
+.ceam-time-circuit-fields > div { min-width: 0; text-align: center; }
+.ceam-time-led {
+	display: block; padding: 6px 2px 4px; border-radius: 7px;
+	border: 2px solid #080d18; background: repeating-linear-gradient(0deg, rgba(255,255,255,.06) 0 1px, transparent 1px 4px), #0b0e14;
+	box-shadow: inset 0 4px 12px rgba(0,0,0,.75);
+	font-family: var(--mono); font-size: clamp(19px, 2.6vw, 32px); line-height: 1.08;
+	font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden;
+}
+.ceam-time-circuit-fields small { display: block; margin-top: 4px; font-family: var(--mono); font-size: 8px; letter-spacing: .2em; color: #aeb9c2; }
+.ceam-time-circuit.is-destination .ceam-time-led { color: #ff6a3d; text-shadow: 0 0 13px rgba(255,90,47,.75); }
+.ceam-time-circuit.is-present .ceam-time-led { color: #57e389; text-shadow: 0 0 13px rgba(87,227,137,.7); }
+.ceam-time-circuit.is-last .ceam-time-led { color: #ffb347; text-shadow: 0 0 13px rgba(255,179,71,.7); }
+.ceam-time-circuit .ceam-time-led-state { font-size: clamp(11px, 1.5vw, 17px); letter-spacing: .06em; padding-top: 11px; padding-bottom: 9px; }
+.ceam-time-circuit-note { margin: 6px 2px 0; font-family: var(--mono); font-size: 9px; letter-spacing: .12em; color: #c9b48a; }
+
+/* The dashboard. The speed test button sits directly under the
+   canvas, following Simon's claw lesson, so on a phone the
+   button and the animation are on screen together. The clock
+   sits below that in its own space, never over the dashboard. */
+.ceam-time-dashboard-panel { padding: 10px 12px 16px; }
+.ceam-time-stage { position: relative; height: min(58vh, 600px); min-height: 470px; border-radius: 12px; overflow: hidden; border: 2px solid #080d18; }
+/* A double tap or double click on the dashboard starts the
+   test too, the 0.64.1 gesture. Manipulation keeps scrolling
+   and pinch zoom working and gives up only the double tap zoom
+   on the dashboard. No pointer cursor: a single click does
+   nothing, and the button below is the primary control. */
+#ceam-time-dashboard { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+#ceam-time-run {
+	display: block; width: 100%; min-height: 60px; margin-top: 12px;
+	border: 3px solid #5e150d; border-radius: 12px; color: #fff3e8;
+	background:
+		linear-gradient(180deg, rgba(255,255,255,.28), transparent 46%),
+		linear-gradient(180deg, #e05240, #c22e20 58%, #9c2115);
+	font-family: var(--display); font-size: 17px; letter-spacing: .04em;
+	box-shadow: 0 6px 0 #5e150d, 0 14px 24px rgba(0,0,0,.45);
+	overflow-wrap: anywhere;
+}
+#ceam-time-run:hover { filter: brightness(1.07); }
+#ceam-time-run:active { transform: translateY(4px); box-shadow: 0 2px 0 #5e150d; }
+.ceam-time-dashboard-hint { margin: 8px 6px 0; font-size: 13px; font-weight: 700; color: var(--dim); text-align: center; overflow-wrap: break-word; }
+.ceam-time-readout { text-align: center; padding: 10px 16px 0; }
+.ceam-time-readout p { margin: 0; }
+#ceam-time-clock-label { font-family: var(--mono); font-size: 10px; letter-spacing: .3em; color: var(--accent-2); }
+.ceam-time-clock { font-family: var(--display); font-size: clamp(30px, 3.8vw, 50px); line-height: 1.15; color: var(--ink); font-variant-numeric: tabular-nums; }
+#ceam-time-date { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; color: var(--dim); }
+.ceam-time-legend { margin: 10px 6px 0; font-size: 13px; color: var(--faint); text-align: center; }
+.ceam-time-voice { border-top: 2px solid var(--line); margin: 12px 6px 0; padding: 12px 0 0; font-size: 18px; font-weight: 600; }
+.ceam-time-voice strong { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: .18em; color: var(--trim); margin-bottom: 3px; }
+
+/* The countdown: a steel timer plate with LED cells. An
+   unconfirmed destination gets words, never a number. */
+.ceam-time-timer {
+	margin-top: 16px; padding: 16px 18px 18px; border-radius: 16px;
+	border: 3px solid #080d18;
+	background:
+		linear-gradient(90deg, #ff5a47, #ffb347 42%, #35d3ff) top / 100% 6px no-repeat,
+		linear-gradient(180deg, #333e4c, #1d2735 60%, #141d2a);
+	box-shadow: inset 0 0 0 2px var(--line), 0 18px 32px rgba(0,0,0,.38);
+	text-align: center;
+}
+.ceam-time-lock { margin: 8px 0 0; font-family: var(--mono); font-size: 11px; letter-spacing: .24em; color: var(--accent-2); }
+.ceam-time-timer h1 { margin: 7px 0 5px; font-family: var(--display); font-weight: 400; font-size: clamp(23px, 2.9vw, 38px); line-height: 1.2; overflow-wrap: anywhere; }
+#ceam-time-target-meta { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: .06em; color: var(--dim); overflow-wrap: anywhere; }
+.ceam-time-countdown { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; max-width: 660px; margin: 16px auto 2px; }
+.ceam-time-countdown div {
+	border: 2px solid #080d18; border-radius: 10px; padding: 10px 4px 8px;
+	background: repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 1px, transparent 1px 4px), #0b0e14;
+	box-shadow: inset 0 4px 14px rgba(0,0,0,.65);
+}
+.ceam-time-countdown strong { display: block; font-family: var(--mono); font-size: clamp(28px,4vw,46px); line-height: 1; color: #ff6a3d; text-shadow: 0 0 14px rgba(255,90,47,.65); font-variant-numeric: tabular-nums; }
+.ceam-time-countdown span { font-family: var(--mono); font-size: 9px; letter-spacing: .18em; color: #b08a7a; }
+.ceam-time-unconfirmed { grid-column: 1 / -1; margin: 0; padding: 17px; border: 3px dashed var(--trim); border-radius: 10px; color: #ffd970; font-family: var(--mono); font-size: 13px; letter-spacing: .08em; background: rgba(255,179,71,.10); }
+
+/* Dashboard record: the four counts as steel plates with LED
+   numbers, and the corrected history under them. */
+.ceam-time-count {
+	display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; align-items: center;
+	padding: 10px 2px; border-bottom: 2px dotted var(--line);
+}
+.ceam-time-count:last-child { border-bottom: 0; }
+.ceam-time-count span { display: block; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.ceam-time-count small { display: block; margin-top: 2px; color: var(--faint); overflow-wrap: anywhere; }
+.ceam-time-count strong {
+	font-family: var(--mono); font-size: 23px; line-height: 1.1;
+	color: #57e389; background: #0b0e14; border: 2px solid #080d18; border-radius: 8px; padding: 5px 12px;
+	box-shadow: inset 0 3px 10px rgba(0,0,0,.65); white-space: nowrap;
+	text-shadow: 0 0 10px rgba(87,227,137,.55);
+}
+.ceam-time-history { color: var(--dim); font-size: 14px; margin: 12px 0 4px; }
+
+/* Parade growth as lit road stretches: one a year, the level
+   from the contract, centre dashes up the tarmac. */
+#ceam-time-growth { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 9px; height: 216px; padding-top: 8px; }
+.ceam-time-marker-col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; height: 100%; }
+.ceam-time-marker-col strong { font-family: var(--mono); font-size: 12px; line-height: 1.15; text-align: center; margin-bottom: 8px; color: var(--accent-2); overflow-wrap: anywhere; }
+.ceam-time-road {
+	position: relative; display: block; width: 100%; max-width: 46px; height: 66%;
+	border: 3px solid #46525e; border-radius: 8px;
+	background: linear-gradient(90deg, #111927, #1b2637 50%, #111927);
+	overflow: hidden;
+}
+.ceam-time-road-fill {
+	position: absolute; left: 0; right: 0; bottom: 0; display: block;
+	background:
+		repeating-linear-gradient(0deg, rgba(255,240,200,.95) 0 12px, transparent 12px 24px) center / 5px 100% no-repeat,
+		linear-gradient(90deg, rgba(53,211,255,.85) 0 4px, transparent 4px calc(100% - 4px), rgba(255,90,71,.85) calc(100% - 4px)),
+		linear-gradient(180deg, #3d4e63, #24314a 55%, #182338);
+	box-shadow: 0 0 16px rgba(53,211,255,.35);
+}
+.ceam-time-marker-year { font-family: var(--mono); font-size: 11px; color: var(--dim); margin-top: 7px; }
+
+/* The console log: a green terminal in a steel shell. */
+.ceam-time-feed {
+	list-style: none; margin: 0; padding: 13px 15px; border-radius: 10px;
+	border: 3px solid #080d18;
+	background: repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 1px, transparent 1px 4px), #0b140f;
+	box-shadow: inset 0 4px 14px rgba(0,0,0,.65);
+	font-family: var(--mono); font-size: 11px; line-height: 2.05; color: #8df5a8; overflow-wrap: anywhere;
+}
+
+.ceam-time-bottom { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(280px,.8fr) 300px; gap: 16px; margin-top: 16px; align-items: stretch; }
+.ceam-time-bottom:has(.ceam-time-members[hidden]) { grid-template-columns: minmax(0,1fr) 320px; }
+#ceam-time-character:not(:has(img)) { grid-template-columns: minmax(0,1fr); }
+#ceam-time-character { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(220px,1fr); gap: 20px; align-items: center; }
+#ceam-time-character img { width: 100%; height: auto; border-radius: 12px; border: 3px solid #080d18; background: #141d2e; box-shadow: 0 8px 20px rgba(0,0,0,.45); }
+#ceam-time-character h3, #ceam-time-member h3 { margin: 0 0 4px; font-family: var(--display); font-weight: 400; font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
+.ceam-time-aka, .ceam-time-favourite { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; color: var(--accent-2); text-transform: uppercase; }
+#ceam-time-character p, #ceam-time-character li { color: var(--dim); }
+#ceam-time-member { display: grid; grid-template-columns: 112px minmax(0,1fr); gap: 15px; align-items: start; margin-bottom: 14px; }
+#ceam-time-member img, .ceam-time-member-placeholder { width: 112px; height: 112px; object-fit: cover; border-radius: 12px; border: 3px solid var(--line); background: #101a2a; }
+.ceam-time-member-placeholder { display: grid; place-items: center; font-family: var(--display); letter-spacing: .14em; color: var(--accent-2); }
+.ceam-time-bio { color: var(--dim); display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ceam-time-controls { display: flex; flex-direction: column; gap: 10px; }
+.ceam-time-controls > button { width: 100%; display: flex; justify-content: space-between; align-items: center; text-align: left; }
+.ceam-time-controls button span { font-family: var(--mono); font-size: 10px; letter-spacing: .14em; color: var(--faint); }
+.ceam-time-controls button[aria-pressed="true"] { border-color: var(--accent); background: #12283a; }
+.ceam-time-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ceam-time-modes button { overflow-wrap: anywhere; }
+#ceam-time-mode-dashboard[aria-pressed="true"] { border-color: #35d3ff; color: #9be7ff; background: #12283a; }
+#ceam-time-mode-lightning[aria-pressed="true"] { border-color: #ffd166; color: #ffd166; background: #2a2414; }
+.ceam-time footer {
+	display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-top: 18px;
+	padding: 10px 16px; border-radius: 10px; background: rgba(8,13,24,.9); border: 2px solid var(--line);
+	font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: var(--dim); text-transform: uppercase;
+}
+
+@media (max-width: 1260px) {
+	.ceam-time-grid { grid-template-columns: 310px minmax(0,1fr) 310px; }
+	.ceam-time-bottom, .ceam-time-bottom:has(.ceam-time-members[hidden]) { grid-template-columns: 1fr 1fr; }
+	.ceam-time-character { grid-column: 1 / -1; }
+}
+@media (max-width: 980px) {
+	.ceam-time-grid { grid-template-columns: 1fr 1fr; }
+	.ceam-time-centre { grid-column: 1 / -1; order: -1; }
+	/* The header stacks from the start: brand, then the motto,
+	   then the online badge, each on its own line with nothing
+	   squeezed, overlapped or clipped. */
+	.ceam-time-strip { flex-direction: column; align-items: center; gap: 9px; text-align: center; }
+	.ceam-time-brand { justify-content: center; max-width: 100%; text-align: left; }
+	.ceam-time-motto { max-width: 100%; }
+	#ceam-time-motto { max-width: 100%; overflow-wrap: break-word; }
+	.ceam-time-online { justify-content: center; max-width: 100%; white-space: normal; text-align: center; }
+}
+@media (max-width: 680px) {
+	.ceam-time { padding: 10px 10px 18px; }
+	.ceam-time-grid, .ceam-time-bottom, .ceam-time-bottom:has(.ceam-time-members[hidden]) { grid-template-columns: minmax(0,1fr); gap: 12px; }
+	.ceam-time-side { gap: 12px; }
+	.ceam-time-stage { height: 450px; min-height: 450px; }
+	.ceam-time-strip { padding: 13px 12px 20px; gap: 8px; }
+	.ceam-time-badge { width: 46px; height: 46px; font-size: 11px; }
+	.ceam-time-brand strong { font-size: 19px; }
+	#ceam-time-subtitle { font-size: 9px; letter-spacing: .1em; }
+	#ceam-time-motto { font-size: 11px; letter-spacing: .09em; padding: 6px 13px; }
+	.ceam-time-online { font-size: 9px; letter-spacing: .09em; padding: 7px 12px; }
+	.ceam-time-panel { padding: 14px 14px 16px; }
+	.ceam-time-dashboard-panel { padding: 8px 6px 14px; }
+	.ceam-time-circuits { padding: 9px 9px 10px; }
+	.ceam-time-circuit-fields { gap: 5px; }
+	.ceam-time-led { font-size: 18px; }
+	.ceam-time-circuit .ceam-time-led-state { font-size: 10px; letter-spacing: 0; padding-top: 10px; padding-bottom: 8px; }
+	.ceam-time-circuit-label { font-size: 9px; letter-spacing: .14em; }
+	#ceam-time-run { font-size: 14px; min-height: 58px; }
+	.ceam-time-timer { padding: 14px 12px 16px; }
+	#ceam-time-character { grid-template-columns: minmax(0,1fr); }
+	.ceam-time-countdown { gap: 6px; }
+	.ceam-time-pager { grid-template-columns: 1fr 1fr; }
+	.ceam-time-pager span { grid-column: 1 / -1; grid-row: 1; text-align: center; }
+	#ceam-time-member { grid-template-columns: 88px minmax(0,1fr); }
+	#ceam-time-member img, .ceam-time-member-placeholder { width: 88px; height: 88px; }
+	.ceam-time-count strong { font-size: 19px; padding: 4px 10px; }
+	#ceam-time-growth { height: 192px; gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+	*, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}
