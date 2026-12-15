@@ -99,7 +99,7 @@ class CEAM_For_Fun {
 			),
 			'countdown-share-cards'    => array(
 				'title'       => __( 'Countdown Share Cards', 'cosplay-event-attendees-manager' ),
-				'description' => __( 'Choose any dated Cosplay Allstars event, pick a style and download a branded countdown picture for your socials, from the real events in CEAM.', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'Choose any dated Cosplay Allstars event, pick a style and download a branded countdown picture for your socials, from the real events.', 'cosplay-event-attendees-manager' ),
 				'link_label'  => __( 'Make a card', 'cosplay-event-attendees-manager' ),
 			),
 			'our-allstars'             => array(
@@ -998,7 +998,7 @@ class CEAM_For_Fun {
 <?php if ( 'carnival-bingo' === $slug ) { ?>
 	<p class="ceam-ff-privacy"><?php esc_html_e( 'Your bingo card and taps are kept only in this browser on this device, so they survive a refresh on parade day. They are never sent to Cosplay Allstars, there is no account and no cookie, and Reset card clears them.', 'cosplay-event-attendees-manager' ); ?></p>
 <?php } elseif ( 'countdown-share-cards' === $slug ) { ?>
-	<p class="ceam-ff-privacy"><?php esc_html_e( 'Every date comes from a real dated event in CEAM. Planned events with no exact date, drafts and events that have finished are never offered, so no countdown is ever invented.', 'cosplay-event-attendees-manager' ); ?></p>
+	<p class="ceam-ff-privacy"><?php esc_html_e( 'Every date comes from a real dated Cosplay Allstars event. Planned events with no exact date, drafts and events that have finished are never offered, so no countdown is ever invented.', 'cosplay-event-attendees-manager' ); ?></p>
 <?php } else { ?>
 	<p class="ceam-ff-privacy"><?php esc_html_e( 'Just for fun, in your browser. No account, and nothing you do here is sent to or stored by Cosplay Allstars.', 'cosplay-event-attendees-manager' ); ?></p>
 <?php } ?>

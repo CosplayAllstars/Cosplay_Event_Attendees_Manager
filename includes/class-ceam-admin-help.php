@@ -116,6 +116,7 @@ class CEAM_Admin_Help {
 			'ceam-members'              => '18-the-members-screen',
 			'ceam-onboarding'           => '16-how-people-become-members',
 			'ceam-member-finder'        => '19-member-character-finder',
+			'ceam-birthdays'            => '18-the-members-screen',
 			'ceam-characters'           => '21-the-character-catalogue',
 			'ceam-catalogue-tools'      => '23-catalogue-tools',
 			'ceam-proposals'            => '24-character-proposals',

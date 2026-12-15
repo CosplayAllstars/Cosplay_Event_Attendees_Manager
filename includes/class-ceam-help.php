@@ -184,6 +184,10 @@ class CEAM_Help {
 				'answer'   => __( 'If your profile is set to <strong>Public</strong>, My Profile shows a Share my profile box. It holds your profile link and a Copy button. Profiles set to Private or Members only do not get a public link.', 'cosplay-event-attendees-manager' ),
 			),
 			array(
+				'question' => __( 'Can I have a birthday shout out?', 'cosplay-event-attendees-manager' ),
+				'answer'   => __( 'Only if you ask for one. Edit <strong>My Profile</strong>, add your birthdate and tick <strong>Show a birthday shout out for me</strong>. On your birthday, logged in Cosplay Allstars members will see a Happy Birthday card on My Dashboard. Your year and age are never shown. A Private profile never appears, and you can untick the box at any time.', 'cosplay-event-attendees-manager' ),
+			),
+			array(
 				'question' => __( 'How do I close my account?', 'cosplay-event-attendees-manager' ),
 				'answer'   => __( 'At the bottom of My Profile there is a close-account option. Closing your account removes your profile and your characters. Records of the events you attended are kept.', 'cosplay-event-attendees-manager' ),
 			),
