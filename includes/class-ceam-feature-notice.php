@@ -50,16 +50,16 @@ class CEAM_Feature_Notice {
 	}
 
 	/**
-	 * The one bundled current feature notice (0.67.0).
+	 * The one bundled current feature notice (0.68.0).
 	 *
 	 * See the release rule at the top of this file before
 	 * touching anything here. This notice announces the
-	 * Doctor Who inspired display dashboard, the
-	 * 0.67.0
-	 * feature, so its version is the feature's own version
-	 * and never the version of a later fix that happens to
-	 * be installed. It stays hidden while that console is
-	 * switched off. {link} in the message is replaced by
+	 * dashboards index page, the 0.68.0 feature, so its
+	 * version is the feature's own version and never the
+	 * version of a later fix that happens to be installed.
+	 * It stays hidden while the index is switched off, and
+	 * while every console is switched off too, because an
+	 * empty index is nothing worth announcing. {link} in the message is replaced by
 	 * the link label. A notice may carry a direct plugin
 	 * address, as this console does, or name a shortcode
 	 * whose published page is found at render time.
@@ -69,13 +69,13 @@ class CEAM_Feature_Notice {
 	 */
 	private static function current_notice() {
 		return array(
-			'id'              => 'doctor-who-display-dashboard-0.67.0',
-			'feature_version' => '0.67.0',
-			'message'         => __( 'New feature added. The Doctor Who inspired display dashboard, see {link}. Version: 0.67.0', 'cosplay-event-attendees-manager' ),
-			'link_label'      => __( 'the Doctor Who console', 'cosplay-event-attendees-manager' ),
+			'id'              => 'dashboards-index-0.68.0',
+			'feature_version' => '0.68.0',
+			'message'         => __( 'New feature added. One dashboards page showing every display dashboard, see {link}. Version: 0.68.0', 'cosplay-event-attendees-manager' ),
+			'link_label'      => __( 'the dashboards page', 'cosplay-event-attendees-manager' ),
 			'link_shortcode'  => '',
-			'link_url'        => CEAM_Display_Dashboards::doctor_who_url(),
-			'available'       => CEAM_Display_Dashboards::doctor_who_enabled(),
+			'link_url'        => CEAM_Display_Dashboards::index_url(),
+			'available'       => CEAM_Display_Dashboards::index_enabled() && CEAM_Display_Dashboards::any_console_enabled(),
 		);
 	}
 
@@ -188,7 +188,7 @@ class CEAM_Feature_Notice {
 	/**
 	 * The [ceam_version] shortcode (0.61.0).
 	 *
-	 * A small "CEAM 0.67.0" for below the awards in the members
+	 * A small "CEAM 0.68.0" for below the awards in the members
 	 * sidebar, read from CEAM_VERSION so every future release
 	 * updates it by itself. The same audience as the notice:
 	 * active CEAM members and administrators, nobody else.

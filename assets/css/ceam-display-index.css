@@ -1,0 +1,162 @@
+/* CEAM dashboards index (0.68.0).
+   One standalone page listing every switched on display
+   console. No JavaScript, no sound and nothing that moves
+   by itself: the only movement is a small lift under a
+   pointer, and reduced motion takes even that away. The
+   preview scenes are original inline SVG in the document,
+   so this file loads no image and no external asset. Type
+   is Rajdhani for headings and Barlow for every
+   description and link, both from Google Fonts in the
+   document head. */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  min-height: 100vh;
+  overflow-x: hidden;
+  font-family: "Barlow", "Segoe UI", Arial, sans-serif;
+  font-size: 17px;
+  line-height: 1.5;
+  color: #e8eef7;
+  background:
+    radial-gradient(1100px 520px at 50% -120px, #1d3a5f 0%, rgba(29,58,95,0) 62%),
+    radial-gradient(800px 420px at 88% 108%, #12333a 0%, rgba(18,51,58,0) 60%),
+    linear-gradient(180deg, #0b1526 0%, #050a14 100%);
+  background-attachment: fixed;
+}
+.ceam-index { width: min(1240px, 100%); margin: 0 auto; padding: 44px 24px 40px; }
+
+/* Header */
+.ceam-index-header { text-align: center; margin: 0 auto 38px; max-width: 760px; }
+.ceam-index-brand {
+  margin: 0 0 6px;
+  font-family: "Rajdhani", "Barlow", sans-serif;
+  font-size: 15px; font-weight: 700;
+  letter-spacing: .34em; text-transform: uppercase; color: #7dd3fc;
+}
+.ceam-index-header h1 {
+  margin: 0;
+  font-family: "Rajdhani", "Barlow", sans-serif;
+  font-size: 62px; line-height: 1.02; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase; color: #ffffff;
+}
+.ceam-index-intro { margin: 16px auto 0; font-size: 19px; color: #c3d2e6; }
+.ceam-index-motto {
+  margin: 20px 0 0;
+  font-family: "Rajdhani", "Barlow", sans-serif;
+  font-size: 14px; font-weight: 700;
+  letter-spacing: .3em; color: #8fa6c2;
+}
+.ceam-index-motto::before, .ceam-index-motto::after {
+  content: ""; display: inline-block; vertical-align: middle;
+  width: 54px; height: 1px; margin: 0 16px;
+  background: linear-gradient(90deg, rgba(125,211,252,0), #3d6a94);
+}
+.ceam-index-motto::after { background: linear-gradient(90deg, #3d6a94, rgba(125,211,252,0)); }
+
+/* Cards */
+.ceam-index-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0,1fr));
+  gap: 24px;
+}
+.ceam-index-card {
+  --ceam-index-accent: #38bdf8;
+  display: flex; flex-direction: column;
+  min-width: 0;
+  border: 1px solid #243a56;
+  border-top: 4px solid var(--ceam-index-accent);
+  border-radius: 18px;
+  background: linear-gradient(180deg, #101e33 0%, #0a1424 100%);
+  box-shadow: 0 18px 40px rgba(0,0,0,.42);
+  overflow: hidden;
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.ceam-index-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--ceam-index-accent);
+  box-shadow: 0 24px 48px rgba(0,0,0,.5);
+}
+.ceam-index-card-jarvis { --ceam-index-accent: #38bdf8; }
+.ceam-index-card-star-wars { --ceam-index-accent: #ff8a1e; }
+.ceam-index-card-toy-story { --ceam-index-accent: #ff7078; }
+.ceam-index-card-ghostbusters { --ceam-index-accent: #35d873; }
+.ceam-index-card-back-to-the-future { --ceam-index-accent: #ffb020; }
+.ceam-index-card-doctor-who { --ceam-index-accent: #2dd4bf; }
+.ceam-index-preview { line-height: 0; background: #050a14; }
+.ceam-index-preview svg { display: block; width: 100%; height: auto; }
+.ceam-index-card-body { display: flex; flex-direction: column; flex: 1; padding: 20px 22px 22px; }
+.ceam-index-card h2 {
+  margin: 0 0 8px;
+  font-family: "Rajdhani", "Barlow", sans-serif;
+  font-size: 27px; line-height: 1.12; font-weight: 700;
+  letter-spacing: .03em; color: #ffffff;
+  overflow-wrap: anywhere;
+}
+.ceam-index-card-body > p { margin: 0; color: #b9c9de; overflow-wrap: anywhere; }
+.ceam-index-card-link { margin-top: auto; padding-top: 20px; }
+.ceam-index-card-link a {
+  display: inline-block;
+  padding: 11px 18px;
+  border: 2px solid var(--ceam-index-accent);
+  border-radius: 999px;
+  font-weight: 700; color: #ffffff; text-decoration: none;
+  background: rgba(255,255,255,.04);
+}
+.ceam-index-card-link a:hover { background: var(--ceam-index-accent); color: #06101e; }
+a:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px #0b1526;
+}
+
+/* Empty state and footer */
+.ceam-index-empty {
+  max-width: 640px; margin: 0 auto; padding: 36px 30px;
+  text-align: center;
+  border: 1px solid #243a56; border-radius: 18px;
+  background: linear-gradient(180deg, #101e33 0%, #0a1424 100%);
+}
+.ceam-index-empty h2 {
+  margin: 0 0 10px;
+  font-family: "Rajdhani", "Barlow", sans-serif;
+  font-size: 30px; font-weight: 700; color: #ffffff;
+}
+.ceam-index-empty p { margin: 0; color: #b9c9de; }
+.ceam-index-footer {
+  margin-top: 42px; padding-top: 22px;
+  border-top: 1px solid #1b2c46;
+  text-align: center; color: #8fa6c2; font-size: 15px;
+}
+.ceam-index-footer p { margin: 6px 0; }
+.ceam-index-footer a { color: #7dd3fc; font-weight: 600; }
+
+/* Tablet: two clean columns, header still centred. */
+@media (max-width: 980px) {
+  .ceam-index { padding: 36px 20px 34px; }
+  .ceam-index-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 20px; }
+  .ceam-index-header h1 { font-size: 50px; }
+}
+
+/* Phone: one stacked column, nothing clipped, no sideways
+   scroll. The motto rules go, because at phone width they
+   are the one thing that could push past an edge. */
+@media (max-width: 680px) {
+  body { font-size: 16px; }
+  .ceam-index { padding: 28px 16px 30px; }
+  .ceam-index-header { margin-bottom: 28px; }
+  .ceam-index-brand { font-size: 13px; letter-spacing: .24em; }
+  .ceam-index-header h1 { font-size: 40px; letter-spacing: .04em; }
+  .ceam-index-intro { font-size: 17px; }
+  .ceam-index-motto { font-size: 12px; letter-spacing: .2em; }
+  .ceam-index-motto::before, .ceam-index-motto::after { display: none; }
+  .ceam-index-grid { grid-template-columns: minmax(0,1fr); gap: 18px; }
+  .ceam-index-card-body { padding: 18px 18px 20px; }
+  .ceam-index-card h2 { font-size: 25px; }
+  .ceam-index-card-link a { display: block; text-align: center; }
+  .ceam-index-empty { padding: 28px 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ceam-index-card { transition: none; }
+  .ceam-index-card:hover { transform: none; }
+}
