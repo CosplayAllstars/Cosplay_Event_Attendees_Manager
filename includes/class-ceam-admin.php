@@ -229,6 +229,7 @@ class CEAM_Admin {
 			'ceam-email-templates'      => 'email',
 			'ceam-announcements'        => 'email',
 			'ceam-mail-log'             => 'email',
+			'ceam-mail-queue'           => 'email',
 			'ceam-enquiries'            => 'enquiries',
 			'ceam-events'               => 'events',
 			'ceam-slots'                => 'events',
@@ -384,6 +385,10 @@ class CEAM_Admin {
 		register_setting( 'ceam_settings', 'ceam_mail_from_email', array( 'sanitize_callback' => array( $this, 'sanitize_mail_address' ) ) );
 		register_setting( 'ceam_settings', 'ceam_mail_from_name', array( 'sanitize_callback' => 'sanitize_text_field' ) );
 		register_setting( 'ceam_settings', 'ceam_mail_admin_recipient', array( 'sanitize_callback' => array( $this, 'sanitize_mail_address' ) ) );
+		// 0.78.0: the rolling hourly CEAM mail ceiling. No
+		// registered default, as above; CEAM_Mail reads blank
+		// or invalid as 80 and clamps the rest to 1-500.
+		register_setting( 'ceam_settings', CEAM_Mail::HOURLY_LIMIT_OPTION, array( 'sanitize_callback' => array( 'CEAM_Mail', 'sanitize_hourly_limit' ) ) );
 		foreach ( CEAM_Mail::get_email_types() as $mail_type => $mail_type_definition ) {
 			register_setting( 'ceam_settings', 'ceam_mail_notify_' . $mail_type, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		}
@@ -798,6 +803,8 @@ class CEAM_Admin {
 				<p><label for="ceam_mail_from_email"><?php esc_html_e( 'From email address', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_mail_from_email" name="ceam_mail_from_email" type="email" class="regular-text" value="<?php echo esc_attr( get_option( 'ceam_mail_from_email', '' ) ); ?>" placeholder="<?php echo esc_attr( get_option( 'admin_email' ) ); ?>"><br><small><?php esc_html_e( 'The address plugin emails come from. Leave empty to use the site admin email.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><label for="ceam_mail_from_name"><?php esc_html_e( 'From name', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_mail_from_name" name="ceam_mail_from_name" type="text" class="regular-text" value="<?php echo esc_attr( get_option( 'ceam_mail_from_name', '' ) ); ?>" placeholder="<?php echo esc_attr( get_bloginfo( 'name' ) ); ?>"><br><small><?php esc_html_e( 'The name plugin emails come from. Leave empty to use the site name.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><label for="ceam_mail_admin_recipient"><?php esc_html_e( 'Admin notification recipient', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_mail_admin_recipient" name="ceam_mail_admin_recipient" type="email" class="regular-text" value="<?php echo esc_attr( get_option( 'ceam_mail_admin_recipient', '' ) ); ?>" placeholder="<?php echo esc_attr( get_option( 'admin_email' ) ); ?>"><br><small><?php esc_html_e( 'Where the admin alert emails (new registrations, new proposals) are sent. Leave empty to use the site admin email.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				<h3><?php esc_html_e( 'Bulk mail and the hourly limit', 'cosplay-event-attendees-manager' ); ?></h3>
+				<p><label for="ceam_mail_hourly_limit"><?php esc_html_e( 'Maximum CEAM emails per hour', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_mail_hourly_limit" name="ceam_mail_hourly_limit" type="number" min="1" max="500" step="1" value="<?php echo esc_attr( CEAM_Mail::hourly_limit() ); ?>" style="width: 6em;"><br><small><?php esc_html_e( '80 by default, clamped to 1-500. Keep it safely below the host limit, because the host counts the whole domain: WordPress core, other plugins and the mailbox itself, none of which CEAM can see. Announcements, event mailshots, the ported members email, past participant invitations and member vote invitations are queued and handed over in batches of up to 25 every five minutes, under this ceiling in any rolling hour, counting failed attempts as well. Everyday emails about one person, and test emails, still go at once even where the ceiling is already reached, because this setting governs bulk headroom and the gap below the host limit is there for them; they count towards the hour, so the queue yields. Progress, pause, cancel and rejected invitations are on the Mail queue screen. Handed to the mail system is never proof of delivery.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<h3><?php esc_html_e( 'Email types', 'cosplay-event-attendees-manager' ); ?></h3>
 				<?php foreach ( CEAM_Mail::get_email_types() as $mail_type => $mail_type_definition ) : ?>
 				<input type="hidden" name="ceam_mail_notify_<?php echo esc_attr( $mail_type ); ?>" value="no">
