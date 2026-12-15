@@ -288,6 +288,35 @@ class CEAM_Mail {
 				'subject'      => 'Would you come to this? {event_name}',
 				'body'         => "Hello {member_name},\n\nWe have been asked about a possible event and would like to know whether you would come. Nothing is confirmed yet.\n\n{event_name}\n\n{member_summary}\n\nTell us on the Coming Up page: {coming_up_link}\n\n{site_name}\n{site_url}",
 			),
+			// 0.75.0 Release B. Notification bodies carry a
+			// secure link and no message text or contact
+			// details; CEAM_Enquiries strips a link from a
+			// subject, because the Mail log keeps subjects,
+			// and adds it where an edited body lost it.
+			'enquiry_thread_link' => array(
+				'label'        => __( 'Appearance enquiry secure conversation link (to the organiser)', 'cosplay-event-attendees-manager' ),
+				'placeholders' => '{contact_name}, {reference}, {event_name}, {thread_link}, {link_days}, {site_name}, {site_url}',
+				'subject'      => 'Your Cosplay Allstars enquiry {reference}',
+				'body'         => "Hello {contact_name},\n\nYou can discuss your enquiry about {event_name}, reference {reference}, with Cosplay Allstars here:\n\n{thread_link}\n\nThis private link is only for this enquiry, lasts {link_days} days and replaces any earlier conversation link. Please do not share it, and please use the secure link rather than replying to this email: email replies are not added to the conversation.\n\n{site_name}\n{site_url}",
+			),
+			'enquiry_thread_update' => array(
+				'label'        => __( 'Appearance enquiry conversation update (to the organiser)', 'cosplay-event-attendees-manager' ),
+				'placeholders' => '{contact_name}, {reference}, {event_name}, {thread_link}, {link_days}, {site_name}, {site_url}',
+				'subject'      => 'A message about your Cosplay Allstars enquiry {reference}',
+				'body'         => "Hello {contact_name},\n\nCosplay Allstars has sent a message about {event_name}, reference {reference}. Read and reply here:\n\n{thread_link}\n\nThis private link is only for this enquiry, lasts {link_days} days and replaces any earlier conversation link. Please do not share it, and please use the secure link rather than replying to this email: email replies are not added to the conversation.\n\n{site_name}\n{site_url}",
+			),
+			'enquiry_thread_admin' => array(
+				'label'        => __( 'Appearance enquiry conversation update (admin)', 'cosplay-event-attendees-manager' ),
+				'placeholders' => '{reference}, {event_name}, {update_type}, {admin_link}, {site_name}, {site_url}',
+				'subject'      => 'Enquiry {reference}: {update_type}',
+				'body'         => "An organiser has sent {update_type} for {event_name}, reference {reference}.\n\nReview it here: {admin_link}\n\nNo message text or contact details are included in this email.\n\n{site_name}\n{site_url}",
+			),
+			'enquiry_email_change' => array(
+				'label'        => __( 'Appearance enquiry email confirmation (to the new address)', 'cosplay-event-attendees-manager' ),
+				'placeholders' => '{contact_name}, {reference}, {event_name}, {confirmation_link}, {link_days}, {site_name}, {site_url}',
+				'subject'      => 'Please confirm this address for enquiry {reference}',
+				'body'         => "Hello {contact_name},\n\nPlease confirm this email address for the Cosplay Allstars enquiry about {event_name}, reference {reference}:\n\n{confirmation_link}\n\nThe link lasts {link_days} days and works once. Earlier secure links no longer work. If you did not expect this, you can ignore this email.\n\n{site_name}\n{site_url}",
+			),
 		);
 	}
 
@@ -479,6 +508,10 @@ class CEAM_Mail {
 			'enquiry_declined'    => __( 'Appearance enquiry declined (organiser)', 'cosplay-event-attendees-manager' ),
 			'enquiry_vote'        => __( 'Member interest vote invitation', 'cosplay-event-attendees-manager' ),
 			'enquiry_vote_test'   => __( 'Member interest vote test (admin)', 'cosplay-event-attendees-manager' ),
+			'enquiry_thread_link' => __( 'Appearance enquiry secure link (organiser)', 'cosplay-event-attendees-manager' ),
+			'enquiry_thread_update' => __( 'Appearance enquiry conversation update (organiser)', 'cosplay-event-attendees-manager' ),
+			'enquiry_thread_admin' => __( 'Appearance enquiry conversation update (admin)', 'cosplay-event-attendees-manager' ),
+			'enquiry_email_change' => __( 'Appearance enquiry email confirmation', 'cosplay-event-attendees-manager' ),
 		);
 	}
 
