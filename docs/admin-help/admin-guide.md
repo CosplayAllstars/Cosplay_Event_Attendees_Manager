@@ -1218,13 +1218,13 @@ Clearing **Subject** or **Message** and saving restores the default for that fie
 
 ### Announcements and the ported-members button
 
-**Announcements** opens as **Event announcements** and sends to all CA Members except opt-outs, not just one event's registrants. Read the recipient count, enter **Subject** and **Message** (only `{member_name}`, `{site_name}` and `{site_url}` are replaced), and proofread carefully: there is no test-send or two-step confirmation. Choose **Send announcement** once, then check **Mail log**. If announcements are switched off, the form cannot send.
+**Announcements** opens as **Event announcements** and sends to all CA Members except opt-outs, not just one event's registrants. Read the recipient count, enter **Subject** and **Message** (only `{member_name}`, `{site_name}` and `{site_url}` are replaced), and proofread carefully: there is no test-send or two-step confirmation. Choose **Queue announcement** once, then check **Mail queue** (section 4.2). If announcements are switched off, the form cannot send.
 
 On **Member onboarding**, **Email ported members about their profile** sends the ported template to every Peepso-ported account. The screen shows the count and any previous send. It needs a second click, but re-sending emails every ported member again. Do not use it as a general announcement.
 
 ### New-event mailshot cross-reference
 
-The full event workflow is in the Events section of this guide. The safety points are: in **Existing events**, use **Test mailshot** first; it prefixes the subject with `[Test]`, goes only to the admin recipient, and does not mark the event sent. **Mailshot** then sends the new-event template to all CA Members except opt-outs, whether or not the automatic new-event switch is on. The list changes from **Not sent** to the latest sent time and accepted count. A re-send is allowed after its two-step confirmation and replaces that indicator; it is not limited to people who missed the first send.
+The full event workflow is in the Events section of this guide. The safety points are: in **Existing events**, use **Test mailshot** first; it prefixes the subject with `[Test]`, goes only to the admin recipient, and does not mark the event sent. **Mailshot** then queues the new-event template to all CA Members except opt-outs, whether or not the automatic new-event switch is on. The list changes from **Not sent** to the latest queued time and recipient count; older records keep their sent wording. A re-send is allowed after its two-step confirmation and replaces that indicator; it is not limited to people who missed the first send.
 
 ## 4.2 Mail log
 
@@ -1232,11 +1232,22 @@ Open **Mail log**. Every CEAM send attempt that reaches its shared sender gets o
 
 Columns are **When**, **Type**, **Recipient**, **Subject**, **Status** and **Details**. The body is not stored.
 
-- **Sent** means `wp_mail()` returned success. It is not proof of delivery.
+- **Handed to the mail system** means `wp_mail()` returned success, including older rows stored as sent. It is not proof of delivery: on 2026-12-15 the host accepted a 112 recipient mailshot and discarded the excess over its 100 an hour domain limit.
+- **Rejected after acceptance** means an administrator has since learned that happened, from the Mail queue rejected route. The older row stays, so the log keeps the whole story.
 - **Failed** means WordPress could not hand the message to the mail system.
 - **Skipped** covers an invalid or missing address, or a recipient account that no longer exists.
 
-Nothing expires automatically. To purge, tick only the rows to remove, choose **Delete selected**, then **Click again to delete the selected entries**. The header box selects the visible page. Purging cannot be undone in CEAM, and there is no mail-log CSV export.
+Nothing expires automatically. To purge, tick only the rows to remove, choose **Delete selected**, then **Click again to delete the selected entries**. The header box selects the visible page. Purging cannot be undone in CEAM, and there is no mail-log CSV export. Purging a past participant row removes it from the already invited check, and purging rows from the last hour removes them from the hourly throttle, so never purge recent mail to make room.
+
+### Bulk mail, the hourly ceiling and the Mail queue (0.78.0)
+
+Bulk means one action emailing a list: announcements, the automatic and manual new-event mailshots, the ported members one-off, past participant invitations and the enquiry member vote invitation. There are no reminder emails. All of those are queued, one row per recipient, and handed over in batches of up to 25 every five minutes under **Maximum CEAM emails per hour** in Settings, Notifications: 80 by default, clamped to 1-500, in any rolling hour and counting failed attempts. Keep it safely below the host limit, which counts the whole domain, WordPress core, other plugins and the mailbox included, none of which CEAM can see. Every bulk screen says the recipient count, the ceiling, what CEAM has handed over and attempted in the last hour, and an estimated batches and finish window that is not a promise.
+
+Everyday mail about one person, registration, membership, proposal, enquiry and history query email, plus admin tests, still goes at once even where the ceiling is reached. The setting governs bulk headroom, the gap below the host limit is there for everyday mail, and those emails count towards the hour so the queue yields. WordPress scheduled jobs need visits to the site; **Mail queue** shows the next batch and **Process a due batch now**, which takes exactly the same path and ceiling.
+
+The wording is a snapshot rendered when the campaign was queued, so a template or event edit half way through changes nothing for the second half. The audience is checked again at send time: joined, opted out, role lost, inactive where the send was active only, account deleted, event deleted or a vote event no longer eligible all skip, and a changed member address is used. One recipient once per campaign, in code and in the database. A row is claimed conditionally inside a database lock, failures are never retried by themselves, and a crash after the claim leaves an interrupted row on the Mail queue after 30 minutes for an administrator to mark failed or requeue knowing it may duplicate. Pause keeps the queue, cancel cancels the queued remainder, message text is cleared as rows finish, and a finished campaign record can be deleted. Deleting an account cancels its queued rows. The event reset does not delete campaigns; a deleted event's remaining rows skip at send time. There is no uninstall routine and no new privacy exporter: queue addresses are administrator only, in no report or export, and finished records can be deleted by hand.
+
+**Rejected past participant invitations**, on the Mail queue, takes a pasted host list of at most 500 addresses and 20,000 characters. The preview changes nothing and counts matched, now registered, already queued, unmatched or never invited, duplicates and non-addresses. Confirming rechecks everything, adds a rejected Mail log row, and queues only the matched people through the same throttle. The pasted list is not stored. Queued or sending past participants cannot be queued twice, paused campaigns included; cancelled, failed and skipped rows block nothing, a rejected invitation counts as not invited, and a later hand over invites again.
 
 ## 4.3 Past-participant invitations
 
@@ -1247,12 +1258,12 @@ This is a manual invitation, never an automatic campaign. Installing 0.73.1 sent
 3. Under **Send the invitation**, read the exact counts first: qualifying addresses, already invited and not yet invited, then how many rows share an exact name and how many have a suspicious address.
 4. Inspect **Name**, **Email**, **Years they took part**, **Invited** and **Check before sending**. Correct a wrong address in the history before ticking it, or leave that row unticked.
 5. Tick a small pilot group, ideally one or two people who can confirm receipt, or use **Select all not yet invited** once the list, the template and the final count have been approved.
-6. Read **Selected**, choose **Send invitation to selected**, then read the button again: it now says how many selected people the second click would email. Choose it again only where that count is the count meant.
-7. Check the success count and **Mail log**, filtered to **Past participant invitation**, before sending more.
+6. Read **Selected**, choose **Queue invitation for selected**, then read the button again: it now says how many selected people the second click would queue. Choose it again only where that count is the count meant.
+7. Check the success count and the **Mail queue**, then the **Mail log** as batches hand over, before queueing more.
 
 A person qualifies only if an imported history entry has a valid email, that entry is not assigned to an account, and no WordPress account exists with that address. Entries are grouped by email address, so there is one row per address and the years are combined. At send time CEAM rechecks ticked addresses against the current qualifying list, so a stale page cannot email somebody who has since joined or been assigned, and each address is sent to at most once per send however many times a form repeats it.
 
-**Invited** comes from the CEAM mail log, this email type only, matched by normalised address. **Already invited** with a date means the latest invitation WordPress accepted for that address; accepted is not proof of delivery. A failed attempt is shown under **Not invited**, because WordPress could not hand the message to the mail system and no invitation went out, so it never suppresses a later send. Dates are the site local dates stored in the log. The log is the whole record, so purging a past-participant row on the **Mail log** screen removes that invitation from this check. **Select all not yet invited** ticks only people with no accepted invitation in the log. Somebody already invited can still be ticked by hand, one row at a time, where a second invitation is really meant, and unticking Select all clears every tick. Changing any tick after the first click on the send button disarms it, so a changed selection must be confirmed again with its new count. The button stays disabled while nobody is ticked.
+**Invited** comes from the CEAM mail log, this email type only, matched by normalised address. **Already invited** with a date means the latest invitation WordPress accepted for that address; accepted is not proof of delivery. A failed attempt is shown under **Not invited**, because WordPress could not hand the message to the mail system and no invitation went out, so it never suppresses a later send. Dates are the site local dates stored in the log. The log is the whole record, so purging a past-participant row on the **Mail log** screen removes that invitation from this check. **Select all not yet invited** ticks only people not yet invited and not already queued, and a rejected invitation counts as not invited. Somebody already invited can still be ticked by hand, one row at a time, where a second invitation is really meant, and unticking Select all clears every tick. Changing any tick after the first click on the send button disarms it, so a changed selection must be confirmed again with its new count. The button stays disabled while nobody is ticked.
 
 **Check before sending** warns in words and changes nothing. A repeated exact name means the same name, case and repeated spaces set aside, on more than one address: it may be one person with two addresses or two people who share a name, and CEAM never merges them. A suspicious address is one of three conservative patterns: 8 or more digits in a row before the @, which can mean a phone number was pasted in; a mistyped domain ending such as .con, .cmo, .ocm, .comm, .couk or .co.ik; or a domain very close to a well known mail provider, or a provider name with an unusual common ending. Known provider domains, including real lookalikes such as mail.com and ymail.com, and provider domains in another country are not warned about. A warned address can still be real, an unwarned address can still be wrong, and near duplicates with a different spelling are not guessed at, so read the list as well. Nothing is deleted, merged, corrected or removed by a warning.
 
@@ -3479,6 +3490,33 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 46, REG 52, CARD 10, MAIL 11, HIST 38,
 - **When:** Past-participant recipient list empty
 - **Why:** Everyone matched, or no stored emails
 - **How to fix:** Add emails on History entries only where you legitimately hold them
+- **Source:** includes/class-ceam-mail.php
+
+#### CEAM-MAIL-012 - Serious - admin
+
+**Message:** The bulk email could not be queued, so nothing was sent. CEAM never falls back to sending a list all at once. Check the database and the error log, then try again.
+
+- **When:** A bulk campaign or its queue rows could not be written, or the queue tables are not ready
+- **Why:** Database upgrade unfinished or a database failure
+- **How to fix:** Check the Event Attendees dashboard database state and the PHP error log, then start the bulk send again. Nothing was emailed and no half campaign was kept
+- **Source:** includes/class-ceam-mail.php (queue_campaign)
+
+#### CEAM-MAIL-013 - Blocked - admin
+
+**Message:** That rejected list is too large to check safely: at most 500 addresses and 20,000 characters at a time. Nothing was changed or emailed. Split the list and preview each part.
+
+- **When:** Rejected past participant paste over 500 addresses or 20,000 characters
+- **Why:** A whole mailbox export pasted at once
+- **How to fix:** Split the host list, preview each part and read the matched counts before confirming
+- **Source:** includes/class-ceam-mail.php
+
+#### CEAM-MAIL-014 - Blocked - admin
+
+**Message:** That mail queue change could not be made. The campaign or row may have moved on since this screen was loaded, so reload and read its state again.
+
+- **When:** Pause, resume, cancel, delete or a stuck row decision no longer matches the stored state
+- **Why:** Stale Mail queue screen, or a batch ran in between
+- **How to fix:** Reload the Mail queue and act on the state shown now. A sending row cannot be called back
 - **Source:** includes/class-ceam-mail.php
 
 ### HIST: History and the historical import
