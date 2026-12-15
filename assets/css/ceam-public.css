@@ -4065,3 +4065,75 @@
 .ceam-history-query-list > li > p:last-child {
 	margin-bottom: 0;
 }
+
+/* 0.77.0: Happy Birthday cards in the member portal.
+   The portal heading rules above already dress the h2;
+   this lays the cards out in the existing tokens, the
+   same size for everybody, wrapping to one column at
+   phone width with no name or cosplay left outside its
+   card. A member with no local photo gets an initial,
+   never a service avatar. */
+.ceam-birthdays {
+	box-sizing: border-box;
+	max-width: 100%;
+	margin: 0 0 1em;
+}
+
+.ceam-birthday-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1em;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.ceam-birthday-card {
+	box-sizing: border-box;
+	flex: 1 1 10em;
+	min-width: 0;
+	max-width: 14em;
+	padding: 0.85em 1em;
+	background: var(--ceam-pink-tint);
+	border: 2px solid var(--ceam-ink);
+	border-top: 6px solid var(--ceam-yellow);
+	border-radius: 0;
+	color: var(--ceam-ink);
+	text-align: center;
+	overflow-wrap: break-word;
+}
+
+.ceam-birthday-card img {
+	display: block;
+	width: 6em;
+	height: 6em;
+	margin: 0 auto 0.6em;
+	object-fit: cover;
+	border-radius: 50%;
+}
+
+.ceam-birthday-initial {
+	display: block;
+	width: 3em;
+	height: 3em;
+	margin: 0 auto 0.3em;
+	line-height: 3em;
+	font-size: 2em;
+	border-radius: 50%;
+	background: var(--ceam-blue-tint);
+	color: var(--ceam-ink);
+	font-weight: 800;
+}
+
+.ceam-birthday-card p {
+	margin: 0 0 0.3em;
+}
+
+.ceam-birthday-name {
+	font-weight: 800;
+}
+
+.ceam-birthday-card a:focus {
+	outline: 3px solid var(--ceam-ink);
+	outline-offset: 2px;
+}
