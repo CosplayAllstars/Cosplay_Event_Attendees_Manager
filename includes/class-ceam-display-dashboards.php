@@ -242,6 +242,14 @@ class CEAM_Display_Dashboards {
 				'target'  => 'index.php?' . self::QUERY_VAR . '=index',
 			);
 		}
+		foreach ( array_keys( CEAM_For_Fun::features() ) as $feature ) {
+			if ( ! get_page_by_path( 'for-fun/' . $feature ) ) {
+				$rules[] = array(
+					'pattern' => '^for-fun/' . $feature . '/?$',
+					'target'  => 'index.php?' . self::QUERY_VAR . '=' . $feature,
+				);
+			}
+		}
 		foreach ( array( 'jarvis', 'star-wars', 'toy-story', 'ghostbusters', 'back-to-the-future', 'doctor-who' ) as $theme ) {
 			if ( ! get_page_by_path( 'dashboards/' . $theme ) ) {
 				$rules[] = array(
@@ -298,7 +306,11 @@ class CEAM_Display_Dashboards {
 		}
 		$stored = get_option( 'rewrite_rules' );
 		if ( is_array( $stored ) ) {
-			foreach ( array( '^for-fun/?$', '^dashboards/?$', '^dashboards/jarvis/?$', '^dashboards/star-wars/?$', '^dashboards/toy-story/?$', '^dashboards/ghostbusters/?$', '^dashboards/back-to-the-future/?$', '^dashboards/doctor-who/?$' ) as $known ) {
+			$known_patterns = array( '^for-fun/?$', '^dashboards/?$', '^dashboards/jarvis/?$', '^dashboards/star-wars/?$', '^dashboards/toy-story/?$', '^dashboards/ghostbusters/?$', '^dashboards/back-to-the-future/?$', '^dashboards/doctor-who/?$' );
+			foreach ( array_keys( CEAM_For_Fun::features() ) as $feature ) {
+				$known_patterns[] = '^for-fun/' . $feature . '/?$';
+			}
+			foreach ( $known_patterns as $known ) {
 				if ( isset( $stored[ $known ] ) && ! isset( $expected[ $known ] ) ) {
 					return false;
 				}
@@ -1050,6 +1062,54 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
+	 * The agreed group facts, one copy for every page.
+	 *
+	 * The consoles and Our Allstars read the same history
+	 * and parade growth here, so no second typed copy can
+	 * drift. Mr No Stripe started in 2018, the first
+	 * Worthing Carnival. Cosplay Allstars started in June
+	 * 2024.
+	 *
+	 * @return array
+	 */
+	public static function group_facts() {
+		return array(
+			'name'    => 'Cosplay Allstars',
+			'motto'   => __( 'Create. Inspire. Unite.', 'cosplay-event-attendees-manager' ),
+			'history' => __( 'Mr No Stripe started in 2018, the first Worthing Carnival. Cosplay Allstars started in June 2024.', 'cosplay-event-attendees-manager' ),
+			'growth'  => array(
+				array( 'year' => 2018, 'value' => 3, 'label' => '3' ),
+				array( 'year' => 2022, 'value' => 20, 'label' => '20' ),
+				array( 'year' => 2023, 'value' => 39, 'label' => '39' ),
+				array( 'year' => 2024, 'value' => 65, 'label' => '65' ),
+				array( 'year' => 2025, 'value' => 120, 'label' => __( 'Over 120', 'cosplay-event-attendees-manager' ) ),
+			),
+		);
+	}
+
+	/**
+	 * The next dated Worthing Carnival for share cards.
+	 *
+	 * The same event choice as the consoles, through the
+	 * same contract, or null. next_worthing_carnival()
+	 * only ever returns an upcoming open or closed event
+	 * with a real exact date, so a planned event can never
+	 * reach a countdown card and no date is invented.
+	 *
+	 * @return array|null Contract event, or null.
+	 */
+	public static function countdown_event() {
+		$event = self::next_worthing_carnival( self::settings() );
+		if ( ! $event ) {
+			return null;
+		}
+		$event->ceam_display_end = self::empty_date( $event->end_date ) ? $event->start_date : $event->end_date;
+		$contract = self::event_contract( $event, false );
+		unset( $contract['_sort'], $contract['_planned'], $contract['_id'] );
+		return $contract;
+	}
+
+	/**
 	 * The one shared public display data contract.
 	 *
 	 * Jarvis consumes this now. Star Wars, Toy Story and
@@ -1117,18 +1177,7 @@ class CEAM_Display_Dashboards {
 					),
 				),
 			),
-			'group'          => array(
-				'name'    => 'Cosplay Allstars',
-				'motto'   => __( 'Create. Inspire. Unite.', 'cosplay-event-attendees-manager' ),
-				'history' => __( 'Mr No Stripe started in 2018, the first Worthing Carnival. Cosplay Allstars started in June 2024.', 'cosplay-event-attendees-manager' ),
-				'growth'  => array(
-					array( 'year' => 2018, 'value' => 3, 'label' => '3' ),
-					array( 'year' => 2022, 'value' => 20, 'label' => '20' ),
-					array( 'year' => 2023, 'value' => 39, 'label' => '39' ),
-					array( 'year' => 2024, 'value' => 65, 'label' => '65' ),
-					array( 'year' => 2025, 'value' => 120, 'label' => __( 'Over 120', 'cosplay-event-attendees-manager' ) ),
-				),
-			),
+			'group'          => self::group_facts(),
 		);
 	}
 
@@ -1142,7 +1191,7 @@ class CEAM_Display_Dashboards {
 	 *
 	 * @return bool
 	 */
-	private static function viewer_may_see_members() {
+	public static function viewer_may_see_members() {
 		$user_id = get_current_user_id();
 		return $user_id > 0 && ! CEAM_Members::is_member_inactive( $user_id ) && CEAM_Public::user_can_register( $user_id );
 	}
@@ -1285,7 +1334,9 @@ class CEAM_Display_Dashboards {
 			return;
 		}
 		$theme = is_scalar( $theme ) ? sanitize_key( $theme ) : '';
-		if ( ( 'for-fun' !== $theme && 'index' !== $theme && 'jarvis' !== $theme && 'star-wars' !== $theme && 'toy-story' !== $theme && 'ghostbusters' !== $theme && 'back-to-the-future' !== $theme && 'doctor-who' !== $theme ) || ( 'jarvis' === $theme && ! self::jarvis_enabled() ) || ( 'star-wars' === $theme && ! self::star_wars_enabled() ) || ( 'toy-story' === $theme && ! self::toy_story_enabled() ) || ( 'ghostbusters' === $theme && ! self::ghostbusters_enabled() ) || ( 'back-to-the-future' === $theme && ! self::back_to_the_future_enabled() ) || ( 'doctor-who' === $theme && ! self::doctor_who_enabled() ) || ( 'index' === $theme && ! self::index_enabled() ) || ( 'for-fun' === $theme && ! self::for_fun_enabled() ) ) {
+		$features = CEAM_For_Fun::features();
+		$known    = array_merge( array( 'for-fun', 'index', 'jarvis', 'star-wars', 'toy-story', 'ghostbusters', 'back-to-the-future', 'doctor-who' ), array_keys( $features ) );
+		if ( ! in_array( $theme, $known, true ) || ( isset( $features[ $theme ] ) && ! CEAM_For_Fun::feature_enabled( $theme ) ) || ( 'jarvis' === $theme && ! self::jarvis_enabled() ) || ( 'star-wars' === $theme && ! self::star_wars_enabled() ) || ( 'toy-story' === $theme && ! self::toy_story_enabled() ) || ( 'ghostbusters' === $theme && ! self::ghostbusters_enabled() ) || ( 'back-to-the-future' === $theme && ! self::back_to_the_future_enabled() ) || ( 'doctor-who' === $theme && ! self::doctor_who_enabled() ) || ( 'index' === $theme && ! self::index_enabled() ) || ( 'for-fun' === $theme && ! self::for_fun_enabled() ) ) {
 			self::refuse( 404, __( 'That display is not available.', 'cosplay-event-attendees-manager' ) );
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
@@ -1301,6 +1352,9 @@ class CEAM_Display_Dashboards {
 		CEAM_Dashboard_Visits::record( $theme );
 		if ( 'for-fun' === $theme ) {
 			self::render_for_fun();
+		}
+		if ( isset( $features[ $theme ] ) ) {
+			CEAM_For_Fun::render( $theme );
 		}
 		if ( 'index' === $theme ) {
 			self::render_index();
@@ -1357,8 +1411,10 @@ class CEAM_Display_Dashboards {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&amp;family=Rajdhani:wght@400;500;600;700&amp;family=Share+Tech+Mono&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-jarvis.css' ) ); ?>">
+<?php CEAM_For_Fun::breadcrumb_style(); ?>
 </head>
 <body>
+<?php $ceam_trail = CEAM_For_Fun::trail_start(); $ceam_trail[] = CEAM_For_Fun::dashboards_crumb(); $ceam_trail[] = array( 'label' => __( 'Jarvis', 'cosplay-event-attendees-manager' ), 'url' => '' ); CEAM_For_Fun::breadcrumbs( $ceam_trail, 'jarvis' ); ?>
 <main class="ceam-jarvis" id="ceam-jarvis">
 	<header class="ceam-jarvis-strip">
 		<div class="ceam-jarvis-brand"><strong>R.E.G.G.I.E.</strong><span><?php esc_html_e( 'Cosplay Allstars display system', 'cosplay-event-attendees-manager' ); ?></span></div>
@@ -1523,8 +1579,10 @@ class CEAM_Display_Dashboards {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&amp;family=Share+Tech+Mono&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-star-wars.css' ) ); ?>">
+<?php CEAM_For_Fun::breadcrumb_style(); ?>
 </head>
 <body>
+<?php $ceam_trail = CEAM_For_Fun::trail_start(); $ceam_trail[] = CEAM_For_Fun::dashboards_crumb(); $ceam_trail[] = array( 'label' => __( 'Star Wars inspired', 'cosplay-event-attendees-manager' ), 'url' => '' ); CEAM_For_Fun::breadcrumbs( $ceam_trail, 'star-wars' ); ?>
 <main class="ceam-sw" id="ceam-sw" data-faction="rebel">
 	<header class="ceam-sw-strip">
 		<div class="ceam-sw-brand">
@@ -1707,8 +1765,10 @@ class CEAM_Display_Dashboards {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@400;600;700;800&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-toy-story.css' ) ); ?>">
+<?php CEAM_For_Fun::breadcrumb_style(); ?>
 </head>
 <body>
+<?php $ceam_trail = CEAM_For_Fun::trail_start(); $ceam_trail[] = CEAM_For_Fun::dashboards_crumb(); $ceam_trail[] = array( 'label' => __( 'Toy Story inspired', 'cosplay-event-attendees-manager' ), 'url' => '' ); CEAM_For_Fun::breadcrumbs( $ceam_trail, 'toy-story' ); ?>
 <svg class="ceam-toy-wallpaper" aria-hidden="true" focusable="false"><defs><g id="ceam-toy-cloud" fill="#ffffff"><ellipse cx="78" cy="72" rx="62" ry="20"/><circle cx="50" cy="60" r="24"/><circle cx="82" cy="48" r="31"/><circle cx="112" cy="61" r="22"/></g><pattern id="ceam-toy-clouds" width="330" height="220" patternUnits="userSpaceOnUse"><use href="#ceam-toy-cloud"/><use href="#ceam-toy-cloud" transform="translate(178 112) scale(.82)"/></pattern></defs><rect width="100%" height="100%" fill="url(#ceam-toy-clouds)"/></svg>
 <main class="ceam-toy" id="ceam-toy" data-mode="cowboy">
 	<header class="ceam-toy-strip">
@@ -1898,8 +1958,10 @@ class CEAM_Display_Dashboards {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&amp;family=Barlow:wght@400;500;600;700&amp;family=Share+Tech+Mono&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-ghostbusters.css' ) ); ?>">
+<?php CEAM_For_Fun::breadcrumb_style(); ?>
 </head>
 <body>
+<?php $ceam_trail = CEAM_For_Fun::trail_start(); $ceam_trail[] = CEAM_For_Fun::dashboards_crumb(); $ceam_trail[] = array( 'label' => __( 'Ghostbusters inspired', 'cosplay-event-attendees-manager' ), 'url' => '' ); CEAM_For_Fun::breadcrumbs( $ceam_trail, 'ghostbusters' ); ?>
 <main class="ceam-ghost" id="ceam-ghost" data-mode="containment">
 	<header class="ceam-ghost-strip">
 		<div class="ceam-ghost-brand">
@@ -2092,8 +2154,10 @@ class CEAM_Display_Dashboards {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Audiowide&amp;family=Barlow:wght@400;500;600;700&amp;family=Share+Tech+Mono&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-back-to-the-future.css' ) ); ?>">
+<?php CEAM_For_Fun::breadcrumb_style(); ?>
 </head>
 <body>
+<?php $ceam_trail = CEAM_For_Fun::trail_start(); $ceam_trail[] = CEAM_For_Fun::dashboards_crumb(); $ceam_trail[] = array( 'label' => __( 'Back to the Future inspired', 'cosplay-event-attendees-manager' ), 'url' => '' ); CEAM_For_Fun::breadcrumbs( $ceam_trail, 'back-to-the-future' ); ?>
 <main class="ceam-time" id="ceam-time" data-mode="dashboard">
 	<header class="ceam-time-strip">
 		<div class="ceam-time-brand">
@@ -2278,8 +2342,10 @@ class CEAM_Display_Dashboards {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&amp;family=Barlow:wght@400;500;600;700&amp;family=Share+Tech+Mono&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-doctor-who.css' ) ); ?>">
+<?php CEAM_For_Fun::breadcrumb_style(); ?>
 </head>
 <body>
+<?php $ceam_trail = CEAM_For_Fun::trail_start(); $ceam_trail[] = CEAM_For_Fun::dashboards_crumb(); $ceam_trail[] = array( 'label' => __( 'Doctor Who inspired', 'cosplay-event-attendees-manager' ), 'url' => '' ); CEAM_For_Fun::breadcrumbs( $ceam_trail, 'doctor-who' ); ?>
 <main class="ceam-who" id="ceam-who" data-mode="console">
 	<header class="ceam-who-strip">
 		<div class="ceam-who-brand">
@@ -2553,8 +2619,10 @@ class CEAM_Display_Dashboards {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&amp;family=Barlow:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-index.css' ) ); ?>">
+<?php CEAM_For_Fun::breadcrumb_style(); ?>
 </head>
 <body>
+<?php $ceam_trail = CEAM_For_Fun::trail_start(); $ceam_trail[] = array( 'label' => __( 'Dashboards', 'cosplay-event-attendees-manager' ), 'url' => '' ); CEAM_For_Fun::breadcrumbs( $ceam_trail, 'index' ); ?>
 <main class="ceam-index">
 	<header class="ceam-index-header">
 		<p class="ceam-index-brand"><?php esc_html_e( 'Cosplay Allstars', 'cosplay-event-attendees-manager' ); ?></p>
@@ -2603,12 +2671,10 @@ class CEAM_Display_Dashboards {
 	 * CEAM table query of any kind, the visit counter in
 	 * the shared gate apart.
 	 *
-	 * Today there is one card, Dashboards, because that is
-	 * the one child page that exists. The shape is the
-	 * point: a future For Fun feature is added here as one
-	 * more card, guarded by its own switch, with one more
-	 * preview scene in for_fun_preview(), and the page
-	 * itself needs no rewrite. Nothing unbuilt is listed,
+	 * Dashboards first, then the eight 0.71.0 For Fun
+	 * pages in their own order, each guarded by its own
+	 * switch so a disabled feature is simply absent, with
+	 * its preview scene in CEAM_For_Fun. Nothing unbuilt is listed,
 	 * named or promised, and there is no coming soon card.
 	 *
 	 * The Dashboards card appears only where it leads
@@ -2617,8 +2683,8 @@ class CEAM_Display_Dashboards {
 	 * off the card would link to a plain not available
 	 * page, and where every console is off it would link
 	 * to an empty index, so in both cases the card is
-	 * simply absent and the hub shows its honest empty
-	 * state instead. That is the same rule the member
+	 * simply absent. The hub shows its honest empty state
+	 * only where no card at all can be shown. That is the same rule the member
 	 * feature notice already follows.
 	 *
 	 * @return array List of card arrays.
@@ -2633,6 +2699,17 @@ class CEAM_Display_Dashboards {
 				'link_label'  => __( 'Choose a dashboard', 'cosplay-event-attendees-manager' ),
 				'url'         => self::index_url(),
 			);
+		}
+		foreach ( CEAM_For_Fun::features() as $slug => $feature ) {
+			if ( CEAM_For_Fun::feature_enabled( $slug ) ) {
+				$cards[] = array(
+					'slug'        => $slug,
+					'title'       => $feature['title'],
+					'description' => $feature['description'],
+					'link_label'  => $feature['link_label'],
+					'url'         => CEAM_For_Fun::feature_url( $slug ),
+				);
+			}
 		}
 		return $cards;
 	}
@@ -2654,6 +2731,10 @@ class CEAM_Display_Dashboards {
 	 * @return void
 	 */
 	private static function for_fun_preview( $slug ) {
+		if ( 'dashboards' !== $slug ) {
+			CEAM_For_Fun::preview( $slug );
+			return;
+		}
 		if ( 'dashboards' === $slug ) {
 			?>
 <svg viewBox="0 0 640 360" role="presentation" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="ff-wall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a2440"/><stop offset="1" stop-color="#241126"/></linearGradient><linearGradient id="ff-screen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d2c4d"/><stop offset="1" stop-color="#040b18"/></linearGradient><radialGradient id="ff-core"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#8ee9ff"/><stop offset="1" stop-color="#087ea8"/></radialGradient><linearGradient id="ff-floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7a4a2e"/><stop offset="1" stop-color="#4a2a1a"/></linearGradient><pattern id="ff-grid" width="26" height="26" patternUnits="userSpaceOnUse"><path d="M26 0H0V26" fill="none" stroke="#1d5b78" stroke-width="1"/></pattern></defs><rect x="0" y="0" width="640" height="360" fill="url(#ff-wall)"/><circle cx="18" cy="14" r="1.6" fill="#ffd9a0" opacity="0.25"/><circle cx="115" cy="67" r="2.3" fill="#ffd9a0" opacity="0.37"/><circle cx="212" cy="120" r="3.0" fill="#ffd9a0" opacity="0.49"/><circle cx="309" cy="173" r="1.6" fill="#ffd9a0" opacity="0.61"/><circle cx="406" cy="226" r="2.3" fill="#ffd9a0" opacity="0.25"/><circle cx="503" cy="279" r="3.0" fill="#ffd9a0" opacity="0.37"/><circle cx="600" cy="62" r="1.6" fill="#ffd9a0" opacity="0.49"/><circle cx="87" cy="115" r="2.3" fill="#ffd9a0" opacity="0.61"/><circle cx="184" cy="168" r="3.0" fill="#ffd9a0" opacity="0.25"/><circle cx="281" cy="221" r="1.6" fill="#ffd9a0" opacity="0.37"/><circle cx="378" cy="274" r="2.3" fill="#ffd9a0" opacity="0.49"/><circle cx="475" cy="57" r="3.0" fill="#ffd9a0" opacity="0.61"/><circle cx="572" cy="110" r="1.6" fill="#ffd9a0" opacity="0.25"/><circle cx="59" cy="163" r="2.3" fill="#ffd9a0" opacity="0.37"/><circle cx="156" cy="216" r="3.0" fill="#ffd9a0" opacity="0.49"/><circle cx="253" cy="269" r="1.6" fill="#ffd9a0" opacity="0.61"/><circle cx="350" cy="52" r="2.3" fill="#ffd9a0" opacity="0.25"/><circle cx="447" cy="105" r="3.0" fill="#ffd9a0" opacity="0.37"/><circle cx="544" cy="158" r="1.6" fill="#ffd9a0" opacity="0.49"/><circle cx="31" cy="211" r="2.3" fill="#ffd9a0" opacity="0.61"/><circle cx="128" cy="264" r="3.0" fill="#ffd9a0" opacity="0.25"/><circle cx="225" cy="47" r="1.6" fill="#ffd9a0" opacity="0.37"/><circle cx="322" cy="100" r="2.3" fill="#ffd9a0" opacity="0.49"/><circle cx="419" cy="153" r="3.0" fill="#ffd9a0" opacity="0.61"/><circle cx="516" cy="206" r="1.6" fill="#ffd9a0" opacity="0.25"/><circle cx="613" cy="259" r="2.3" fill="#ffd9a0" opacity="0.37"/><circle cx="100" cy="42" r="3.0" fill="#ffd9a0" opacity="0.49"/><circle cx="197" cy="95" r="1.6" fill="#ffd9a0" opacity="0.61"/><circle cx="294" cy="148" r="2.3" fill="#ffd9a0" opacity="0.25"/><circle cx="391" cy="201" r="3.0" fill="#ffd9a0" opacity="0.37"/><circle cx="488" cy="254" r="1.6" fill="#ffd9a0" opacity="0.49"/><circle cx="585" cy="37" r="2.3" fill="#ffd9a0" opacity="0.61"/><circle cx="72" cy="90" r="3.0" fill="#ffd9a0" opacity="0.25"/><circle cx="169" cy="143" r="1.6" fill="#ffd9a0" opacity="0.37"/><circle cx="266" cy="196" r="2.3" fill="#ffd9a0" opacity="0.49"/><circle cx="363" cy="249" r="3.0" fill="#ffd9a0" opacity="0.61"/><circle cx="460" cy="32" r="1.6" fill="#ffd9a0" opacity="0.25"/><circle cx="557" cy="85" r="2.3" fill="#ffd9a0" opacity="0.37"/><circle cx="44" cy="138" r="3.0" fill="#ffd9a0" opacity="0.49"/><circle cx="141" cy="191" r="1.6" fill="#ffd9a0" opacity="0.61"/><polyline points="0,6 16,15 33,23 50,29 66,35 82,40 99,45 115,48 132,50 148,52 165,52 182,52 198,50 214,48 231,45 248,40 264,35 280,29 297,23 314,15 330,6" fill="none" stroke="#f5e3c8" stroke-width="2.5"/><polygon points="7,17 35,17 21,47" fill="#ff7078"/><polygon points="48,34 76,34 62,64" fill="#ffb020"/><polygon points="89,46 117,46 103,76" fill="#2dd4bf"/><polygon points="130,51 158,51 144,81" fill="#7dd3fc"/><polygon points="172,51 200,51 186,81" fill="#f472b6"/><polygon points="213,46 241,46 227,76" fill="#facc15"/><polygon points="254,34 282,34 268,64" fill="#ff7078"/><polygon points="295,17 323,17 309,47" fill="#ffb020"/><polyline points="310,6 326,15 343,23 360,29 376,35 392,40 409,45 426,48 442,50 458,52 475,52 492,52 508,50 524,48 541,45 558,40 574,35 590,29 607,23 624,15 640,6" fill="none" stroke="#f5e3c8" stroke-width="2.5"/><polygon points="317,17 345,17 331,47" fill="#7dd3fc"/><polygon points="358,34 386,34 372,64" fill="#f472b6"/><polygon points="399,46 427,46 413,76" fill="#facc15"/><polygon points="440,51 468,51 454,81" fill="#ff7078"/><polygon points="482,51 510,51 496,81" fill="#ffb020"/><polygon points="523,46 551,46 537,76" fill="#2dd4bf"/><polygon points="564,34 592,34 578,64" fill="#7dd3fc"/><polygon points="605,17 633,17 619,47" fill="#f472b6"/><rect x="0" y="302" width="640" height="58" fill="url(#ff-floor)"/><line x1="0" y1="314" x2="640" y2="314" stroke="#3a2012" stroke-width="2"/><line x1="0" y1="327" x2="640" y2="327" stroke="#3a2012" stroke-width="2"/><line x1="0" y1="341" x2="640" y2="341" stroke="#3a2012" stroke-width="2"/><line x1="40" y1="302" x2="22" y2="360" stroke="#3a2012" stroke-width="2" opacity=".7"/><line x1="120" y1="302" x2="102" y2="360" stroke="#3a2012" stroke-width="2" opacity=".7"/><line x1="200" y1="302" x2="182" y2="360" stroke="#3a2012" stroke-width="2" opacity=".7"/><line x1="280" y1="302" x2="262" y2="360" stroke="#3a2012" stroke-width="2" opacity=".7"/><line x1="360" y1="302" x2="342" y2="360" stroke="#3a2012" stroke-width="2" opacity=".7"/><line x1="440" y1="302" x2="422" y2="360" stroke="#3a2012" stroke-width="2" opacity=".7"/><line x1="520" y1="302" x2="502" y2="360" stroke="#3a2012" stroke-width="2" opacity=".7"/><line x1="600" y1="302" x2="582" y2="360" stroke="#3a2012" stroke-width="2" opacity=".7"/><polygon points="70,58 150,302 20,302" fill="#ffd9a0" opacity=".10"/><polygon points="570,58 620,302 490,302" fill="#ffd9a0" opacity=".10"/><circle cx="70" cy="58" r="10" fill="#ffe1a0"/><circle cx="570" cy="58" r="10" fill="#ffe1a0"/><rect x="118" y="62" width="404" height="232" fill="#14100f" rx="16" stroke="#57413a" stroke-width="4"/><rect x="132" y="76" width="376" height="204" fill="url(#ff-screen)" rx="9"/><rect x="132" y="76" width="376" height="204" fill="url(#ff-grid)" opacity=".35" rx="9"/><text x="320" y="102" text-anchor="middle" font-family="Rajdhani, sans-serif" font-size="18" font-weight="700" letter-spacing="5" fill="#bdefff">COSPLAY ALLSTARS</text><rect x="148" y="116" width="56" height="128" fill="#061a2e" rx="8" stroke="#2d7ea3" stroke-width="2"/><rect x="157" y="127" width="38" height="7" fill="#35c6ef" rx="3"/><rect x="157" y="148" width="38" height="6" fill="#174d6b" rx="3"/><circle cx="196" cy="151" r="3" fill="#55e0c2"/><rect x="157" y="168" width="32" height="6" fill="#174d6b" rx="3"/><circle cx="196" cy="171" r="3" fill="#ffb454"/><rect x="157" y="188" width="26" height="6" fill="#174d6b" rx="3"/><circle cx="196" cy="191" r="3" fill="#55e0c2"/><rect x="157" y="208" width="20" height="6" fill="#174d6b" rx="3"/><circle cx="196" cy="211" r="3" fill="#ffb454"/><rect x="158" y="232" width="7" height="6" fill="#1598c4" rx="2"/><rect x="169" y="225" width="7" height="13" fill="#1598c4" rx="2"/><rect x="180" y="232" width="7" height="6" fill="#1598c4" rx="2"/><rect x="191" y="225" width="7" height="13" fill="#1598c4" rx="2"/><rect x="436" y="116" width="56" height="128" fill="#061a2e" rx="8" stroke="#2d7ea3" stroke-width="2"/><rect x="445" y="127" width="38" height="7" fill="#35c6ef" rx="3"/><rect x="445" y="148" width="38" height="6" fill="#174d6b" rx="3"/><circle cx="484" cy="151" r="3" fill="#55e0c2"/><rect x="445" y="168" width="32" height="6" fill="#174d6b" rx="3"/><circle cx="484" cy="171" r="3" fill="#ffb454"/><rect x="445" y="188" width="26" height="6" fill="#174d6b" rx="3"/><circle cx="484" cy="191" r="3" fill="#55e0c2"/><rect x="445" y="208" width="20" height="6" fill="#174d6b" rx="3"/><circle cx="484" cy="211" r="3" fill="#ffb454"/><rect x="446" y="232" width="7" height="6" fill="#1598c4" rx="2"/><rect x="457" y="225" width="7" height="13" fill="#1598c4" rx="2"/><rect x="468" y="232" width="7" height="6" fill="#1598c4" rx="2"/><rect x="479" y="225" width="7" height="13" fill="#1598c4" rx="2"/><path d="M320 182 L388 128 A88 88 0 0 1 406 168 Z" fill="#35c6ef" opacity=".16"/><circle cx="320" cy="182" r="88" fill="none" stroke="#45d2f2" stroke-width="2" stroke-dasharray="4 8"/><circle cx="320" cy="182" r="74" fill="none" stroke="#45d2f2" stroke-width="5" stroke-dasharray="16 8"/><circle cx="320" cy="182" r="58" fill="none" stroke="#45d2f2" stroke-width="2" stroke-dasharray="3 6"/><circle cx="320" cy="182" r="44" fill="none" stroke="#45d2f2" stroke-width="4" stroke-dasharray="22 9"/><line x1="412" y1="182" x2="420" y2="182" stroke="#7ee7ff" stroke-width="2"/><line x1="409" y1="206" x2="413" y2="207" stroke="#7ee7ff" stroke-width="2"/><line x1="400" y1="228" x2="403" y2="230" stroke="#7ee7ff" stroke-width="2"/><line x1="385" y1="247" x2="388" y2="250" stroke="#7ee7ff" stroke-width="2"/><line x1="366" y1="262" x2="368" y2="265" stroke="#7ee7ff" stroke-width="2"/><line x1="344" y1="271" x2="345" y2="275" stroke="#7ee7ff" stroke-width="2"/><line x1="320" y1="274" x2="320" y2="282" stroke="#7ee7ff" stroke-width="2"/><line x1="296" y1="271" x2="295" y2="275" stroke="#7ee7ff" stroke-width="2"/><line x1="274" y1="262" x2="272" y2="265" stroke="#7ee7ff" stroke-width="2"/><line x1="255" y1="247" x2="252" y2="250" stroke="#7ee7ff" stroke-width="2"/><line x1="240" y1="228" x2="237" y2="230" stroke="#7ee7ff" stroke-width="2"/><line x1="231" y1="206" x2="227" y2="207" stroke="#7ee7ff" stroke-width="2"/><line x1="228" y1="182" x2="220" y2="182" stroke="#7ee7ff" stroke-width="2"/><line x1="231" y1="158" x2="227" y2="157" stroke="#7ee7ff" stroke-width="2"/><line x1="240" y1="136" x2="237" y2="134" stroke="#7ee7ff" stroke-width="2"/><line x1="255" y1="117" x2="252" y2="114" stroke="#7ee7ff" stroke-width="2"/><line x1="274" y1="102" x2="272" y2="99" stroke="#7ee7ff" stroke-width="2"/><line x1="296" y1="93" x2="295" y2="89" stroke="#7ee7ff" stroke-width="2"/><line x1="320" y1="90" x2="320" y2="82" stroke="#7ee7ff" stroke-width="2"/><line x1="344" y1="93" x2="345" y2="89" stroke="#7ee7ff" stroke-width="2"/><line x1="366" y1="102" x2="368" y2="99" stroke="#7ee7ff" stroke-width="2"/><line x1="385" y1="117" x2="388" y2="114" stroke="#7ee7ff" stroke-width="2"/><line x1="400" y1="136" x2="403" y2="134" stroke="#7ee7ff" stroke-width="2"/><line x1="409" y1="158" x2="413" y2="157" stroke="#7ee7ff" stroke-width="2"/><circle cx="320" cy="182" r="27" fill="url(#ff-core)"/><circle cx="320" cy="182" r="11" fill="#eafcff"/><polyline points="238,266 264,266 276,252 288,276 300,262 320,262 332,246 346,278 358,258 378,258 390,266 404,266" fill="none" stroke="#55e0c2" stroke-width="3" stroke-linejoin="round"/><rect x="296" y="294" width="48" height="12" fill="#14100f"/><rect x="252" y="306" width="136" height="8" fill="#14100f" rx="4"/><circle cx="245" cy="286" r="5" fill="#ff7078"/><circle cx="275" cy="286" r="5" fill="#ffb020"/><circle cx="305" cy="286" r="5" fill="#2dd4bf"/><circle cx="335" cy="286" r="5" fill="#7dd3fc"/><circle cx="365" cy="286" r="5" fill="#f472b6"/><circle cx="395" cy="286" r="5" fill="#facc15"/><rect x="16" y="70" width="8" height="4" rx="2" fill="#ff7078" transform="rotate(-60 16 70)" opacity=".9"/><rect x="99" y="137" width="8" height="4" rx="2" fill="#ffb020" transform="rotate(-23 99 137)" opacity=".9"/><rect x="600" y="204" width="8" height="4" rx="2" fill="#2dd4bf" transform="rotate(14 600 204)" opacity=".9"/><rect x="30" y="271" width="8" height="4" rx="2" fill="#7dd3fc" transform="rotate(51 30 271)" opacity=".9"/><rect x="600" y="108" width="8" height="4" rx="2" fill="#f472b6" transform="rotate(-32 600 108)" opacity=".9"/><rect x="30" y="175" width="8" height="4" rx="2" fill="#facc15" transform="rotate(5 30 175)" opacity=".9"/><rect x="600" y="242" width="8" height="4" rx="2" fill="#ff7078" transform="rotate(42 600 242)" opacity=".9"/><rect x="597" y="79" width="8" height="4" rx="2" fill="#ffb020" transform="rotate(-41 597 79)" opacity=".9"/><rect x="68" y="146" width="8" height="4" rx="2" fill="#2dd4bf" transform="rotate(-4 68 146)" opacity=".9"/><rect x="30" y="213" width="8" height="4" rx="2" fill="#7dd3fc" transform="rotate(33 30 213)" opacity=".9"/><rect x="600" y="280" width="8" height="4" rx="2" fill="#f472b6" transform="rotate(-50 600 280)" opacity=".9"/><rect x="30" y="117" width="8" height="4" rx="2" fill="#facc15" transform="rotate(-13 30 117)" opacity=".9"/><rect x="600" y="184" width="8" height="4" rx="2" fill="#ff7078" transform="rotate(24 600 184)" opacity=".9"/><rect x="30" y="251" width="8" height="4" rx="2" fill="#ffb020" transform="rotate(-59 30 251)" opacity=".9"/><rect x="566" y="88" width="8" height="4" rx="2" fill="#2dd4bf" transform="rotate(-22 566 88)" opacity=".9"/><rect x="37" y="155" width="8" height="4" rx="2" fill="#7dd3fc" transform="rotate(15 37 155)" opacity=".9"/><rect x="600" y="222" width="8" height="4" rx="2" fill="#f472b6" transform="rotate(52 600 222)" opacity=".9"/><rect x="30" y="289" width="8" height="4" rx="2" fill="#facc15" transform="rotate(-31 30 289)" opacity=".9"/><rect x="600" y="126" width="8" height="4" rx="2" fill="#ff7078" transform="rotate(6 600 126)" opacity=".9"/><rect x="30" y="193" width="8" height="4" rx="2" fill="#ffb020" transform="rotate(43 30 193)" opacity=".9"/><rect x="600" y="260" width="8" height="4" rx="2" fill="#2dd4bf" transform="rotate(-40 600 260)" opacity=".9"/><rect x="535" y="97" width="8" height="4" rx="2" fill="#7dd3fc" transform="rotate(-3 535 97)" opacity=".9"/><rect x="618" y="164" width="8" height="4" rx="2" fill="#f472b6" transform="rotate(34 618 164)" opacity=".9"/><rect x="89" y="231" width="8" height="4" rx="2" fill="#facc15" transform="rotate(-49 89 231)" opacity=".9"/><rect x="172" y="298" width="8" height="4" rx="2" fill="#ff7078" transform="rotate(-12 172 298)" opacity=".9"/><rect x="30" y="135" width="8" height="4" rx="2" fill="#ffb020" transform="rotate(25 30 135)" opacity=".9"/><path d="M52 224 C 44 252 62 274 52 302" fill="none" stroke="#f5e3c8" stroke-width="2"/><ellipse cx="52" cy="190" rx="24" ry="30" fill="#ff7078"/><ellipse cx="44" cy="180" rx="7" ry="11" fill="#ffffff" opacity=".45"/><polygon points="47,220 57,220 52,228" fill="#ff7078"/><path d="M88 184 C 80 212 98 234 88 262" fill="none" stroke="#f5e3c8" stroke-width="2"/><ellipse cx="88" cy="150" rx="24" ry="30" fill="#ffb020"/><ellipse cx="80" cy="140" rx="7" ry="11" fill="#ffffff" opacity=".45"/><polygon points="83,180 93,180 88,188" fill="#ffb020"/><path d="M588 224 C 580 252 598 274 588 302" fill="none" stroke="#f5e3c8" stroke-width="2"/><ellipse cx="588" cy="190" rx="24" ry="30" fill="#2dd4bf"/><ellipse cx="580" cy="180" rx="7" ry="11" fill="#ffffff" opacity=".45"/><polygon points="583,220 593,220 588,228" fill="#2dd4bf"/><path d="M552 184 C 544 212 562 234 552 262" fill="none" stroke="#f5e3c8" stroke-width="2"/><ellipse cx="552" cy="150" rx="24" ry="30" fill="#f472b6"/><ellipse cx="544" cy="140" rx="7" ry="11" fill="#ffffff" opacity=".45"/><polygon points="547,180 557,180 552,188" fill="#f472b6"/></svg>
@@ -2714,8 +2795,10 @@ class CEAM_Display_Dashboards {
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&amp;family=Barlow:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-for-fun.css' ) ); ?>">
+<?php CEAM_For_Fun::breadcrumb_style(); ?>
 </head>
 <body>
+<?php CEAM_For_Fun::breadcrumbs( CEAM_For_Fun::trail_start(), 'for-fun' ); ?>
 <main class="ceam-fun">
 	<header class="ceam-fun-header">
 		<p class="ceam-fun-brand"><?php esc_html_e( 'Cosplay Allstars', 'cosplay-event-attendees-manager' ); ?></p>
