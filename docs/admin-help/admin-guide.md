@@ -1,10 +1,10 @@
 # Cosplay Event Attendees Manager - Admin How To Guide
 
-**Cosplay Allstars | CEAM 0.75.0 | Database 1.12.0 | 15 December 2026**
+**Cosplay Allstars | CEAM 0.76.0 | Database 1.13.0 | 15 December 2026**
 
-This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.75.0. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0, for Member since dating a member from their earliest linked history year in 0.55.1, for the simple historical attendance CSV added in 0.56.0 and for the upcoming-events shortcode added in 0.57.0, for the 16:9 event cover display in 0.57.1 for adding event gallery photos several at a time in 0.58.0 for the secure read-only dashboard feed in 0.59.0 for the phone header login panel fix in 0.59.1 for the member login redirect guard in 0.59.2 for the member toolbar guard in 0.59.3 for My Favourite Cosplay in 0.60.0 for its no-default headline and administrator control in 0.60.1 for the automatic Member Feature Notice and sidebar version in 0.61.0 for the Jarvis display dashboard in 0.62.0 for its prototype fonts and Sir Reginald image fix in 0.62.1 for the Star Wars inspired display dashboard in 0.63.0 for its phone header fix in 0.63.1 for the Toy Story inspired display dashboard in 0.64.0 for its double tap claw machine fix in 0.64.1 for the Ghostbusters inspired display dashboard in 0.65.0 for the Back to the Future inspired display dashboard in 0.66.0 for the Doctor Who inspired display dashboard in 0.67.0 for the dashboards index page in 0.68.0 for the two phone clock styling fixes in 0.68.1 for the privacy light dashboard visit counter in 0.69.0 for the For Fun hub in 0.70.0 for the eight For Fun pages, breadcrumbs and Our Allstars in 0.71.0 for the previous and next dashboard links in 0.72.0 and for the branded downloadable cards, countdown event selector, parade growth setting and member Our Allstars photo choice in 0.73.0 and for the past-participant mailshot safety fix in 0.73.1 and for the per-event character choices lock and catalogue master image rule in 0.74.0 and for the Event Enquiries Release B shared conversation in 0.75.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
+This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.76.0. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0, for Member since dating a member from their earliest linked history year in 0.55.1, for the simple historical attendance CSV added in 0.56.0 and for the upcoming-events shortcode added in 0.57.0, for the 16:9 event cover display in 0.57.1 for adding event gallery photos several at a time in 0.58.0 for the secure read-only dashboard feed in 0.59.0 for the phone header login panel fix in 0.59.1 for the member login redirect guard in 0.59.2 for the member toolbar guard in 0.59.3 for My Favourite Cosplay in 0.60.0 for its no-default headline and administrator control in 0.60.1 for the automatic Member Feature Notice and sidebar version in 0.61.0 for the Jarvis display dashboard in 0.62.0 for its prototype fonts and Sir Reginald image fix in 0.62.1 for the Star Wars inspired display dashboard in 0.63.0 for its phone header fix in 0.63.1 for the Toy Story inspired display dashboard in 0.64.0 for its double tap claw machine fix in 0.64.1 for the Ghostbusters inspired display dashboard in 0.65.0 for the Back to the Future inspired display dashboard in 0.66.0 for the Doctor Who inspired display dashboard in 0.67.0 for the dashboards index page in 0.68.0 for the two phone clock styling fixes in 0.68.1 for the privacy light dashboard visit counter in 0.69.0 for the For Fun hub in 0.70.0 for the eight For Fun pages, breadcrumbs and Our Allstars in 0.71.0 for the previous and next dashboard links in 0.72.0 and for the branded downloadable cards, countdown event selector, parade growth setting and member Our Allstars photo choice in 0.73.0 and for the past-participant mailshot safety fix in 0.73.1 and for the per-event character choices lock and catalogue master image rule in 0.74.0 and for the Event Enquiries Release B shared conversation in 0.75.0 and for private member history queries in 0.76.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
 
-A build being available is not by itself an instruction to put it on live, and installing 0.75.0 opens neither the public enquiry form nor the dashboard feed: both are off by default, and switching either on is a deliberate, separate decision (sections 3.13 and 4.11). The public Jarvis, Star Wars inspired, Toy Story inspired, Ghostbusters inspired, Back to the Future inspired and Doctor Who inspired displays are separate and on by default, each with its own Settings switch, and so are the dashboards index page that lists them and the For Fun hub above it (section 4.12). The privacy light visit counter is on by default too, one count per page per day with no cookies, no IP addresses and no member tracking, and logged in administrators are not counted unless Settings says otherwise (sections 4.6 and 4.12). Report issues with the exact message, the screen you were on, and what you were trying to do.
+A build being available is not by itself an instruction to put it on live, and installing 0.76.0 opens neither the public enquiry form nor the dashboard feed: both are off by default, and switching either on is a deliberate, separate decision (sections 3.13 and 4.11). The public Jarvis, Star Wars inspired, Toy Story inspired, Ghostbusters inspired, Back to the Future inspired and Doctor Who inspired displays are separate and on by default, each with its own Settings switch, and so are the dashboards index page that lists them and the For Fun hub above it (section 4.12). The privacy light visit counter is on by default too, one count per page per day with no cookies, no IP addresses and no member tracking, and logged in administrators are not counted unless Settings says otherwise (sections 4.6 and 4.12). Report issues with the exact message, the screen you were on, and what you were trying to do.
 
 > **Golden rules:** take a backup before imports, deletions or resets; never use the full event-data reset on live; test with clearly labelled TEST data; and if a message blocks you, read it - CEAM usually refuses to protect data, and Chapter 5 explains why and how to fix it.
 
@@ -101,7 +101,7 @@ The same tab bar appears above every CEAM admin screen. A screen that is not its
 | 10 | **Groups** | Groups directory and suggestions. |
 | 11 | **Awards** | Badges and awards import. |
 | 12 | **Member Help** | Help questions and answers. |
-| 13 | **History entries** | Imported history; **Previous events** and **Historical import** in the same menu. |
+| 13 | **History entries** | Imported history; **Previous events**, **Historical import** and **History queries** in the same menu. |
 | 14 | **Reports** | Summaries, comparisons and CSV exports. |
 | 15 | **Admin Help** | This guide and the fault-code register, searchable by words or code. |
 
@@ -170,6 +170,10 @@ Caution: if a member has no stored visibility, administrator **Edit profile** st
 
 **Freeze archived events** defaults to on. Events are archived automatically the day after they end; while frozen, the event, activities and registrations cannot be changed. To change one, un-archive it by saving it on the Events screen with a different status. Turning this off makes archived events editable and removes frozen-archive protection from tools that check it.
 
+### Member history queries
+
+**New history queries enabled** defaults to on. Untick to close new queries only: queries already sent stay visible to their member, a member asked for more information can still answer, and the inbox still works. **Open queries per member** and **Queries per member per day** default to 5 and 5, clamped to 1-50, the day being the site-local day. The same open query is refused whatever they say. **Closed query retention months** defaults to 24, clamped to 1-240, and only puts a review count and a ticked delete button in the inbox. Nothing is deleted automatically, and an open query is never in the count. The two email switches are under **Notifications** and the wording is on **Email templates**. Section 4.4 has the workflow.
+
 ### Finder & map
 
 All seven checkboxes default to on.
@@ -191,9 +195,9 @@ Only outward postcode codes and town names are sent to Postcodes.io. Never enter
 
 **From email address** and **Admin notification recipient** fall back to the site admin email when empty; an invalid address is stored as empty. **From name** falls back to the site name. The admin recipient receives admin alerts and the test email.
 
-Under **Email types**, these default to on: **Registration status emails to members**, **Registration alerts to the admin recipient**, **Membership decision emails**, **Proposal outcome emails to proposers** (including administrator notes), **New proposal alerts to the admin recipient**, and **Event announcements** (all CA Members except profile opt-outs). **Automatic new-event email** defaults to off; if on, creating an event in the admin emails all CA Members except opt-outs.
+Under **Email types**, these default to on: **Registration status emails to members**, **Registration alerts to the admin recipient**, **Membership decision emails**, **Proposal outcome emails to proposers** (including administrator notes), **New proposal alerts to the admin recipient**, **Event announcements** (all CA Members except profile opt-outs), **History query alerts to the admin recipient** and **History query outcome emails to the member**. **Automatic new-event email** defaults to off; if on, creating an event in the admin emails all CA Members except opt-outs.
 
-Cautions: the My Profile opt-out covers announcements and the automatic new-event email, not transactional registration, membership or proposal email. The manual event **Mailshot** button does not consult the automatic toggle, so leaving that off does not disable a deliberate mailshot. Ported-members and past-participant emails have no toggle here because they are sent manually, and neither do the enquiry emails: verification and receipt follow the enquiry settings below, and the declined and member vote emails are always sent by hand (section 3.13). The My Profile opt-out does exclude a member from the manual vote invitation. **Email wording** links to **Email templates**; templates are not edited on Settings.
+Cautions: the My Profile opt-out covers announcements and the automatic new-event email, not transactional registration, membership, proposal or history query email. The manual event **Mailshot** button does not consult the automatic toggle, so leaving that off does not disable a deliberate mailshot. Ported-members and past-participant emails have no toggle here because they are sent manually, and neither do the enquiry emails: verification and receipt follow the enquiry settings below, and the declined and member vote emails are always sent by hand (section 3.13). The My Profile opt-out does exclude a member from the manual vote invitation. **Email wording** links to **Email templates**; templates are not edited on Settings.
 
 ### Event appearance enquiries settings
 
@@ -349,7 +353,7 @@ Listing is by stored visibility, not characters. Inactive members are hidden fro
 
 **Actions** contains **Edit profile**, **Mark inactive** or **Mark active**, and, where allowed, **Close account**. Inactive hides the member from the directory and finder and blocks new registrations; it is reversible, and you cannot change your own status here.
 
-**Close account** opens **Close this account**; select **Yes, close this account** only if certain, or **Cancel**. Closure cannot be undone: profile, personal information and character choices are deleted, registrations are kept unlinked, catalogue characters they created are kept without the association, and posts are reassigned to an administrator. The profile image file follows the Settings option. Administrators cannot be closed here, nor can you close your own account. Without the CA Member role, member actions are unavailable.
+**Close account** opens **Close this account**; select **Yes, close this account** only if certain, or **Cancel**. Closure cannot be undone: profile, personal information, character choices and, since 0.76.0, the member's history queries and their logs are deleted, registrations are kept unlinked, catalogue characters they created are kept without the association, and posts are reassigned to an administrator. The profile image file follows the Settings option. Administrators cannot be closed here, nor can you close your own account. Without the CA Member role, member actions are unavailable.
 
 ## 1.9 Member character finder
 
@@ -1163,7 +1167,7 @@ The member opt-out, **Email me about new events and announcements** on My Profil
 
 ### Every editable template
 
-Open **Email templates**, choose one item in **Email template**, then choose **Show template**. Only these eleven templates are editable:
+Open **Email templates**, choose one item in **Email template**, then choose **Show template**. The templates below and the four enquiry conversation templates in section 3.13 are editable:
 
 | Template shown in admin | When it is used | Placeholders that work |
 |---|---|---|
@@ -1179,6 +1183,8 @@ Open **Email templates**, choose one item in **Email template**, then choose **S
 | **Appearance enquiry received (to the organiser)** | After verification, or at once when verification is off. `{response_promise}` is the Settings wording, blank by default. | `{contact_name}`, `{reference}`, `{event_name}`, `{response_promise}`, `{site_name}`, `{site_url}` |
 | **Appearance enquiry declined (sent only when an administrator chooses)** | Only the **Send declined email to organiser** button on a declined enquiry. `{decline_message}` is the organiser-facing text typed there; the internal decline reason is never included. | `{contact_name}`, `{reference}`, `{event_name}`, `{decline_message}`, `{site_name}`, `{site_url}` |
 | **Member interest vote invitation (manual, to active CA Members)** | Only the manual vote email on a converted enquiry, and its admin-only test. `{member_summary}` is the converted event's description; `{coming_up_link}` is the `[ceam_events_by_month]` page. | `{member_name}`, `{event_name}`, `{member_summary}`, `{coming_up_link}`, `{site_name}`, `{site_url}` |
+| **History query alert (admin)** | An active member sends a history query or the extra information asked for, if that type is on. No message text or contact details. | `{member_name}`, `{update_type}`, `{query_type}`, `{query_year}`, `{event_name}`, `{query_status}`, `{admin_link}`, `{site_name}`, `{site_url}` |
+| **History query outcome (to the member)** | An administrator asks for more information, sorts a query or closes it as not changed, if that type is on. `{admin_note}` is the note written for that member. | `{member_name}`, `{query_type}`, `{query_year}`, `{event_name}`, `{query_status}`, `{admin_note}`, `{profile_link}`, `{site_name}`, `{site_url}` |
 
 Member-page links are found from the page carrying the relevant shortcode, falling back to the home page if none is found. Test links after moving member pages. `{register_link}` is the WordPress registration address. Since 0.73.1 a link placeholder also works ending in `_url` instead of `_link`, so `{register_url}` and `{register_link}` give the same address, and the same applies to login, profile, my registrations, registration, verification and coming up links where that email supplies them, with `{site_link}` as well as `{site_url}`. An alias never gives a template data its email never had, and names, dates, statuses, notes and references keep one spelling only. Stored templates were not rewritten. Three admin alerts have fixed wording: a member registering, amending or withdrawing; a new character proposal; and a verified event enquiry, which carries the reference, event and town plus the inbox link, not the private submission. The test email is also fixed. No enquiry template should be edited into a promise of attendance, volunteer numbers or particular characters, and the vote invitation must never carry organiser contact details.
 
@@ -1329,6 +1335,22 @@ Families may share an address. CEAM deliberately has no bulk shared-email clean-
 5. No email is sent. Tell the person through an agreed route to use the login page's forgotten-password process, and complete any normal onboarding or role checks. Do not assume the site default role is the CEAM member role.
 
 If an account already exists, use **Assign** instead. **Delete entry** permanently deletes that one history row after a two-step confirmation. It is the deliberate exception to the event tools protecting imported history.
+
+### Member history queries, since 0.76.0
+
+**Something missing or wrong?** sits under **Your History** on My Profile, whether or not any history is linked yet. Active CEAM members only, checked on the server: the account must hold the CEAM member role itself and not be inactive, so a pure administrator account works the inbox instead and an administrator who is also a member passes as a member. Logged-out visitors, pending subscribers and other members see nothing, and a public profile never carries it.
+
+The member picks **Missing attendance**, **Wrong character**, **Wrong year or event**, **My history is not linked to me** or **Something else**, the year it should be from 1900 to this year, a finished event if they know it or **Not listed or not known**, an optional character in plain text and a message of up to 1,000 characters. Finished means not a draft, a real start date, no unusable end date and ended as auto-archive judges it, and a chosen event's year must match, so the member chooses the event it should be or explains. No attachments, no catalogue character is created, history is never edited by the member and a query changes no profile by itself, **Member since** included. Text over a limit is refused, never cut.
+
+The same open query is refused: type, year and event where an event is known, whatever character spelling was typed, and type, year and normalised character where it is not. That key is unique per member while open and cleared on closing. **Open queries per member** and **Queries per member per day** default to 5 each. The member sees their own queries, open ones first then the latest closed ones, 50 in all, and log only, as **Received**, **Needs more information**, **Sorted** or **Not changed**, with administrators named as Cosplay Allstars. Where more information was asked for, one follow-up of up to 1,000 characters returns the query to **Received**; it is not a general message thread, and the switch closing new queries does not stop that answer.
+
+**History queries** is the plain WordPress inbox, open first, 50 to a page. One query shows the account, the message, current linked history, confirmed registrations for finished events, possible text-only matches and the log. Matches are by exact account name, display or first plus last, or stored email only, with the reason shown and no phone, socials, bio or notes. A shared family email can match somebody else and email alone never links anybody. An entry under another spelling is not guessed at: assign it on **History entries**, then mark the query sorted.
+
+Every decision is one form, checked again under lock inside one transaction, and logged with the administrator and time. The note is shown to the member; there is no internal note here. **Link a text-only entry** takes only a suggested exact name or email match that is still text-only. **Add attendance** takes a finished event, the name as recorded and optional character text, copies no account contact detail, and links the catalogue only where exactly one character, active or archived, has that name ignoring case and punctuation. **Correct a character** and **Move an entry to the right event** take only this member's linked entry; a move takes the target year and keeps the stored key and every other field. **Ask for more information** and **Close as not changed** need a note. **Mark sorted** is for a correction made another way. There is no reopen button; the member can send a new query where something is still wrong.
+
+One attendance per person per event. Linking, adding or moving is refused where a confirmed registration, a linked entry or a same-name text-only entry already covers the member and target event, the entry being linked or moved set aside. Adding where a text-only entry shares only the account email needs **I checked the text-only matches at this event and none sharing the account email is this member**; that tick never overrides a hard duplicate. A genuine second character at one event, clearing a character, contact details and every other field belong in the all-history CSV, then **Mark sorted**. The frozen-event rule does not block a decision, like the history screens and CSVs: it corrects the history record, not the event or a registration. A member made inactive after sending can still have the query decided. Where the account has gone, only sorted or not changed remain, though closure normally deletes the queries first.
+
+Two editable templates and two switches, both on by default. The admin alert carries no message text or contact details; the member outcome carries the note written for that member. There is no mailshot, installing sends nothing, and a failed member email never undoes a saved decision. Queries are private to the member and administrators, are not in a CEAM report or export, and survive an event delete or reset, a deleted event then reading as not listed. Closed queries past **Closed query retention months**, 24 by default, put a count and a ticked delete button in the inbox; nothing is deleted automatically. Account closure and WordPress user deletion delete the account's queries and logs and no history entry. The WordPress personal data exporter and eraser cover history queries only, with no administrator identity in the export; CEAM had no privacy exporter for its older records and this release does not claim one.
 
 ## 4.5 Member Help FAQs
 
@@ -1663,7 +1685,7 @@ The same register ships in machine-usable form beside this file in the plugin: `
 
 ## The register
 
-Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 46, REG 52, CARD 10, MAIL 11, HIST 31, FILE 16, AWARD 14, GROUP 5, HELP 10, ENQ 26, API 3. Total 300 codes.
+Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 46, REG 52, CARD 10, MAIL 11, HIST 38, FILE 16, AWARD 14, GROUP 5, HELP 10, ENQ 26, API 3. Total 307 codes.
 
 ### GEN: General, security, database and reorder
 
@@ -3723,6 +3745,69 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 46, REG 52, CARD 10, MAIL 11, HIST 31,
 - **Why:** The record of what a dry run found or an apply did, with report truncation
 - **How to fix:** Read the counts before applying. If lines are not listed, fix the listed error rows first and dry run again; the next batch will list
 - **Source:** includes/class-ceam-archive.php
+
+#### CEAM-HIST-032 - Blocked - member
+
+**Message:** That history query could not be accepted. Check the type, year, finished event and message, keep the text within the limits shown, and try again. Nothing was saved.
+
+- **When:** A history query or follow-up has an unknown type, a year outside 1900 to this year, a draft, undated, unusable, unfinished or wrong-year event, an empty message, text over its limit, or a follow-up on a query that is not the member's own needs-info query (0.76.0)
+- **Why:** History must name a real past year and, where an event is chosen, the finished event it should be; text is refused over its limit rather than cut
+- **How to fix:** Choose the event it should be so the years match, or leave it not listed and explain in the message, then send it again
+- **Source:** includes/class-ceam-history-queries.php
+
+#### CEAM-HIST-033 - Blocked - member
+
+**Message:** That history query was not accepted, because new queries are closed, the same query is already open, or a member limit has been reached. Nothing was saved.
+
+- **When:** New history queries are switched off, the same type, year and event, or type, year and character where no event is known, is already open for the member, or the open or site-local daily limit is reached (0.76.0)
+- **Why:** One open query per question and small member limits keep the inbox a record, not a spam box
+- **How to fix:** Read the open query already on My Profile, wait for a decision or tomorrow, or check the history query settings. A member asked for more information can still answer
+- **Source:** includes/class-ceam-history-queries.php
+
+#### CEAM-HIST-034 - Blocked - admin
+
+**Message:** That history query decision was not made. The query may be closed or gone, the account, entry or finished event may no longer fit, or a required note or field may be missing. Nothing was changed.
+
+- **When:** An administrator opens a gone query or posts an unknown, closed, stale or incomplete decision: no account for a history change, an entry no longer text-only or not this member's, a link that is not an exact name or email match, a draft or unfinished target, the same event for a move, or a missing required note or field (0.76.0)
+- **Why:** Every decision is read again under lock when it saves, so a stale page cannot act on records that have moved
+- **How to fix:** Reload the query and check the account, linked history and matches as they stand. Assign an entry under another spelling on History entries, then mark the query sorted
+- **Source:** includes/class-ceam-history-queries.php
+
+#### CEAM-HIST-035 - Blocked - admin
+
+**Message:** History already covers this member and event, or a same-event text-only entry shares the account email and was not ticked as checked. Link or correct the entry that is there instead. Nothing was changed.
+
+- **When:** Linking, adding or moving would meet a confirmed registration, a linked entry or a same-name text-only entry at the target event, or adding meets a text-only entry sharing only the account email without the checked tick (0.76.0)
+- **Why:** One attendance per person per event, as the attendance CSV rules it, and a shared family email is a check, never an identity
+- **How to fix:** Link or correct the entry that is there. Tick the shared email box only where none of those matches is this member. A genuine second character belongs in the all-history CSV
+- **Source:** includes/class-ceam-history-queries.php
+
+#### CEAM-HIST-036 - Serious - both
+
+**Message:** The history query change could not be saved and nothing was changed. Please try again, and check the error log if it happens again.
+
+- **When:** A history query submission, follow-up, decision or retention purge transaction cannot start, a write fails, or the commit fails; the transaction is rolled back (0.76.0)
+- **Why:** Database error
+- **How to fix:** Check the error log, reload the query to see the records as they stand, then try the one decision again
+- **Source:** includes/class-ceam-history-queries.php
+
+#### CEAM-HIST-037 - Warning - admin
+
+**Message:** [n] closed history queries are past the retention period. Nothing is deleted automatically; review the count and tick the box to delete those queries and their logs. / Closed history queries are past the retention period. Nothing is deleted automatically; review the count and tick the box to delete those queries and their logs.
+
+- **When:** Sorted or not changed queries were closed before the retention cutoff, or the manual delete was pressed without its tick (0.76.0)
+- **Why:** Private queries should not sit for ever, and should not vanish silently either
+- **How to fix:** Review the count, tick the box and delete by hand where the period is right, or change the retention setting. Open queries are never in the count
+- **Source:** includes/class-ceam-history-queries.php
+
+#### CEAM-HIST-038 - Serious - admin
+
+**Message:** The history query decision was saved, but the member email could not be sent. Check the Mail log and the site mail setup.
+
+- **When:** A history query decision commits and its switched-on member outcome email is refused by wp_mail() or has no usable recipient (0.76.0)
+- **Why:** The site mail transport, after the record was safely saved
+- **How to fix:** Check the Mail log and mail setup. The member can already read the decision on My Profile; do not make the decision again
+- **Source:** includes/class-ceam-history-queries.php
 
 ### FILE: Event files and galleries
 
