@@ -2100,6 +2100,8 @@ class CEAM_Member_Portal {
 			echo self::render_gallery_section( $user_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- section HTML built with escaped values in render_gallery_section(). ?>
 			<?php // 0.27.0 fix round: the member's past participation (Stage 8, Q6) lives on My Profile now, moved from My Event Registrations at Simon's request (2026-12-08); renders nothing when there is no history.
 			echo CEAM_Archive::render_member_history( $user_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- section HTML built with escaped values in CEAM_Archive. ?>
+			<?php // 0.76.0: private history queries under Your History, rendered whether or not any history is linked yet; active CEAM members only, checked again in the class.
+			echo CEAM_History_Queries::render_member_section( $user_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- section HTML built with escaped values in CEAM_History_Queries. ?>
 			<?php if ( ! current_user_can( 'manage_options' ) ) : ?>
 				<hr>
 				<h3><?php esc_html_e( 'Close my account', 'cosplay-event-attendees-manager' ); ?></h3>
