@@ -95,29 +95,25 @@ class CEAM_Registration_Admin {
 			// read-only. Only the member form writes member_notes;
 			// the admin save below leaves the column untouched.
 			$member_notes_row = ( '' !== trim( (string) $r->member_notes ) ) ? '<tr><th>' . esc_html__( 'Member’s notes for the organiser', 'cosplay-event-attendees-manager' ) . '</th><td>' . nl2br( esc_html( $r->member_notes ) ) . '</td></tr>' : '';
-			// 0.41.0: the member's attendee role, shown
-			// read-only - only the member registration form
-			// changes it. A staff registration has no daily
-			// characters: the fieldsets below show a note
-			// instead of the character picker, and the save
-			// handler never asks it for characters.
-			$role_row = '<tr><th>' . esc_html__( 'Attending as', 'cosplay-event-attendees-manager' ) . '</th><td>' . esc_html( isset( $r->attendee_role ) && 'staff' === $r->attendee_role ? __( 'Staff - spotter, photographer or event team', 'cosplay-event-attendees-manager' ) : __( 'As a character', 'cosplay-event-attendees-manager' ) ) . '</td></tr>';
+			// 0.41.0: the member's attendee role. 0.74.0:
+			// it is an administrator control, not read only,
+			// because the character lock promises an
+			// administrator override and that must include
+			// changing another member between staff and a
+			// character. The character pickers below are
+			// therefore shown for staff too and ignored
+			// while the role stays staff.
+			$current_role = isset( $r->attendee_role ) && 'staff' === $r->attendee_role ? 'staff' : 'character';
+			$role_row = '<tr><th>' . esc_html__( 'Attending as', 'cosplay-event-attendees-manager' ) . '</th><td><select name="attendee_role"><option value="character" ' . selected( $current_role, 'character', false ) . '>' . esc_html__( 'As a character', 'cosplay-event-attendees-manager' ) . '</option><option value="staff" ' . selected( $current_role, 'staff', false ) . '>' . esc_html__( 'Staff - spotter, photographer or event team', 'cosplay-event-attendees-manager' ) . '</option></select><p class="description">' . esc_html__( 'Administrator override, including after a character choices lock. Staff holds no character allocations or costume photo links. A character needs a character for every selected date.', 'cosplay-event-attendees-manager' ) . '</p></td></tr>';
 			echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="ceam_admin_save_registration"><input type="hidden" name="registration_id" value="'.absint($id).'">';wp_nonce_field('ceam_admin_save_registration_'.$id,'ceam_admin_nonce');
 			echo '<table class="form-table"><tr><th>'.esc_html__('Registration status','cosplay-event-attendees-manager').'</th><td><select name="status"><option value="confirmed" '.selected($r->status,'confirmed',false).'>Confirmed</option><option value="pending_approval" '.selected($r->status,'pending_approval',false).'>Pending approval</option><option value="withdrawn" '.selected($r->status,'withdrawn',false).'>Withdrawn</option></select></td></tr>' . $role_row . $member_notes_row . '<tr><th><label for="ceam-admin-notes">'.esc_html__('Admin notes','cosplay-event-attendees-manager').'</label></th><td><textarea id="ceam-admin-notes" name="admin_notes" rows="4" class="large-text">'.esc_textarea($r->admin_notes).'</textarea></td></tr></table>';
 			echo '<h2>'.esc_html__('Activities and daily characters','cosplay-event-attendees-manager').'</h2>';
 			$bydate=array();foreach($slots as $s){$bydate[$s->slot_date][]=$s;}
 			foreach($bydate as $date=>$day){echo '<fieldset style="border:1px solid #ccd0d4;padding:12px;margin:12px 0"><legend><strong>'.esc_html(date_i18n(get_option('date_format'),strtotime($date.' 12:00:00'))).'</strong></legend>';
 				foreach($day as $s){$label='#'.absint($s->id).' '.$s->slot_name.($s->activity?' ('.$s->activity.')':'');echo '<label style="display:block;margin:6px 0"><input type="checkbox" name="slot_ids[]" value="'.absint($s->id).'" '.checked(in_array((int)$s->id,$selected,true),true,false).'> '.esc_html($label).' '.($s->status!=='active'?'['.esc_html($s->status).']':'').'</label>';if(isset($costume_images[(int)$s->id]))echo '<div style="margin:4px 0 8px 24px">'.wp_get_attachment_image($costume_images[(int)$s->id],'thumbnail',false,array('style'=>'max-width:150px;height:auto;')).'<br><small>'.esc_html__('Member’s costume photo','cosplay-event-attendees-manager').'</small></div>';}
-				if ( isset( $r->attendee_role ) && 'staff' === $r->attendee_role ) {
-					// 0.41.0: a staff registration has no
-					// character for any date, so there is no
-					// character picker to show for it.
-					echo '<p>' . esc_html__( 'Attending as staff - no character is selected for this date.', 'cosplay-event-attendees-manager' ) . '</p></fieldset>';
-				} else {
 				echo '<label>'.esc_html__('Character for this date','cosplay-event-attendees-manager').' <select name="characters['.esc_attr($date).']"><option value="0">'.esc_html__('Choose character','cosplay-event-attendees-manager').'</option>';
 				$cs=$wpdb->get_results("SELECT id,character_name,franchise,is_reserved FROM {$t['characters']} WHERE status='active' ORDER BY franchise,character_name");foreach($cs as $c){echo '<option value="'.absint($c->id).'" '.selected(isset($chars[$date])?$chars[$date]:0,$c->id,false).'>'.esc_html('#'.absint($c->id).' '.$c->character_name.($c->franchise?' ('.$c->franchise.')':'').(!empty($c->is_reserved)?' - '.__('Reserved','cosplay-event-attendees-manager'):'' )).'</option>';}
 				echo '</select></label></fieldset>';
-				}
 			}
 			echo '<p><button type="submit" class="button button-primary">'.esc_html__('Save registration','cosplay-event-attendees-manager').'</button> <a class="button" href="'.esc_url(admin_url('admin.php?page=ceam-registrations')).'">'.esc_html__('Back to registrations','cosplay-event-attendees-manager').'</a>';
 			// 0.20.0: the orphan admin withdraw handler finally has a
@@ -258,15 +254,16 @@ class CEAM_Registration_Admin {
 		if(CEAM_Archive::event_is_frozen($event_id))wp_die(esc_html(CEAM_Archive::frozen_message()));
 		if($is_new&&$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['registrations']} WHERE event_id=%d AND user_id=%d",$event_id,$user_id)))wp_die(esc_html( CEAM_Faults::tag( 'CEAM-REG-040', __( 'This member already has a registration for that event.', 'cosplay-event-attendees-manager' ) ) ));
 		$status=isset($_POST['status'])?sanitize_key(wp_unslash($_POST['status'])):'confirmed';if(!in_array($status,array('confirmed','pending_approval','withdrawn'),true))$status='confirmed';
-		// 0.41.0: the attendee role is the member's choice,
-		// made on the member registration form - this screen
-		// has no role control, so an existing registration
-		// keeps its stored role (the update below never
-		// writes the column) and one created here is a
-		// character registration, as the add form collects
-		// characters. A staff registration is never asked
-		// for characters below and never holds allocations.
-		$attendee_role=($r&&isset($r->attendee_role)&&'staff'===$r->attendee_role)?'staff':'character';$is_staff='staff'===$attendee_role;
+		// 0.41.0: the attendee role is normally the
+		// member's choice. 0.74.0: the edit screen carries
+		// it as the administrator override the character
+		// lock needs, so a valid submitted role wins. A
+		// form with no role field, the add form included,
+		// keeps an existing stored role and creates a
+		// character registration, exactly as before.
+		$stored_role=($r&&isset($r->attendee_role)&&'staff'===$r->attendee_role)?'staff':'character';
+		$submitted_role=isset($_POST['attendee_role'])?sanitize_key(wp_unslash($_POST['attendee_role'])):'';
+		$attendee_role=in_array($submitted_role,array('character','staff'),true)?$submitted_role:$stored_role;$is_staff='staff'===$attendee_role;
 		$wpdb->query('START TRANSACTION');
 		if($is_new&&isset($_POST['slot_ids_text']))$slot_ids=array_values(array_unique(array_filter(array_map('absint',explode(',',sanitize_text_field(wp_unslash($_POST['slot_ids_text'])))))));
 		$slot_ids=isset($_POST['slot_ids'])?array_values(array_unique(array_filter(array_map('absint',(array)wp_unslash($_POST['slot_ids']))))):($slot_ids??array());$slots=array();if($slot_ids){$ph=implode(',',array_fill(0,count($slot_ids),'%d'));$slots=$wpdb->get_results($wpdb->prepare("SELECT * FROM {$t['slots']} WHERE event_id=%d AND id IN ($ph) ORDER BY id FOR UPDATE",array_merge(array($event_id),$slot_ids)));if(count($slots)!==count($slot_ids))wp_die(esc_html( CEAM_Faults::tag( 'CEAM-REG-041', __( 'Invalid activity selection.', 'cosplay-event-attendees-manager' ) ) ));}
@@ -292,7 +289,7 @@ class CEAM_Registration_Admin {
 			$error = $this->check_character_allocations( $event_id, $bydate, $chars, $id );
 		}
 		if($is_new && !$error){$inserted=$wpdb->insert($t['registrations'],array('event_id'=>$event_id,'user_id'=>$user_id,'status'=>'confirmed','admin_notes'=>isset($_POST['admin_notes'])?sanitize_textarea_field(wp_unslash($_POST['admin_notes'])):'','created_at'=>$now,'updated_at'=>$now));if(false===$inserted)$error=CEAM_Faults::tag( 'CEAM-REG-047', __( 'Could not create registration.', 'cosplay-event-attendees-manager' ) );else $id=(int)$wpdb->insert_id;}
-		if(!$error){$wpdb->update($t['registrations'],array('status'=>$status,'admin_notes'=>isset($_POST['admin_notes'])?sanitize_textarea_field(wp_unslash($_POST['admin_notes'])):'','updated_at'=>$now),array('id'=>$id));
+		if(!$error){$wpdb->update($t['registrations'],array('status'=>$status,'attendee_role'=>$attendee_role,'admin_notes'=>isset($_POST['admin_notes'])?sanitize_textarea_field(wp_unslash($_POST['admin_notes'])):'','updated_at'=>$now),array('id'=>$id));
 			$wpdb->query($wpdb->prepare("UPDATE {$t['registration_slots']} SET status='withdrawn',updated_at=%s WHERE registration_id=%d AND status='attending'",$now,$id));
 			$wpdb->query($wpdb->prepare("UPDATE {$t['daily_allocations']} SET status='inactive',updated_at=%s WHERE registration_id=%d AND status='active'",$now,$id));
 			// 0.20.0: slots and allocations are rebuilt for both
@@ -310,7 +307,7 @@ class CEAM_Registration_Admin {
 					// registration somehow still has (the
 					// update above only inactivated them)
 					// and write none.
-					$wpdb->delete($t['daily_allocations'],array('registration_id'=>$id));
+					$wpdb->delete($t['daily_allocations'],array('registration_id'=>$id));$wpdb->query($wpdb->prepare("UPDATE {$t['registration_slots']} SET costume_image_id=0,updated_at=%s WHERE registration_id=%d",$now,$id));
 				}else{
 				// Drop allocations for dates no longer attended.
 				$existing_dates=$wpdb->get_col($wpdb->prepare("SELECT allocation_date FROM {$t['daily_allocations']} WHERE registration_id=%d",$id));foreach($existing_dates as $old_date){if(!isset($bydate[$old_date]))$wpdb->delete($t['daily_allocations'],array('registration_id'=>$id,'allocation_date'=>$old_date));}

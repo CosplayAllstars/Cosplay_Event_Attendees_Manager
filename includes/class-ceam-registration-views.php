@@ -50,7 +50,7 @@ class CEAM_Registration_Views {
 		if ( ! is_user_logged_in() ) return CEAM_Login_Box::render( __( 'Please log in to view your registrations.', 'cosplay-event-attendees-manager' ) );
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) return '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'Registration data is unavailable.', 'cosplay-event-attendees-manager' ) ) ) . '</p>';
 		global $wpdb; $t=CEAM_Database::get_table_names(); $uid=get_current_user_id();
-		$rows=$wpdb->get_results($wpdb->prepare("SELECT r.id rid,r.status,r.attendee_role,e.id eid,e.title,e.start_date,e.registration_open,e.registration_close FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id=r.event_id WHERE r.user_id=%d ORDER BY e.start_date,e.title",$uid));
+		$rows=$wpdb->get_results($wpdb->prepare("SELECT r.id rid,r.status,r.attendee_role,e.id eid,e.title,e.start_date,e.registration_open,e.registration_close,e.character_lock FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id=r.event_id WHERE r.user_id=%d ORDER BY e.start_date,e.title",$uid));
 		$this->assets();
 		$withdraw_result = get_transient( 'ceam_withdraw_result_' . get_current_user_id() );
 		if ( $withdraw_result ) delete_transient( 'ceam_withdraw_result_' . get_current_user_id() );
@@ -90,6 +90,37 @@ class CEAM_Registration_Views {
 		$is_staff_registration = isset( $r->attendee_role ) && 'staff' === $r->attendee_role;
 		foreach($days as $date=>$day){$ch=$day['character']?$day['character']:__('Character not selected','cosplay-event-attendees-manager');$character_line=$is_staff_registration?esc_html__('Attending as staff','cosplay-event-attendees-manager'):esc_html__('Character:','cosplay-event-attendees-manager').' '.esc_html($ch);$out.='<li><strong>'.esc_html(date_i18n(get_option('date_format'),strtotime($date.' 12:00:00'))).':</strong> <span class="ceam-slot-character">'.$character_line.'</span><ul>';foreach($day['activities'] as $activity){$out.='<li>'.esc_html($activity['label']);if($activity['costume_image_id'])$out.='<br>'.wp_get_attachment_image($activity['costume_image_id'],'thumbnail',false,array('class'=>'ceam-costume-thumb','alt'=>''));$out.='</li>';}$out.='</ul></li>';}
 		$out.='</ul>';
+		// 0.74.0: the character lock in plain words on the
+		// member's own card, before and after. A withdrawn
+		// card is history and gets no line. Withdrawal is
+		// never blocked by the lock, so a locked character
+		// registration is told the whole position before
+		// the button below: withdrawing is still possible,
+		// coming back as a character online is not.
+		$character_lock = CEAM_Public::character_lock_time( $r );
+		if ( '' !== $character_lock && in_array( $r->status, array( 'confirmed', 'pending_approval' ), true ) ) {
+			$lock_label = CEAM_Public::character_lock_label( $character_lock );
+			if ( ! CEAM_Public::character_choices_locked( $r ) ) {
+				$lock_notice = sprintf(
+					/* translators: %s: date and time character choices lock. */
+					__( 'Character choices lock at %s. Please make sure your character and activities are right before then.', 'cosplay-event-attendees-manager' ),
+					$lock_label
+				);
+			} elseif ( $is_staff_registration ) {
+				$lock_notice = sprintf(
+					/* translators: %s: date and time character choices locked. */
+					__( 'Character choices locked at %s. You are attending as staff; contact an administrator if that must change to a character.', 'cosplay-event-attendees-manager' ),
+					$lock_label
+				);
+			} else {
+				$lock_notice = sprintf(
+					/* translators: %s: date and time character choices locked. */
+					__( 'Character choices locked at %s, so your role, activities and character cannot be changed online. You can still withdraw if you cannot attend, but you cannot then re-register as a character online. Contact an administrator if your character must change.', 'cosplay-event-attendees-manager' ),
+					$lock_label
+				);
+			}
+			$out .= '<div class="ceam-notice ceam-notice-info ceam-character-lock-notice"><p>' . esc_html( $lock_notice ) . '</p></div>';
+		}
 		// 0.44.0: the event's files, under the same access
 		// rule as everywhere (the shared helper renders
 		// nothing when this member may open none of them -

@@ -48,6 +48,16 @@ class CEAM_Database {
 		// until an administrator ticks the box for that event.
 		// dbDelta adds both columns to existing installs
 		// (schema 1.7.0); no existing event changes meaning.
+		// 0.74.0: events gain character_lock - the optional
+		// date and time member character choices lock for
+		// that event. NULL is the normal state and means
+		// the registration closing time; with no closing
+		// time either there is no member character lock
+		// beyond the event status and window rules.
+		// dbDelta adds the nullable column to existing
+		// installs (schema 1.11.0), so every existing
+		// event keeps its present meaning and no row is
+		// rewritten.
 		$sql[] = "CREATE TABLE {$tables['events']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			title varchar(200) NOT NULL,
@@ -64,6 +74,7 @@ class CEAM_Database {
 			planned_month date NULL,
 			registration_open datetime NULL,
 			registration_close datetime NULL,
+			character_lock datetime NULL,
 			status varchar(20) NOT NULL DEFAULT 'draft',
 			created_by bigint(20) unsigned NOT NULL DEFAULT 0,
 			created_at datetime NOT NULL,

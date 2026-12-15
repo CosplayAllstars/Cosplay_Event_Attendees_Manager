@@ -433,13 +433,20 @@ class CEAM_Character_Proposals {
 					echo '</select></label></p>';
 					// 0.24.0 (Stage 7, Q9): the image and allocation
 					// rule for the new character are set here, in
-					// the approval step - the image starts as the
-					// one the member attached to the proposal, if
-					// any, and can be changed or removed.
+					// the approval step. 0.74.0: a member image
+					// never becomes the catalogue master by
+					// itself, not even for a custom or one off
+					// character. The submitted image is shown
+					// with the proposal above, the catalogue
+					// image starts empty, and it is used only
+					// where the administrator ticks the box
+					// below or deliberately selects an image.
 					$proposal_image_id=!empty($p->image_attachment_id)?(int)$p->image_attachment_id:0;
-					echo '<p class="ceam-proposal-image-field"><label>'.esc_html__('Character image (for approval)','cosplay-event-attendees-manager').'</label><input type="hidden" name="image_attachment_id" class="ceam-proposal-image-id" value="'.esc_attr($proposal_image_id).'"><span class="ceam-proposal-image-preview">';
-					if($proposal_image_id)echo wp_get_attachment_image($proposal_image_id,'thumbnail',false,array('style'=>'max-width:150px;height:auto;'));
+					echo '<p class="ceam-proposal-image-field"><label>'.esc_html__('Catalogue image (for approval)','cosplay-event-attendees-manager').'</label><input type="hidden" name="image_attachment_id" class="ceam-proposal-image-id" value="0"><span class="ceam-proposal-image-preview">';
 					echo '</span><button type="button" class="button ceam-proposal-image-select">'.esc_html__('Select image','cosplay-event-attendees-manager').'</button> <button type="button" class="button ceam-proposal-image-remove">'.esc_html__('Remove image','cosplay-event-attendees-manager').'</button></p>';
+					if($proposal_image_id){
+						echo '<p><label><input type="checkbox" name="use_submitted_image" value="1"> '.esc_html__('Use submitted image as catalogue image','cosplay-event-attendees-manager').'</label><br><span class="description">'.esc_html__('Off unless ticked. The member submitted image stays with the proposal and never replaces a catalogue master image by itself. If you select a catalogue image above, that selected image is used instead. Merging into an existing character never changes its catalogue image.','cosplay-event-attendees-manager').'</span></p>';
+					}
 					echo '<p><label>'.esc_html__('Allocation rule (for approval)','cosplay-event-attendees-manager').'<select name="allocation_type"><option value="single">'.esc_html__('Single: one allocation per attendance slot','cosplay-event-attendees-manager').'</option><option value="multiple">'.esc_html__('Multiple: no allocation cap','cosplay-event-attendees-manager').'</option><option value="capped">'.esc_html__('Capped: set a maximum per attendance slot','cosplay-event-attendees-manager').'</option></select></label></p><p><label>'.esc_html__('Maximum allocations (Capped only)','cosplay-event-attendees-manager').'<input type="number" min="1" step="1" name="allocation_limit" value="1"></label></p></div>';
 					// 0.24.0 (R7 fix): when the proposal looks like
 					// a character already in the catalogue, Approve
@@ -602,8 +609,21 @@ class CEAM_Character_Proposals {
 				// created with the image and allocation rule set
 				// on the moderation card, not with no image and a
 				// Single default the admin then had to fix on the
-				// Characters screen.
+				// Characters screen. 0.74.0: the catalogue
+				// master is the administrator's deliberate
+				// choice only. A selected image wins; with
+				// none selected, the submitted image is read
+				// from the stored proposal, never from the
+				// form, and used only where Use submitted
+				// image as catalogue image was ticked. Unticked
+				// means no catalogue image. This whole branch
+				// creates a new character: merge and use
+				// existing write no character row at all, so
+				// an existing master can never be replaced
+				// from a proposal, and the proposer's claim
+				// below carries no personal image either.
 				$new_image_id=isset($_POST['image_attachment_id'])?absint($_POST['image_attachment_id']):0;
+				if(!$new_image_id&&!empty($_POST['use_submitted_image']))$new_image_id=!empty($p->image_attachment_id)?(int)$p->image_attachment_id:0;
 				if($new_image_id&&('attachment'!==get_post_type($new_image_id)||!wp_attachment_is_image($new_image_id)))$new_image_id=0;
 				$new_alloc_type=isset($_POST['allocation_type'])?sanitize_key(wp_unslash($_POST['allocation_type'])):'single';if(!in_array($new_alloc_type,array('single','multiple','capped'),true))$new_alloc_type='single';
 				$new_alloc_limit=isset($_POST['allocation_limit'])?absint($_POST['allocation_limit']):1;
