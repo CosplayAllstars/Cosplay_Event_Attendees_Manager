@@ -153,7 +153,7 @@ class CEAM_Admin {
 				'key'         => 'members',
 				'slug'        => 'ceam-members',
 				'label'       => __( 'Members', 'cosplay-event-attendees-manager' ),
-				'description' => __( 'Look after the members: profiles and statuses here, with Member onboarding and the Member character finder in the same menu.', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'Look after the members: profiles and statuses here, with Member onboarding, the Member character finder and Birthdays in the same menu.', 'cosplay-event-attendees-manager' ),
 			),
 			array(
 				'key'         => 'characters',
@@ -242,6 +242,7 @@ class CEAM_Admin {
 			'ceam-members'              => 'members',
 			'ceam-onboarding'           => 'members',
 			'ceam-member-finder'        => 'members',
+			'ceam-birthdays'            => 'members',
 			'ceam-characters'           => 'characters',
 			'ceam-catalogue-tools'      => 'characters',
 			'ceam-proposals'            => 'proposals',
@@ -512,6 +513,13 @@ class CEAM_Admin {
 		foreach ( array( CEAM_History_Queries::MAX_OPEN_OPTION, CEAM_History_Queries::PER_DAY_OPTION, CEAM_History_Queries::RETENTION_OPTION ) as $history_query_number ) {
 			register_setting( 'ceam_settings', $history_query_number, array( 'sanitize_callback' => 'absint' ) );
 		}
+		// 0.77.0: birthday shout outs. No defaults are
+		// registered: CEAM_Birthdays applies the switch, the
+		// upcoming window and the leap day choice where they
+		// are read, as with the settings above.
+		register_setting( 'ceam_settings', CEAM_Birthdays::ENABLED_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings', CEAM_Birthdays::UPCOMING_DAYS_OPTION, array( 'sanitize_callback' => array( 'CEAM_Birthdays', 'sanitize_upcoming_days' ) ) );
+		register_setting( 'ceam_settings', CEAM_Birthdays::LEAP_DAY_OPTION, array( 'sanitize_callback' => array( 'CEAM_Birthdays', 'sanitize_leap_day' ) ) );
 	}
 
 	/**
@@ -701,9 +709,9 @@ class CEAM_Admin {
 		$hidden   = get_option( 'ceam_proposals_hidden', array() );
 		$hidden_count = is_array( $hidden ) ? count( $hidden ) : 0;
 		$shortcodes = array(
-			'[ceam_member_portal]'       => __( 'Member dashboard (members only).', 'cosplay-event-attendees-manager' ),
+			'[ceam_member_portal]'       => __( 'Member dashboard (members only). Since 0.77.0 it also carries today\'s opted in Happy Birthday cards for active members and administrators, with no separate shortcode to place.', 'cosplay-event-attendees-manager' ),
 			'[ceam_member_notice]'       => __( 'Automatic new-feature notice for the very top of My Dashboard (active members and administrators only). Bundled with each feature release, dismissible by each member, and never used for bug fixes.', 'cosplay-event-attendees-manager' ),
-			'[ceam_version]'             => __( 'The current CEAM version in small text, for below the awards in the members sidebar (active members and administrators only). Updates itself every release.', 'cosplay-event-attendees-manager' ),
+			'[ceam_version]'             => __( 'The current CEAM version in small text, shown to members as Version and the number only, for below the awards in the members sidebar (active members and administrators only). Updates itself every release.', 'cosplay-event-attendees-manager' ),
 			'[ceam_member_profile]'      => __( 'Member profile editor (members only).', 'cosplay-event-attendees-manager' ),
 			'[ceam_my_registrations]'    => __( 'A member\'s own registrations (members only).', 'cosplay-event-attendees-manager' ),
 			'[ceam_event_registration]'  => __( 'Event registration form, all open events (members only).', 'cosplay-event-attendees-manager' ),
@@ -771,6 +779,13 @@ class CEAM_Admin {
 				<label><?php esc_html_e( 'Queries per member per day', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_history_queries_per_day" value="<?php echo esc_attr( CEAM_History_Queries::per_day() ); ?>" step="1" style="width: 5em;"></label>
 				<label><?php esc_html_e( 'Closed query retention months', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_history_queries_retention_months" value="<?php echo esc_attr( CEAM_History_Queries::retention_months() ); ?>" step="1" style="width: 5em;"></label><br>
 				<small><?php esc_html_e( 'Defaults 5, 5 and 24. The limits are clamped to 1-50 and retention to 1-240 months. The same open query is refused whatever these say. Retention only puts a review count and a ticked delete button in the inbox; nothing is deleted automatically.', 'cosplay-event-attendees-manager' ); ?></small></p>
+			<h2><?php esc_html_e( 'Birthday shout outs', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Happy Birthday cards on My Dashboard, members only and opt in. Every member starts unticked, including members whose birthdate came from the Peepso port, and only the member can tick Show a birthday shout out for me on My Profile. On the day only, logged in active members and administrators see the name, favourite cosplay and photo. Private, missing or unknown visibility, inactive and unticked members never appear, and the year, age, full birthdate and contact details are never shown. There is no birthday email and nothing is posted automatically.', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-birthdays' ) ); ?>"><?php esc_html_e( 'See upcoming birthdays', 'cosplay-event-attendees-manager' ); ?></a>.</p>
+				<input type="hidden" name="ceam_birthday_shout_outs_enabled" value="no">
+				<p><label><input type="checkbox" name="ceam_birthday_shout_outs_enabled" value="yes"<?php checked( CEAM_Birthdays::enabled() ); ?>> <?php esc_html_e( 'Birthday shout outs enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, which shows nobody until a member ticks the box. Untick to hide the tick box, the dashboard card and the upcoming list together; ticks already recorded are kept.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<p><label><?php esc_html_e( 'Upcoming birthdays days', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_birthday_upcoming_days" value="<?php echo esc_attr( CEAM_Birthdays::upcoming_days() ); ?>" min="1" max="90" step="1" style="width: 5em;"></label>
+				<label for="ceam_birthday_leap_day"><?php esc_html_e( '29 February in a year without one', 'cosplay-event-attendees-manager' ); ?></label> <select id="ceam_birthday_leap_day" name="ceam_birthday_leap_day"><option value="feb28" <?php selected( CEAM_Birthdays::leap_day(), 'feb28' ); ?>><?php esc_html_e( '28 February', 'cosplay-event-attendees-manager' ); ?></option><option value="mar1" <?php selected( CEAM_Birthdays::leap_day(), 'mar1' ); ?>><?php esc_html_e( '1 March', 'cosplay-event-attendees-manager' ); ?></option></select><br>
+				<small><?php esc_html_e( 'The Birthdays screen lists the next 30 calendar days by default, today included, clamped to 1-90. It is the same opted in members who will actually show, day and month only. A 29 February birthday is celebrated on 28 February in a year without one unless 1 March is chosen here, and the wording under the member tick box follows this choice.', 'cosplay-event-attendees-manager' ); ?></small></p>
 			<h2><?php esc_html_e( 'Finder & map', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'How the Member character finder and the member directory search behave. Each checkbox defaults to the agreed Stage 5 behaviour; unticking one turns that behaviour off. The hidden field before each checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
 				<?php foreach ( CEAM_Member_Portal::get_finder_setting_definitions() as $setting_key => $definition ) : ?>
