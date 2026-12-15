@@ -202,7 +202,7 @@
 			'UNCONFIRMED ..... ' + unconfirmed,
 			'MEMBER PANEL .... ' + (members.length ? 'AUTHORISED' : 'NOT IN THIS RESPONSE'),
 			'SOUND ........... ' + (sound ? 'ON' : 'OFF'),
-			'DATA SOURCE ..... CEAM'
+			'DATA SOURCE ..... COSPLAY ALLSTARS'
 		].forEach(function (line) { text(feed, 'li', line); });
 		el('ceam-jarvis-generated').textContent = data.generated_at ? 'Data ' + new Date(data.generated_at).toLocaleString() : '';
 	}

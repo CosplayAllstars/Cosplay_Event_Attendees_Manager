@@ -779,7 +779,7 @@
     var chosenIndex = countdownChoice(events, data.default_index);
     if (chosenIndex < 0) {
       box.appendChild(el("h2", "", "No dated event to count to"));
-      box.appendChild(el("p", "", "CEAM has no public upcoming event with an exact date just now, so there is no countdown card rather than an invented one. Planned events, drafts and events that have finished are never offered here."));
+      box.appendChild(el("p", "", "Cosplay Allstars has no public upcoming event with an exact date just now, so there is no countdown card rather than an invented one. Planned events, drafts and events that have finished are never offered here."));
       return;
     }
     box.appendChild(el("h2", "", "Choose an event"));
