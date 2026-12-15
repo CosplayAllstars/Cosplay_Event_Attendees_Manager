@@ -1618,8 +1618,10 @@ class CEAM_Member_Portal {
 		update_user_meta( $user_id, 'ceam_biography', isset( $_POST['ceam_biography'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ceam_biography'] ) ) : '' );
 		// 0.19.0: birthdate. The value was validated above, so by here
 		// it is either blank or a real past date. It is never shown in
-		// the directory or on another member's detail page - it is
-		// visible only to the member in their own profile editor.
+		// the directory or on another member's detail page.
+		// Administrators can see it on the member record, and since
+		// 0.77.0 the day alone may be celebrated where the member
+		// ticked the birthday shout out box below, never the year.
 		update_user_meta( $user_id, 'ceam_birthdate', $birthdate_check );
 		// 0.19.0: a profile saved without a visibility choice (or with
 		// an invalid one) takes the Settings default, not 'private'.
@@ -1653,6 +1655,18 @@ class CEAM_Member_Portal {
 		// visibility or the tick box above.
 		if ( isset( $_POST['ceam_homage_profile_photo_submitted'] ) ) {
 			CEAM_For_Fun::set_homage_profile_photo_choice( $user_id, isset( $_POST['ceam_homage_use_profile_photo'] ) && is_scalar( $_POST['ceam_homage_use_profile_photo'] ) && '1' === (string) wp_unslash( $_POST['ceam_homage_use_profile_photo'] ) );
+		}
+		// 0.77.0: the member's own birthday shout out
+		// tick. The submitted marker means a form left
+		// open over the update, or one rendered while the
+		// feature was switched off, preserves the stored
+		// choice rather than clearing it by absence. It
+		// starts off for everybody, writes one flag, and
+		// cannot override profile visibility: a Private
+		// profile never appears whatever this says. No
+		// administrator screen writes it.
+		if ( CEAM_Birthdays::enabled() && isset( $_POST['ceam_birthday_shout_out_submitted'] ) ) {
+			CEAM_Birthdays::set_opt_in( $user_id, isset( $_POST['ceam_birthday_shout_out'] ) && is_scalar( $_POST['ceam_birthday_shout_out'] ) && '1' === (string) wp_unslash( $_POST['ceam_birthday_shout_out'] ) );
 		}
 		if ( isset( $_POST['ceam_announcement_emails'] ) ) {
 			delete_user_meta( $user_id, CEAM_Mail::OPT_OUT_META );
@@ -1930,12 +1944,16 @@ class CEAM_Member_Portal {
 				<p><label for="ceam_profile_image"><?php esc_html_e( 'Profile image (JPG, PNG or WebP)', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_profile_image" name="ceam_profile_image" type="file" accept="image/jpeg,image/png,image/webp"></p>
 				<p><label for="ceam_town_city"><?php esc_html_e( 'Town or city', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_town_city" name="ceam_town_city" type="text" value="<?php echo esc_attr( get_user_meta( $user_id, 'ceam_town_city', true ) ); ?>" maxlength="100"></p>
 				<p><label for="ceam_postcode_area"><?php esc_html_e( 'Postcode area (outward code only)', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_postcode_area" name="ceam_postcode_area" type="text" value="<?php echo esc_attr( get_user_meta( $user_id, 'ceam_postcode_area', true ) ); ?>" maxlength="4" placeholder="e.g. BN11"><br><small><?php echo esc_html( $help_optional ); ?><?php esc_html_e( 'Town/city and postcode area are used by administrators to identify members who may be suitable for local event enquiries. They are not displayed in the member directory. When an administrator uses the location map, the outward postcode code is sent to Postcodes.io to obtain an approximate area location.', 'cosplay-event-attendees-manager' ); ?></small></p>
-				<p><label for="ceam_birthdate"><?php esc_html_e( 'Birthdate', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_birthdate" name="ceam_birthdate" type="date" value="<?php echo esc_attr( $birthdate_value ); ?>"><br><small><?php esc_html_e( 'Your birthdate is only visible to you here. It is never shown in the member directory or to other members.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				<p><label for="ceam_birthdate"><?php esc_html_e( 'Birthdate', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_birthdate" name="ceam_birthdate" type="date" value="<?php echo esc_attr( $birthdate_value ); ?>"><br><small><?php esc_html_e( 'Administrators can see your birthdate on your member record. Other members never see it, and it is never shown in the member directory.', 'cosplay-event-attendees-manager' ); ?><?php if ( CEAM_Birthdays::enabled() ) : ?> <?php esc_html_e( 'The one exception is the birthday shout out tick box below, which is off unless you tick it and never shows your year or age.', 'cosplay-event-attendees-manager' ); ?><?php endif; ?></small></p>
+				<?php if ( CEAM_Birthdays::enabled() ) : ?>
+				<input type="hidden" name="ceam_birthday_shout_out_submitted" value="1">
+				<p><label><input type="checkbox" name="ceam_birthday_shout_out" value="1" <?php checked( CEAM_Birthdays::opted_in( $user_id ) ); ?>> <?php esc_html_e( 'Show a birthday shout out for me', 'cosplay-event-attendees-manager' ); ?></label><br><small><?php esc_html_e( 'Off unless you tick it. Tick this and, on your birthday only, logged in Cosplay Allstars members will see a Happy Birthday card with your name, and your favourite cosplay and photo where you have them, on My Dashboard. Only the day is celebrated: your year, age and birthdate are never shown, and nothing is posted in public or emailed. Administrators can see opted in birthdays coming up, day and month only, so they can prepare a shout out. Your profile visibility below always wins, so a Private profile never appears, and the card shows only while you are an active member. Untick it at any time to stop it. A parent or guardian should make this choice for a young member.', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( CEAM_Birthdays::member_leap_sentence() ); ?></small></p>
+				<?php endif; ?>
 				<p><label for="ceam_biography"><?php esc_html_e( 'Biography', 'cosplay-event-attendees-manager' ); ?></label><br><textarea id="ceam_biography" name="ceam_biography" rows="4"><?php echo esc_textarea( get_user_meta( $user_id, 'ceam_biography', true ) ); ?></textarea></p>
 				<p><label for="ceam_profile_visibility"><?php esc_html_e( 'Profile visibility', 'cosplay-event-attendees-manager' ); ?></label><br><select id="ceam_profile_visibility" name="ceam_profile_visibility"><option value="private" <?php selected( $visibility, 'private' ); ?>><?php esc_html_e( 'Private', 'cosplay-event-attendees-manager' ); ?></option><option value="members" <?php selected( $visibility, 'members' ); ?>><?php esc_html_e( 'Members only', 'cosplay-event-attendees-manager' ); ?></option><option value="public" <?php selected( $visibility, 'public' ); ?>><?php esc_html_e( 'Public', 'cosplay-event-attendees-manager' ); ?></option></select></p>
 				<p><label><input type="checkbox" name="ceam_show_on_our_allstars" value="1" <?php checked( '1' !== (string) get_user_meta( $user_id, CEAM_For_Fun::HOMAGE_OPT_OUT_META, true ) ); ?>> <?php esc_html_e( 'Show me on Our Allstars', 'cosplay-event-attendees-manager' ); ?></label><br><small><?php esc_html_e( 'Our Allstars is the Cosplay Allstars thank you page. It only ever follows your profile visibility above: a Public profile may appear in public, a Members only profile only to logged in members, and a Private profile never appears. Untick this to stay off the thank you page without changing your profile. A parent or guardian should make this choice for a young member.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<input type="hidden" name="ceam_homage_profile_photo_submitted" value="1">
-				<p><label><input type="checkbox" name="ceam_homage_use_profile_photo" value="1" <?php checked( CEAM_For_Fun::homage_profile_photo_chosen( $user_id ) ); ?>> <?php esc_html_e( 'Use my profile photo on Our Allstars', 'cosplay-event-attendees-manager' ); ?></label><br><small><?php esc_html_e( 'Off unless you tick it. Tick this to show your profile photo on your Our Allstars card instead of your personal cosplay photo. It changes your card only, not your favourite cosplay or anybody else. If you have no profile photo, CEAM uses the usual photo rather than leaving the card blank. Your profile visibility and Show me on Our Allstars always win.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				<p><label><input type="checkbox" name="ceam_homage_use_profile_photo" value="1" <?php checked( CEAM_For_Fun::homage_profile_photo_chosen( $user_id ) ); ?>> <?php esc_html_e( 'Use my profile photo on Our Allstars', 'cosplay-event-attendees-manager' ); ?></label><br><small><?php esc_html_e( 'Off unless you tick it. Tick this to show your profile photo on your Our Allstars card instead of your personal cosplay photo. It changes your card only, not your favourite cosplay or anybody else. If you have no profile photo, the usual photo is used rather than leaving the card blank. Your profile visibility and Show me on Our Allstars always win.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><label><input type="checkbox" name="ceam_announcement_emails" value="1" <?php checked( ! CEAM_Mail::announcements_opted_out( $user_id ) ); ?>> <?php esc_html_e( 'Email me about new events and announcements', 'cosplay-event-attendees-manager' ); ?></label><br><small><?php esc_html_e( 'Untick this if you do not want announcement emails or the automatic email when a new event is added. Emails about your own registrations, membership and character proposals are always sent.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<fieldset class="ceam-social-links"><legend><?php esc_html_e( 'Social links', 'cosplay-event-attendees-manager' ); ?></legend>
 					<?php // 0.45.0: one field per network, filled from the member's stored links. The display rule is the owner's: a network with no address shows nothing on the profile at all, so the fields are all optional and clearing one is how a link is removed.
@@ -2171,6 +2189,12 @@ class CEAM_Member_Portal {
 		$town = get_user_meta( $user_id, 'ceam_town_city', true );
 		if ( $town ) { $out .= '<p>' . esc_html( $town ) . '</p>'; }
 		$out .= '<p><a href="' . esc_url( add_query_arg( 'ceam_edit_profile', '1', get_permalink() ) ) . '">' . esc_html__( 'Edit member profile', 'cosplay-event-attendees-manager' ) . '</a></p></div></section>';
+		// 0.77.0: today's Happy Birthday cards, inside the
+		// portal My Dashboard already carries, so no page
+		// needs rebuilding. The class proves the active
+		// member and administrator audience again and
+		// returns nothing at all on an ordinary day.
+		$out .= CEAM_Birthdays::render_today();
 		// 0.19.0: first-login prompt. "Incomplete" means the profile
 		// completeness is below 100% - any of name, email, town,
 		// postcode, biography, characters, profile image or birthdate
