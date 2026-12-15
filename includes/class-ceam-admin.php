@@ -440,12 +440,13 @@ class CEAM_Admin {
 		// clamped where read.
 		register_setting( 'ceam_settings', 'ceam_enquiry_form_enabled', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		register_setting( 'ceam_settings', 'ceam_enquiry_verification', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings', 'ceam_enquiry_thread_enabled', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		register_setting( 'ceam_settings', 'ceam_enquiry_alert_recipient', array( 'sanitize_callback' => array( $this, 'sanitize_mail_address' ) ) );
 		register_setting( 'ceam_settings', 'ceam_enquiry_response_promise', array( 'sanitize_callback' => 'sanitize_text_field' ) );
 		register_setting( 'ceam_settings', 'ceam_enquiry_privacy_url', array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
 		register_setting( 'ceam_settings', 'ceam_enquiry_privacy_contact', array( 'sanitize_callback' => 'sanitize_text_field' ) );
 		register_setting( 'ceam_settings', 'ceam_enquiry_privacy_version', array( 'sanitize_callback' => 'sanitize_text_field' ) );
-		foreach ( array( 'ceam_enquiry_token_days', 'ceam_enquiry_rate_ip', 'ceam_enquiry_rate_email', 'ceam_enquiry_retention_spam_days', 'ceam_enquiry_retention_declined_months', 'ceam_enquiry_retention_confirmed_years' ) as $enquiry_number ) {
+		foreach ( array( 'ceam_enquiry_token_days', 'ceam_enquiry_rate_ip', 'ceam_enquiry_rate_email', 'ceam_enquiry_retention_spam_days', 'ceam_enquiry_retention_declined_months', 'ceam_enquiry_retention_confirmed_years', 'ceam_enquiry_thread_days', 'ceam_enquiry_thread_rate_hour', 'ceam_enquiry_thread_write_day' ) as $enquiry_number ) {
 			register_setting( 'ceam_settings', $enquiry_number, array( 'sanitize_callback' => 'absint' ) );
 		}
 		// 0.61.0: automatic Member Feature Notices. The notice
@@ -785,6 +786,13 @@ class CEAM_Admin {
 				<label><?php esc_html_e( 'Enquiries per address per day', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_rate_ip" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_rate_ip', 10, 1, 500 ) ); ?>" step="1" style="width: 5em;"></label>
 				<label><?php esc_html_e( 'Enquiries per email per day', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_rate_email" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_rate_email', 5, 1, 500 ) ); ?>" step="1" style="width: 5em;"></label><br>
 				<span><?php esc_html_e( 'Defaults: a 7-day single-use link, 10 accepted enquiries a day from one hashed network address and 5 from one email address. The email limit is also the verification-mail limit.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<input type="hidden" name="ceam_enquiry_thread_enabled" value="no">
+				<p><label><input type="checkbox" name="ceam_enquiry_thread_enabled" value="yes"<?php checked( CEAM_Enquiries::thread_enabled() ); ?>> <?php esc_html_e( 'Shared enquiry conversation enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, and inert until an administrator sends a link or a shared reply: installing, a public submission and a manual entry send no conversation email. Untick to refuse every secure link at once. Messages stay as the record.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<p>
+					<label><?php esc_html_e( 'Conversation link days', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_thread_days" value="<?php echo esc_attr( CEAM_Enquiries::thread_days() ); ?>" step="1" style="width: 5em;"></label>
+					<label><?php esc_html_e( 'Secure link requests per address per hour', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_thread_rate_hour" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_thread_rate_hour', 60, 5, 500 ) ); ?>" step="1" style="width: 5em;"></label>
+					<label><?php esc_html_e( 'Organiser changes per enquiry per day', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_thread_write_day" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_thread_write_day', 20, 1, 200 ) ); ?>" step="1" style="width: 5em;"></label><br>
+					<span><?php esc_html_e( 'Defaults: one live 30 day link per enquiry, replaced by a new link or reply, 60 secure link requests an hour from one hashed network address, and 20 organiser messages, detail changes and withdrawals per enquiry per day.', 'cosplay-event-attendees-manager' ); ?></span></p>
 				<p>
 				<label><?php esc_html_e( 'Spam retention days', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_retention_spam_days" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_retention_spam_days', 30, 1, 3650 ) ); ?>" step="1" style="width: 5em;"></label>
 				<label><?php esc_html_e( 'Declined retention months', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_retention_declined_months" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_retention_declined_months', 12, 1, 240 ) ); ?>" step="1" style="width: 5em;"></label>
