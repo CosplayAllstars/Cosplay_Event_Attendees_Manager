@@ -50,27 +50,32 @@ class CEAM_Feature_Notice {
 	}
 
 	/**
-	 * The one bundled current feature notice (0.76.0).
+	 * The one bundled current feature notice (0.77.0).
 	 *
 	 * See the release rule at the top of this file before
-	 * touching anything here. Members can now query missing
-	 * or wrong history privately, so this replaces the
-	 * character lock notice with a new stable ID and links
-	 * to the profile page found by its shortcode. {link} in
-	 * the message is replaced by the link label.
+	 * touching anything here. Happy Birthday shout outs
+	 * arrive, members only and opt in, so this replaces
+	 * the history queries notice with a new stable ID and
+	 * links to the profile page found by its shortcode,
+	 * where the tick box is. {link} in the message is
+	 * replaced by the link label. Simon, 15 December
+	 * 2026: members will not know what CEAM stands for, so
+	 * member wording says Cosplay Allstars, the members
+	 * area or a member profile, here and everywhere else
+	 * a member or visitor can read it.
 	 *
 	 * @return array id, feature_version, message, link_label
 	 *               and link_shortcode.
 	 */
 	private static function current_notice() {
 		return array(
-			'id'              => 'history-queries-0.76.0',
-			'feature_version' => '0.76.0',
-			'message'         => __( 'New feature added. Active CEAM members whose history is missing or wrong, including where nothing is linked yet, can now send a private history query under Your History on {link}. An administrator checks the records and the answer can be followed there. Version: 0.76.0', 'cosplay-event-attendees-manager' ),
+			'id'              => 'birthday-shout-outs-0.77.0',
+			'feature_version' => '0.77.0',
+			'message'         => __( 'New feature added. Happy Birthday shout outs are here, members only and only if you ask for one. Active members can tick Show a birthday shout out for me on {link}, and on the day logged in Cosplay Allstars members will see a Happy Birthday card on My Dashboard. Your year and age are never shown. Version: 0.77.0', 'cosplay-event-attendees-manager' ),
 			'link_label'      => __( 'My Profile', 'cosplay-event-attendees-manager' ),
 			'link_shortcode'  => 'ceam_member_profile',
 			'link_url'        => '',
-			'available'       => true,
+			'available'       => CEAM_Birthdays::enabled(),
 		);
 	}
 
@@ -183,9 +188,12 @@ class CEAM_Feature_Notice {
 	/**
 	 * The [ceam_version] shortcode (0.61.0).
 	 *
-	 * A small "CEAM 0.68.0" for below the awards in the members
+	 * A small "Version 0.77.0" for below the awards in the members
 	 * sidebar, read from CEAM_VERSION so every future release
-	 * updates it by itself. The same audience as the notice:
+	 * updates it by itself. It said CEAM until 0.77.0;
+	 * members do not know the plugin by that name, so it
+	 * says Version and nothing else. The same audience
+	 * as the notice:
 	 * active CEAM members and administrators, nobody else.
 	 *
 	 * @return string HTML, or ''.
@@ -195,6 +203,6 @@ class CEAM_Feature_Notice {
 			return '';
 		}
 		wp_enqueue_style( 'ceam-public' );
-		return '<p class="ceam-version">' . esc_html( sprintf( __( 'CEAM %s', 'cosplay-event-attendees-manager' ), CEAM_VERSION ) ) . '</p>';
+		return '<p class="ceam-version">' . esc_html( sprintf( __( 'Version %s', 'cosplay-event-attendees-manager' ), CEAM_VERSION ) ) . '</p>';
 	}
 }

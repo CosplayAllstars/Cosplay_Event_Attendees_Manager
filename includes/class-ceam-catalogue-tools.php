@@ -204,7 +204,7 @@ class CEAM_Catalogue_Tools {
 		$day2 = clone $day1; $day2->modify( '+1 day' );
 		$day3 = clone $day1; $day3->modify( '+2 days' );
 		$start = $day1->format( 'Y-m-d' ); $end = $day2->format( 'Y-m-d' );
-		$event = array('title'=>'CEAM Demonstration Event','slug'=>'ceam-demo-event','description'=>'Demonstration event created by CEAM catalogue tools. Use this event for test registrations only.','start_date'=>$start,'end_date'=>$end,'registration_open'=>null,'registration_close'=>null,'status'=>'open','created_by'=>get_current_user_id(),'created_at'=>$now,'updated_at'=>$now);
+		$event = array('title'=>'Cosplay Allstars Demonstration Event','slug'=>'ceam-demo-event','description'=>'Demonstration event for test registrations only.','start_date'=>$start,'end_date'=>$end,'registration_open'=>null,'registration_close'=>null,'status'=>'open','created_by'=>get_current_user_id(),'created_at'=>$now,'updated_at'=>$now);
 		if ( false === $wpdb->insert( $t['events'], $event ) ) { $this->redirect( 'bad_file' ); }
 		$event_id = (int) $wpdb->insert_id;
 		$slots = array(
@@ -219,7 +219,7 @@ class CEAM_Catalogue_Tools {
 			$found=(int)$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['characters']} WHERE LOWER(TRIM(character_name))=LOWER(TRIM(%s)) AND LOWER(TRIM(franchise))=LOWER(TRIM(%s)) AND status='active' LIMIT 1",$item[0],$item[1]));
 			if($found) continue;
 			$type=strtolower($item[2]);$lim=(int)$item[3];
-			$wpdb->insert($t['characters'],array('character_name'=>$item[0],'franchise'=>$item[1],'description'=>'CEAM demo catalogue record.','image_attachment_id'=>0,'allocation_type'=>$type,'allocation_limit'=>$lim,'is_wanted'=>0,'status'=>'active','admin_notes'=>'Created by CEAM demonstration dataset.','created_at'=>$now,'updated_at'=>$now));
+			$wpdb->insert($t['characters'],array('character_name'=>$item[0],'franchise'=>$item[1],'description'=>'Demo catalogue record.','image_attachment_id'=>0,'allocation_type'=>$type,'allocation_limit'=>$lim,'is_wanted'=>0,'status'=>'active','admin_notes'=>'Created by CEAM demonstration dataset.','created_at'=>$now,'updated_at'=>$now));
 		}
 		$this->redirect( 'demo_created' );
 	}
