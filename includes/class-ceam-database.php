@@ -545,6 +545,11 @@ class CEAM_Database {
 			KEY user_id (user_id)
 		) $charset_collate;";
 
+		// 0.75.0: enquiries gain pending_contact_email
+		// (schema 1.12.0), empty for every existing row.
+		// The Release B thread needs no other schema: the
+		// messages visibility and token purpose columns
+		// below were built with room for it in 0.54.0.
 		// 0.54.0: event appearance enquiries (schema
 		// 1.9.0). An enquiry is not an event and an
 		// organiser is not a member: private organiser and
@@ -610,6 +615,7 @@ class CEAM_Database {
 			contact_name varchar(200) NOT NULL DEFAULT '',
 			contact_role varchar(100) NOT NULL DEFAULT '',
 			contact_email varchar(100) NOT NULL DEFAULT '',
+			pending_contact_email varchar(100) NOT NULL DEFAULT '',
 			contact_phone varchar(50) NOT NULL DEFAULT '',
 			preferred_contact varchar(30) NOT NULL DEFAULT '',
 			organisation_name varchar(200) NOT NULL DEFAULT '',
