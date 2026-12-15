@@ -84,9 +84,13 @@
  * the whole document is sent with no-cache headers so a host
  * cache can never hand a member response to a visitor.
  *
- * No database change: settings live in options, and every
- * count is derived from existing rows or from a small display
- * fact an administrator can correct.
+ * The consoles themselves need no database change: settings
+ * live in options, and every count is derived from existing
+ * rows or from a small display fact an administrator can
+ * correct. 0.69.0 adds one small table beside them, the
+ * privacy light visit counter in CEAM_Dashboard_Visits,
+ * counted once in the gate below and read by administrators
+ * only. It changes no console data and no console output.
  *
  * @package CosplayEventAttendeesManager
  */
@@ -1237,6 +1241,14 @@ class CEAM_Display_Dashboards {
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
 			self::refuse( 503, CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The display is temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) ) );
 		}
+		// 0.69.0: the one counting point, after both refusals
+		// and before any renderer, so every served page is
+		// counted exactly once and a 404, a switched off
+		// console and a database not ready answer never are.
+		// The counter applies its own switch, method,
+		// administrator and bot rules and swallows its own
+		// failures, so it can never break the page below.
+		CEAM_Dashboard_Visits::record( $theme );
 		if ( 'index' === $theme ) {
 			self::render_index();
 		}
