@@ -1197,7 +1197,7 @@ class CEAM_Reports {
 	/**
 	 * One leading console sentence for a window (0.69.0).
 	 *
-	 * Consoles only, never the For Fun hub or the index that link to them. A
+	 * Consoles only, never the For Fun hub, a For Fun page or the index. A
 	 * tie is said as a tie, and an empty window says nothing
 	 * has been counted, so the screen never names a winner
 	 * the figures do not support.
@@ -1260,7 +1260,7 @@ class CEAM_Reports {
 		$report = CEAM_Dashboard_Visits::report();
 		?>
 		<h2 id="ceam-dashboard-visits"><?php esc_html_e( 'Dashboard visits', 'cosplay-event-attendees-manager' ); ?></h2>
-		<p><?php esc_html_e( 'Page loads for the For Fun hub, the dashboards index and each console, counted by CEAM because those pages are served without the theme and site analytics probably never see them. One count per dashboard per day in the site timezone, and nothing else: no cookies, no IP addresses, no user agents, no referrers, no member tracking and no row per visit. These are visits or page loads, never unique visitors: without tracking CEAM cannot know how many people they were, so please do not quote them as people.', 'cosplay-event-attendees-manager' ); ?></p>
+		<p><?php esc_html_e( 'Page loads for the For Fun hub and its pages, the dashboards index and each console, counted by CEAM because those pages are served without the theme and site analytics probably never see them. One count per dashboard per day in the site timezone, and nothing else: no cookies, no IP addresses, no user agents, no referrers, no member tracking and no row per visit. These are visits or page loads, never unique visitors: without tracking CEAM cannot know how many people they were, so please do not quote them as people.', 'cosplay-event-attendees-manager' ); ?></p>
 		<p><?php esc_html_e( 'Only a served page counts, never a switched off console, a missing page, a database not ready answer or a HEAD check. Obvious bots and health checks are skipped without storing anything about them, and logged in administrators are not counted unless Settings says otherwise, so testing does not inflate the figures. The limits, plainly: some bots will still count, some real loads may be answered by a cache before CEAM sees them, and one person reloading a console counts every time. Last 7 days and last 30 days are calendar days including today.', 'cosplay-event-attendees-manager' ); ?></p>
 		<?php if ( null === $report ) : ?>
 			<div class="notice notice-error inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The dashboard visits table is not available, so no visit figures can be shown. The dashboards themselves are unaffected. Check the database and reload this screen.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
