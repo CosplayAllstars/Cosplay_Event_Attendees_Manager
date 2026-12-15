@@ -1,0 +1,353 @@
+/* CEAM 0.65.0 Ghostbusters inspired display.
+   Black Ops One, Barlow and Share Tech Mono are loaded by the
+   console document from Google Fonts. All three families are
+   open source under the SIL Open Font License, and the external
+   request position is recorded in the Admin Help. Black Ops One
+   carries the stencilled station headings, Barlow every event
+   name, date and venue so the facts stay plainly readable, and
+   Share Tech Mono the dispatch log and small labels. The display
+   font Simon supplied was checked and found free for personal
+   use only, so it is not used, embedded or copied here.
+   The brickwork, containment unit, spectral meter, canisters,
+   spectre and stream are original CEAM code. No official logo,
+   still, character artwork, traced asset or branded equipment
+   name is used. */
+:root {
+	--night: #17110f;
+	--ink: #ece6d4;
+	--display: "Black Ops One", "Barlow", system-ui, sans-serif;
+	--sans: "Barlow", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+	--mono: "Share Tech Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--night); }
+body {
+	margin: 0;
+	min-height: 100vh;
+	color: var(--ink);
+	font-family: var(--sans);
+	font-size: 17px;
+	line-height: 1.45;
+	background:
+		radial-gradient(ellipse 70% 42% at 50% 0%, rgba(87,227,137,.13), transparent 70%),
+		repeating-linear-gradient(0deg, rgba(0,0,0,.42) 0 3px, transparent 3px 34px),
+		repeating-linear-gradient(90deg, rgba(0,0,0,.34) 0 3px, transparent 3px 104px),
+		linear-gradient(180deg, #2c1b16, #211511 48%, #150e0c);
+	overflow-x: hidden;
+}
+button, a { font: inherit; }
+button { min-height: 44px; cursor: pointer; }
+
+/* Mode is one attribute and one set of variables. The script
+   relabels, this restyles, and no fact on the console changes.
+   Panels stay gunmetal in both modes, so event text keeps its
+   contrast whatever the lamps are doing. */
+.ceam-ghost {
+	--accent: #57e389;
+	--accent-dark: #147a45;
+	--accent-2: #7dffab;
+	--trim: #f2b705;
+	--red: #d93a2b;
+	--card: #20262c;
+	--card-2: #171d22;
+	--dim: #c6cdbc;
+	--faint: #9aa79b;
+	--line: #46525c;
+	position: relative;
+	width: min(1760px, 100%);
+	margin: 0 auto;
+	padding: 16px 18px 22px;
+}
+.ceam-ghost[data-mode="alarm"] {
+	--accent: #ff7a45;
+	--accent-dark: #a83a14;
+	--accent-2: #ffb08a;
+	--line: #5c463e;
+}
+.ceam-ghost button:focus-visible, .ceam-ghost a:focus-visible { outline: 4px solid var(--trim); outline-offset: 3px; }
+.ceam-ghost a { color: var(--accent-2); font-weight: 700; }
+
+/* Header: a riveted station sign over a hazard band. Below
+   desktop it is a clean centred stack from the start, brand,
+   then motto, then the online badge, each on its own line. That
+   is the 0.63.1 lesson applied before a phone ever sees it. */
+.ceam-ghost-strip {
+	display: flex; align-items: center; justify-content: space-between; gap: 18px;
+	padding: 14px 20px 22px;
+	border: 3px solid #0c1013; border-radius: 16px;
+	background:
+		linear-gradient(180deg, transparent calc(100% - 10px), transparent calc(100% - 10px)),
+		repeating-linear-gradient(-45deg, #f2b705 0 16px, #191d20 16px 32px) bottom / 100% 10px no-repeat,
+		linear-gradient(180deg, #3d474f, #232b32 58%, #1a2127);
+	box-shadow: inset 0 2px 0 rgba(255,255,255,.22), 0 18px 34px rgba(0,0,0,.45);
+	color: #ece6d4;
+}
+.ceam-ghost-brand { display: flex; align-items: center; gap: 15px; min-width: 0; }
+.ceam-ghost-brand > div { min-width: 0; }
+/* An original station badge: a green spectre light in a riveted
+   ring, drawn in CSS. No official emblem of any kind. */
+.ceam-ghost-badge {
+	flex: 0 0 auto; width: 58px; height: 58px; display: grid; place-items: center;
+	border-radius: 50%; border: 4px solid #79858e;
+	background: radial-gradient(circle at 42% 36%, #dcffe4, var(--accent) 48%, #0d3d24 82%);
+	color: #0d2b1a; font-family: var(--display); font-size: 16px;
+	box-shadow: inset 0 0 0 3px #101517, 0 0 20px rgba(87,227,137,.45);
+}
+.ceam-ghost-brand strong {
+	display: block; font-family: var(--display); font-weight: 400;
+	font-size: 30px; line-height: 1.12; letter-spacing: .02em;
+	text-shadow: 0 3px 0 rgba(0,0,0,.5); overflow-wrap: break-word;
+}
+#ceam-ghost-subtitle { font-family: var(--mono); font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: var(--accent-2); }
+.ceam-ghost-motto { margin: 0; text-align: center; }
+#ceam-ghost-motto {
+	display: inline-block; padding: 7px 16px; border-radius: 6px;
+	background: #101517; color: #f2b705; border: 2px solid #46525c;
+	font-family: var(--mono); font-size: 13px; letter-spacing: .16em;
+}
+.ceam-ghost-online {
+	display: flex; align-items: center; gap: 9px; margin: 0;
+	padding: 8px 14px; border-radius: 6px; background: rgba(0,0,0,.42); border: 2px solid #46525c;
+	font-family: var(--mono); font-size: 11px; letter-spacing: .14em; color: #ece6d4;
+}
+.ceam-ghost-online > span:first-child { flex: 0 0 auto; width: 11px; height: 11px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 13px var(--accent); animation: ceam-ghost-blink 2.2s infinite; }
+@keyframes ceam-ghost-blink { 50% { opacity: .35; } }
+
+.ceam-ghost-grid { display: grid; grid-template-columns: 360px minmax(0, 1fr) 360px; gap: 16px; margin-top: 18px; align-items: start; }
+.ceam-ghost-side { display: grid; gap: 16px; min-width: 0; }
+.ceam-ghost-panel {
+	position: relative; min-width: 0; padding: 16px 18px 18px;
+	border: 3px solid #0c1013; border-radius: 16px;
+	background: linear-gradient(180deg, var(--card), var(--card-2));
+	box-shadow: inset 0 2px 0 rgba(255,255,255,.10), inset 0 0 0 2px var(--line), 0 18px 32px rgba(0,0,0,.38);
+}
+.ceam-ghost-panel-head { display: flex; align-items: baseline; gap: 12px; border-bottom: 2px solid var(--line); padding-bottom: 9px; margin-bottom: 13px; }
+.ceam-ghost-panel-head h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 19px; line-height: 1.2; color: #ece6d4; overflow-wrap: anywhere; }
+.ceam-ghost-panel-head > span:last-child { margin-left: auto; font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: var(--faint); white-space: nowrap; }
+
+/* Events as calls in the log, each with its canister number,
+   and the selected case file underneath. */
+.ceam-ghost-event {
+	display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 13px; align-items: center;
+	width: 100%; margin: 0 0 10px; padding: 11px 13px; text-align: left;
+	color: var(--ink); background: #141a1f;
+	border: 2px solid var(--line); border-radius: 12px;
+	box-shadow: inset 0 2px 0 rgba(255,255,255,.06);
+}
+.ceam-ghost-event:hover { border-color: var(--accent); }
+.ceam-ghost-event[aria-pressed="true"] { border-color: var(--accent); background: #16241c; box-shadow: 0 0 0 2px var(--accent-dark), 0 0 22px rgba(87,227,137,.20); }
+.ceam-ghost[data-mode="alarm"] .ceam-ghost-event[aria-pressed="true"] { background: #2a1a14; box-shadow: 0 0 0 2px var(--accent-dark), 0 0 22px rgba(255,122,69,.20); }
+.ceam-ghost-event.is-unconfirmed { border-left: 8px solid var(--trim); }
+.ceam-ghost-event-canister {
+	width: 52px; height: 62px; border-radius: 9px; display: grid; place-items: center;
+	border: 2px solid #0c1013;
+	background:
+		repeating-linear-gradient(-45deg, #f2b705 0 7px, #191d20 7px 14px) bottom / 100% 9px no-repeat,
+		radial-gradient(circle at 50% 34%, #dcffe4, #57e389 34%, #147a45 62%, transparent 63%),
+		linear-gradient(90deg, #2b3238, #98a3ab 42%, #454f58);
+	font-family: var(--mono); font-weight: 700; font-size: 15px; color: #101517;
+	padding-top: 26px;
+}
+.ceam-ghost-event-copy span, .ceam-ghost-event-copy strong { display: block; overflow-wrap: anywhere; }
+.ceam-ghost-event-code { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: var(--accent-2); }
+.ceam-ghost-event-copy strong { margin: 3px 0 1px; font-size: 20px; font-weight: 700; line-height: 1.18; }
+.ceam-ghost-event-date { color: var(--trim); font-weight: 700; }
+.ceam-ghost-event-place { color: var(--dim); font-size: 14px; }
+.ceam-ghost-empty { color: var(--dim); }
+.ceam-ghost-pager { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-top: 12px; }
+.ceam-ghost-pager span { font-family: var(--mono); font-size: 11px; color: var(--dim); white-space: nowrap; }
+.ceam-ghost-pager button, .ceam-ghost-controls button, .ceam-ghost-members > button {
+	color: var(--ink); background: #2b343c; border: 2px solid var(--line); border-radius: 9px;
+	padding: 8px 14px; font-weight: 700; box-shadow: inset 0 2px 0 rgba(255,255,255,.12), 0 4px 0 rgba(0,0,0,.4);
+}
+.ceam-ghost-pager button:hover:not(:disabled), .ceam-ghost-controls button:hover, .ceam-ghost-members > button:hover { border-color: var(--accent); }
+.ceam-ghost-pager button:disabled { opacity: .45; cursor: default; box-shadow: none; }
+.ceam-ghost-intel { margin-top: 16px; padding: 14px; border: 2px solid #8a7a52; border-radius: 6px; background: linear-gradient(180deg, #efe7cd, #e2d6b2); color: #2c2718; }
+.ceam-ghost-intel img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; border: 3px solid #fffdf2; box-shadow: 0 4px 12px rgba(44,39,24,.3); margin-bottom: 12px; }
+.ceam-ghost-file-head { margin: 0 0 10px; font-family: var(--mono); font-size: 11px; letter-spacing: .22em; color: #8a2a1c; text-align: center; }
+.ceam-ghost-intel dl { display: grid; grid-template-columns: 92px minmax(0,1fr); gap: 6px 12px; margin: 0; }
+.ceam-ghost-intel dt { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: #6e6244; text-transform: uppercase; padding-top: 3px; }
+.ceam-ghost-intel dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.ceam-ghost-intel a { color: #8a2a1c; }
+.ceam-ghost-link { display: inline-block; margin-top: 12px; }
+
+/* The containment unit. The stream button sits directly under
+   the canvas, following Simon's claw lesson, so on a phone the
+   button and the animation are on screen together. The clock
+   sits below that in its own space, never over the unit. */
+.ceam-ghost-unit-panel { padding: 10px 12px 16px; }
+.ceam-ghost-stage { position: relative; height: min(62vh, 640px); min-height: 490px; border-radius: 12px; overflow: hidden; border: 2px solid #0c1013; }
+/* A double tap or double click on the unit starts the stream
+   too, the 0.64.1 gesture. Manipulation keeps scrolling and
+   pinch zoom working and gives up only the double tap zoom on
+   the unit. No pointer cursor: a single click does nothing,
+   and the button below is the primary control. */
+#ceam-ghost-unit { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+#ceam-ghost-stream {
+	display: block; width: 100%; min-height: 60px; margin-top: 12px;
+	border: 3px solid #5e150d; border-radius: 12px; color: #fff3e8;
+	background:
+		linear-gradient(180deg, rgba(255,255,255,.28), transparent 46%),
+		linear-gradient(180deg, #e05240, #c22e20 58%, #9c2115);
+	font-family: var(--display); font-size: 19px; letter-spacing: .04em;
+	box-shadow: 0 6px 0 #5e150d, 0 14px 24px rgba(0,0,0,.45);
+	overflow-wrap: anywhere;
+}
+#ceam-ghost-stream:hover { border-color: #5e150d; filter: brightness(1.07); }
+#ceam-ghost-stream:active { transform: translateY(4px); box-shadow: 0 2px 0 #5e150d; }
+.ceam-ghost-unit-hint { margin: 8px 6px 0; font-size: 13px; font-weight: 700; color: var(--dim); text-align: center; overflow-wrap: break-word; }
+.ceam-ghost-readout { text-align: center; padding: 10px 16px 0; }
+.ceam-ghost-readout p { margin: 0; }
+#ceam-ghost-clock-label { font-family: var(--mono); font-size: 10px; letter-spacing: .3em; color: var(--accent-2); }
+.ceam-ghost-clock { font-family: var(--display); font-size: clamp(34px, 4.2vw, 56px); line-height: 1.12; color: var(--ink); font-variant-numeric: tabular-nums; }
+#ceam-ghost-date { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; color: var(--dim); }
+.ceam-ghost-legend { margin: 10px 6px 0; font-size: 13px; color: var(--faint); text-align: center; }
+.ceam-ghost-voice { border-top: 2px solid var(--line); margin: 12px 6px 0; padding: 12px 0 0; font-size: 18px; font-weight: 600; }
+.ceam-ghost-voice strong { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: .18em; color: var(--trim); margin-bottom: 3px; }
+
+/* The containment countdown: a bolted timer plate with green
+   lamp cells. An unconfirmed call gets words, never a number. */
+.ceam-ghost-timer {
+	margin-top: 16px; padding: 16px 18px 18px; border-radius: 16px;
+	border: 3px solid #0c1013;
+	background:
+		repeating-linear-gradient(-45deg, #f2b705 0 16px, #191d20 16px 32px) top / 100% 10px no-repeat,
+		linear-gradient(180deg, #333c44, #1d242a 60%, #161c21);
+	box-shadow: inset 0 0 0 2px var(--line), 0 18px 32px rgba(0,0,0,.38);
+	text-align: center;
+}
+.ceam-ghost-lock { margin: 8px 0 0; font-family: var(--mono); font-size: 11px; letter-spacing: .24em; color: var(--accent-2); }
+.ceam-ghost-timer h1 { margin: 7px 0 5px; font-family: var(--display); font-weight: 400; font-size: clamp(26px, 3.2vw, 42px); line-height: 1.16; overflow-wrap: anywhere; }
+#ceam-ghost-target-meta { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: .06em; color: var(--dim); overflow-wrap: anywhere; }
+.ceam-ghost-countdown { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; max-width: 660px; margin: 16px auto 2px; }
+.ceam-ghost-countdown div {
+	border: 2px solid #0c1013; border-radius: 10px; padding: 10px 4px 8px;
+	background: repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 1px, transparent 1px 4px), #0b1f14;
+	box-shadow: inset 0 4px 14px rgba(0,0,0,.6);
+}
+.ceam-ghost-countdown strong { display: block; font-family: var(--mono); font-size: clamp(28px,4vw,46px); line-height: 1; color: #7dffab; text-shadow: 0 0 14px rgba(87,227,137,.65); font-variant-numeric: tabular-nums; }
+.ceam-ghost-countdown span { font-family: var(--mono); font-size: 9px; letter-spacing: .18em; color: #7fae8d; }
+.ceam-ghost-unconfirmed { grid-column: 1 / -1; margin: 0; padding: 17px; border: 3px dashed var(--trim); border-radius: 10px; color: #ffd970; font-family: var(--mono); font-size: 13px; letter-spacing: .08em; background: rgba(242,183,5,.10); }
+
+/* Station inventory: the four counts as riveted plates, with
+   the corrected history under them. */
+.ceam-ghost-count {
+	display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; align-items: center;
+	padding: 10px 2px; border-bottom: 2px dotted var(--line);
+}
+.ceam-ghost-count:last-child { border-bottom: 0; }
+.ceam-ghost-count span { display: block; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.ceam-ghost-count small { display: block; margin-top: 2px; color: var(--faint); overflow-wrap: anywhere; }
+.ceam-ghost-count strong {
+	font-family: var(--mono); font-size: 23px; line-height: 1.1;
+	color: #7dffab; background: #0b1f14; border: 2px solid #0c1013; border-radius: 8px; padding: 5px 12px;
+	box-shadow: inset 0 3px 10px rgba(0,0,0,.6); white-space: nowrap;
+}
+.ceam-ghost-history { color: var(--dim); font-size: 14px; margin: 12px 0 4px; }
+
+/* Parade growth as glass containment tubes: one a year, the
+   green level from the contract, bubbles in the liquid. */
+#ceam-ghost-growth { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 9px; height: 216px; padding-top: 8px; }
+.ceam-ghost-tube-col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; height: 100%; }
+.ceam-ghost-tube-col strong { font-family: var(--mono); font-size: 12px; line-height: 1.15; text-align: center; margin-bottom: 8px; color: var(--accent-2); overflow-wrap: anywhere; }
+.ceam-ghost-tube {
+	position: relative; display: block; width: 100%; max-width: 46px; height: 66%;
+	border: 3px solid #79858e; border-radius: 10px 10px 14px 14px;
+	background: linear-gradient(90deg, rgba(255,255,255,.16), rgba(255,255,255,.03) 38%, rgba(0,0,0,.35));
+	box-shadow: inset 0 0 0 2px #101517;
+	overflow: hidden;
+}
+.ceam-ghost-tube::before {
+	content: ""; position: absolute; top: 0; left: 12%; right: 12%; height: 9px; z-index: 2;
+	border-radius: 0 0 5px 5px; background: linear-gradient(90deg, #2b3238, #98a3ab, #2b3238);
+}
+.ceam-ghost-tube-fill {
+	position: absolute; left: 0; right: 0; bottom: 0; display: block;
+	background:
+		radial-gradient(circle 5px at 30% 22%, rgba(235,255,240,.85) 98%, transparent),
+		radial-gradient(circle 4px at 68% 48%, rgba(235,255,240,.7) 98%, transparent),
+		radial-gradient(circle 6px at 44% 74%, rgba(235,255,240,.55) 98%, transparent),
+		radial-gradient(circle 3px at 76% 86%, rgba(235,255,240,.8) 98%, transparent),
+		linear-gradient(180deg, #7dffab, #2fbf6e 42%, #147a45);
+	box-shadow: 0 0 18px rgba(87,227,137,.55);
+}
+.ceam-ghost-tube-year { font-family: var(--mono); font-size: 11px; color: var(--dim); margin-top: 7px; }
+
+/* The dispatch log: a green terminal in a steel shell. */
+.ceam-ghost-feed {
+	list-style: none; margin: 0; padding: 13px 15px; border-radius: 10px;
+	border: 3px solid #0c1013;
+	background: repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 1px, transparent 1px 4px), #0b1f14;
+	box-shadow: inset 0 4px 14px rgba(0,0,0,.6);
+	font-family: var(--mono); font-size: 11px; line-height: 2.05; color: #8df5a8; overflow-wrap: anywhere;
+}
+
+.ceam-ghost-bottom { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(280px,.8fr) 300px; gap: 16px; margin-top: 16px; align-items: stretch; }
+.ceam-ghost-bottom:has(.ceam-ghost-members[hidden]) { grid-template-columns: minmax(0,1fr) 320px; }
+#ceam-ghost-character:not(:has(img)) { grid-template-columns: minmax(0,1fr); }
+#ceam-ghost-character { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(220px,1fr); gap: 20px; align-items: center; }
+#ceam-ghost-character img { width: 100%; height: auto; border-radius: 12px; border: 3px solid #0c1013; background: #241713; box-shadow: 0 8px 20px rgba(0,0,0,.45); }
+#ceam-ghost-character h3, #ceam-ghost-member h3 { margin: 0 0 4px; font-family: var(--display); font-weight: 400; font-size: 23px; line-height: 1.2; overflow-wrap: anywhere; }
+.ceam-ghost-aka, .ceam-ghost-favourite { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; color: var(--accent-2); text-transform: uppercase; }
+#ceam-ghost-character p, #ceam-ghost-character li { color: var(--dim); }
+#ceam-ghost-member { display: grid; grid-template-columns: 112px minmax(0,1fr); gap: 15px; align-items: start; margin-bottom: 14px; }
+#ceam-ghost-member img, .ceam-ghost-member-placeholder { width: 112px; height: 112px; object-fit: cover; border-radius: 12px; border: 3px solid var(--line); background: #141a1f; }
+.ceam-ghost-member-placeholder { display: grid; place-items: center; font-family: var(--display); letter-spacing: .14em; color: var(--accent-2); }
+.ceam-ghost-bio { color: var(--dim); display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ceam-ghost-controls { display: flex; flex-direction: column; gap: 10px; }
+.ceam-ghost-controls > button { width: 100%; display: flex; justify-content: space-between; align-items: center; text-align: left; }
+.ceam-ghost-controls button span { font-family: var(--mono); font-size: 10px; letter-spacing: .14em; color: var(--faint); }
+.ceam-ghost-controls button[aria-pressed="true"] { border-color: var(--accent); background: #16241c; }
+.ceam-ghost-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+#ceam-ghost-mode-containment[aria-pressed="true"] { border-color: #57e389; color: #7dffab; background: #12241a; }
+#ceam-ghost-mode-alarm[aria-pressed="true"] { border-color: #ff7a45; color: #ffb08a; background: #2a1a14; }
+.ceam-ghost footer {
+	display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-top: 18px;
+	padding: 10px 16px; border-radius: 10px; background: rgba(10,13,16,.88); border: 2px solid var(--line);
+	font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: var(--dim); text-transform: uppercase;
+}
+
+@media (max-width: 1260px) {
+	.ceam-ghost-grid { grid-template-columns: 310px minmax(0,1fr) 310px; }
+	.ceam-ghost-bottom, .ceam-ghost-bottom:has(.ceam-ghost-members[hidden]) { grid-template-columns: 1fr 1fr; }
+	.ceam-ghost-character { grid-column: 1 / -1; }
+}
+@media (max-width: 980px) {
+	.ceam-ghost-grid { grid-template-columns: 1fr 1fr; }
+	.ceam-ghost-centre { grid-column: 1 / -1; order: -1; }
+	/* The header stacks from the start: brand, then the motto,
+	   then the online badge, each on its own line with nothing
+	   squeezed, overlapped or clipped. */
+	.ceam-ghost-strip { flex-direction: column; align-items: center; gap: 9px; text-align: center; }
+	.ceam-ghost-brand { justify-content: center; max-width: 100%; text-align: left; }
+	.ceam-ghost-motto { max-width: 100%; }
+	#ceam-ghost-motto { max-width: 100%; overflow-wrap: break-word; }
+	.ceam-ghost-online { justify-content: center; max-width: 100%; white-space: normal; text-align: center; }
+}
+@media (max-width: 680px) {
+	.ceam-ghost { padding: 10px 10px 18px; }
+	.ceam-ghost-grid, .ceam-ghost-bottom, .ceam-ghost-bottom:has(.ceam-ghost-members[hidden]) { grid-template-columns: minmax(0,1fr); gap: 12px; }
+	.ceam-ghost-side { gap: 12px; }
+	.ceam-ghost-stage { height: 460px; min-height: 460px; }
+	.ceam-ghost-strip { padding: 13px 12px 20px; gap: 8px; }
+	.ceam-ghost-badge { width: 46px; height: 46px; font-size: 13px; }
+	.ceam-ghost-brand strong { font-size: 21px; }
+	#ceam-ghost-subtitle { font-size: 9px; letter-spacing: .12em; }
+	#ceam-ghost-motto { font-size: 11px; letter-spacing: .09em; padding: 6px 13px; }
+	.ceam-ghost-online { font-size: 9px; letter-spacing: .09em; padding: 7px 12px; }
+	.ceam-ghost-panel { padding: 14px 14px 16px; }
+	.ceam-ghost-unit-panel { padding: 8px 6px 14px; }
+	#ceam-ghost-stream { font-size: 16px; min-height: 58px; }
+	.ceam-ghost-timer { padding: 14px 12px 16px; }
+	#ceam-ghost-character { grid-template-columns: minmax(0,1fr); }
+	.ceam-ghost-countdown { gap: 6px; }
+	.ceam-ghost-pager { grid-template-columns: 1fr 1fr; }
+	.ceam-ghost-pager span { grid-column: 1 / -1; grid-row: 1; text-align: center; }
+	#ceam-ghost-member { grid-template-columns: 88px minmax(0,1fr); }
+	#ceam-ghost-member img, .ceam-ghost-member-placeholder { width: 88px; height: 88px; }
+	.ceam-ghost-count strong { font-size: 19px; padding: 4px 10px; }
+	#ceam-ghost-growth { height: 192px; gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+	*, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}

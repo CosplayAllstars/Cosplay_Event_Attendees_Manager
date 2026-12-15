@@ -34,6 +34,15 @@
  * boot are original code drawn for CEAM, with no official
  * logo, still, character artwork or traced asset.
  *
+ * 0.65.0 adds the fourth skin, a Ghostbusters inspired
+ * firehouse containment console at /dashboards/ghostbusters/,
+ * over exactly the same public_data() contract and the same
+ * server gated members_panel_data(). It runs no events or
+ * counts query of its own. The containment unit, spectral
+ * meter, canisters, spectre and stream are original code drawn
+ * for CEAM, with no official logo, still, character artwork,
+ * traced asset, branded equipment name or film catchphrase.
+ *
  * Planned events are the one deliberate console exception to
  * the standing rule that planned events are never public.
  * Simon approved them here marked UNCONFIRMED, with a planned
@@ -112,6 +121,12 @@ class CEAM_Display_Dashboards {
 	/** Option: optional Sir Reginald wind-up toy image URL. */
 	const TOY_STORY_IMAGE_OPTION = 'ceam_display_toy_story_character_image_url';
 
+	/** Option: the Ghostbusters inspired console on or off. Default on. */
+	const GHOSTBUSTERS_ENABLED_OPTION = 'ceam_display_ghostbusters_enabled';
+
+	/** Option: optional Sir Reginald containment image URL. */
+	const GHOSTBUSTERS_IMAGE_OPTION = 'ceam_display_ghostbusters_character_image_url';
+
 	/** Events visible in the console window at one time. */
 	const EVENTS_PER_PAGE = 3;
 
@@ -141,8 +156,8 @@ class CEAM_Display_Dashboards {
 	 *
 	 * Plain permalinks cannot apply a path rule, so the
 	 * query form is used there. A genuine WordPress page at
-	 * dashboards/jarvis, dashboards/star-wars or
-	 * dashboards/toy-story also wins for its own console
+	 * dashboards/jarvis, dashboards/star-wars,
+	 * dashboards/toy-story or dashboards/ghostbusters also wins for its own console
 	 * only: the plugin never hijacks a page Simon has made,
 	 * and one such page never takes another console's pretty
 	 * address away.
@@ -154,7 +169,7 @@ class CEAM_Display_Dashboards {
 			return array();
 		}
 		$rules = array();
-		foreach ( array( 'jarvis', 'star-wars', 'toy-story' ) as $theme ) {
+		foreach ( array( 'jarvis', 'star-wars', 'toy-story', 'ghostbusters' ) as $theme ) {
 			if ( ! get_page_by_path( 'dashboards/' . $theme ) ) {
 				$rules[] = array(
 					'pattern' => '^dashboards/' . $theme . '/?$',
@@ -188,7 +203,7 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
-	 * Whether the stored rules already match all three consoles.
+	 * Whether the stored rules already match all four consoles.
 	 *
 	 * Every expected rule must be stored exactly, and no
 	 * known console pattern may linger where it is no longer
@@ -210,7 +225,7 @@ class CEAM_Display_Dashboards {
 		}
 		$stored = get_option( 'rewrite_rules' );
 		if ( is_array( $stored ) ) {
-			foreach ( array( '^dashboards/jarvis/?$', '^dashboards/star-wars/?$', '^dashboards/toy-story/?$' ) as $known ) {
+			foreach ( array( '^dashboards/jarvis/?$', '^dashboards/star-wars/?$', '^dashboards/toy-story/?$', '^dashboards/ghostbusters/?$' ) as $known ) {
 				if ( isset( $stored[ $known ] ) && ! isset( $expected[ $known ] ) ) {
 					return false;
 				}
@@ -220,7 +235,7 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
-	 * Make sure all three console rules are actually stored.
+	 * Make sure all four console rules are actually stored.
 	 *
 	 * No success stamp is trusted. A mismatch gets one flush
 	 * and a read back; a rule another plugin keeps filtering
@@ -229,8 +244,9 @@ class CEAM_Display_Dashboards {
 	 * the whole expected set, so the Jarvis only record from
 	 * 0.62.0 can never suppress the first flush that adds
 	 * Star Wars, nor the two console record the first flush
-	 * that adds Toy Story, and a later page or permalink
-	 * change is a different set again.
+	 * that adds Toy Story, nor the three console record the
+	 * first flush that adds Ghostbusters, and a later page
+	 * or permalink change is a different set again.
 	 *
 	 * @return void
 	 */
@@ -311,6 +327,18 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
+	 * The Ghostbusters inspired console address for links.
+	 *
+	 * @return string
+	 */
+	public static function ghostbusters_url() {
+		if ( '' !== get_option( 'permalink_structure' ) && ! get_page_by_path( 'dashboards/ghostbusters' ) ) {
+			return home_url( '/dashboards/ghostbusters/' );
+		}
+		return add_query_arg( self::QUERY_VAR, 'ghostbusters', home_url( '/' ) );
+	}
+
+	/**
 	 * A yes or no display setting, defaulting to on.
 	 *
 	 * Only a stored no turns one off, the same fallback
@@ -348,6 +376,15 @@ class CEAM_Display_Dashboards {
 	 */
 	public static function toy_story_enabled() {
 		return self::enabled( self::TOY_STORY_ENABLED_OPTION );
+	}
+
+	/**
+	 * Whether the Ghostbusters inspired console may be served.
+	 *
+	 * @return bool
+	 */
+	public static function ghostbusters_enabled() {
+		return self::enabled( self::GHOSTBUSTERS_ENABLED_OPTION );
 	}
 
 	/**
@@ -403,6 +440,7 @@ class CEAM_Display_Dashboards {
 			'jarvis_enabled'       => self::jarvis_enabled(),
 			'star_wars_enabled'    => self::star_wars_enabled(),
 			'toy_story_enabled'    => self::toy_story_enabled(),
+			'ghostbusters_enabled' => self::ghostbusters_enabled(),
 			'members_panel'        => self::members_panel_enabled(),
 			'max_events'           => self::int_setting( self::MAX_EVENTS_OPTION, 12, 3, 12 ),
 			'events_per_page'      => self::EVENTS_PER_PAGE,
@@ -1031,9 +1069,10 @@ class CEAM_Display_Dashboards {
 	/**
 	 * Serve a display console request.
 	 *
-	 * Jarvis, the Star Wars inspired console and the Toy
-	 * Story inspired console share this gate, then Star Wars
-	 * and Toy Story hand over to their own renderers below
+	 * Jarvis, the Star Wars inspired console, the Toy Story
+	 * inspired console and the Ghostbusters inspired console
+	 * share this gate, then Star Wars, Toy Story and
+	 * Ghostbusters hand over to their own renderers below
 	 * and Jarvis continues exactly as it did in 0.62.1. The document has bundled CSS
 	 * and JavaScript, no theme and no wp_head. Its one external
 	 * dependency is Google Fonts for the prototype Orbitron,
@@ -1050,7 +1089,7 @@ class CEAM_Display_Dashboards {
 			return;
 		}
 		$theme = is_scalar( $theme ) ? sanitize_key( $theme ) : '';
-		if ( ( 'jarvis' !== $theme && 'star-wars' !== $theme && 'toy-story' !== $theme ) || ( 'jarvis' === $theme && ! self::jarvis_enabled() ) || ( 'star-wars' === $theme && ! self::star_wars_enabled() ) || ( 'toy-story' === $theme && ! self::toy_story_enabled() ) ) {
+		if ( ( 'jarvis' !== $theme && 'star-wars' !== $theme && 'toy-story' !== $theme && 'ghostbusters' !== $theme ) || ( 'jarvis' === $theme && ! self::jarvis_enabled() ) || ( 'star-wars' === $theme && ! self::star_wars_enabled() ) || ( 'toy-story' === $theme && ! self::toy_story_enabled() ) || ( 'ghostbusters' === $theme && ! self::ghostbusters_enabled() ) ) {
 			self::refuse( 404, __( 'That display is not available.', 'cosplay-event-attendees-manager' ) );
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
@@ -1061,6 +1100,9 @@ class CEAM_Display_Dashboards {
 		}
 		if ( 'toy-story' === $theme ) {
 			self::render_toy_story();
+		}
+		if ( 'ghostbusters' === $theme ) {
+			self::render_ghostbusters();
 		}
 
 		$data            = self::public_data();
@@ -1556,4 +1598,188 @@ class CEAM_Display_Dashboards {
 		<?php
 		exit;
 	}
+	/**
+	 * Serve the Ghostbusters inspired console (0.65.0).
+	 *
+	 * The fourth skin over the same contract: public_data()
+	 * and the server gated members_panel_data(), nothing else
+	 * for facts, no events or counts query of its own and no
+	 * count hard coded in the skin. The call log, containment
+	 * unit, spectral meter, countdown timer, station
+	 * inventory, glass parade growth tubes and dispatch log
+	 * are presentation only. The meter is decorative: it
+	 * reacts to which event is chosen and measures nothing
+	 * real. Planned events stay UNCONFIRMED with a planned
+	 * month only and no countdown.
+	 *
+	 * Inspired, not copied. The containment unit, meter,
+	 * canisters, spectre and stream in the script are
+	 * original canvas code drawn for CEAM, with no official
+	 * logo, still, character artwork, traced asset, branded
+	 * equipment name or film catchphrase.
+	 *
+	 * Type: Black Ops One, Barlow and Share Tech Mono from
+	 * Google Fonts, all open source under the SIL Open Font
+	 * License. Black Ops One carries the stencilled station
+	 * headings, Barlow every event name, date and venue, and
+	 * Share Tech Mono the dispatch log and small labels, so
+	 * the facts stay readable. The display font Simon
+	 * supplied was checked and found free for personal use
+	 * only, so it is not used, embedded or copied. Google
+	 * Fonts is the console's one external dependency,
+	 * recorded in the Admin Help.
+	 *
+	 * Simon's claw lesson is built in from the start: the
+	 * Start the Containment Stream button sits directly
+	 * under the unit, so on a phone the button and the
+	 * animation are on screen together, and a double tap or
+	 * double click on the unit starts the same stream. The
+	 * button remains the primary control.
+	 *
+	 * The Sir Reginald containment picture is a binary image,
+	 * so like the other character files it belongs in the
+	 * Media Library with its address in Settings. An empty
+	 * setting shows the character file without an image,
+	 * never a crude drawing.
+	 *
+	 * @return void
+	 */
+	private static function render_ghostbusters() {
+		$data            = self::public_data();
+		$data['members'] = self::members_panel_data();
+		$image_url       = trim( (string) get_option( self::GHOSTBUSTERS_IMAGE_OPTION, '' ) );
+		$data['character'] = array(
+			'name'        => __( 'Sir Reginald Clawsworth III', 'cosplay-event-attendees-manager' ),
+			'also_known'  => __( 'Reggie the Raptor, night duty', 'cosplay-event-attendees-manager' ),
+			'image_url'   => $image_url,
+			'description' => __( 'Sir Reginald on containment duty for the display. The real Sir Reginald is a full size walk-around dinosaur based in Worthing, about 2.5 metres tall and 4 metres long, with blinking eyes, an opening mouth and realistic sounds.', 'cosplay-event-attendees-manager' ),
+			'facts'       => array(
+				__( 'Top hat, monocle and cravat', 'cosplay-event-attendees-manager' ),
+				__( 'Containment duty, for display only', 'cosplay-event-attendees-manager' ),
+				__( 'Camera in his nose', 'cosplay-event-attendees-manager' ),
+				__( 'Joined Cosplay Allstars in September 2026', 'cosplay-event-attendees-manager' ),
+			),
+		);
+		$json = wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+		if ( false === $json ) {
+			$json = '{}';
+		}
+
+		status_header( 200 );
+		nocache_headers();
+		header( 'Content-Type: text/html; charset=' . get_bloginfo( 'charset' ) );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'Referrer-Policy: same-origin' );
+		?>
+<!doctype html>
+<html lang="<?php echo esc_attr( get_bloginfo( 'language' ) ); ?>">
+<head>
+<meta charset="<?php echo esc_attr( get_bloginfo( 'charset' ) ); ?>">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title><?php esc_html_e( 'Cosplay Allstars Ghostbusters Inspired Display', 'cosplay-event-attendees-manager' ); ?></title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&amp;family=Barlow:wght@400;500;600;700&amp;family=Share+Tech+Mono&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-ghostbusters.css' ) ); ?>">
+</head>
+<body>
+<main class="ceam-ghost" id="ceam-ghost" data-mode="containment">
+	<header class="ceam-ghost-strip">
+		<div class="ceam-ghost-brand">
+			<span class="ceam-ghost-badge" aria-hidden="true">CA</span>
+			<div><strong>Cosplay Allstars</strong><span id="ceam-ghost-subtitle"><?php esc_html_e( 'Firehouse containment console', 'cosplay-event-attendees-manager' ); ?></span></div>
+		</div>
+		<p class="ceam-ghost-motto"><span id="ceam-ghost-motto"></span></p>
+		<p class="ceam-ghost-online"><span aria-hidden="true"></span><span id="ceam-ghost-online-label"><?php esc_html_e( 'CONTAINMENT STEADY', 'cosplay-event-attendees-manager' ); ?></span></p>
+	</header>
+
+	<div class="ceam-ghost-grid">
+		<section class="ceam-ghost-panel ceam-ghost-events" aria-labelledby="ceam-ghost-events-title">
+			<div class="ceam-ghost-panel-head">
+				<h2 id="ceam-ghost-events-title"><?php esc_html_e( 'Call log', 'cosplay-event-attendees-manager' ); ?></h2>
+				<span id="ceam-ghost-event-range"></span>
+			</div>
+			<div id="ceam-ghost-event-list"></div>
+			<div class="ceam-ghost-pager">
+				<button type="button" id="ceam-ghost-events-previous"><?php esc_html_e( 'Previous events', 'cosplay-event-attendees-manager' ); ?></button>
+				<span id="ceam-ghost-event-page"></span>
+				<button type="button" id="ceam-ghost-events-next"><?php esc_html_e( 'More events', 'cosplay-event-attendees-manager' ); ?></button>
+			</div>
+			<div class="ceam-ghost-intel" id="ceam-ghost-intel"></div>
+		</section>
+
+		<section class="ceam-ghost-centre" aria-label="<?php esc_attr_e( 'Containment unit and countdown', 'cosplay-event-attendees-manager' ); ?>">
+			<div class="ceam-ghost-panel ceam-ghost-unit-panel">
+				<div class="ceam-ghost-stage">
+					<canvas id="ceam-ghost-unit" aria-hidden="true"></canvas>
+				</div>
+				<button type="button" id="ceam-ghost-stream"><?php esc_html_e( 'Start the Containment Stream', 'cosplay-event-attendees-manager' ); ?></button>
+				<p class="ceam-ghost-unit-hint"><?php esc_html_e( 'Or double tap or double click the unit.', 'cosplay-event-attendees-manager' ); ?></p>
+				<div class="ceam-ghost-readout">
+					<p id="ceam-ghost-clock-label"><?php esc_html_e( 'STATION CLOCK', 'cosplay-event-attendees-manager' ); ?></p>
+					<p class="ceam-ghost-clock" id="ceam-ghost-clock"></p>
+					<p id="ceam-ghost-date"></p>
+				</div>
+				<p class="ceam-ghost-legend"><?php esc_html_e( 'The containment unit carries a numbered canister for each event on this page, with the spectre over the chosen canister and a question mark on an unconfirmed one. The spectral meter is decorative and reacts to the chosen call. Original artwork drawn for this console.', 'cosplay-event-attendees-manager' ); ?></p>
+				<p class="ceam-ghost-voice"><strong id="ceam-ghost-host-name"><?php esc_html_e( 'SIR REGINALD, NIGHT DUTY', 'cosplay-event-attendees-manager' ); ?></strong> <span id="ceam-ghost-status"></span></p>
+			</div>
+			<div class="ceam-ghost-timer">
+				<p class="ceam-ghost-lock" id="ceam-ghost-lock"></p>
+				<h1 id="ceam-ghost-target-title"></h1>
+				<p id="ceam-ghost-target-meta"></p>
+				<div class="ceam-ghost-countdown" id="ceam-ghost-countdown"></div>
+			</div>
+		</section>
+
+		<aside class="ceam-ghost-side">
+			<section class="ceam-ghost-panel" aria-labelledby="ceam-ghost-counts-title">
+				<div class="ceam-ghost-panel-head"><h2 id="ceam-ghost-counts-title"><?php esc_html_e( 'Station inventory', 'cosplay-event-attendees-manager' ); ?></h2></div>
+				<div id="ceam-ghost-counts"></div>
+				<p class="ceam-ghost-history" id="ceam-ghost-history"></p>
+			</section>
+			<section class="ceam-ghost-panel" aria-labelledby="ceam-ghost-growth-title">
+				<div class="ceam-ghost-panel-head"><h2 id="ceam-ghost-growth-title"><?php esc_html_e( 'Parade growth', 'cosplay-event-attendees-manager' ); ?></h2></div>
+				<div id="ceam-ghost-growth"></div>
+			</section>
+			<section class="ceam-ghost-panel" aria-labelledby="ceam-ghost-feed-title">
+				<div class="ceam-ghost-panel-head"><h2 id="ceam-ghost-feed-title"><?php esc_html_e( 'Dispatch log', 'cosplay-event-attendees-manager' ); ?></h2></div>
+				<ul class="ceam-ghost-feed" id="ceam-ghost-feed"></ul>
+			</section>
+		</aside>
+	</div>
+
+	<div class="ceam-ghost-bottom">
+		<section class="ceam-ghost-panel ceam-ghost-character" aria-labelledby="ceam-ghost-character-title">
+			<div class="ceam-ghost-panel-head"><h2 id="ceam-ghost-character-title"><?php esc_html_e( 'Containment character file', 'cosplay-event-attendees-manager' ); ?></h2></div>
+			<div id="ceam-ghost-character"></div>
+		</section>
+		<section class="ceam-ghost-panel ceam-ghost-members" id="ceam-ghost-members-panel" aria-labelledby="ceam-ghost-members-title" hidden>
+			<div class="ceam-ghost-panel-head"><h2 id="ceam-ghost-members-title"><?php esc_html_e( 'Member spotlight', 'cosplay-event-attendees-manager' ); ?></h2><span><?php esc_html_e( 'Members only', 'cosplay-event-attendees-manager' ); ?></span></div>
+			<div id="ceam-ghost-member"></div>
+			<button type="button" id="ceam-ghost-member-next"><?php esc_html_e( 'Another member', 'cosplay-event-attendees-manager' ); ?></button>
+		</section>
+		<section class="ceam-ghost-panel ceam-ghost-controls" aria-labelledby="ceam-ghost-controls-title">
+			<div class="ceam-ghost-panel-head"><h2 id="ceam-ghost-controls-title"><?php esc_html_e( 'Station controls', 'cosplay-event-attendees-manager' ); ?></h2></div>
+			<div class="ceam-ghost-modes" role="group" aria-label="<?php esc_attr_e( 'Console mode', 'cosplay-event-attendees-manager' ); ?>">
+				<button type="button" id="ceam-ghost-mode-containment" aria-pressed="true"><?php esc_html_e( 'Containment', 'cosplay-event-attendees-manager' ); ?></button>
+				<button type="button" id="ceam-ghost-mode-alarm" aria-pressed="false"><?php esc_html_e( 'Alarm', 'cosplay-event-attendees-manager' ); ?></button>
+			</div>
+			<button type="button" id="ceam-ghost-cycle" aria-pressed="false"><?php esc_html_e( 'Auto cycle', 'cosplay-event-attendees-manager' ); ?> <span></span></button>
+			<button type="button" id="ceam-ghost-animation" aria-pressed="true"><?php esc_html_e( 'Animation', 'cosplay-event-attendees-manager' ); ?> <span></span></button>
+			<button type="button" id="ceam-ghost-sound" aria-pressed="false" hidden><?php esc_html_e( 'Console sound', 'cosplay-event-attendees-manager' ); ?> <span></span></button>
+			<button type="button" id="ceam-ghost-fullscreen"><?php esc_html_e( 'Fullscreen', 'cosplay-event-attendees-manager' ); ?></button>
+			<p><a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php esc_html_e( 'Cosplay Allstars home', 'cosplay-event-attendees-manager' ); ?></a></p>
+		</section>
+	</div>
+	<footer><span><?php esc_html_e( 'Cosplay Allstars. A fan made inspired display, not an official Ghostbusters product.', 'cosplay-event-attendees-manager' ); ?></span><span id="ceam-ghost-generated"></span></footer>
+</main>
+<script type="application/json" id="ceam-ghost-data"><?php echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode with every HTML hex flag above. ?></script>
+<script src="<?php echo esc_url( self::asset_url( 'assets/js/ceam-display-ghostbusters.js' ) ); ?>"></script>
+</body>
+</html>
+		<?php
+		exit;
+	}
+
 }

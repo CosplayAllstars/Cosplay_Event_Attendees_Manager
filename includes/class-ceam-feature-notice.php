@@ -50,11 +50,11 @@ class CEAM_Feature_Notice {
 	}
 
 	/**
-	 * The one bundled current feature notice (0.64.0).
+	 * The one bundled current feature notice (0.65.0).
 	 *
 	 * See the release rule at the top of this file before
 	 * touching anything here. This notice announces the
-	 * Toy Story inspired display dashboard, the 0.64.0
+	 * Ghostbusters inspired display dashboard, the 0.65.0
 	 * feature, so its version is the feature's own version
 	 * and never the version of a later fix that happens to
 	 * be installed. It stays hidden while that console is
@@ -68,13 +68,13 @@ class CEAM_Feature_Notice {
 	 */
 	private static function current_notice() {
 		return array(
-			'id'              => 'toy-story-display-dashboard-0.64.0',
-			'feature_version' => '0.64.0',
-			'message'         => __( 'New feature added. The Toy Story inspired display dashboard, see {link}. Version: 0.64.0', 'cosplay-event-attendees-manager' ),
-			'link_label'      => __( 'the Toy Story console', 'cosplay-event-attendees-manager' ),
+			'id'              => 'ghostbusters-display-dashboard-0.65.0',
+			'feature_version' => '0.65.0',
+			'message'         => __( 'New feature added. The Ghostbusters inspired display dashboard, see {link}. Version: 0.65.0', 'cosplay-event-attendees-manager' ),
+			'link_label'      => __( 'the Ghostbusters console', 'cosplay-event-attendees-manager' ),
 			'link_shortcode'  => '',
-			'link_url'        => CEAM_Display_Dashboards::toy_story_url(),
-			'available'       => CEAM_Display_Dashboards::toy_story_enabled(),
+			'link_url'        => CEAM_Display_Dashboards::ghostbusters_url(),
+			'available'       => CEAM_Display_Dashboards::ghostbusters_enabled(),
 		);
 	}
 
@@ -187,7 +187,7 @@ class CEAM_Feature_Notice {
 	/**
 	 * The [ceam_version] shortcode (0.61.0).
 	 *
-	 * A small "CEAM 0.64.0" for below the awards in the members
+	 * A small "CEAM 0.65.0" for below the awards in the members
 	 * sidebar, read from CEAM_VERSION so every future release
 	 * updates it by itself. The same audience as the notice:
 	 * active CEAM members and administrators, nobody else.
