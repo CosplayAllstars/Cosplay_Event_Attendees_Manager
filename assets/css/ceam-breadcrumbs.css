@@ -1,0 +1,87 @@
+/* CEAM breadcrumbs (0.71.0).
+   Every plugin served page sits outside Astra, so every
+   one carries this trail near the top, back to the main
+   site. It is in normal flow above the page, never fixed
+   or absolute, so it cannot overlap a console header,
+   clock or control at any width: the console simply
+   starts below it. The bar is a quiet dark strip with
+   one accent per page, so it belongs beside each console
+   without fighting it, and the links keep a full tap
+   height on a phone. Long trails wrap, never scroll
+   sideways. */
+.ceam-crumbs {
+  --ceam-crumb-accent: #ffb86b;
+  position: relative;
+  z-index: 50;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px clamp(12px, 3vw, 28px);
+  background: linear-gradient(180deg, rgba(18,10,24,.97), rgba(18,10,24,.92));
+  border-bottom: 2px solid var(--ceam-crumb-accent);
+  font-family: "Barlow", "Nunito", "Rajdhani", system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.3;
+}
+.ceam-crumbs *, .ceam-crumbs *::before, .ceam-crumbs *::after { box-sizing: border-box; }
+.ceam-crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ceam-crumbs li { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.ceam-crumbs a,
+.ceam-crumbs-here,
+.ceam-crumbs-plain {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.ceam-crumbs a {
+  color: #ffffff;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--ceam-crumb-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.ceam-crumbs a:hover { background: rgba(255,255,255,.12); }
+.ceam-crumbs a:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+  background: rgba(255,255,255,.16);
+}
+.ceam-crumbs-here { color: var(--ceam-crumb-accent); font-weight: 700; }
+.ceam-crumbs-plain { color: #cdbfd4; font-weight: 600; }
+.ceam-crumbs-sep { color: var(--ceam-crumb-accent); font-weight: 700; font-size: 19px; }
+
+/* One accent per page, taken from that page. */
+.ceam-crumbs-jarvis { --ceam-crumb-accent: #38dcff; }
+.ceam-crumbs-star-wars { --ceam-crumb-accent: #ff9a3d; }
+.ceam-crumbs-toy-story { --ceam-crumb-accent: #facc15; }
+.ceam-crumbs-ghostbusters { --ceam-crumb-accent: #7ee08a; }
+.ceam-crumbs-back-to-the-future { --ceam-crumb-accent: #ff7078; }
+.ceam-crumbs-doctor-who { --ceam-crumb-accent: #e0a458; }
+.ceam-crumbs-index { --ceam-crumb-accent: #7dd3fc; }
+.ceam-crumbs-random-cosplay-challenge { --ceam-crumb-accent: #ffb020; }
+.ceam-crumbs-which-allstar-are-you { --ceam-crumb-accent: #a5b4fc; }
+.ceam-crumbs-carnival-bingo { --ceam-crumb-accent: #2dd4bf; }
+.ceam-crumbs-character-memory-game { --ceam-crumb-accent: #7dd3fc; }
+.ceam-crumbs-reggie-says { --ceam-crumb-accent: #e9c46a; }
+.ceam-crumbs-cosplay-name-generator { --ceam-crumb-accent: #f472b6; }
+.ceam-crumbs-countdown-share-cards { --ceam-crumb-accent: #22d3ee; }
+.ceam-crumbs-our-allstars { --ceam-crumb-accent: #e9c46a; }
+
+@media (max-width: 680px) {
+  .ceam-crumbs { padding: 2px 8px; font-size: 15px; }
+  .ceam-crumbs a, .ceam-crumbs-here, .ceam-crumbs-plain { padding: 6px 5px; }
+}
+@media print {
+  .ceam-crumbs { display: none; }
+}

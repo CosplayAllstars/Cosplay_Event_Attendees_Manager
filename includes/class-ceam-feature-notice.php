@@ -50,16 +50,19 @@ class CEAM_Feature_Notice {
 	}
 
 	/**
-	 * The one bundled current feature notice (0.68.0).
+	 * The one bundled current feature notice (0.71.0).
 	 *
 	 * See the release rule at the top of this file before
-	 * touching anything here. This notice announces the
-	 * dashboards index page, the 0.68.0 feature, so its
-	 * version is the feature's own version and never the
-	 * version of a later fix that happens to be installed.
-	 * It stays hidden while the index is switched off, and
-	 * while every console is switched off too, because an
-	 * empty index is nothing worth announcing. {link} in the message is replaced by
+	 * touching anything here. This one notice announces
+	 * the whole 0.71.0 For Fun release, games and Our
+	 * Allstars together, so its version is the feature's
+	 * own version and never the version of a later fix
+	 * that happens to be installed. It names the member
+	 * tick box, because the thank you page is the one
+	 * part a member may want a say in. It stays hidden
+	 * while the hub is switched off, and while every For
+	 * Fun page is switched off too, because an empty hub
+	 * is nothing worth announcing. {link} in the message is replaced by
 	 * the link label. A notice may carry a direct plugin
 	 * address, as this console does, or name a shortcode
 	 * whose published page is found at render time.
@@ -69,13 +72,13 @@ class CEAM_Feature_Notice {
 	 */
 	private static function current_notice() {
 		return array(
-			'id'              => 'dashboards-index-0.68.0',
-			'feature_version' => '0.68.0',
-			'message'         => __( 'New feature added. One dashboards page showing every display dashboard, see {link}. Version: 0.68.0', 'cosplay-event-attendees-manager' ),
-			'link_label'      => __( 'the dashboards page', 'cosplay-event-attendees-manager' ),
+			'id'              => 'for-fun-0.71.0',
+			'feature_version' => '0.71.0',
+			'message'         => __( 'New features added. For Fun now has games, Carnival Bingo, Reggie Says, countdown share cards and Our Allstars, our thank you page, see {link}. Show me on Our Allstars is on My Profile if you would rather stay off it. Version: 0.71.0', 'cosplay-event-attendees-manager' ),
+			'link_label'      => __( 'the For Fun page', 'cosplay-event-attendees-manager' ),
 			'link_shortcode'  => '',
-			'link_url'        => CEAM_Display_Dashboards::index_url(),
-			'available'       => CEAM_Display_Dashboards::index_enabled() && CEAM_Display_Dashboards::any_console_enabled(),
+			'link_url'        => CEAM_Display_Dashboards::for_fun_url(),
+			'available'       => CEAM_Display_Dashboards::for_fun_enabled() && CEAM_For_Fun::any_feature_enabled(),
 		);
 	}
 

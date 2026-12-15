@@ -1,0 +1,273 @@
+/* CEAM For Fun pages (0.71.0).
+   Eight pages in the hub family, plum and amber, mobile
+   first because these are phone pages at events: one
+   column, big tap targets, no horizontal overflow, no
+   overlap and nothing clipped. No sound anywhere. The
+   only movement is the challenge wheel and card turns
+   the visitor asks for, and reduced motion takes both
+   away. Type is Rajdhani for headings and Barlow for
+   every word that matters, both from Google Fonts in
+   the document head. */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  min-height: 100vh;
+  overflow-x: hidden;
+  font-family: "Barlow", "Segoe UI", Arial, sans-serif;
+  font-size: 17px;
+  line-height: 1.55;
+  color: #f7eaf2;
+  background:
+    radial-gradient(1100px 520px at 50% -120px, #6b2d4f 0%, rgba(107,45,79,0) 62%),
+    radial-gradient(800px 420px at 88% 108%, #5a3418 0%, rgba(90,52,24,0) 60%),
+    linear-gradient(180deg, #2a1429 0%, #150a18 100%);
+  background-attachment: fixed;
+}
+.ceam-ff { width: min(980px, 100%); margin: 0 auto; padding: 28px 20px 44px; }
+.ceam-ff-header { text-align: center; margin: 0 auto 30px; max-width: 760px; }
+.ceam-ff-hero {
+  max-width: 560px; margin: 0 auto 22px; line-height: 0;
+  border: 1px solid #55304a; border-radius: 18px; overflow: hidden;
+  box-shadow: 0 18px 40px rgba(0,0,0,.42);
+}
+.ceam-ff-hero svg { display: block; width: 100%; height: auto; }
+.ceam-ff-brand {
+  margin: 0 0 6px; font-family: "Rajdhani", "Barlow", sans-serif;
+  font-size: 15px; font-weight: 700; letter-spacing: .3em;
+  text-transform: uppercase; color: #ffb86b;
+}
+.ceam-ff-header h1 {
+  margin: 0; font-family: "Rajdhani", "Barlow", sans-serif;
+  font-size: clamp(38px, 8vw, 62px); line-height: 1.05; font-weight: 700;
+  letter-spacing: .04em; text-transform: uppercase; color: #ffffff;
+  overflow-wrap: anywhere;
+}
+.ceam-ff-intro { margin: 14px auto 0; font-size: 19px; color: #eccfe0; }
+.ceam-ff-panel {
+  border: 1px solid #55304a; border-radius: 18px;
+  background: linear-gradient(180deg, #331a33 0%, #1e0f22 100%);
+  box-shadow: 0 18px 40px rgba(0,0,0,.35);
+  padding: clamp(20px, 4vw, 34px);
+  margin: 0 0 24px;
+}
+.ceam-ff-panel h2, .ceam-ff-homage-section h2 {
+  margin: 0 0 12px; font-family: "Rajdhani", "Barlow", sans-serif;
+  font-size: clamp(27px, 5vw, 36px); line-height: 1.12; color: #ffffff;
+  overflow-wrap: anywhere;
+}
+.ceam-ff-panel p { margin: 0 0 14px; color: #e9d2e2; overflow-wrap: anywhere; }
+.ceam-ff-panel p:last-child { margin-bottom: 0; }
+.ceam-ff-privacy { color: #c99bb5; font-size: 15px; text-align: center; margin: 4px auto 24px; max-width: 680px; }
+.ceam-ff-footer { text-align: center; color: #c99bb5; font-family: "Rajdhani", "Barlow", sans-serif; font-weight: 700; letter-spacing: .3em; font-size: 14px; }
+.ceam-ff-note { color: #c99bb5; font-size: 15px; }
+.ceam-ff-status { min-height: 1.6em; font-weight: 700; color: #ffe1a0; }
+
+/* Controls. Every button is a real tap target. */
+.ceam-ff button {
+  font: inherit; font-weight: 700; cursor: pointer;
+  min-height: 52px; padding: 12px 22px;
+  border: 2px solid #ffb020; border-radius: 999px;
+  background: #ffb020; color: #2a1429;
+}
+.ceam-ff button:hover { background: #ffc357; }
+.ceam-ff button.secondary { background: rgba(255,255,255,.05); color: #ffffff; }
+.ceam-ff button.secondary:hover { background: rgba(255,255,255,.14); }
+.ceam-ff button:disabled { opacity: .45; cursor: not-allowed; }
+.ceam-ff button:focus-visible, .ceam-ff a:focus-visible, .ceam-ff select:focus-visible {
+  outline: 3px solid #ffffff; outline-offset: 3px;
+}
+.ceam-ff-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0 4px; }
+.ceam-ff-centre { text-align: center; }
+.ceam-ff-centre .ceam-ff-actions { justify-content: center; }
+.ceam-ff-result {
+  border: 2px dashed #a05a3a; border-radius: 16px;
+  padding: 22px; margin: 22px 0 0; background: rgba(255,255,255,.04);
+  text-align: center;
+}
+.ceam-ff-result h2, .ceam-ff-result h3 { color: #ffe1a0; }
+.ceam-ff-big {
+  font-family: "Rajdhani", "Barlow", sans-serif;
+  font-size: clamp(30px, 7vw, 46px); line-height: 1.1; font-weight: 700;
+  color: #ffffff; margin: 0 0 8px; overflow-wrap: anywhere;
+}
+.ceam-ff-facts { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 10px; }
+.ceam-ff-facts li { color: #e9d2e2; overflow-wrap: anywhere; }
+.ceam-ff-facts strong { color: #ffb86b; }
+
+/* The challenge wheel. Coded segments, a pointer that
+   never moves, and a spin only when asked. */
+.ceam-ff-wheel-wrap { position: relative; width: min(340px, 86vw); margin: 8px auto 4px; }
+.ceam-ff-wheel {
+  width: 100%; aspect-ratio: 1; border-radius: 50%;
+  border: 8px solid #f5e3c8;
+  box-shadow: 0 16px 36px rgba(0,0,0,.45), inset 0 0 0 4px rgba(42,20,41,.55);
+  background: conic-gradient(
+    #ff7078 0 30deg, #ffb020 30deg 60deg, #2dd4bf 60deg 90deg,
+    #7dd3fc 90deg 120deg, #f472b6 120deg 150deg, #facc15 150deg 180deg,
+    #ff7078 180deg 210deg, #ffb020 210deg 240deg, #2dd4bf 240deg 270deg,
+    #7dd3fc 270deg 300deg, #f472b6 300deg 330deg, #facc15 330deg 360deg);
+  transition: transform 2.6s cubic-bezier(.12,.8,.16,1);
+}
+.ceam-ff-wheel-hub {
+  position: absolute; inset: 50% auto auto 50%;
+  width: 84px; height: 84px; transform: translate(-50%,-50%);
+  border-radius: 50%; background: #2a1429; border: 5px solid #ffb020;
+  display: grid; place-items: center;
+  font-family: "Rajdhani", "Barlow", sans-serif; font-weight: 700;
+  color: #ffb020; letter-spacing: .08em; font-size: 15px; text-align: center;
+}
+.ceam-ff-wheel-pointer {
+  position: absolute; top: -14px; left: 50%; transform: translateX(-50%);
+  width: 0; height: 0;
+  border-left: 16px solid transparent; border-right: 16px solid transparent;
+  border-top: 30px solid #ffffff;
+  filter: drop-shadow(0 3px 3px rgba(0,0,0,.45));
+}
+
+/* Quiz */
+.ceam-ff-progress { color: #c99bb5; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; font-size: 14px; }
+.ceam-ff-answers { display: grid; gap: 12px; margin: 20px 0 0; }
+.ceam-ff-answers button {
+  text-align: left; border-radius: 14px; background: rgba(255,255,255,.05);
+  color: #ffffff; border-color: #7a4a68; min-height: 60px; line-height: 1.35;
+}
+.ceam-ff-answers button:hover { border-color: #ffb020; background: rgba(255,176,32,.12); }
+
+/* Bingo. Four by four on purpose: the words stay
+   readable and every square stays a proper tap target
+   on a phone at a parade. */
+.ceam-ff-bingo {
+  display: grid; grid-template-columns: repeat(4, minmax(0,1fr));
+  gap: 8px; margin: 20px 0 0;
+}
+.ceam-ff-bingo button {
+  min-height: 96px; padding: 10px 6px; border-radius: 14px;
+  background: #fff7ea; color: #2a1429; border-color: #e0c8a4;
+  font-size: 15px; line-height: 1.25; overflow-wrap: anywhere;
+}
+.ceam-ff-bingo button[aria-pressed="true"] {
+  background: #2dd4bf; border-color: #ffffff; color: #07302b;
+  box-shadow: inset 0 0 0 3px rgba(255,255,255,.75);
+}
+.ceam-ff-bingo button[aria-pressed="true"]::before { content: "\2713  "; font-weight: 700; }
+
+/* Memory */
+.ceam-ff-memory {
+  display: grid; grid-template-columns: repeat(4, minmax(0,1fr));
+  gap: 10px; margin: 20px 0 0;
+}
+.ceam-ff-memory button {
+  min-height: 0; aspect-ratio: 1; padding: 0; border-radius: 14px;
+  overflow: hidden; position: relative;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(255,176,32,.5), rgba(255,176,32,0) 58%),
+    linear-gradient(160deg, #3d2a63, #1e1440);
+  border-color: #7a68b8; color: #ffe1a0;
+  font-family: "Rajdhani", "Barlow", sans-serif; font-size: clamp(22px, 6vw, 34px);
+}
+.ceam-ff-memory img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ceam-ff-memory button.matched { border-color: #2dd4bf; box-shadow: 0 0 0 3px rgba(45,212,191,.55); }
+.ceam-ff-memory button:disabled { opacity: 1; cursor: default; }
+
+/* Reggie Says */
+.ceam-ff-saying {
+  font-size: clamp(22px, 5vw, 30px); line-height: 1.4; color: #ffffff;
+  margin: 0; overflow-wrap: anywhere;
+}
+.ceam-ff-saying::before { content: "\201C"; color: #e9c46a; }
+.ceam-ff-saying::after { content: "\201D"; color: #e9c46a; }
+.ceam-ff-category { color: #e9c46a; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; font-size: 14px; }
+
+/* Countdown cards */
+.ceam-ff-styles { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0; }
+.ceam-ff-styles button[aria-pressed="true"] { background: #ffb020; color: #2a1429; }
+.ceam-ff-canvas {
+  display: block; width: min(520px, 100%); height: auto; margin: 0 auto;
+  border-radius: 16px; border: 1px solid #55304a;
+  box-shadow: 0 18px 40px rgba(0,0,0,.4);
+}
+
+/* Our Allstars */
+.ceam-ff-growth {
+  list-style: none; display: flex; flex-wrap: wrap; gap: 12px;
+  margin: 20px 0 12px; padding: 0;
+}
+.ceam-ff-growth li {
+  flex: 1 1 110px; text-align: center; border: 1px solid #55304a;
+  border-radius: 14px; padding: 14px 8px; background: rgba(255,255,255,.04);
+}
+.ceam-ff-growth strong {
+  display: block; font-family: "Rajdhani", "Barlow", sans-serif;
+  font-size: 28px; color: #ffe1a0; line-height: 1.1;
+}
+.ceam-ff-growth span { color: #c99bb5; font-weight: 700; }
+.ceam-ff-homage-section { margin: 0 0 34px; }
+.ceam-ff-section-text { color: #e9d2e2; max-width: 760px; margin: 0 0 20px; }
+.ceam-ff-members {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 16px;
+}
+.ceam-ff-member {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  min-width: 0; height: 100%;
+  border: 1px solid #55304a; border-top: 4px solid #e9c46a; border-radius: 16px;
+  background: linear-gradient(180deg, #331a33 0%, #1e0f22 100%);
+  padding: 20px 16px;
+}
+.ceam-ff-member img, .ceam-ff-initial {
+  width: 112px; height: 112px; border-radius: 50%;
+  border: 3px solid #e9c46a; margin: 0 0 14px; flex: none;
+}
+.ceam-ff-member img { object-fit: cover; display: block; }
+.ceam-ff-initial {
+  display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 38%, #5e3a75, #2c1a40);
+  font-family: "Rajdhani", "Barlow", sans-serif;
+  font-size: 46px; font-weight: 700; color: #ffe1a0;
+}
+.ceam-ff-member h3 { margin: 0 0 4px; font-size: 20px; line-height: 1.2; overflow-wrap: anywhere; }
+.ceam-ff-member h3 a { color: #ffffff; text-decoration-color: #e9c46a; text-underline-offset: 4px; }
+.ceam-ff-member p { margin: 0 0 6px; overflow-wrap: anywhere; }
+.ceam-ff-character { color: #ffe1a0; font-weight: 700; }
+.ceam-ff-since, .ceam-ff-carnivals, .ceam-ff-groups { color: #c99bb5; font-size: 15px; }
+.ceam-ff-awards {
+  list-style: none; display: flex; flex-wrap: wrap; justify-content: center;
+  gap: 6px; margin: 6px 0 10px; padding: 0;
+}
+.ceam-ff-awards li {
+  border: 1px solid #a05a3a; border-radius: 999px; padding: 3px 11px;
+  font-size: 14px; font-weight: 700; color: #ffe1a0; background: rgba(255,176,32,.1);
+}
+
+@media (max-width: 680px) {
+  .ceam-ff { padding: 20px 14px 38px; }
+  .ceam-ff-actions button { flex: 1 1 100%; }
+  .ceam-ff-bingo { gap: 6px; }
+  .ceam-ff-bingo button { min-height: 88px; font-size: 13.5px; padding: 8px 4px; }
+  .ceam-ff-memory { gap: 7px; }
+  .ceam-ff-members { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
+  .ceam-ff-member { padding: 16px 10px; }
+  .ceam-ff-member img, .ceam-ff-initial { width: 88px; height: 88px; }
+}
+@media (max-width: 380px) {
+  .ceam-ff-members { grid-template-columns: minmax(0,1fr); }
+  .ceam-ff-bingo button { font-size: 12.5px; min-height: 82px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ceam-ff-wheel { transition: none; }
+  .ceam-ff * { animation: none !important; }
+}
+
+/* A printed bingo card is the card, in ink friendly
+   colours, with the taps shown. */
+@media print {
+  body { background: #ffffff; color: #111111; }
+  .ceam-ff-hero, .ceam-ff-actions, .ceam-ff-privacy, .ceam-ff-footer,
+  .ceam-ff-brand, .ceam-ff-status { display: none; }
+  .ceam-ff { width: 100%; padding: 0; }
+  .ceam-ff-header h1, .ceam-ff-intro, .ceam-ff-panel h2, .ceam-ff-panel p { color: #111111; }
+  .ceam-ff-panel { border: 2px solid #111111; background: #ffffff; box-shadow: none; }
+  .ceam-ff-bingo button { border: 2px solid #111111; background: #ffffff; color: #111111; min-height: 110px; }
+  .ceam-ff-bingo button[aria-pressed="true"] { background: #dddddd; color: #111111; }
+}
