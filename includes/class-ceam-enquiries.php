@@ -2073,10 +2073,19 @@ class CEAM_Enquiries {
 			return null;
 		}
 		$event = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t['events']} WHERE id = %d", $enquiry->converted_event_id ) );
-		if ( ! $event || 'open' !== $event->status || $event->start_date || $event->end_date || '' === trim( (string) $event->description ) ) {
-			return null;
-		}
-		return $event;
+		return self::vote_event_row_is_eligible( $event ) ? $event : null;
+	}
+
+	/** The one vote event rule, shared by the screen and the mail queue recheck (0.78.0). */
+	private static function vote_event_row_is_eligible( $event ) {
+		return $event && 'open' === $event->status && ! $event->start_date && ! $event->end_date && '' !== trim( (string) $event->description );
+	}
+
+	/** Whether a queued vote invitation may still go out (0.78.0). */
+	public static function vote_event_is_eligible( $event_id ) {
+		global $wpdb;
+		$t = self::tables();
+		return self::vote_event_row_is_eligible( $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t['events']} WHERE id = %d", (int) $event_id ) ) );
 	}
 
 	/**
@@ -2127,7 +2136,8 @@ class CEAM_Enquiries {
 		?>
 		<p><?php esc_html_e( 'Manual every time. The preview below is the exact rendering, with the member-safe summary from the event description and no organiser contact details. Recipients are active CA Members minus announcement opt-outs.', 'cosplay-event-attendees-manager' ); ?></p>
 		<p><strong><?php echo esc_html( sprintf( /* translators: %d: recipient count. */ _n( '%d recipient', '%d recipients', $count, 'cosplay-event-attendees-manager' ), $count ) ); ?></strong>
-		<?php if ( $enquiry->vote_mail_sent_at ) : ?>- <?php echo esc_html( sprintf( /* translators: 1: date and time, 2: number accepted. */ __( 'last sent %1$s, %2$d accepted by the mail system. Sending again is a deliberate reminder.', 'cosplay-event-attendees-manager' ), $enquiry->vote_mail_sent_at, $enquiry->vote_mail_count ) ); ?><?php endif; ?></p>
+		<?php if ( $enquiry->vote_mail_sent_at ) : ?>- <?php echo esc_html( sprintf( /* translators: 1: date and time, 2: number accepted. */ __( 'last started %1$s for %2$d recipient(s). Since 0.78.0 that means queued, not delivered; see the Mail queue. Sending again is a deliberate reminder.', 'cosplay-event-attendees-manager' ), $enquiry->vote_mail_sent_at, $enquiry->vote_mail_count ) ); ?><?php endif; ?></p>
+		<p><?php echo esc_html( CEAM_Mail::bulk_warning_text( $count ) ); ?></p>
 		<h2><?php esc_html_e( 'Preview', 'cosplay-event-attendees-manager' ); ?></h2>
 		<p><strong><?php esc_html_e( 'Subject:', 'cosplay-event-attendees-manager' ); ?></strong> <?php echo esc_html( $subject ); ?></p>
 		<pre class="ceam-enquiry-preview"><?php echo esc_html( $body ); ?></pre>
@@ -2546,12 +2556,15 @@ class CEAM_Enquiries {
 			self::leave_notice( 'error', CEAM_Faults::tag( 'CEAM-ENQ-017', __( 'There are no active CA Members to email once opt-outs are respected. Nothing has been sent.', 'cosplay-event-attendees-manager' ) ) );
 			self::redirect( $back );
 		}
-		$sent = 0;
+		$items = array();
 		foreach ( $recipients as $user ) {
 			list( $subject, $body ) = self::vote_rendering( $event, $user->display_name );
-			if ( CEAM_Mail::send_to_user( 'enquiry_vote', $user->ID, $subject, $body ) ) {
-				++$sent;
-			}
+			$items[] = array( 'user_id' => (int) $user->ID, 'email' => $user->user_email, 'subject' => $subject, 'body' => $body );
+		}
+		$sent = CEAM_Mail::queue_campaign( 'enquiry_vote', sprintf( /* translators: %s: event name. */ __( 'Member vote invitation: %s', 'cosplay-event-attendees-manager' ), $event->title ), (int) $event->id, $items );
+		if ( false === $sent ) {
+			self::leave_notice( 'error', CEAM_Faults::tag( 'CEAM-MAIL-012', __( 'The bulk email could not be queued, so nothing was sent. CEAM never falls back to sending a list all at once. Check the database and the error log, then try again.', 'cosplay-event-attendees-manager' ) ) );
+			self::redirect( $back );
 		}
 		$wpdb->update( $t['enquiries'], array(
 			'vote_mail_sent_at' => current_time( 'mysql' ),
@@ -2561,7 +2574,7 @@ class CEAM_Enquiries {
 		self::activity( $enquiry->id, 'vote_mail_sent', 'admin', '', '', (int) $event->id, (string) $sent );
 		self::leave_notice( 'success', sprintf(
 			/* translators: 1: number accepted, 2: recipient count. */
-			__( 'Vote email sent: %1$d of %2$d accepted by the mail system, each recorded in the Mail log. Acceptance is not delivery.', 'cosplay-event-attendees-manager' ),
+			__( 'Vote email queued for %1$d of %2$d recipients. Nothing has been handed to the mail system yet; progress is on the Mail queue screen, and handed over is not delivery.', 'cosplay-event-attendees-manager' ),
 			$sent,
 			count( $recipients )
 		) );
