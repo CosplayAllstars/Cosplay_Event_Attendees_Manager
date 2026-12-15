@@ -127,13 +127,15 @@ class CEAM_Event_Admin {
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'frozen' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Archive::frozen_message() ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'mailshot_sent' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-success is-dismissible"><p><?php echo esc_html( sprintf( __( 'Event mailshot sent. wp_mail() accepted %d email(s); every send is recorded in the Mail log.', 'cosplay-event-attendees-manager' ), isset( $_GET['ceam_mailshot_count'] ) ? absint( $_GET['ceam_mailshot_count'] ) : 0 ) ); ?></p></div>
+				<div class="notice notice-success is-dismissible"><p><?php echo esc_html( sprintf( __( 'Event mailshot queued for %d recipient(s). Nothing has been handed to the mail system yet; progress is on the Mail queue screen.', 'cosplay-event-attendees-manager' ), isset( $_GET['ceam_mailshot_count'] ) ? absint( $_GET['ceam_mailshot_count'] ) : 0 ) ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'mailshot_queue_error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-012', __( 'The bulk email could not be queued, so nothing was sent. CEAM never falls back to sending a list all at once. Check the database and the error log, then try again.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'mailshot_empty' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-005', __( 'The mailshot was not sent: there are no CA Members to send it to (there are no CA Members yet, or every member has opted out of announcement emails). Nothing was sent.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'mailshot_failed' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-006', __( 'The mailshot could not be sent because the event could not be found. Nothing was sent.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'mailshot_test_sent' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
-				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Test mailshot sent to the admin recipient only. No members were emailed, and the event is not marked as sent.', 'cosplay-event-attendees-manager' ); ?></p></div>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Test mailshot sent to the admin recipient only. No members were emailed, and the event is not marked as mailshotted.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'mailshot_test_failed' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-007', __( 'The test mailshot could not be sent - wp_mail() reported failure. Check the Mail log for the entry, and the site\'s mail setup.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php endif; ?>
@@ -254,6 +256,7 @@ class CEAM_Event_Admin {
 
 			<hr>
 			<h2><?php esc_html_e( 'Existing events', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php echo esc_html( __( 'A Mailshot link below queues one event to the broadcast audience.', 'cosplay-event-attendees-manager' ) . ' ' . CEAM_Mail::bulk_warning_text( count( CEAM_Mail::broadcast_recipients() ) ) ); ?></p>
 			<p><?php esc_html_e( 'Registration form shortcode (one form, all open events):', 'cosplay-event-attendees-manager' ); ?> <code>[ceam_event_registration]</code></p>
 			<table class="widefat striped">
 				<thead>
@@ -288,22 +291,22 @@ class CEAM_Event_Admin {
 										$mailshot_when = date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( isset( $mailshot_record['sent_at'] ) ? (string) $mailshot_record['sent_at'] : '' ) );
 										echo esc_html( sprintf(
 											/* translators: 1: date and time of the last mailshot, 2: members it was sent to. */
-											__( 'Sent %1$s to %2$d members', 'cosplay-event-attendees-manager' ),
+											! empty( $mailshot_record['queued'] ) ? __( 'Queued %1$s for %2$d members', 'cosplay-event-attendees-manager' ) : __( 'Sent %1$s to %2$d members', 'cosplay-event-attendees-manager' ),
 											$mailshot_when,
 											isset( $mailshot_record['count'] ) ? (int) $mailshot_record['count'] : 0
 										) );
 										$mailshot_confirm = sprintf(
 											/* translators: %s: date and time of the last mailshot. */
-											__( 'Last sent %s - confirm re-send to all CA Members?', 'cosplay-event-attendees-manager' ),
+											__( 'Last mailshot %s - confirm queueing again for all CA Members?', 'cosplay-event-attendees-manager' ),
 											$mailshot_when
 										);
 									} else {
-										echo esc_html__( 'Not sent', 'cosplay-event-attendees-manager' );
-										$mailshot_confirm = __( 'Confirm mailshot to all CA Members?', 'cosplay-event-attendees-manager' );
+										echo esc_html__( 'No mailshot yet', 'cosplay-event-attendees-manager' );
+										$mailshot_confirm = __( 'Confirm queueing this mailshot for all CA Members?', 'cosplay-event-attendees-manager' );
 									}
 									?>
 									<br>
-									<a class="ceam-confirm-link" data-ceam-confirm-label="<?php echo esc_attr( $mailshot_confirm ); ?>" title="<?php esc_attr_e( 'Send the new-event email for this event to all CA Members now. This manual mailshot is the normal way to announce an event: it sends when you press it, whether or not the automatic new-event email is switched on in Settings.', 'cosplay-event-attendees-manager' ); ?>" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_event_mailshot&event_id=' . absint( $listed_event->id ) ), 'ceam_event_mailshot_' . absint( $listed_event->id ) ) ); ?>"><?php esc_html_e( 'Mailshot', 'cosplay-event-attendees-manager' ); ?></a>
+									<a class="ceam-confirm-link" data-ceam-confirm-label="<?php echo esc_attr( $mailshot_confirm ); ?>" title="<?php esc_attr_e( 'Queue the new-event email for this event for all CA Members. This manual mailshot is the normal way to announce an event: it is queued when you press it and handed over in throttled batches, whether or not the automatic new-event email is switched on in Settings. See the Mail queue for progress.', 'cosplay-event-attendees-manager' ); ?>" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_event_mailshot&event_id=' . absint( $listed_event->id ) ), 'ceam_event_mailshot_' . absint( $listed_event->id ) ) ); ?>"><?php esc_html_e( 'Mailshot', 'cosplay-event-attendees-manager' ); ?></a>
 									|
 									<a class="ceam-confirm-link" data-ceam-confirm-label="<?php esc_attr_e( 'Confirm test mailshot (admin recipient only)?', 'cosplay-event-attendees-manager' ); ?>" title="<?php esc_attr_e( 'Send a preview of this event\'s mailshot to the admin recipient only. No members are emailed, and the event is not marked as sent.', 'cosplay-event-attendees-manager' ); ?>" href="<?php echo esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=ceam_event_mailshot_test&event_id=' . absint( $listed_event->id ) ), 'ceam_event_mailshot_test_' . absint( $listed_event->id ) ) ); ?>"><?php esc_html_e( 'Test mailshot', 'cosplay-event-attendees-manager' ); ?></a>
 								</td>
@@ -655,6 +658,9 @@ class CEAM_Event_Admin {
 		$sent = CEAM_Mail::send_event_mailshot( $event_id );
 		if ( null === $sent ) {
 			$this->redirect( 'mailshot_failed' );
+		}
+		if ( false === $sent ) {
+			$this->redirect( 'mailshot_queue_error' );
 		}
 
 		wp_safe_redirect(
