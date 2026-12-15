@@ -50,11 +50,12 @@ class CEAM_Feature_Notice {
 	}
 
 	/**
-	 * The one bundled current feature notice (0.65.0).
+	 * The one bundled current feature notice (0.66.0).
 	 *
 	 * See the release rule at the top of this file before
 	 * touching anything here. This notice announces the
-	 * Ghostbusters inspired display dashboard, the 0.65.0
+	 * Back to the Future inspired display dashboard, the
+	 * 0.66.0
 	 * feature, so its version is the feature's own version
 	 * and never the version of a later fix that happens to
 	 * be installed. It stays hidden while that console is
@@ -68,13 +69,13 @@ class CEAM_Feature_Notice {
 	 */
 	private static function current_notice() {
 		return array(
-			'id'              => 'ghostbusters-display-dashboard-0.65.0',
-			'feature_version' => '0.65.0',
-			'message'         => __( 'New feature added. The Ghostbusters inspired display dashboard, see {link}. Version: 0.65.0', 'cosplay-event-attendees-manager' ),
-			'link_label'      => __( 'the Ghostbusters console', 'cosplay-event-attendees-manager' ),
+			'id'              => 'back-to-the-future-display-dashboard-0.66.0',
+			'feature_version' => '0.66.0',
+			'message'         => __( 'New feature added. The Back to the Future inspired display dashboard, see {link}. Version: 0.66.0', 'cosplay-event-attendees-manager' ),
+			'link_label'      => __( 'the Back to the Future console', 'cosplay-event-attendees-manager' ),
 			'link_shortcode'  => '',
-			'link_url'        => CEAM_Display_Dashboards::ghostbusters_url(),
-			'available'       => CEAM_Display_Dashboards::ghostbusters_enabled(),
+			'link_url'        => CEAM_Display_Dashboards::back_to_the_future_url(),
+			'available'       => CEAM_Display_Dashboards::back_to_the_future_enabled(),
 		);
 	}
 
@@ -187,7 +188,7 @@ class CEAM_Feature_Notice {
 	/**
 	 * The [ceam_version] shortcode (0.61.0).
 	 *
-	 * A small "CEAM 0.65.0" for below the awards in the members
+	 * A small "CEAM 0.66.0" for below the awards in the members
 	 * sidebar, read from CEAM_VERSION so every future release
 	 * updates it by itself. The same audience as the notice:
 	 * active CEAM members and administrators, nobody else.
