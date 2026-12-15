@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.64.1 - 2026-12-14
+
+Point release: double tap the claw machine. On a phone the **Drop the Claw** button is a long scroll from the machine, and by the time a visitor scrolled back to the top the grab was finished. Simon suggested bringing the button closer or making a double click on the machine trigger a grab, then ruled that with a double tap the button can stay where it is, so the button is neither moved nor duplicated. No database, data contract, privacy, settings, Jarvis, Star Wars or Member Feature Notice change; the schema stays 1.9.0 and the fault register stays at 292 codes.
+
+- **The machine itself answers.** A double tap, or a double click with a mouse, anywhere on the claw machine drops the claw for the chosen capsule, with one small hint under the machine saying so. Both routes and the button call the same drop, so they cannot drift apart: a grab already running is left to finish rather than restarted, no events and a paused or reduced motion console answer in words exactly as the button did, sound stays off until a visitor switches it on, and a real drop resets the auto cycle timer, like choosing an event does, so the cycle does not change the capsule mid grab at the usual setting.
+- **One tap still does nothing.** There is no single click or single tap handler, on a capsule or anywhere else. A touch tap must be short and nearly still and the second must land within half a second and near the first, a scroll, drag or pinch clears the pair, and one guard stops a browser that sends both a touch pair and a double click for the same double tap firing it twice. The machine keeps scrolling and pinch zoom and gives up only the double tap zoom on itself. Keyboard visitors keep the real button, so the canvas stays unfocusable and hidden from screen readers, with the hint in readable text.
+
 ## 0.64.0 - 2026-12-14
 
 Feature release: the Toy Story inspired display dashboard, the third skin over the shared CEAM display data contract. Simon asked for Toy Story next, after Jarvis and the Star Wars inspired console. No database change: the schema stays 1.9.0, settings live in options, and Jarvis and Star Wars keep their routes, settings and output.
