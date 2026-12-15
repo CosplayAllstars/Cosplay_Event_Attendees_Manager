@@ -1,6 +1,6 @@
 <?php
 /**
- * Event appearance enquiries (0.54.0, Release A).
+ * Event appearance enquiries (0.54.0 Release A, 0.75.0 Release B).
  *
  * An enquiry is not an event, and an organiser is not a
  * member. A public submission (the form is off by default)
@@ -15,12 +15,14 @@
  * undated-event vote, and the vote invitation is always
  * sent by hand.
  *
- * Deliberately not here (later releases): organiser
- * accounts or a shared thread, attachments, inbound email
- * parsing, a public organiser or venue directory, record
- * merging, and silent retention deletion. The messages
- * and tokens tables have room for the thread; Release A
- * writes internal notes and verification tokens only.
+ * 0.75.0 Release B adds the shared conversation: one
+ * secure link per enquiry, hashed at rest, no organiser
+ * account, replies, limited details and withdrawal, with
+ * internal notes excluded by the thread query itself.
+ * Deliberately not here: organiser accounts, attachments,
+ * inbound email parsing, a public organiser or venue
+ * directory, record merging, Release C insights, and
+ * silent retention deletion.
  *
  * Access is manage_options, like every CEAM admin screen.
  * A small named enquiry capability was considered and
@@ -54,6 +56,7 @@ class CEAM_Enquiries {
 		add_action( 'admin_menu', array( $this, 'add_menu_page' ) );
 		add_action( 'admin_post_ceam_enquiry_action', array( $this, 'handle_admin_action' ) );
 		add_action( 'init', array( $this, 'handle_verification' ) );
+		add_action( 'init', array( $this, 'handle_thread' ) );
 	}
 
 	/**
@@ -952,6 +955,476 @@ class CEAM_Enquiries {
 	}
 
 	// ---------------------------------------------------------------
+	// 0.75.0, Release B: the shared conversation. One secure
+	// link per enquiry and no organiser WordPress account. A
+	// link is sent only when an administrator presses a button
+	// or posts a shared reply, so installing this release, a
+	// public submission and a manual entry all send nothing
+	// new. Only token hashes are stored, one thread link is
+	// live at a time, and the page is served without the theme,
+	// scripts, images or analytics.
+	// ---------------------------------------------------------------
+
+	public static function thread_enabled() {
+		return 'no' !== get_option( 'ceam_enquiry_thread_enabled', '' );
+	}
+
+	public static function thread_days() {
+		return self::int_setting( 'ceam_enquiry_thread_days', 30, 1, 180 );
+	}
+
+	/** Statuses in which the organiser may write. */
+	private static function thread_open_statuses() {
+		return array( 'new', 'reviewing', 'awaiting_organiser', 'approved_for_interest', 'interest_open', 'interest_closed', 'provisionally_accepted', 'confirmed', 'on_hold' );
+	}
+
+	/** Declined and withdrawn stay readable; nothing else opens. */
+	private static function thread_readable( $status ) {
+		return in_array( $status, array_merge( self::thread_open_statuses(), array( 'declined', 'withdrawn' ) ), true );
+	}
+
+	/**
+	 * The shared messages, and nothing else. Internal notes are
+	 * excluded here, in the query itself, never hidden later in
+	 * a template, and no author user ID or contact detail is
+	 * even selected. The admin screen uses this same query, so
+	 * both sides really do see the same thread.
+	 *
+	 * @param int $enquiry_id Enquiry ID.
+	 * @return array Message rows, oldest first.
+	 */
+	private static function thread_messages( $enquiry_id ) {
+		global $wpdb;
+		$t = self::tables();
+		return (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, message_type, author_name, body, created_at FROM {$t['enquiry_messages']} WHERE enquiry_id = %d AND visibility = 'thread' ORDER BY created_at ASC, id ASC LIMIT 1000", $enquiry_id ) );
+	}
+
+	/** Revoke live tokens of the named purposes, optionally sparing one. */
+	private static function revoke_tokens( $enquiry_id, $purposes, $except_id = 0 ) {
+		global $wpdb;
+		$t   = self::tables();
+		$now = current_time( 'mysql' );
+		foreach ( $purposes as $purpose ) {
+			$wpdb->query( $wpdb->prepare( "UPDATE {$t['enquiry_tokens']} SET revoked_at = %s WHERE enquiry_id = %d AND purpose = %s AND used_at IS NULL AND revoked_at IS NULL AND id <> %d", $now, $enquiry_id, $purpose, $except_id ) );
+		}
+	}
+
+	/**
+	 * Store one fresh token by its hash only. The plain token
+	 * exists in this request and in the email it is sent in,
+	 * never in the database, a log, an export or an admin list.
+	 *
+	 * @param int    $enquiry_id Enquiry ID.
+	 * @param string $purpose    thread or email_change.
+	 * @param int    $days       Link lifetime.
+	 * @return array|null array( token, id ), or null on failure.
+	 */
+	private static function issue_token( $enquiry_id, $purpose, $days ) {
+		global $wpdb;
+		$t     = self::tables();
+		$token = wp_generate_password( 64, false, false );
+		if ( ! $wpdb->insert( $t['enquiry_tokens'], array(
+			'enquiry_id' => (int) $enquiry_id,
+			'purpose'    => $purpose,
+			'token_hash' => hash( 'sha256', $token ),
+			'expires_at' => gmdate( 'Y-m-d H:i:s', current_time( 'timestamp' ) + $days * DAY_IN_SECONDS ),
+			'created_by' => get_current_user_id(),
+			'created_at' => current_time( 'mysql' ),
+		) ) ) {
+			return null;
+		}
+		return array( $token, (int) $wpdb->insert_id );
+	}
+
+	/**
+	 * Email a fresh secure link through an editable template.
+	 * The link is stripped from the subject whatever an edited
+	 * template says, because the Mail log keeps subjects, and
+	 * it is added to the body where an edited template lost its
+	 * placeholder. Earlier links of this purpose stop working
+	 * only once WordPress has accepted the email; a failed send
+	 * revokes the new token and leaves the old link alone.
+	 *
+	 * @param object $enquiry  Enquiry row.
+	 * @param string $to       Recipient address.
+	 * @param string $purpose  thread or email_change.
+	 * @param string $template Template key.
+	 * @param string $query    Query argument carrying the token.
+	 * @param string $name     Placeholder name for the link.
+	 * @return bool Whether wp_mail() accepted the email.
+	 */
+	private static function send_link_email( $enquiry, $to, $purpose, $template, $query, $name ) {
+		$days   = 'thread' === $purpose ? self::thread_days() : self::token_days();
+		$issued = is_email( $to ) ? self::issue_token( $enquiry->id, $purpose, $days ) : null;
+		if ( ! $issued ) {
+			return false;
+		}
+		list( $token, $token_id ) = $issued;
+		$link = add_query_arg( $query, $token, home_url( '/' ) );
+		list( $subject, $body ) = CEAM_Mail::render_template( $template, self::placeholders( $enquiry, array( $name => $link, '{link_days}' => (string) $days ) ) );
+		$subject = trim( str_replace( array( $link, $token ), '', $subject ) );
+		if ( false === strpos( $body, $link ) ) {
+			$body .= "\n\n" . __( 'Secure link:', 'cosplay-event-attendees-manager' ) . "\n" . $link;
+		}
+		$sent = CEAM_Mail::send( $template, $to, 0, $subject, $body );
+		if ( $sent ) {
+			self::revoke_tokens( $enquiry->id, array( $purpose ), $token_id );
+		} else {
+			global $wpdb;
+			$t = self::tables();
+			$wpdb->update( $t['enquiry_tokens'], array( 'revoked_at' => current_time( 'mysql' ) ), array( 'id' => $token_id ) );
+		}
+		return $sent;
+	}
+
+	/** Tell the alert recipient, with no message text or contact details. */
+	private static function notify_thread_admin( $enquiry, $what ) {
+		list( $subject, $body ) = CEAM_Mail::render_template( 'enquiry_thread_admin', self::placeholders( $enquiry, array(
+			'{update_type}' => $what,
+			'{admin_link}'  => admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&enquiry_id=' . (int) $enquiry->id ),
+		) ) );
+		return CEAM_Mail::send( 'enquiry_thread_admin', self::alert_recipient(), 0, $subject, $body );
+	}
+
+	/**
+	 * Requests per hashed network address per hour, valid and
+	 * invalid together, checked before any token lookup. Only
+	 * REMOTE_ADDR, hashed with the site salt, in a transient
+	 * that expires; no raw address is stored anywhere. A
+	 * transient count is not atomic, so a determined burst can
+	 * overshoot a little, which is honest for this guard: the
+	 * token itself is 64 random characters.
+	 *
+	 * @return bool Whether this request is inside the limit.
+	 */
+	private static function thread_rate_ok() {
+		$ip     = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$window = (int) floor( time() / HOUR_IN_SECONDS );
+		$key    = 'ceam_enq_thr_' . substr( hash_hmac( 'sha256', $ip, wp_salt() ), 0, 32 ) . '_' . $window;
+		$count  = (int) get_transient( $key );
+		if ( $count >= self::int_setting( 'ceam_enquiry_thread_rate_hour', 60, 5, 500 ) ) {
+			return false;
+		}
+		set_transient( $key, $count + 1, HOUR_IN_SECONDS + MINUTE_IN_SECONDS );
+		return true;
+	}
+
+	/**
+	 * One token, one purpose, one enquiry. Unknown, malformed,
+	 * expired, revoked, used and orphaned all return null, and
+	 * the caller answers every one of them with the same page.
+	 *
+	 * @param string $token   Plain token from the request.
+	 * @param string $purpose thread or email_change.
+	 * @return array|null array( token row, enquiry row ).
+	 */
+	private static function token_lookup( $token, $purpose ) {
+		global $wpdb;
+		$t = self::tables();
+		if ( ! preg_match( '/^[A-Za-z0-9]{64}$/', (string) $token ) ) {
+			return null;
+		}
+		$hash = hash( 'sha256', $token );
+		$row  = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t['enquiry_tokens']} WHERE token_hash = %s AND purpose = %s LIMIT 1", $hash, $purpose ) );
+		if ( ! $row || ! hash_equals( (string) $row->token_hash, $hash ) || $row->used_at || $row->revoked_at || $row->expires_at <= current_time( 'mysql' ) ) {
+			return null;
+		}
+		$enquiry = self::get_enquiry( (int) $row->enquiry_id );
+		return $enquiry ? array( $row, $enquiry ) : null;
+	}
+
+	/** No cache, no index, no referrer, no framing, nothing external. */
+	private static function secure_page( $body, $status = 200 ) {
+		nocache_headers();
+		header( 'Cache-Control: no-store, private' );
+		header( 'X-Robots-Tag: noindex, nofollow' );
+		header( 'Referrer-Policy: no-referrer' );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( "Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" );
+		status_header( $status );
+		$title = __( 'Your Cosplay Allstars enquiry', 'cosplay-event-attendees-manager' );
+		echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><title>' . esc_html( $title ) . '</title>';
+		echo '<style>body{font-family:system-ui,sans-serif;line-height:1.5;margin:0;background:#f6f6f6;color:#1d1d1d}main{max-width:44rem;margin:0 auto;padding:1rem}section{background:#fff;border:1px solid #ccc;border-radius:.5rem;padding:1rem;margin:1rem 0}label{display:block;font-weight:600;margin:.7rem 0 .2rem}input,select,textarea{box-sizing:border-box;width:100%;padding:.55rem;font:inherit}input[type=checkbox]{width:auto}button{font:inherit;padding:.6rem 1rem;margin-top:.8rem}.message{border-top:1px solid #ddd;padding:.7rem 0}.notice{border-left:4px solid #2271b1;background:#fff;padding:.7rem 1rem}.error{border-color:#b32d2e}small{color:#555}</style>';
+		echo '</head><body><main><h1>' . esc_html( $title ) . '</h1>' . $body . '</main></body></html>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built and escaped by the callers above.
+		exit;
+	}
+
+	/** The one generic refusal, whatever was wrong. */
+	private static function thread_fail() {
+		self::secure_page( '<section><p>' . esc_html( CEAM_Faults::tag( 'CEAM-ENQ-022', __( 'That secure link is not valid any more. Please contact Cosplay Allstars if you still need to discuss an enquiry.', 'cosplay-event-attendees-manager' ) ) ) . '</p></section>', 400 );
+	}
+
+	/**
+	 * Token-bound, one-off form protection. The signature covers
+	 * the action, the token hash, a random form ID and a two
+	 * hour expiry, so a form cannot be moved to another enquiry
+	 * or action, and each form ID works once.
+	 *
+	 * @param string $action Form action key.
+	 * @param string $token  Plain token, held in the form only.
+	 * @return string Hidden fields.
+	 */
+	private static function thread_form_fields( $action, $token ) {
+		$form_id = wp_generate_password( 24, false, false );
+		$expires = time() + 2 * HOUR_IN_SECONDS;
+		$sign    = hash_hmac( 'sha256', $action . '|' . hash( 'sha256', $token ) . '|' . $form_id . '|' . $expires, wp_salt() );
+		return '<input type="hidden" name="ceam_enquiry_thread_action" value="' . esc_attr( $action ) . '">'
+			. '<input type="hidden" name="ceam_enquiry_token" value="' . esc_attr( $token ) . '">'
+			. '<input type="hidden" name="ceam_enquiry_form_id" value="' . esc_attr( $form_id ) . '">'
+			. '<input type="hidden" name="ceam_enquiry_form_expires" value="' . (int) $expires . '">'
+			. '<input type="hidden" name="ceam_enquiry_form_signature" value="' . esc_attr( $sign ) . '">';
+	}
+
+	private static function thread_form_ok( $post, $action, $token ) {
+		$form_id = isset( $post['ceam_enquiry_form_id'] ) ? sanitize_text_field( $post['ceam_enquiry_form_id'] ) : '';
+		$expires = isset( $post['ceam_enquiry_form_expires'] ) ? absint( $post['ceam_enquiry_form_expires'] ) : 0;
+		$sign    = isset( $post['ceam_enquiry_form_signature'] ) ? sanitize_text_field( $post['ceam_enquiry_form_signature'] ) : '';
+		$expect  = hash_hmac( 'sha256', $action . '|' . hash( 'sha256', $token ) . '|' . $form_id . '|' . $expires, wp_salt() );
+		if ( ! preg_match( '/^[A-Za-z0-9]{24}$/', $form_id ) || $expires < time() || $expires > time() + 3 * HOUR_IN_SECONDS || ! hash_equals( $expect, $sign ) ) {
+			return false;
+		}
+		$key = 'ceam_enq_used_' . substr( hash( 'sha256', $form_id . '|' . hash( 'sha256', $token ) ), 0, 40 );
+		if ( get_transient( $key ) ) {
+			return false;
+		}
+		set_transient( $key, 1, DAY_IN_SECONDS );
+		return true;
+	}
+
+	/** Organiser-facing status words; internal states stay internal. */
+	private static function organiser_status( $status ) {
+		if ( in_array( $status, array( 'approved_for_interest', 'interest_open', 'interest_closed' ), true ) ) {
+			return __( 'Checking volunteer interest', 'cosplay-event-attendees-manager' );
+		}
+		if ( 'awaiting_organiser' === $status ) {
+			return __( 'Waiting for information from you', 'cosplay-event-attendees-manager' );
+		}
+		if ( 'provisionally_accepted' === $status ) {
+			return __( 'Provisionally accepted', 'cosplay-event-attendees-manager' );
+		}
+		if ( 'confirmed' === $status ) {
+			return __( 'Confirmed', 'cosplay-event-attendees-manager' );
+		}
+		if ( 'declined' === $status ) {
+			return __( 'Not going ahead', 'cosplay-event-attendees-manager' );
+		}
+		if ( 'withdrawn' === $status ) {
+			return __( 'Withdrawn', 'cosplay-event-attendees-manager' );
+		}
+		return __( 'Being reviewed', 'cosplay-event-attendees-manager' );
+	}
+
+	/**
+	 * The organiser page. Reference, event, friendly status,
+	 * dates and town, the shared thread, and, while the enquiry
+	 * is open, a reply, the limited details below and a
+	 * confirmed withdrawal. No member summary, internal note,
+	 * decline reason, assignee or administrator contact detail
+	 * is read for this page, and there are no attachments.
+	 *
+	 * @param object $enquiry Enquiry row.
+	 * @param string $token   Plain thread token.
+	 * @param string $notice  Notice text, or ''.
+	 * @param bool   $error   Whether the notice is an error.
+	 * @return void
+	 */
+	private static function render_thread( $enquiry, $token, $notice = '', $error = false ) {
+		$open = in_array( $enquiry->status, self::thread_open_statuses(), true );
+		$html = '' !== $notice ? '<p class="notice' . ( $error ? ' error' : '' ) . '" role="' . ( $error ? 'alert' : 'status' ) . '">' . esc_html( $notice ) . '</p>' : '';
+		$html .= '<section><p><strong>' . esc_html( $enquiry->event_title ) . '</strong><br>'
+			. esc_html( sprintf( /* translators: 1: reference, 2: status, 3: dates, 4: town. */ __( 'Reference %1$s. %2$s. %3$s. %4$s.', 'cosplay-event-attendees-manager' ), $enquiry->reference, self::organiser_status( $enquiry->status ), self::date_text( $enquiry ), $enquiry->venue_town ) ) . '</p>'
+			. '<p><small>' . esc_html__( 'This private link is only for this enquiry. Please do not share it. Use this page to reply: replies to our notification emails are not added here. There are no attachments, so please describe anything we need or ask us how to send it.', 'cosplay-event-attendees-manager' ) . '</small></p></section>';
+		$html .= '<section><h2>' . esc_html__( 'Conversation', 'cosplay-event-attendees-manager' ) . '</h2>';
+		$messages = self::thread_messages( $enquiry->id );
+		if ( ! $messages ) {
+			$html .= '<p>' . esc_html__( 'No messages yet.', 'cosplay-event-attendees-manager' ) . '</p>';
+		}
+		foreach ( $messages as $message ) {
+			$html .= '<div class="message"><p><strong>' . esc_html( $message->author_name ) . '</strong> <small>' . esc_html( date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $message->created_at ) ) ) . '</small></p><p>' . nl2br( esc_html( $message->body ) ) . '</p></div>';
+		}
+		$html .= '</section>';
+		if ( ! $open ) {
+			$html .= '<section><p>' . esc_html__( 'This enquiry is closed, so this page is read only. Please contact Cosplay Allstars if anything changes.', 'cosplay-event-attendees-manager' ) . '</p></section>';
+			self::secure_page( $html );
+		}
+		$action = esc_url( home_url( '/' ) );
+		$html  .= '<section><h2>' . esc_html__( 'Reply', 'cosplay-event-attendees-manager' ) . '</h2><form method="post" action="' . $action . '">' . self::thread_form_fields( 'reply', $token )
+			. '<label for="ceam-thread-reply">' . esc_html__( 'Your message', 'cosplay-event-attendees-manager' ) . '</label><textarea id="ceam-thread-reply" name="ceam_thread_body" rows="6" maxlength="4000"></textarea>'
+			. '<button type="submit">' . esc_html__( 'Send message', 'cosplay-event-attendees-manager' ) . '</button></form></section>';
+		// Genuinely limited: contact name, phone and preference,
+		// approximate times and the venue. Never the email
+		// address, event, dates, request, status or any internal
+		// field; a date change is a message for a person.
+		$preferred = array( '' => __( 'No preference', 'cosplay-event-attendees-manager' ), 'email' => __( 'Email', 'cosplay-event-attendees-manager' ), 'phone' => __( 'Phone', 'cosplay-event-attendees-manager' ) );
+		$html .= '<section><h2>' . esc_html__( 'Update limited details', 'cosplay-event-attendees-manager' ) . '</h2><p><small>' . esc_html__( 'Only these details can be changed here. Please use a message for a date, event or request change, so a person can check it.', 'cosplay-event-attendees-manager' ) . '</small></p><form method="post" action="' . $action . '">' . self::thread_form_fields( 'details', $token );
+		foreach ( array(
+			'contact_name'   => array( __( 'Your name', 'cosplay-event-attendees-manager' ), 200 ),
+			'contact_phone'  => array( __( 'Phone', 'cosplay-event-attendees-manager' ), 50 ),
+			'times_text'     => array( __( 'Approximate times', 'cosplay-event-attendees-manager' ), 200 ),
+			'venue_name'     => array( __( 'Venue name', 'cosplay-event-attendees-manager' ), 200 ),
+			'venue_town'     => array( __( 'Town or area', 'cosplay-event-attendees-manager' ), 100 ),
+			'venue_postcode' => array( __( 'Venue postcode', 'cosplay-event-attendees-manager' ), 20 ),
+		) as $key => $field ) {
+			$html .= '<label for="ceam-thread-' . esc_attr( $key ) . '">' . esc_html( $field[0] ) . '</label><input id="ceam-thread-' . esc_attr( $key ) . '" name="ceam_thread_' . esc_attr( $key ) . '" value="' . esc_attr( $enquiry->$key ) . '" maxlength="' . (int) $field[1] . '">';
+		}
+		$html .= '<label for="ceam-thread-preferred">' . esc_html__( 'Preferred contact', 'cosplay-event-attendees-manager' ) . '</label><select id="ceam-thread-preferred" name="ceam_thread_preferred_contact">';
+		foreach ( $preferred as $key => $label ) {
+			$html .= '<option value="' . esc_attr( $key ) . '"' . selected( $enquiry->preferred_contact, $key, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		$html .= '</select><label><input type="checkbox" name="ceam_thread_venue_not_confirmed" value="1"' . checked( ! $enquiry->venue_confirmed, true, false ) . '> ' . esc_html__( 'Venue not confirmed yet', 'cosplay-event-attendees-manager' ) . '</label>'
+			. '<button type="submit">' . esc_html__( 'Save details', 'cosplay-event-attendees-manager' ) . '</button></form></section>';
+		$html .= '<section><h2>' . esc_html__( 'Withdraw this enquiry', 'cosplay-event-attendees-manager' ) . '</h2><p>' . esc_html__( 'Withdrawing closes this enquiry and tells the Cosplay Allstars team. It does not by itself cancel an event that has already been arranged, so please say in your message if plans have changed.', 'cosplay-event-attendees-manager' ) . '</p><form method="post" action="' . $action . '">' . self::thread_form_fields( 'withdraw', $token )
+			. '<label for="ceam-thread-withdraw-body">' . esc_html__( 'Message (optional)', 'cosplay-event-attendees-manager' ) . '</label><textarea id="ceam-thread-withdraw-body" name="ceam_thread_body" rows="3" maxlength="4000"></textarea>'
+			. '<label><input type="checkbox" name="ceam_thread_confirm_withdraw" value="1"> ' . esc_html__( 'Yes, withdraw this enquiry.', 'cosplay-event-attendees-manager' ) . '</label>'
+			. '<button type="submit">' . esc_html__( 'Withdraw enquiry', 'cosplay-event-attendees-manager' ) . '</button></form></section>';
+		self::secure_page( $html );
+	}
+
+	/** Insert one shared message. Administrators are Cosplay Allstars. */
+	private static function add_thread_message( $enquiry, $type, $body ) {
+		global $wpdb;
+		$t = self::tables();
+		return (bool) $wpdb->insert( $t['enquiry_messages'], array(
+			'enquiry_id'     => (int) $enquiry->id,
+			'message_type'   => $type,
+			'visibility'     => 'thread',
+			'author_user_id' => 'admin' === $type ? get_current_user_id() : 0,
+			'author_name'    => 'admin' === $type ? __( 'Cosplay Allstars', 'cosplay-event-attendees-manager' ) : ( $enquiry->contact_name ? $enquiry->contact_name : __( 'Organiser', 'cosplay-event-attendees-manager' ) ),
+			'body'           => $body,
+			'created_at'     => current_time( 'mysql' ),
+		) );
+	}
+
+	/**
+	 * The secure-link endpoint: a thread link, an email change
+	 * confirmation link, or one of their POST forms. The token
+	 * is the credential, writes are POST only with the
+	 * token-bound one-off form above, and every token, rate and
+	 * switch failure is the same generic page.
+	 *
+	 * @return void
+	 */
+	public function handle_thread() {
+		$is_post = isset( $_POST['ceam_enquiry_thread_action'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the token-bound form is checked below.
+		if ( ! $is_post && ! isset( $_GET['ceam_enquiry_thread'] ) && ! isset( $_GET['ceam_enquiry_email_change'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- the hashed token is the credential.
+			return;
+		}
+		if ( ! self::db_ready() || ! self::thread_rate_ok() ) {
+			self::thread_fail();
+		}
+		global $wpdb;
+		$t = self::tables();
+		if ( ! $is_post && isset( $_GET['ceam_enquiry_email_change'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- see above.
+			$token = sanitize_text_field( wp_unslash( $_GET['ceam_enquiry_email_change'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- see above.
+			$found = self::token_lookup( $token, 'email_change' );
+			if ( ! $found || ! is_email( $found[1]->pending_contact_email ) || ! self::thread_readable( $found[1]->status ) ) {
+				self::thread_fail();
+			}
+			// A button, not the link itself, confirms: a mail
+			// scanner opening the link changes nothing.
+			self::secure_page( '<section><p>' . esc_html( sprintf( /* translators: %s: enquiry reference. */ __( 'Confirm this email address for enquiry %s?', 'cosplay-event-attendees-manager' ), $found[1]->reference ) ) . '</p><form method="post" action="' . esc_url( home_url( '/' ) ) . '">' . self::thread_form_fields( 'confirm_email', $token ) . '<button type="submit">' . esc_html__( 'Confirm email address', 'cosplay-event-attendees-manager' ) . '</button></form></section>' );
+		}
+		if ( ! $is_post ) {
+			$token = sanitize_text_field( wp_unslash( $_GET['ceam_enquiry_thread'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- see above.
+			$found = self::thread_enabled() ? self::token_lookup( $token, 'thread' ) : null;
+			if ( ! $found || ! self::thread_readable( $found[1]->status ) ) {
+				self::thread_fail();
+			}
+			$wpdb->update( $t['enquiry_tokens'], array( 'last_used_at' => current_time( 'mysql' ) ), array( 'id' => (int) $found[0]->id ) );
+			self::render_thread( $found[1], $token );
+		}
+		$post   = wp_unslash( $_POST ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each field is sanitised below.
+		$action = sanitize_key( $post['ceam_enquiry_thread_action'] );
+		$token  = isset( $post['ceam_enquiry_token'] ) ? sanitize_text_field( $post['ceam_enquiry_token'] ) : '';
+		if ( 'confirm_email' === $action ) {
+			$found = self::token_lookup( $token, 'email_change' );
+			if ( ! $found || ! self::thread_form_ok( $post, $action, $token ) || ! is_email( $found[1]->pending_contact_email ) || ! self::thread_readable( $found[1]->status ) ) {
+				self::thread_fail();
+			}
+			list( $row, $enquiry ) = $found;
+			$now     = current_time( 'mysql' );
+			$claimed = $wpdb->query( $wpdb->prepare( "UPDATE {$t['enquiry_tokens']} SET used_at = %s, last_used_at = %s WHERE id = %d AND used_at IS NULL AND revoked_at IS NULL", $now, $now, $row->id ) );
+			if ( ! $claimed || false === $wpdb->update( $t['enquiries'], array( 'contact_email' => $enquiry->pending_contact_email, 'pending_contact_email' => '', 'email_verified_at' => $now ), array( 'id' => (int) $enquiry->id, 'pending_contact_email' => $enquiry->pending_contact_email ) ) ) {
+				self::thread_fail();
+			}
+			self::revoke_tokens( $enquiry->id, array( 'thread', 'verify', 'email_change' ) );
+			self::activity( $enquiry->id, 'email_changed', 'organiser' );
+			self::secure_page( '<section><p>' . esc_html__( 'Thank you. This email address is now confirmed for the enquiry. Earlier secure links no longer work; Cosplay Allstars will send a new one when there is something to discuss.', 'cosplay-event-attendees-manager' ) . '</p></section>' );
+		}
+		$found = self::thread_enabled() && in_array( $action, array( 'reply', 'details', 'withdraw' ), true ) ? self::token_lookup( $token, 'thread' ) : null;
+		if ( ! $found || ! self::thread_readable( $found[1]->status ) || ! self::thread_form_ok( $post, $action, $token ) ) {
+			self::thread_fail();
+		}
+		list( $row, $enquiry ) = $found;
+		$wpdb->update( $t['enquiry_tokens'], array( 'last_used_at' => current_time( 'mysql' ) ), array( 'id' => (int) $row->id ) );
+		$refused = CEAM_Faults::tag( 'CEAM-ENQ-023', __( 'That could not be saved. Check the form, or contact Cosplay Allstars if this enquiry is closed or you have already made many changes today. Nothing was changed.', 'cosplay-event-attendees-manager' ) );
+		$since   = gmdate( 'Y-m-d H:i:s', current_time( 'timestamp' ) - DAY_IN_SECONDS );
+		$writes  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$t['enquiry_activity']} WHERE enquiry_id = %d AND actor_type = 'organiser' AND activity_type IN ('organiser_message','organiser_details_updated','organiser_withdrawn') AND created_at >= %s", $enquiry->id, $since ) );
+		if ( ! in_array( $enquiry->status, self::thread_open_statuses(), true ) || $writes >= self::int_setting( 'ceam_enquiry_thread_write_day', 20, 1, 200 ) ) {
+			self::render_thread( $enquiry, $token, $refused, true );
+		}
+		$body = isset( $post['ceam_thread_body'] ) ? self::limit( sanitize_textarea_field( $post['ceam_thread_body'] ), 4000 ) : '';
+		if ( 'reply' === $action ) {
+			if ( '' === trim( $body ) || (int) preg_match_all( '#(https?://|www\.)#i', $body ) > self::MAX_FREE_TEXT_LINKS || ! self::add_thread_message( $enquiry, 'organiser', $body ) ) {
+				self::render_thread( $enquiry, $token, $refused, true );
+			}
+			self::activity( $enquiry->id, 'organiser_message', 'organiser' );
+			self::notify_thread_admin( $enquiry, __( 'a new message', 'cosplay-event-attendees-manager' ) );
+			self::render_thread( self::get_enquiry( $enquiry->id ), $token, __( 'Message sent. Thank you.', 'cosplay-event-attendees-manager' ) );
+		}
+		if ( 'details' === $action ) {
+			$text = function ( $key, $max ) use ( $post ) {
+				return isset( $post[ 'ceam_thread_' . $key ] ) ? self::limit( sanitize_text_field( $post[ 'ceam_thread_' . $key ] ), $max ) : '';
+			};
+			$preferred = isset( $post['ceam_thread_preferred_contact'] ) ? sanitize_key( $post['ceam_thread_preferred_contact'] ) : '';
+			$data      = array(
+				'contact_name'      => $text( 'contact_name', 200 ),
+				'contact_phone'     => $text( 'contact_phone', 50 ),
+				'preferred_contact' => in_array( $preferred, array( 'email', 'phone' ), true ) ? $preferred : '',
+				'times_text'        => $text( 'times_text', 200 ),
+				'venue_name'        => $text( 'venue_name', 200 ),
+				'venue_town'        => $text( 'venue_town', 100 ),
+				'venue_postcode'    => strtoupper( $text( 'venue_postcode', 20 ) ),
+			);
+			$data['venue_confirmed'] = empty( $post['ceam_thread_venue_not_confirmed'] ) && '' !== $data['venue_name'] ? 1 : 0;
+			if ( '' === $data['contact_name'] && '' === trim( (string) $enquiry->organisation_name ) ) {
+				self::render_thread( $enquiry, $token, $refused, true );
+			}
+			$changed = array();
+			foreach ( $data as $key => $value ) {
+				if ( (string) $enquiry->$key !== (string) $value ) {
+					$changed[] = $key;
+				}
+			}
+			if ( ! $changed ) {
+				self::render_thread( $enquiry, $token, __( 'No details had changed.', 'cosplay-event-attendees-manager' ) );
+			}
+			if ( false === $wpdb->update( $t['enquiries'], $data, array( 'id' => (int) $enquiry->id ) ) ) {
+				self::render_thread( $enquiry, $token, $refused, true );
+			}
+			// Field names only in the audit, never the values.
+			self::activity( $enquiry->id, 'organiser_details_updated', 'organiser', '', '', 0, implode( ',', $changed ) );
+			self::notify_thread_admin( $enquiry, __( 'updated details', 'cosplay-event-attendees-manager' ) );
+			self::render_thread( self::get_enquiry( $enquiry->id ), $token, __( 'Details saved. Thank you.', 'cosplay-event-attendees-manager' ) );
+		}
+		// Withdrawal, with its confirmation tick. The status in
+		// the condition stops a stale page closing an enquiry an
+		// administrator has since closed or reopened.
+		if ( empty( $post['ceam_thread_confirm_withdraw'] ) || (int) preg_match_all( '#(https?://|www\.)#i', $body ) > self::MAX_FREE_TEXT_LINKS ) {
+			self::render_thread( $enquiry, $token, $refused, true );
+		}
+		if ( 1 !== (int) $wpdb->update( $t['enquiries'], array( 'status' => 'withdrawn' ), array( 'id' => (int) $enquiry->id, 'status' => $enquiry->status ) ) ) {
+			self::render_thread( self::get_enquiry( $enquiry->id ), $token, $refused, true );
+		}
+		if ( '' !== trim( $body ) ) {
+			self::add_thread_message( $enquiry, 'organiser', $body );
+		}
+		self::activity( $enquiry->id, 'organiser_withdrawn', 'organiser', $enquiry->status, 'withdrawn' );
+		self::notify_thread_admin( $enquiry, __( 'a withdrawal', 'cosplay-event-attendees-manager' ) );
+		self::render_thread( self::get_enquiry( $enquiry->id ), $token, __( 'This enquiry has been withdrawn. Thank you for telling us.', 'cosplay-event-attendees-manager' ) );
+	}
+
+	// ---------------------------------------------------------------
 	// Administration: plain WordPress, manage_options.
 	// ---------------------------------------------------------------
 
@@ -1403,6 +1876,8 @@ class CEAM_Enquiries {
 		?>
 		</tbody></table>
 
+		<?php $this->render_thread_admin( $enquiry ); ?>
+
 		<h2><?php esc_html_e( 'Internal notes', 'cosplay-event-attendees-manager' ); ?></h2>
 		<p><?php esc_html_e( 'Administrators only, never sent anywhere. Summarise phone, WhatsApp or email contacts here rather than copying whole conversations.', 'cosplay-event-attendees-manager' ); ?></p>
 		<?php foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t['enquiry_messages']} WHERE enquiry_id = %d AND visibility = 'internal' ORDER BY created_at DESC, id DESC", $enquiry->id ) ) as $note ) : ?>
@@ -1420,6 +1895,125 @@ class CEAM_Enquiries {
 		<?php endforeach; ?>
 		</tbody></table>
 		<?php
+	}
+
+	/**
+	 * The shared conversation on the detail screen (0.75.0):
+	 * the same thread query the organiser sees, a reply that
+	 * emails a fresh secure link, link issue and revocation,
+	 * and the checked email change route. A token or its hash
+	 * is never selected here, so neither can be shown.
+	 *
+	 * @param object $enquiry Enquiry row.
+	 * @return void
+	 */
+	private function render_thread_admin( $enquiry ) {
+		global $wpdb;
+		$t    = self::tables();
+		$live = $wpdb->get_row( $wpdb->prepare( "SELECT expires_at, last_used_at, created_at FROM {$t['enquiry_tokens']} WHERE enquiry_id = %d AND purpose = 'thread' AND used_at IS NULL AND revoked_at IS NULL AND expires_at > %s ORDER BY id DESC LIMIT 1", $enquiry->id, current_time( 'mysql' ) ) );
+		$open = in_array( $enquiry->status, self::thread_open_statuses(), true );
+		?>
+		<h2><?php esc_html_e( 'Shared conversation', 'cosplay-event-attendees-manager' ); ?></h2>
+		<p><?php esc_html_e( 'The organiser has no WordPress account. A private link for this enquiry only lets them read this conversation, reply, update limited details and withdraw while it is open. Internal notes are never in it. You appear as Cosplay Allstars, never with personal contact details. Notification emails carry no message text, and a reply by email is not added here. There are no attachments.', 'cosplay-event-attendees-manager' ); ?></p>
+		<?php if ( ! self::thread_enabled() ) : ?>
+			<p><?php esc_html_e( 'The shared conversation is switched off in Settings, so every secure link is refused and no reply or link can be sent. The messages below stay as the record.', 'cosplay-event-attendees-manager' ); ?></p>
+		<?php elseif ( ! self::thread_readable( $enquiry->status ) ) : ?>
+			<p><?php esc_html_e( 'No secure link opens an unverified, duplicate, spam or archived enquiry.', 'cosplay-event-attendees-manager' ); ?></p>
+		<?php elseif ( ! is_email( $enquiry->contact_email ) ) : ?>
+			<p><?php esc_html_e( 'This enquiry has no email address, so it has no conversation link. Supply one below; the address must confirm itself before a link can be sent.', 'cosplay-event-attendees-manager' ); ?></p>
+		<?php else : ?>
+			<p><?php echo esc_html( $live ? sprintf( /* translators: %s: expiry date and time. */ __( 'One secure link is live until %s. Sending a reply or a new link replaces it once the email is accepted.', 'cosplay-event-attendees-manager' ), $live->expires_at ) : __( 'No secure link is live. Nothing was sent when this enquiry arrived; send one here, or post the first reply below.', 'cosplay-event-attendees-manager' ) ); ?></p>
+			<?php echo self::action_form( 'thread_issue', $enquiry->id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed form opening. ?>
+			<p><button type="submit" class="button"><?php echo esc_html( $live ? __( 'Email a new secure link', 'cosplay-event-attendees-manager' ) : __( 'Email secure conversation link', 'cosplay-event-attendees-manager' ) ); ?></button></p></form>
+			<?php if ( $live ) : ?>
+				<?php echo self::action_form( 'thread_revoke', $enquiry->id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed form opening. ?>
+				<p><button type="submit" class="button"><?php esc_html_e( 'Revoke secure link', 'cosplay-event-attendees-manager' ); ?></button> <?php esc_html_e( 'The organiser link stops working at once. No email is sent.', 'cosplay-event-attendees-manager' ); ?></p></form>
+			<?php endif; ?>
+		<?php endif; ?>
+		<?php foreach ( self::thread_messages( $enquiry->id ) as $message ) : ?>
+			<div class="ceam-enquiry-note"><p><?php echo nl2br( esc_html( $message->body ) ); ?></p><p><small><?php echo esc_html( $message->author_name . ' - ' . $message->created_at ); ?></small></p></div>
+		<?php endforeach; ?>
+		<?php if ( self::thread_enabled() && $open && is_email( $enquiry->contact_email ) ) : ?>
+			<?php echo self::action_form( 'thread_reply', $enquiry->id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed form opening. ?>
+			<p><label for="ceam-enquiry-thread-body"><?php esc_html_e( 'Reply to the organiser', 'cosplay-event-attendees-manager' ); ?></label><br>
+			<textarea id="ceam-enquiry-thread-body" name="ceam_enquiry_thread_body" rows="5" maxlength="4000" class="large-text"></textarea></p>
+			<p><button type="submit" class="button button-primary"><?php esc_html_e( 'Send to organiser', 'cosplay-event-attendees-manager' ); ?></button> <?php esc_html_e( 'This saves the message here and emails a notification with a fresh secure link, not the message text.', 'cosplay-event-attendees-manager' ); ?></p></form>
+		<?php endif; ?>
+		<?php if ( self::thread_readable( $enquiry->status ) ) : ?>
+			<h3><?php esc_html_e( 'Organiser email address', 'cosplay-event-attendees-manager' ); ?></h3>
+			<?php if ( is_email( $enquiry->pending_contact_email ) ) : ?>
+				<p><?php echo esc_html( sprintf( /* translators: %s: pending email address. */ __( 'Waiting for %s to confirm itself. The old address and every earlier secure link are already out of use for the conversation.', 'cosplay-event-attendees-manager' ), $enquiry->pending_contact_email ) ); ?></p>
+				<?php echo self::action_form( 'email_change_cancel', $enquiry->id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed form opening. ?>
+				<p><button type="submit" class="button"><?php esc_html_e( 'Cancel pending email change', 'cosplay-event-attendees-manager' ); ?></button> <?php esc_html_e( 'Revoked links stay revoked; send a new link if one is still wanted.', 'cosplay-event-attendees-manager' ); ?></p></form>
+			<?php endif; ?>
+			<?php echo self::action_form( 'email_change', $enquiry->id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed form opening. ?>
+			<p><label><?php esc_html_e( 'New email address', 'cosplay-event-attendees-manager' ); ?> <input type="email" name="ceam_enquiry_new_email" maxlength="100" class="regular-text"></label></p>
+			<p><label><input type="checkbox" name="ceam_enquiry_email_checked" value="1"> <?php esc_html_e( 'I have checked this address with the organiser. Earlier secure and verification links stop working at once, and the new address must confirm itself before it is used.', 'cosplay-event-attendees-manager' ); ?></label></p>
+			<p><button type="submit" class="button"><?php esc_html_e( 'Request email confirmation', 'cosplay-event-attendees-manager' ); ?></button></p></form>
+		<?php endif; ?>
+		<?php
+	}
+
+	private function do_thread_issue( $enquiry ) {
+		if ( ! self::thread_enabled() || ! self::thread_readable( $enquiry->status ) || ! is_email( $enquiry->contact_email ) || is_email( $enquiry->pending_contact_email ) ) {
+			self::leave_notice( 'error', CEAM_Faults::tag( 'CEAM-ENQ-024', __( 'A shared conversation needs the conversation switched on, a readable enquiry, a confirmed email address with no change pending, and, for a reply, an open enquiry and a message. Nothing was sent or saved.', 'cosplay-event-attendees-manager' ) ) );
+			self::redirect( array( 'enquiry_id' => $enquiry->id ) );
+		}
+		$sent = self::send_link_email( $enquiry, $enquiry->contact_email, 'thread', 'enquiry_thread_link', 'ceam_enquiry_thread', '{thread_link}' );
+		if ( $sent ) {
+			self::activity( $enquiry->id, 'thread_link_sent' );
+		}
+		self::leave_notice( $sent ? 'success' : 'error', $sent
+			? __( 'Secure conversation link emailed. Any earlier link no longer works.', 'cosplay-event-attendees-manager' )
+			: CEAM_Faults::tag( 'CEAM-ENQ-025', __( 'The conversation email could not be sent. Check the Mail log and the site mail setup. A saved message stays saved.', 'cosplay-event-attendees-manager' ) ) );
+		self::redirect( array( 'enquiry_id' => $enquiry->id ) );
+	}
+
+	private function do_thread_reply( $enquiry, $post ) {
+		$body = isset( $post['ceam_enquiry_thread_body'] ) ? self::limit( sanitize_textarea_field( $post['ceam_enquiry_thread_body'] ), 4000 ) : '';
+		if ( ! self::thread_enabled() || ! in_array( $enquiry->status, self::thread_open_statuses(), true ) || ! is_email( $enquiry->contact_email ) || is_email( $enquiry->pending_contact_email ) || '' === trim( $body ) ) {
+			self::leave_notice( 'error', CEAM_Faults::tag( 'CEAM-ENQ-024', __( 'A shared conversation needs the conversation switched on, a readable enquiry, a confirmed email address with no change pending, and, for a reply, an open enquiry and a message. Nothing was sent or saved.', 'cosplay-event-attendees-manager' ) ) );
+			self::redirect( array( 'enquiry_id' => $enquiry->id ) );
+		}
+		if ( ! self::add_thread_message( $enquiry, 'admin', $body ) ) {
+			self::leave_notice( 'error', CEAM_Faults::tag( 'CEAM-ENQ-024', __( 'A shared conversation needs the conversation switched on, a readable enquiry, a confirmed email address with no change pending, and, for a reply, an open enquiry and a message. Nothing was sent or saved.', 'cosplay-event-attendees-manager' ) ) );
+			self::redirect( array( 'enquiry_id' => $enquiry->id ) );
+		}
+		self::activity( $enquiry->id, 'admin_message' );
+		$sent = self::send_link_email( $enquiry, $enquiry->contact_email, 'thread', 'enquiry_thread_update', 'ceam_enquiry_thread', '{thread_link}' );
+		self::leave_notice( $sent ? 'success' : 'error', $sent
+			? __( 'Message saved and the organiser emailed a fresh secure link. The email carried no message text.', 'cosplay-event-attendees-manager' )
+			: CEAM_Faults::tag( 'CEAM-ENQ-025', __( 'The conversation email could not be sent. Check the Mail log and the site mail setup. A saved message stays saved.', 'cosplay-event-attendees-manager' ) ) );
+		self::redirect( array( 'enquiry_id' => $enquiry->id ) );
+	}
+
+	/**
+	 * The only email change route: an administrator, a checked
+	 * tick, every old link revoked at once, and the new address
+	 * held as pending until it confirms itself. The address is
+	 * never written to the activity record.
+	 *
+	 * @param object $enquiry Enquiry row.
+	 * @param array  $post    Unslashed POST data.
+	 * @return void
+	 */
+	private function do_email_change( $enquiry, $post ) {
+		global $wpdb;
+		$t     = self::tables();
+		$email = isset( $post['ceam_enquiry_new_email'] ) ? self::limit( strtolower( sanitize_email( trim( $post['ceam_enquiry_new_email'] ) ) ), 100 ) : '';
+		if ( ! self::thread_readable( $enquiry->status ) || empty( $post['ceam_enquiry_email_checked'] ) || ! is_email( $email ) || strtolower( (string) $enquiry->contact_email ) === $email ) {
+			self::leave_notice( 'error', CEAM_Faults::tag( 'CEAM-ENQ-026', __( 'An email change needs a readable enquiry, a different valid address and the checked tick. Nothing was changed or sent.', 'cosplay-event-attendees-manager' ) ) );
+			self::redirect( array( 'enquiry_id' => $enquiry->id ) );
+		}
+		$wpdb->update( $t['enquiries'], array( 'pending_contact_email' => $email ), array( 'id' => (int) $enquiry->id ) );
+		self::revoke_tokens( $enquiry->id, array( 'thread', 'verify', 'email_change' ) );
+		$enquiry = self::get_enquiry( $enquiry->id );
+		$sent    = self::send_link_email( $enquiry, $email, 'email_change', 'enquiry_email_change', 'ceam_enquiry_email_change', '{confirmation_link}' );
+		self::activity( $enquiry->id, 'email_change_requested' );
+		self::leave_notice( $sent ? 'success' : 'error', $sent
+			? __( 'Confirmation emailed to the new address. Earlier links no longer work, and the address changes only when it confirms itself.', 'cosplay-event-attendees-manager' )
+			: CEAM_Faults::tag( 'CEAM-ENQ-025', __( 'The conversation email could not be sent. Check the Mail log and the site mail setup. A saved message stays saved.', 'cosplay-event-attendees-manager' ) ) );
+		self::redirect( array( 'enquiry_id' => $enquiry->id ) );
 	}
 
 	private function render_convert( $id ) {
@@ -1590,6 +2184,28 @@ class CEAM_Enquiries {
 					: CEAM_Faults::tag( 'CEAM-ENQ-006', __( 'The verification email could not be sent. Check the Mail log and the site mail setup.', 'cosplay-event-attendees-manager' ) ) );
 				self::redirect( array( 'enquiry_id' => $id ) );
 				break;
+			case 'thread_issue':
+				$this->do_thread_issue( $enquiry );
+				break;
+			case 'thread_reply':
+				$this->do_thread_reply( $enquiry, $post );
+				break;
+			case 'thread_revoke':
+				self::revoke_tokens( $enquiry->id, array( 'thread' ) );
+				self::activity( $enquiry->id, 'thread_link_revoked' );
+				self::leave_notice( 'success', __( 'Secure link revoked. No email was sent.', 'cosplay-event-attendees-manager' ) );
+				self::redirect( array( 'enquiry_id' => $id ) );
+				break;
+			case 'email_change':
+				$this->do_email_change( $enquiry, $post );
+				break;
+			case 'email_change_cancel':
+				$GLOBALS['wpdb']->update( self::tables()['enquiries'], array( 'pending_contact_email' => '' ), array( 'id' => (int) $enquiry->id ) );
+				self::revoke_tokens( $enquiry->id, array( 'email_change' ) );
+				self::activity( $enquiry->id, 'email_change_cancelled' );
+				self::leave_notice( 'success', __( 'Pending email change cancelled. Revoked links stay revoked.', 'cosplay-event-attendees-manager' ) );
+				self::redirect( array( 'enquiry_id' => $id ) );
+				break;
 			case 'send_declined':
 				$this->do_send_declined( $enquiry, $post );
 				break;
@@ -1683,6 +2299,12 @@ class CEAM_Enquiries {
 		if ( false === $wpdb->update( $t['enquiries'], $data, array( 'id' => (int) $enquiry->id ) ) ) {
 			self::leave_notice( 'error', CEAM_Faults::tag( 'CEAM-ENQ-004', __( 'The review could not be saved. Check the error log and try again.', 'cosplay-event-attendees-manager' ) ) );
 			self::redirect( array( 'enquiry_id' => $enquiry->id ) );
+		}
+		if ( in_array( $status, array( 'duplicate', 'spam', 'archived' ), true ) ) {
+			// 0.75.0: no secure link or pending email change
+			// survives an enquiry leaving the readable states.
+			$wpdb->update( $t['enquiries'], array( 'pending_contact_email' => '' ), array( 'id' => (int) $enquiry->id ) );
+			self::revoke_tokens( $enquiry->id, array( 'thread', 'email_change' ) );
 		}
 		self::activity( $enquiry->id, $status !== $enquiry->status ? 'status_changed' : 'review_saved', 'admin', $enquiry->status, $status );
 		self::leave_notice( 'success', __( 'Review saved. The organiser was not emailed.', 'cosplay-event-attendees-manager' ) );
