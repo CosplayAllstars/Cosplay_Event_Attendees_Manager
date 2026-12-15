@@ -1,0 +1,345 @@
+/* CEAM 0.67.0 Doctor Who inspired display.
+   Cinzel, Barlow and Share Tech Mono are loaded by the console
+   document from Google Fonts. All three families are open
+   source under the SIL Open Font License, and the external
+   request position is recorded in the Admin Help. Cinzel
+   carries headings, Barlow every event name, date and venue,
+   and Share Tech Mono the scanner feed and small labels.
+   The console room, central column, roundels, scanner screens,
+   generic pocket scanner, plain blue panelled door and vortex
+   are original CEAM code. No official logo, still, broadcaster
+   artwork, traced ship, police box signage or character
+   artwork is used. */
+:root {
+	--night: #140f16;
+	--ink: #e8f1f8;
+	--display: "Cinzel", "Barlow", system-ui, sans-serif;
+	--sans: "Barlow", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+	--mono: "Share Tech Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { background: var(--night); }
+body {
+	margin: 0;
+	min-height: 100vh;
+	color: var(--ink);
+	font-family: var(--sans);
+	font-size: 17px;
+	line-height: 1.45;
+	background:
+		radial-gradient(ellipse 70% 40% at 50% 0%, rgba(53,211,255,.15), transparent 70%),
+		radial-gradient(ellipse 46% 26% at 86% 8%, rgba(255,179,71,.12), transparent 70%),
+		repeating-linear-gradient(0deg, rgba(180,200,220,.035) 0 1px, transparent 1px 5px),
+		linear-gradient(180deg, #2b1d20, #1a1626 48%, #0d1020);
+	overflow-x: hidden;
+}
+button, a { font: inherit; }
+button { min-height: 44px; cursor: pointer; }
+
+/* Mode is one attribute and one set of variables. The script
+   relabels, this restyles, and no fact on the console changes.
+   Panels stay dark steel in both modes, so event text keeps its
+   contrast whatever the weather is doing. */
+.ceam-who {
+	--accent: #55e6d5;
+	--accent-dark: #168a91;
+	--accent-2: #a8f2e8;
+	--trim: #ffb36b;
+	--red: #ff5a47;
+	--card: #2a2026;
+	--card-2: #171722;
+	--dim: #c3d2e0;
+	--faint: #93a7ba;
+	--line: #7a5232;
+	position: relative;
+	width: min(1760px, 100%);
+	margin: 0 auto;
+	padding: 16px 18px 22px;
+}
+.ceam-who[data-mode="vortex"] {
+	--accent: #7db8ff;
+	--accent-dark: #2a6f96;
+	--accent-2: #c8dcff;
+	--trim: #ff9d5c;
+	--line: #4c5f96;
+}
+.ceam-who button:focus-visible, .ceam-who a:focus-visible { outline: 4px solid var(--trim); outline-offset: 3px; }
+.ceam-who a { color: var(--accent-2); font-weight: 700; }
+
+/* Header: copper console brow with roundel lights. Below desktop a clean centred stack, brand, motto, online badge. */
+.ceam-who-strip {
+	display: flex; align-items: center; justify-content: space-between; gap: 18px;
+	padding: 14px 20px 22px;
+	border: 3px solid #080d18; border-radius: 16px;
+	background:
+		linear-gradient(90deg, #173d6e, #d9a65f 42%, #55e6d5) bottom / 100% 6px no-repeat,
+		repeating-linear-gradient(0deg, rgba(255,255,255,.045) 0 1px, transparent 1px 4px),
+		radial-gradient(circle at 12% 50%, rgba(255,205,145,.28) 0 22px, transparent 23px), radial-gradient(circle at 88% 50%, rgba(255,205,145,.24) 0 22px, transparent 23px), linear-gradient(180deg, #6e4a2d, #3a261a 58%, #241611);
+	box-shadow: inset 0 2px 0 rgba(255,255,255,.28), 0 18px 34px rgba(0,0,0,.45);
+	color: #e8f1f8;
+}
+.ceam-who-brand { display: flex; align-items: center; gap: 15px; min-width: 0; }
+.ceam-who-brand > div { min-width: 0; }
+/* Original roundel badge in CSS. No official emblem. */
+.ceam-who-badge {
+	flex: 0 0 auto; width: 58px; height: 58px; display: grid; place-items: center;
+	border-radius: 50%; border: 5px solid #d9a65f;
+	background:
+		radial-gradient(circle, rgba(255,240,205,.95) 0 18%, rgba(85,230,213,.85) 19% 38%, rgba(196,122,58,.9) 39% 58%, transparent 59%),
+		radial-gradient(circle, #16263f 58%, #080d18);
+	background-blend-mode: normal;
+	box-shadow: inset 0 0 0 7px #101a2a, 0 0 20px rgba(53,211,255,.4);
+	color: #dff3ff; font-family: var(--mono); font-size: 13px; font-weight: 700;
+}
+.ceam-who-brand strong {
+	display: block; font-family: var(--display); font-weight: 400;
+	font-size: 27px; line-height: 1.14; letter-spacing: .02em;
+	text-shadow: 0 3px 0 rgba(0,0,0,.5); overflow-wrap: break-word;
+}
+#ceam-who-subtitle { font-family: var(--mono); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--accent-2); }
+.ceam-who-motto { margin: 0; text-align: center; }
+#ceam-who-motto {
+	display: inline-block; padding: 7px 16px; border-radius: 6px;
+	background: #0a1220; color: var(--trim); border: 2px solid var(--line);
+	font-family: var(--mono); font-size: 13px; letter-spacing: .16em;
+}
+.ceam-who-online {
+	display: flex; align-items: center; gap: 9px; margin: 0;
+	padding: 8px 14px; border-radius: 6px; background: rgba(0,0,0,.42); border: 2px solid var(--line);
+	font-family: var(--mono); font-size: 11px; letter-spacing: .14em; color: #e8f1f8;
+}
+.ceam-who-online > span:first-child { flex: 0 0 auto; width: 11px; height: 11px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 13px var(--accent); animation: ceam-who-blink 2.2s infinite; }
+@keyframes ceam-who-blink { 50% { opacity: .35; } }
+
+.ceam-who-grid { display: grid; grid-template-columns: 360px minmax(0, 1fr) 360px; gap: 16px; margin-top: 18px; align-items: start; }
+.ceam-who-side { display: grid; gap: 16px; min-width: 0; }
+.ceam-who-panel {
+	position: relative; min-width: 0; padding: 16px 18px 18px;
+	border: 3px solid #080d18; border-radius: 16px;
+	background:
+		repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 1px, transparent 1px 5px),
+		linear-gradient(180deg, var(--card), var(--card-2));
+	box-shadow: inset 0 2px 0 rgba(255,255,255,.12), inset 0 0 0 2px var(--line), 0 18px 32px rgba(0,0,0,.38);
+}
+.ceam-who-panel-head { display: flex; align-items: baseline; gap: 12px; border-bottom: 2px solid var(--line); padding-bottom: 9px; margin-bottom: 13px; }
+.ceam-who-panel-head h2 { margin: 0; font-family: var(--display); font-weight: 400; font-size: 17px; line-height: 1.25; color: #e8f1f8; overflow-wrap: anywhere; }
+.ceam-who-panel-head > span:last-child { margin-left: auto; font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: var(--faint); white-space: nowrap; }
+
+/* Events as scanner coordinates. */
+.ceam-who-event {
+	display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 13px; align-items: center;
+	width: 100%; margin: 0 0 10px; padding: 11px 13px; text-align: left;
+	color: var(--ink); background: #14222e;
+	border: 2px solid var(--line); border-radius: 12px;
+	box-shadow: inset 0 2px 0 rgba(255,255,255,.07);
+}
+.ceam-who-event:hover { border-color: var(--accent); }
+.ceam-who-event[aria-pressed="true"] { border-color: var(--accent); background: #12343a; box-shadow: 0 0 0 2px var(--accent-dark), 0 0 22px rgba(53,211,255,.22); }
+.ceam-who-event.is-unconfirmed { border-left: 8px solid var(--trim); }
+.ceam-who-event-plate {
+	width: 58px; height: 50px; border-radius: 8px; display: grid; place-items: center;
+	border: 2px solid #222a33;
+	background:
+		linear-gradient(180deg, #16263f 0 30%, transparent 30%),
+		linear-gradient(120deg, #e3e9ed, #aeb9c2 52%, #6d7984);
+	font-family: var(--mono); font-weight: 700; font-size: 18px; color: #16213a;
+	padding-top: 13px;
+	box-shadow: inset 0 2px 0 rgba(255,255,255,.7), 0 4px 8px rgba(0,0,0,.4);
+}
+.ceam-who-event-copy span, .ceam-who-event-copy strong { display: block; overflow-wrap: anywhere; }
+.ceam-who-event-code { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: var(--accent-2); }
+.ceam-who-event-copy strong { margin: 3px 0 1px; font-size: 20px; font-weight: 700; line-height: 1.18; }
+.ceam-who-event-date { color: var(--trim); font-weight: 700; }
+.ceam-who-event-place { color: var(--dim); font-size: 14px; }
+.ceam-who-empty { color: var(--dim); }
+.ceam-who-pager { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; margin-top: 12px; }
+.ceam-who-pager span { font-family: var(--mono); font-size: 11px; color: var(--dim); white-space: nowrap; }
+.ceam-who-pager button, .ceam-who-controls button, .ceam-who-members > button {
+	color: var(--ink); background: #2b3848; border: 2px solid var(--line); border-radius: 9px;
+	padding: 8px 14px; font-weight: 700; box-shadow: inset 0 2px 0 rgba(255,255,255,.14), 0 4px 0 rgba(0,0,0,.4);
+}
+.ceam-who-pager button:hover:not(:disabled), .ceam-who-controls button:hover, .ceam-who-members > button:hover { border-color: var(--accent); }
+.ceam-who-pager button:disabled { opacity: .45; cursor: default; box-shadow: none; }
+/* Plain original blue panelled door file: panels only, no sign or words. */
+.ceam-who-intel {
+	margin-top: 16px; padding: 16px; border-radius: 8px;
+	border: 5px solid #0c1d38;
+	background:
+		linear-gradient(90deg, transparent calc(50% - 2px), rgba(5,14,28,.75) calc(50% - 2px) calc(50% + 2px), transparent calc(50% + 2px)),
+		repeating-linear-gradient(0deg, transparent 0 86px, rgba(5,14,28,.45) 86px 90px),
+		linear-gradient(120deg, #1f4d84, #173d6e 55%, #122f58);
+	color: #eaf3ff; box-shadow: inset 0 0 0 2px rgba(150,195,235,.35), 0 8px 18px rgba(0,0,0,.35);
+}
+.ceam-who-intel img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; border: 3px solid #fffdf2; box-shadow: 0 4px 12px rgba(44,39,24,.3); margin-bottom: 12px; }
+.ceam-who-file-head { margin: 0 0 10px; font-family: var(--mono); font-size: 11px; letter-spacing: .2em; color: #ffdcab; text-align: center; border-bottom: 2px double rgba(217,166,95,.8); padding-bottom: 8px; }
+.ceam-who-intel dl { display: grid; grid-template-columns: 92px minmax(0,1fr); gap: 6px 12px; margin: 0; }
+.ceam-who-intel dt { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: #b9d2ef; text-transform: uppercase; padding-top: 3px; }
+.ceam-who-intel dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.ceam-who-intel a { color: #a8f2e8; }
+.ceam-who-link { display: inline-block; margin-top: 12px; }
+
+/* Console room. Vortex button directly under canvas; clock below in its own space, never over the room. */
+.ceam-who-room-panel { padding: 10px 12px 16px; }
+.ceam-who-stage { position: relative; height: min(58vh, 600px); min-height: 470px; border-radius: 12px; overflow: hidden; border: 2px solid #080d18; }
+/* Guarded double tap; manipulation keeps scroll and pinch, button primary. */
+#ceam-who-console { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none; }
+#ceam-who-run {
+	display: block; width: 100%; min-height: 60px; margin-top: 12px;
+	border: 3px solid #d9a65f; border-radius: 12px; color: #fff3e8;
+	background:
+		linear-gradient(180deg, rgba(255,255,255,.28), transparent 46%),
+		linear-gradient(180deg, #1f6f8f, #155e78 58%, #0d3d5c);
+	font-family: var(--display); font-size: 17px; letter-spacing: .04em;
+	box-shadow: 0 6px 0 #241611, 0 14px 24px rgba(0,0,0,.45);
+	overflow-wrap: anywhere;
+}
+#ceam-who-run:hover { filter: brightness(1.07); }
+#ceam-who-run:active { transform: translateY(4px); box-shadow: 0 2px 0 #241611; }
+.ceam-who-room-hint { margin: 8px 6px 0; font-size: 13px; font-weight: 700; color: var(--dim); text-align: center; overflow-wrap: break-word; }
+.ceam-who-readout { text-align: center; padding: 10px 16px 0; }
+.ceam-who-readout p { margin: 0; }
+#ceam-who-clock-label { font-family: var(--mono); font-size: 10px; letter-spacing: .3em; color: var(--accent-2); }
+.ceam-who-clock { font-family: var(--display); font-size: clamp(30px, 3.8vw, 50px); line-height: 1.15; color: var(--ink); font-variant-numeric: tabular-nums; }
+#ceam-who-date { font-family: var(--mono); font-size: 11px; letter-spacing: .14em; color: var(--dim); }
+.ceam-who-legend { margin: 10px 6px 0; font-size: 13px; color: var(--faint); text-align: center; }
+.ceam-who-voice { border-top: 2px solid var(--line); margin: 12px 6px 0; padding: 12px 0 0; font-size: 18px; font-weight: 600; }
+.ceam-who-voice strong { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: .18em; color: var(--trim); margin-bottom: 3px; }
+
+/* Countdown plate. Unconfirmed gets words, never a number. */
+.ceam-who-timer {
+	margin-top: 16px; padding: 16px 18px 18px; border-radius: 16px;
+	border: 3px solid #080d18;
+	background:
+		linear-gradient(90deg, #173d6e, #d9a65f 42%, #55e6d5) top / 100% 6px no-repeat,
+		linear-gradient(180deg, #333e4c, #1d2735 60%, #141d2a);
+	box-shadow: inset 0 0 0 2px var(--line), 0 18px 32px rgba(0,0,0,.38);
+	text-align: center;
+}
+.ceam-who-lock { margin: 8px 0 0; font-family: var(--mono); font-size: 11px; letter-spacing: .24em; color: var(--accent-2); }
+.ceam-who-timer h1 { margin: 7px 0 5px; font-family: var(--display); font-weight: 400; font-size: clamp(23px, 2.9vw, 38px); line-height: 1.2; overflow-wrap: anywhere; }
+#ceam-who-target-meta { margin: 0; font-family: var(--mono); font-size: 12px; letter-spacing: .06em; color: var(--dim); overflow-wrap: anywhere; }
+.ceam-who-countdown { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; max-width: 660px; margin: 16px auto 2px; }
+.ceam-who-countdown div {
+	border: 2px solid #080d18; border-radius: 10px; padding: 10px 4px 8px;
+	background: repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 1px, transparent 1px 4px), #0b0e14;
+	box-shadow: inset 0 4px 14px rgba(0,0,0,.65);
+}
+.ceam-who-countdown strong { display: block; font-family: var(--mono); font-size: clamp(28px,4vw,46px); line-height: 1; color: #55e6d5; text-shadow: 0 0 14px rgba(85,230,213,.65); font-variant-numeric: tabular-nums; }
+.ceam-who-countdown span { font-family: var(--mono); font-size: 9px; letter-spacing: .18em; color: #b08a7a; }
+.ceam-who-unconfirmed { grid-column: 1 / -1; margin: 0; padding: 17px; border: 3px dashed var(--trim); border-radius: 10px; color: #ffd970; font-family: var(--mono); font-size: 13px; letter-spacing: .08em; background: rgba(255,179,71,.10); }
+
+/* Console record counts and corrected history. */
+.ceam-who-count {
+	display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; align-items: center;
+	padding: 10px 2px; border-bottom: 2px dotted var(--line);
+}
+.ceam-who-count:last-child { border-bottom: 0; }
+.ceam-who-count span { display: block; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.ceam-who-count small { display: block; margin-top: 2px; color: var(--faint); overflow-wrap: anywhere; }
+.ceam-who-count strong {
+	font-family: var(--mono); font-size: 23px; line-height: 1.1;
+	color: #57e389; background: #0b0e14; border: 2px solid #080d18; border-radius: 8px; padding: 5px 12px;
+	box-shadow: inset 0 3px 10px rgba(0,0,0,.65); white-space: nowrap;
+	text-shadow: 0 0 10px rgba(87,227,137,.55);
+}
+.ceam-who-history { color: var(--dim); font-size: 14px; margin: 12px 0 4px; }
+
+/* Parade growth as glass rotor tubes, level from contract. */
+#ceam-who-growth { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 9px; height: 216px; padding-top: 8px; }
+.ceam-who-marker-col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; height: 100%; }
+.ceam-who-marker-col strong { font-family: var(--mono); font-size: 12px; line-height: 1.15; text-align: center; margin-bottom: 8px; color: var(--accent-2); overflow-wrap: anywhere; }
+.ceam-who-tube {
+	position: relative; display: block; width: 100%; max-width: 46px; height: 66%;
+	border: 3px solid #d9a65f; border-radius: 20px 20px 8px 8px;
+	background: linear-gradient(90deg, #111927, #1b2637 50%, #111927);
+	overflow: hidden;
+}
+.ceam-who-tube-fill {
+	position: absolute; left: 0; right: 0; bottom: 0; display: block;
+	background:
+		repeating-linear-gradient(0deg, rgba(255,255,255,.75) 0 4px, transparent 4px 22px),
+		linear-gradient(90deg, rgba(53,211,255,.85) 0 4px, transparent 4px calc(100% - 4px), rgba(255,90,71,.85) calc(100% - 4px)),
+		linear-gradient(180deg, #7df0f0, #168a91 55%, #0d3d5c);
+	box-shadow: 0 0 16px rgba(53,211,255,.35);
+}
+.ceam-who-marker-year { font-family: var(--mono); font-size: 11px; color: var(--dim); margin-top: 7px; }
+
+/* Generic pocket scanner feed. */
+.ceam-who-feed {
+	list-style: none; margin: 0; padding: 13px 15px; border-radius: 10px;
+	border: 3px solid #080d18;
+	background: repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 1px, transparent 1px 4px), #06181d;
+	box-shadow: inset 0 4px 14px rgba(0,0,0,.65);
+	font-family: var(--mono); font-size: 11px; line-height: 2.05; color: #8df2e6; overflow-wrap: anywhere;
+}
+
+.ceam-who-bottom { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(280px,.8fr) 300px; gap: 16px; margin-top: 16px; align-items: stretch; }
+.ceam-who-bottom:has(.ceam-who-members[hidden]) { grid-template-columns: minmax(0,1fr) 320px; }
+#ceam-who-character:not(:has(img)) { grid-template-columns: minmax(0,1fr); }
+#ceam-who-character { display: grid; grid-template-columns: minmax(0,1.25fr) minmax(220px,1fr); gap: 20px; align-items: center; }
+#ceam-who-character img { width: 100%; height: auto; border-radius: 12px; border: 3px solid #080d18; background: #141d2e; box-shadow: 0 8px 20px rgba(0,0,0,.45); }
+#ceam-who-character h3, #ceam-who-member h3 { margin: 0 0 4px; font-family: var(--display); font-weight: 400; font-size: 20px; line-height: 1.25; overflow-wrap: anywhere; }
+.ceam-who-aka, .ceam-who-favourite { font-family: var(--mono); font-size: 11px; letter-spacing: .12em; color: var(--accent-2); text-transform: uppercase; }
+#ceam-who-character p, #ceam-who-character li { color: var(--dim); }
+#ceam-who-member { display: grid; grid-template-columns: 112px minmax(0,1fr); gap: 15px; align-items: start; margin-bottom: 14px; }
+#ceam-who-member img, .ceam-who-member-placeholder { width: 112px; height: 112px; object-fit: cover; border-radius: 12px; border: 3px solid var(--line); background: #14222e; }
+.ceam-who-member-placeholder { display: grid; place-items: center; font-family: var(--display); letter-spacing: .14em; color: var(--accent-2); }
+.ceam-who-bio { color: var(--dim); display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ceam-who-controls { display: flex; flex-direction: column; gap: 10px; }
+.ceam-who-controls > button { width: 100%; display: flex; justify-content: space-between; align-items: center; text-align: left; }
+.ceam-who-controls button span { font-family: var(--mono); font-size: 10px; letter-spacing: .14em; color: var(--faint); }
+.ceam-who-controls button[aria-pressed="true"] { border-color: var(--accent); background: #12343a; }
+.ceam-who-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ceam-who-modes button { overflow-wrap: anywhere; }
+#ceam-who-mode-console[aria-pressed="true"] { border-color: #55e6d5; color: #a8f2e8; background: #12343a; }
+#ceam-who-mode-vortex[aria-pressed="true"] { border-color: #7db8ff; color: #c8dcff; background: #17264a; }
+.ceam-who footer {
+	display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin-top: 18px;
+	padding: 10px 16px; border-radius: 10px; background: rgba(8,13,24,.9); border: 2px solid var(--line);
+	font-family: var(--mono); font-size: 10px; letter-spacing: .12em; color: var(--dim); text-transform: uppercase;
+}
+
+@media (max-width: 1260px) {
+	.ceam-who-grid { grid-template-columns: 310px minmax(0,1fr) 310px; }
+	.ceam-who-bottom, .ceam-who-bottom:has(.ceam-who-members[hidden]) { grid-template-columns: 1fr 1fr; }
+	.ceam-who-character { grid-column: 1 / -1; }
+}
+@media (max-width: 980px) {
+	.ceam-who-grid { grid-template-columns: 1fr 1fr; }
+	.ceam-who-centre { grid-column: 1 / -1; order: -1; }
+	/* The header stacks from the start: brand, then the motto,
+	   then the online badge, each on its own line with nothing
+	   squeezed, overlapped or clipped. */
+	.ceam-who-strip { flex-direction: column; align-items: center; gap: 9px; text-align: center; }
+	.ceam-who-brand { justify-content: center; max-width: 100%; text-align: left; }
+	.ceam-who-motto { max-width: 100%; }
+	#ceam-who-motto { max-width: 100%; overflow-wrap: break-word; }
+	.ceam-who-online { justify-content: center; max-width: 100%; white-space: normal; text-align: center; }
+}
+@media (max-width: 680px) {
+	.ceam-who { padding: 10px 10px 18px; }
+	.ceam-who-grid, .ceam-who-bottom, .ceam-who-bottom:has(.ceam-who-members[hidden]) { grid-template-columns: minmax(0,1fr); gap: 12px; }
+	.ceam-who-side { gap: 12px; }
+	.ceam-who-stage { height: 450px; min-height: 450px; }
+	.ceam-who-strip { padding: 13px 12px 20px; gap: 8px; }
+	.ceam-who-badge { width: 46px; height: 46px; font-size: 11px; }
+	.ceam-who-brand strong { font-size: 19px; }
+	#ceam-who-subtitle { font-size: 9px; letter-spacing: .1em; }
+	#ceam-who-motto { font-size: 11px; letter-spacing: .09em; padding: 6px 13px; }
+	.ceam-who-online { font-size: 9px; letter-spacing: .09em; padding: 7px 12px; }
+	.ceam-who-panel { padding: 14px 14px 16px; }
+	.ceam-who-room-panel { padding: 8px 6px 14px; }
+	#ceam-who-run { font-size: 14px; min-height: 58px; }
+	.ceam-who-timer { padding: 14px 12px 16px; }
+	#ceam-who-character { grid-template-columns: minmax(0,1fr); }
+	.ceam-who-countdown { gap: 6px; }
+	.ceam-who-pager { grid-template-columns: 1fr 1fr; }
+	.ceam-who-pager span { grid-column: 1 / -1; grid-row: 1; text-align: center; }
+	#ceam-who-member { grid-template-columns: 88px minmax(0,1fr); }
+	#ceam-who-member img, .ceam-who-member-placeholder { width: 88px; height: 88px; }
+	.ceam-who-count strong { font-size: 19px; padding: 4px 10px; }
+	#ceam-who-growth { height: 192px; gap: 6px; }
+}
+@media (prefers-reduced-motion: reduce) {
+	*, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+}
