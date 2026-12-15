@@ -760,6 +760,56 @@ class CEAM_Database {
 			KEY visit_date (visit_date)
 		) $charset_collate;";
 
+		// 0.76.0: member history queries (schema 1.13.0).
+		// Two new additive tables and no change to history,
+		// events or registrations. A query is private to its
+		// member and administrators, carries no attachment and
+		// changes no profile by itself. open_key is the
+		// duplicate key while a query is open and NULL once it
+		// closes: MySQL lets any number of closed rows hold
+		// NULL in the unique key while refusing a second open
+		// query of the same shape for one member. The log is
+		// append-only in code, one row per submission, member
+		// follow-up and administrator decision, with the actor
+		// and time; its note is member-facing by design, so
+		// there is no internal note column to leak.
+		$sql[] = "CREATE TABLE {$tables['history_queries']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			user_id bigint(20) unsigned NOT NULL,
+			query_type varchar(30) NOT NULL DEFAULT 'other',
+			query_year int(11) NOT NULL DEFAULT 0,
+			event_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			character_name varchar(200) NOT NULL DEFAULT '',
+			message text NULL,
+			status varchar(20) NOT NULL DEFAULT 'received',
+			open_key varchar(64) NULL DEFAULT NULL,
+			closed_at datetime NULL,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY user_open (user_id,open_key),
+			KEY user_created (user_id,created_at),
+			KEY status_updated (status,updated_at),
+			KEY event_id (event_id)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['history_query_log']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			query_id bigint(20) unsigned NOT NULL,
+			action varchar(30) NOT NULL DEFAULT '',
+			actor_type varchar(20) NOT NULL DEFAULT 'member',
+			actor_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			from_status varchar(20) NOT NULL DEFAULT '',
+			to_status varchar(20) NOT NULL DEFAULT '',
+			history_entry_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			event_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			note text NULL,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY query_created (query_id,created_at),
+			KEY action (action)
+		) $charset_collate;";
+
 		foreach ( $sql as $statement ) {
 			dbDelta( $statement );
 		}
@@ -922,6 +972,8 @@ class CEAM_Database {
 			'enquiry_tokens'   => $wpdb->prefix . 'ceam_enquiry_tokens',
 			'enquiry_activity' => $wpdb->prefix . 'ceam_enquiry_activity',
 			'dashboard_visits' => $wpdb->prefix . 'ceam_dashboard_visits',
+			'history_queries'  => $wpdb->prefix . 'ceam_history_queries',
+			'history_query_log' => $wpdb->prefix . 'ceam_history_query_log',
 		);
 	}
 }

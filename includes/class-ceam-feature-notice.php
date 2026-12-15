@@ -50,30 +50,25 @@ class CEAM_Feature_Notice {
 	}
 
 	/**
-	 * The one bundled current feature notice (0.74.0).
+	 * The one bundled current feature notice (0.76.0).
 	 *
 	 * See the release rule at the top of this file before
-	 * touching anything here. Character choices can now
-	 * lock before registration closes, which members need
-	 * to know before an event uses it, so this replaces
-	 * the For Fun notice with a new stable ID. It links to
-	 * the registration page found by its shortcode, where
-	 * each event states its own lock time. The catalogue
-	 * master image rule in the same release is an
-	 * administrator moderation choice and is not announced
-	 * here. {link} in the message is replaced by the link
-	 * label.
+	 * touching anything here. Members can now query missing
+	 * or wrong history privately, so this replaces the
+	 * character lock notice with a new stable ID and links
+	 * to the profile page found by its shortcode. {link} in
+	 * the message is replaced by the link label.
 	 *
 	 * @return array id, feature_version, message, link_label
 	 *               and link_shortcode.
 	 */
 	private static function current_notice() {
 		return array(
-			'id'              => 'character-lock-0.74.0',
-			'feature_version' => '0.74.0',
-			'message'         => __( 'New feature added. An event can now lock character choices before registration closes, so characters are settled and nobody can grab or free a limited character late. Each event on {link} shows its lock time. Version: 0.74.0', 'cosplay-event-attendees-manager' ),
-			'link_label'      => __( 'the event registration page', 'cosplay-event-attendees-manager' ),
-			'link_shortcode'  => 'ceam_event_registration',
+			'id'              => 'history-queries-0.76.0',
+			'feature_version' => '0.76.0',
+			'message'         => __( 'New feature added. Active CEAM members whose history is missing or wrong, including where nothing is linked yet, can now send a private history query under Your History on {link}. An administrator checks the records and the answer can be followed there. Version: 0.76.0', 'cosplay-event-attendees-manager' ),
+			'link_label'      => __( 'My Profile', 'cosplay-event-attendees-manager' ),
+			'link_shortcode'  => 'ceam_member_profile',
 			'link_url'        => '',
 			'available'       => true,
 		);
