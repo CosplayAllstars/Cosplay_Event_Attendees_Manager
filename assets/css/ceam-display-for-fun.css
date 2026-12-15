@@ -1,0 +1,163 @@
+/* CEAM For Fun hub (0.70.0).
+   The parent page above the dashboards index: the same
+   clean full screen family, warmer, plum and amber where
+   the index is blue, so a visitor can tell at a glance
+   that this is the page above it. No JavaScript, no sound
+   and nothing that moves by itself: the only movement is
+   a small lift under a pointer, and reduced motion takes
+   even that away. The preview scenes are original inline
+   SVG in the document, so this file loads no image and no
+   external asset. Type is Rajdhani for headings and
+   Barlow for every description and link, both from Google
+   Fonts in the document head. */
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  min-height: 100vh;
+  overflow-x: hidden;
+  font-family: "Barlow", "Segoe UI", Arial, sans-serif;
+  font-size: 17px;
+  line-height: 1.5;
+  color: #f7eaf2;
+  background:
+    radial-gradient(1100px 520px at 50% -120px, #6b2d4f 0%, rgba(107,45,79,0) 62%),
+    radial-gradient(800px 420px at 88% 108%, #5a3418 0%, rgba(90,52,24,0) 60%),
+    radial-gradient(700px 380px at 6% 104%, #3d1f4d 0%, rgba(61,31,77,0) 60%),
+    linear-gradient(180deg, #2a1429 0%, #150a18 100%);
+  background-attachment: fixed;
+}
+.ceam-fun { width: min(1240px, 100%); margin: 0 auto; padding: 44px 24px 40px; }
+
+/* Header */
+.ceam-fun-header { text-align: center; margin: 0 auto 38px; max-width: 760px; }
+.ceam-fun-brand {
+  margin: 0 0 6px;
+  font-family: "Rajdhani", "Barlow", sans-serif;
+  font-size: 15px; font-weight: 700;
+  letter-spacing: .34em; text-transform: uppercase; color: #ffb86b;
+}
+.ceam-fun-header h1 {
+  margin: 0;
+  font-family: "Rajdhani", "Barlow", sans-serif;
+  font-size: 68px; line-height: 1.02; font-weight: 700;
+  letter-spacing: .06em; text-transform: uppercase; color: #ffffff;
+}
+.ceam-fun-intro { margin: 16px auto 0; font-size: 19px; color: #eccfe0; }
+.ceam-fun-motto {
+  margin: 20px 0 0;
+  font-family: "Rajdhani", "Barlow", sans-serif;
+  font-size: 14px; font-weight: 700;
+  letter-spacing: .3em; color: #c99bb5;
+}
+.ceam-fun-motto::before, .ceam-fun-motto::after {
+  content: ""; display: inline-block; vertical-align: middle;
+  width: 54px; height: 1px; margin: 0 16px;
+  background: linear-gradient(90deg, rgba(255,184,107,0), #a05a3a);
+}
+.ceam-fun-motto::after { background: linear-gradient(90deg, #a05a3a, rgba(255,184,107,0)); }
+
+/* Cards. One card today sits centred at a sensible width;
+   later child pages join the same grid with no page
+   rewrite, and no track can push past an edge. */
+.ceam-fun-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 540px));
+  justify-content: center;
+  gap: 24px;
+}
+.ceam-fun-card {
+  --ceam-fun-accent: #ffb020;
+  display: flex; flex-direction: column;
+  min-width: 0;
+  border: 1px solid #55304a;
+  border-top: 4px solid var(--ceam-fun-accent);
+  border-radius: 18px;
+  background: linear-gradient(180deg, #331a33 0%, #1e0f22 100%);
+  box-shadow: 0 18px 40px rgba(0,0,0,.42);
+  overflow: hidden;
+  transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.ceam-fun-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--ceam-fun-accent);
+  box-shadow: 0 24px 48px rgba(0,0,0,.5);
+}
+.ceam-fun-card-dashboards { --ceam-fun-accent: #ffb020; }
+.ceam-fun-preview { line-height: 0; background: #241126; }
+.ceam-fun-preview svg { display: block; width: 100%; height: auto; }
+.ceam-fun-card-body { display: flex; flex-direction: column; flex: 1; padding: 22px 24px 24px; }
+.ceam-fun-card h2 {
+  margin: 0 0 8px;
+  font-family: "Rajdhani", "Barlow", sans-serif;
+  font-size: 30px; line-height: 1.12; font-weight: 700;
+  letter-spacing: .03em; color: #ffffff;
+  overflow-wrap: anywhere;
+}
+.ceam-fun-card-body > p { margin: 0; color: #e3c6d8; overflow-wrap: anywhere; }
+.ceam-fun-card-link { margin-top: auto; padding-top: 20px; }
+.ceam-fun-card-link a {
+  display: inline-block;
+  padding: 11px 18px;
+  border: 2px solid var(--ceam-fun-accent);
+  border-radius: 999px;
+  font-weight: 700; color: #ffffff; text-decoration: none;
+  background: rgba(255,255,255,.04);
+}
+.ceam-fun-card-link a:hover { background: var(--ceam-fun-accent); color: #241126; }
+a:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px #2a1429;
+}
+
+/* Empty state and footer */
+.ceam-fun-empty {
+  max-width: 640px; margin: 0 auto; padding: 36px 30px;
+  text-align: center;
+  border: 1px solid #55304a; border-radius: 18px;
+  background: linear-gradient(180deg, #331a33 0%, #1e0f22 100%);
+}
+.ceam-fun-empty h2 {
+  margin: 0 0 10px;
+  font-family: "Rajdhani", "Barlow", sans-serif;
+  font-size: 30px; font-weight: 700; color: #ffffff;
+}
+.ceam-fun-empty p { margin: 0; color: #e3c6d8; }
+.ceam-fun-footer {
+  margin-top: 42px; padding-top: 22px;
+  border-top: 1px solid #40243a;
+  text-align: center; color: #c99bb5; font-size: 15px;
+}
+.ceam-fun-footer p { margin: 6px 0; }
+.ceam-fun-footer a { color: #ffb86b; font-weight: 600; }
+
+/* Tablet */
+@media (max-width: 980px) {
+  .ceam-fun { padding: 36px 20px 34px; }
+  .ceam-fun-grid { gap: 20px; }
+  .ceam-fun-header h1 { font-size: 54px; }
+}
+
+/* Phone: one stacked column, nothing clipped, no sideways
+   scroll. The motto rules go, because at phone width they
+   are the one thing that could push past an edge. */
+@media (max-width: 680px) {
+  body { font-size: 16px; }
+  .ceam-fun { padding: 28px 16px 30px; }
+  .ceam-fun-header { margin-bottom: 28px; }
+  .ceam-fun-brand { font-size: 13px; letter-spacing: .24em; }
+  .ceam-fun-header h1 { font-size: 44px; letter-spacing: .04em; }
+  .ceam-fun-intro { font-size: 17px; }
+  .ceam-fun-motto { font-size: 12px; letter-spacing: .2em; }
+  .ceam-fun-motto::before, .ceam-fun-motto::after { display: none; }
+  .ceam-fun-grid { grid-template-columns: minmax(0,1fr); gap: 18px; }
+  .ceam-fun-card-body { padding: 18px 18px 20px; }
+  .ceam-fun-card h2 { font-size: 26px; }
+  .ceam-fun-card-link a { display: block; text-align: center; }
+  .ceam-fun-empty { padding: 28px 20px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ceam-fun-card { transition: none; }
+  .ceam-fun-card:hover { transform: none; }
+}

@@ -20,6 +20,10 @@
  * tracking CEAM cannot know how many people they were,
  * and a sponsor figure has to be an honest one.
  *
+ * 0.70.0 counts the For Fun hub as its own page in the
+ * same table and under the same rules, no database
+ * change: the key fits the column that is already there.
+ *
  * Counting is never allowed to matter more than the page.
  * A missing table or a failed write is swallowed here,
  * with no error shown to the visitor, and the table is
@@ -43,14 +47,16 @@ class CEAM_Dashboard_Visits {
 	 *
 	 * The keys are the route names the display gate has
 	 * already proved, so nothing a visitor types can reach
-	 * the table. The order is the dashboards index first,
-	 * then the consoles in release order, as everywhere
+	 * the table. The order is the For Fun hub first, then
+	 * the dashboards index, then the consoles in release
+	 * order, as everywhere
 	 * else in CEAM.
 	 *
 	 * @return array Dashboard key to label.
 	 */
 	public static function labels() {
 		return array(
+			'for-fun'            => __( 'For Fun hub', 'cosplay-event-attendees-manager' ),
 			'index'              => __( 'Dashboards index', 'cosplay-event-attendees-manager' ),
 			'jarvis'             => __( 'Jarvis', 'cosplay-event-attendees-manager' ),
 			'star-wars'          => __( 'Star Wars inspired', 'cosplay-event-attendees-manager' ),
@@ -283,8 +289,9 @@ class CEAM_Dashboard_Visits {
 	/**
 	 * The leading consoles for one window (0.69.0).
 	 *
-	 * Consoles only: the index is the page that links to
-	 * them, so it winning would answer a question nobody
+	 * Consoles only: the For Fun hub and the index are the
+	 * pages that link to them, so either winning would
+	 * answer a question nobody
 	 * asked. Every console tied at the top is returned, so
 	 * the screen can say tied rather than picking a winner
 	 * by array order, and none at all where nothing has
@@ -297,14 +304,14 @@ class CEAM_Dashboard_Visits {
 	public static function leaders( $totals, $window ) {
 		$best = 0;
 		foreach ( $totals as $key => $total ) {
-			if ( 'index' !== $key && isset( $total[ $window ] ) ) {
+			if ( 'for-fun' !== $key && 'index' !== $key && isset( $total[ $window ] ) ) {
 				$best = max( $best, (int) $total[ $window ] );
 			}
 		}
 		$leaders = array();
 		if ( $best > 0 ) {
 			foreach ( $totals as $key => $total ) {
-				if ( 'index' !== $key && isset( $total[ $window ] ) && (int) $total[ $window ] === $best ) {
+				if ( 'for-fun' !== $key && 'index' !== $key && isset( $total[ $window ] ) && (int) $total[ $window ] === $best ) {
 					$leaders[] = $key;
 				}
 			}
