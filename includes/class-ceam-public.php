@@ -534,6 +534,65 @@ class CEAM_Public {
 	}
 
 	/**
+	 * When member character choices lock for an event
+	 * (0.74.0).
+	 *
+	 * The per-event Character choices lock is the setting.
+	 * Empty means the registration closing time, and both
+	 * empty means no member character lock beyond the
+	 * existing event status and registration window rules.
+	 * Times are stored and compared as site-local MySQL
+	 * datetimes, exactly as the registration window is.
+	 * A stored zero datetime is treated as empty rather
+	 * than as a lock in year zero.
+	 *
+	 * @param object $event Event row, or a row carrying
+	 *                      the two datetime fields.
+	 * @return string MySQL datetime, or '' for no lock.
+	 */
+	public static function character_lock_time( $event ) {
+		foreach ( array( 'character_lock', 'registration_close' ) as $field ) {
+			$value = isset( $event->$field ) ? trim( (string) $event->$field ) : '';
+			if ( '' !== $value && '0000-' !== substr( $value, 0, 5 ) ) {
+				return $value;
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Whether member character choices are locked now
+	 * (0.74.0).
+	 *
+	 * The lock takes effect at its stated time: before it
+	 * choices are open, at and after it they are locked.
+	 * This answers the time only. The registration handler
+	 * separately leaves administrators free to override,
+	 * and the registration window and event status rules
+	 * still decide whether the form can be saved at all.
+	 *
+	 * @param object $event Event row.
+	 * @param string $now   Site-local MySQL datetime, or
+	 *                      '' to read the current time.
+	 * @return bool
+	 */
+	public static function character_choices_locked( $event, $now = '' ) {
+		$lock = self::character_lock_time( $event );
+		return '' !== $lock && ( '' !== $now ? $now : current_time( 'mysql' ) ) >= $lock;
+	}
+
+	/**
+	 * A character lock time in the site's own date and
+	 * time formats (0.74.0).
+	 *
+	 * @param string $lock Site-local MySQL datetime.
+	 * @return string Plain text (escaped by the caller).
+	 */
+	public static function character_lock_label( $lock ) {
+		return date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $lock ) );
+	}
+
+	/**
 	 * The dates-and-venue line for one event row (0.28.0,
 	 * Layout A): "29 August 2027 to 30 August 2027 · Steyne
 	 * Gardens, Worthing", with either part omitted when the
@@ -734,6 +793,18 @@ class CEAM_Public {
 				get_current_user_id()
 			) );
 
+			// 0.74.0: the character lock for this row. The
+			// time is answered once here for the wording and
+			// the disabled controls; the save checks the
+			// stored event and registration again on the
+			// server, so this display is never the guard.
+			// An administrator is told the members' lock has
+			// passed and keeps a working form, as the
+			// override.
+			$character_lock = self::character_lock_time( $event );
+			$choices_locked = self::character_choices_locked( $event, $now );
+			$member_locked  = $choices_locked && ! current_user_can( 'manage_options' );
+
 			// 0.44.0: the event's files that this member may
 			// open (all of them when registered, the
 			// all-members ones when not), rendered by the
@@ -781,9 +852,57 @@ class CEAM_Public {
 			// registration whatever is submitted (see
 			// handle_registration()).
 			$existing_attendee_role = $existing_registration && isset( $existing_registration->attendee_role ) && 'staff' === $existing_registration->attendee_role ? 'staff' : 'character';
+			// 0.74.0: after the lock a member with no live
+			// registration, a withdrawn one included, can
+			// only start again as staff online. A live
+			// registration keeps its role. Disabled controls
+			// submit nothing, so the fixed role, and below a
+			// live character registration's activities and
+			// characters, travel as hidden values and are
+			// compared with the database on save.
+			$form_attendee_role  = $member_locked && ! $existing_registration ? 'staff' : $existing_attendee_role;
+			$lock_character_fields = $member_locked && $existing_registration && 'character' === $existing_attendee_role;
+			if ( '' !== $character_lock ) {
+				$lock_label = self::character_lock_label( $character_lock );
+				if ( ! $choices_locked ) {
+					$lock_notice = sprintf(
+						/* translators: %s: date and time character choices lock. */
+						__( 'Character choices lock at %s. Please make sure your character and activities are right before then. After the lock, only an administrator can change a character choice or add a character registration.', 'cosplay-event-attendees-manager' ),
+						$lock_label
+					);
+				} elseif ( ! $member_locked ) {
+					$lock_notice = sprintf(
+						/* translators: %s: date and time character choices locked. */
+						__( 'Character choices locked at %s for members. You are an administrator, so this form still lets you override the lock.', 'cosplay-event-attendees-manager' ),
+						$lock_label
+					);
+				} elseif ( $lock_character_fields ) {
+					$lock_notice = sprintf(
+						/* translators: %s: date and time character choices locked. */
+						__( 'Character choices locked at %s. Your role, activities and character are shown as saved and cannot be changed online. You can still update your other registration details while registration is open. Contact an administrator if your character must change.', 'cosplay-event-attendees-manager' ),
+						$lock_label
+					);
+				} elseif ( $existing_registration ) {
+					$lock_notice = sprintf(
+						/* translators: %s: date and time character choices locked. */
+						__( 'Character choices locked at %s. You are attending as staff, so you can still update your activities and other registration details while registration is open, but you cannot change to a character online. Contact an administrator if that must change.', 'cosplay-event-attendees-manager' ),
+						$lock_label
+					);
+				} else {
+					$lock_notice = sprintf(
+						/* translators: %s: date and time character choices locked. */
+						__( 'Character choices locked at %s, so new character registrations are closed online. You can still register as staff while registration is open, or contact an administrator about attending as a character.', 'cosplay-event-attendees-manager' ),
+						$lock_label
+					);
+				}
+				$output .= '<div class="ceam-notice ceam-notice-info ceam-character-lock-notice"><p>' . esc_html( $lock_notice ) . '</p></div>';
+			}
 			$output .= '<fieldset class="ceam-attendee-role"><legend>' . esc_html__( 'How are you attending?', 'cosplay-event-attendees-manager' ) . '</legend>';
-			$output .= '<label class="ceam-role-option"><input type="radio" name="ceam_attendee_role[' . absint( $event->id ) . ']" value="character" ' . checked( $existing_attendee_role, 'character', false ) . '> ' . esc_html__( 'As a character', 'cosplay-event-attendees-manager' ) . '</label>';
-			$output .= '<label class="ceam-role-option"><input type="radio" name="ceam_attendee_role[' . absint( $event->id ) . ']" value="staff" ' . checked( $existing_attendee_role, 'staff', false ) . '> ' . esc_html__( 'As staff - spotter, photographer or event team', 'cosplay-event-attendees-manager' ) . '</label>';
+			if ( $member_locked ) {
+				$output .= '<input type="hidden" name="ceam_attendee_role[' . absint( $event->id ) . ']" value="' . esc_attr( $form_attendee_role ) . '">';
+			}
+			$output .= '<label class="ceam-role-option"><input type="radio" name="ceam_attendee_role[' . absint( $event->id ) . ']" value="character" ' . checked( $form_attendee_role, 'character', false ) . ( $member_locked ? ' disabled' : '' ) . '> ' . esc_html__( 'As a character', 'cosplay-event-attendees-manager' ) . '</label>';
+			$output .= '<label class="ceam-role-option"><input type="radio" name="ceam_attendee_role[' . absint( $event->id ) . ']" value="staff" ' . checked( $form_attendee_role, 'staff', false ) . ( $member_locked ? ' disabled' : '' ) . '> ' . esc_html__( 'As staff - spotter, photographer or event team', 'cosplay-event-attendees-manager' ) . '</label>';
 			$output .= '</fieldset>';
 
 			// 0.20.0: pre-fill covers confirmed and pending_approval
@@ -873,7 +992,19 @@ class CEAM_Public {
 						}
 					}
 					$output .= '<div class="ceam-slot-entry">';
-					$output .= '<label class="ceam-slot-option"><input type="checkbox" name="ceam_slots[' . absint( $event->id ) . '][]" value="' . absint( $slot->id ) . '" ' . checked( in_array( (int) $slot->id, $existing_slot_ids, true ), true, false ) . '> ' . esc_html( $label ) . '</label>';
+					// 0.74.0: a locked live character
+					// registration keeps exactly its active
+					// activities. Adding or dropping one could
+					// grab or free a Single or Capped character
+					// in that activity, so the boxes are
+					// disabled and the saved ones are hidden
+					// values for the server to compare. Staff
+					// activities stay editable: they hold no
+					// character place.
+					if ( $lock_character_fields && in_array( (int) $slot->id, $existing_slot_ids, true ) ) {
+						$output .= '<input type="hidden" name="ceam_slots[' . absint( $event->id ) . '][]" value="' . absint( $slot->id ) . '">';
+					}
+					$output .= '<label class="ceam-slot-option"><input type="checkbox" name="ceam_slots[' . absint( $event->id ) . '][]" value="' . absint( $slot->id ) . '" ' . checked( in_array( (int) $slot->id, $existing_slot_ids, true ), true, false ) . ( $lock_character_fields ? ' disabled' : '' ) . '> ' . esc_html( $label ) . '</label>';
 					// 0.24.0 (Stage 7, Q5): an optional photo of the
 					// member's own costume for this activity, stored
 					// on the registration slot (costume_image_id) -
@@ -910,8 +1041,11 @@ class CEAM_Public {
 				// label binds to the search box), and every search
 				// box on the page announced identically.
 				$ceam_date_label = date_i18n( get_option( 'date_format' ), strtotime( $date . ' 12:00:00' ) );
-				$output .= '<input type="search" class="ceam-character-search-select" placeholder="' . esc_attr__( 'Search characters…', 'cosplay-event-attendees-manager' ) . '" aria-label="' . esc_attr( sprintf( __( 'Search characters for %s', 'cosplay-event-attendees-manager' ), $ceam_date_label ) ) . '">';
-				$output .= '<select name="ceam_characters[' . absint( $event->id ) . '][' . esc_attr( $date ) . ']" aria-label="' . esc_attr( sprintf( __( 'Character for %s', 'cosplay-event-attendees-manager' ), $ceam_date_label ) ) . '">';
+				if ( $lock_character_fields && isset( $existing_characters[ $date ] ) ) {
+					$output .= '<input type="hidden" name="ceam_characters[' . absint( $event->id ) . '][' . esc_attr( $date ) . ']" value="' . absint( $existing_characters[ $date ] ) . '">';
+				}
+				$output .= '<input type="search" class="ceam-character-search-select" placeholder="' . esc_attr__( 'Search characters…', 'cosplay-event-attendees-manager' ) . '" aria-label="' . esc_attr( sprintf( __( 'Search characters for %s', 'cosplay-event-attendees-manager' ), $ceam_date_label ) ) . '"' . ( $member_locked ? ' disabled' : '' ) . '>';
+				$output .= '<select name="ceam_characters[' . absint( $event->id ) . '][' . esc_attr( $date ) . ']" aria-label="' . esc_attr( sprintf( __( 'Character for %s', 'cosplay-event-attendees-manager' ), $ceam_date_label ) ) . '"' . ( $member_locked ? ' disabled' : '' ) . '>';
 				$output .= '<option value="">' . esc_html__( 'Choose a character', 'cosplay-event-attendees-manager' ) . '</option>';
 				$current_franchise = null;
 				foreach ( $characters as $character ) {
@@ -2253,9 +2387,18 @@ class CEAM_Public {
 
 		foreach ( $event_ids as $event_id ) {
 			$attempted_event_id = $event_id;
+			// 0.74.0: the event row is locked first, as the
+			// other event writers lock it, and the time is
+			// read again after any costume uploads and any
+			// wait for that lock. A form opened before the
+			// character lock, or an upload that crosses it,
+			// is therefore judged at the time it is saved,
+			// and two member saves for one event cannot
+			// interleave their allocation checks.
 			$event = $wpdb->get_row(
-				$wpdb->prepare( "SELECT * FROM {$tables['events']} WHERE id = %d", $event_id )
+				$wpdb->prepare( "SELECT * FROM {$tables['events']} WHERE id = %d FOR UPDATE", $event_id )
 			);
+			$now = current_time( 'mysql' );
 
 			if ( ! $event || 'open' !== $event->status ||
 				( $event->registration_open && $event->registration_open > $now ) ||
@@ -2332,7 +2475,7 @@ class CEAM_Public {
 			// pending_approval, so an administrator approves them.
 			$existing_registration = $wpdb->get_row(
 				$wpdb->prepare(
-					"SELECT id, status FROM {$tables['registrations']} WHERE event_id = %d AND user_id = %d FOR UPDATE",
+					"SELECT id, status, attendee_role FROM {$tables['registrations']} WHERE event_id = %d AND user_id = %d FOR UPDATE",
 					$event_id,
 					$user_id
 				)
@@ -2355,6 +2498,96 @@ class CEAM_Public {
 			$is_staff        = 'staff' === $attendee_role;
 			$date_characters = array();
 			$character_dates = $is_staff ? array() : $slots_by_date;
+
+			// 0.74.0: the character lock, on the server and
+			// inside the transaction, before any character
+			// validation or write. Administrators override
+			// it here and on the Registrations screen.
+			//
+			// A live character registration, confirmed or
+			// pending, must come back with its role, exactly
+			// its still-active activities and exactly its
+			// character for every attended date. Activities
+			// are part of the choice because allocation is
+			// per activity: adding one could grab a Single
+			// or Capped place, dropping one could free it,
+			// and a new date would need a new character.
+			// An activity an administrator has since
+			// cancelled is not demanded back, because the
+			// member form cannot select it. Questions,
+			// notes and costume photos still follow the
+			// ordinary registration close.
+			//
+			// A live staff registration holds no character
+			// place, so its activities and details stay
+			// editable, but it cannot become a character.
+			// With no live registration, a withdrawn one
+			// included, no character registration can be
+			// started or restarted online after the lock:
+			// a late new request could take a place freed
+			// by a genuine withdrawal, and withdrawal
+			// followed by re-registering must never be a
+			// way to change character. Staff registration
+			// stays open until the ordinary close, and
+			// withdrawal itself is unchanged, so nobody who
+			// genuinely cannot attend is trapped. An
+			// administrator can still add or restore a
+			// character registration deliberately.
+			if ( self::character_choices_locked( $event, $now ) && ! current_user_can( 'manage_options' ) ) {
+				$lock_label  = self::character_lock_label( self::character_lock_time( $event ) );
+				$is_live     = in_array( $existing_status, array( 'confirmed', 'pending_approval' ), true );
+				$stored_role = $existing_registration && isset( $existing_registration->attendee_role ) && 'staff' === $existing_registration->attendee_role ? 'staff' : 'character';
+				if ( ! $is_live && ! $is_staff ) {
+					$error = CEAM_Faults::tag( 'CEAM-REG-052', sprintf(
+						/* translators: %s: date and time character choices locked. */
+						__( 'Character choices locked at %s, so a character registration cannot be started or restarted online. You can still register as staff while registration is open, or contact an administrator. No changes have been saved.', 'cosplay-event-attendees-manager' ),
+						$lock_label
+					) );
+				} elseif ( $is_live && $attendee_role !== $stored_role ) {
+					$error = CEAM_Faults::tag( 'CEAM-REG-051', sprintf(
+						/* translators: %s: date and time character choices locked. */
+						__( 'Character choices locked at %s, so that change cannot be made online. No changes have been saved. Contact an administrator if your character must change.', 'cosplay-event-attendees-manager' ),
+						$lock_label
+					) );
+				} elseif ( $is_live && 'character' === $stored_role ) {
+					$stored_slots = $wpdb->get_results( $wpdb->prepare(
+						"SELECT s.id, s.slot_date FROM {$tables['registration_slots']} rs JOIN {$tables['slots']} s ON s.id = rs.slot_id WHERE rs.registration_id = %d AND rs.status = 'attending' AND s.event_id = %d AND s.status = 'active' ORDER BY s.id ASC",
+						$registration_id,
+						$event_id
+					) );
+					$stored_slot_ids   = array();
+					$stored_characters = array();
+					foreach ( (array) $stored_slots as $stored_slot ) {
+						$stored_slot_ids[] = (int) $stored_slot->id;
+						$stored_characters[ $stored_slot->slot_date ] = 0;
+					}
+					// Any allocation status: a confirmed
+					// registration holds active rows and a
+					// pending one records its request as
+					// inactive rows, one per date either way.
+					foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT allocation_date, character_id FROM {$tables['daily_allocations']} WHERE registration_id = %d", $registration_id ) ) as $stored_allocation ) {
+						if ( isset( $stored_characters[ $stored_allocation->allocation_date ] ) ) {
+							$stored_characters[ $stored_allocation->allocation_date ] = (int) $stored_allocation->character_id;
+						}
+					}
+					$submitted_characters = array();
+					foreach ( $slots_by_date as $date => $date_slots ) {
+						$submitted_characters[ $date ] = isset( $chars_input[ $event_id ][ $date ] ) ? absint( $chars_input[ $event_id ][ $date ] ) : 0;
+					}
+					ksort( $stored_characters );
+					ksort( $submitted_characters );
+					if ( $selected_slots !== $stored_slot_ids || $submitted_characters !== $stored_characters ) {
+						$error = CEAM_Faults::tag( 'CEAM-REG-051', sprintf(
+							/* translators: %s: date and time character choices locked. */
+							__( 'Character choices locked at %s, so that change cannot be made online. No changes have been saved. Contact an administrator if your character must change.', 'cosplay-event-attendees-manager' ),
+							$lock_label
+						) );
+					}
+				}
+				if ( $error ) {
+					break;
+				}
+			}
 
 			foreach ( $character_dates as $date => $date_slots ) {
 				$character_id = isset( $chars_input[ $event_id ][ $date ] ) ? absint( $chars_input[ $event_id ][ $date ] ) : 0;
