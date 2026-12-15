@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.78.0 - 2026-12-15
+
+Bulk mail throttling and honest delivery state, after the host accepted a 112 recipient past participant mailshot and discarded the excess over its 100 an hour domain limit while CEAM said sent. Database 1.14.0 adds empty mail campaign and queue tables and rewrites no mail log row. Installing sends nothing, queues nobody and requeues no earlier mailshot. No member notice: nothing member-facing changes, so the 0.77.0 birthday notice stays.
+
+- **Lists are queued.** Announcements, automatic and manual event mailshots, the ported members one-off, past participant invitations and enquiry vote invitations queue one row per recipient and hand over up to 25 every five minutes under a rolling hourly ceiling, 80 by default in Settings, Notifications, clamped to 1-500 and counting failed attempts. The host limit counts the whole domain, which CEAM cannot see, so the ceiling stays below it. Every bulk screen warns with recipients, ceiling, the last hour and an honest estimate. WordPress scheduled jobs need visits, so the Mail queue can process one due batch under the same rules. Everyday one person and test mail still goes at once and makes the queue yield.
+- **At most once, and still eligible.** Wording is snapshotted at queue time; the audience is rechecked at send time, so joined, opted out, inactive where active only, deleted and deleted or ineligible events skip. A database lock and conditional claim stop overlapping batches, failures never retry themselves, and an interrupted row waits on the Mail queue for a decision rather than silently duplicating. Pause, resume, cancel, progress and finished record deletion are plain WordPress. Message text clears as rows finish.
+- **Honest states.** New successes are handed_over and every screen says handed to the mail system, older sent rows included, never delivered. Queued, sending, failed, skipped, cancelled and rejected after acceptance are kept apart. A rejected past participant route previews a pasted host list, matched, registered, queued, unmatched, duplicate and invalid, then marks and requeues only the matched people through the throttle. Three fault codes, CEAM-MAIL-012 to CEAM-MAIL-014; 310 in all. Admin Help updated.
+
 ## 0.77.0 - 2026-12-15
 
 Feature release: Happy Birthday shout outs, members only and opt in, and member wording that no longer says CEAM. No database change: the schema stays 1.13.0, the tick is one user meta flag, installing shows nobody and sends no email, and there is no birthday email, social posting, scheduled job or new shortcode.
