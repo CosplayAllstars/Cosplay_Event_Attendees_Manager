@@ -163,6 +163,9 @@ class CEAM_Display_Dashboards {
 	/** Option: optional Sir Reginald console room image URL. */
 	const DOCTOR_WHO_IMAGE_OPTION = 'ceam_display_doctor_who_character_image_url';
 
+	/** Option: the dashboards index page on or off. Default on. */
+	const INDEX_ENABLED_OPTION = 'ceam_display_index_enabled';
+
 	/** Events visible in the console window at one time. */
 	const EVENTS_PER_PAGE = 3;
 
@@ -191,7 +194,10 @@ class CEAM_Display_Dashboards {
 	 * Every console rewrite rule this site should store.
 	 *
 	 * Plain permalinks cannot apply a path rule, so the
-	 * query form is used there. A genuine WordPress page at
+	 * query form is used there, ?ceam_display=index for the
+	 * dashboards index and the theme name for a console. A
+	 * genuine WordPress page at dashboards wins over the
+	 * index in exactly the same way, and one at
 	 * dashboards/jarvis, dashboards/star-wars,
 	 * dashboards/toy-story, dashboards/ghostbusters or
 	 * dashboards/back-to-the-future or
@@ -207,6 +213,12 @@ class CEAM_Display_Dashboards {
 			return array();
 		}
 		$rules = array();
+		if ( ! get_page_by_path( 'dashboards' ) ) {
+			$rules[] = array(
+				'pattern' => '^dashboards/?$',
+				'target'  => 'index.php?' . self::QUERY_VAR . '=index',
+			);
+		}
 		foreach ( array( 'jarvis', 'star-wars', 'toy-story', 'ghostbusters', 'back-to-the-future', 'doctor-who' ) as $theme ) {
 			if ( ! get_page_by_path( 'dashboards/' . $theme ) ) {
 				$rules[] = array(
@@ -241,7 +253,7 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
-	 * Whether the stored rules already match all five consoles.
+	 * Whether the stored rules match the index and six consoles.
 	 *
 	 * Every expected rule must be stored exactly, and no
 	 * known console pattern may linger where it is no longer
@@ -263,7 +275,7 @@ class CEAM_Display_Dashboards {
 		}
 		$stored = get_option( 'rewrite_rules' );
 		if ( is_array( $stored ) ) {
-			foreach ( array( '^dashboards/jarvis/?$', '^dashboards/star-wars/?$', '^dashboards/toy-story/?$', '^dashboards/ghostbusters/?$', '^dashboards/back-to-the-future/?$', '^dashboards/doctor-who/?$' ) as $known ) {
+			foreach ( array( '^dashboards/?$', '^dashboards/jarvis/?$', '^dashboards/star-wars/?$', '^dashboards/toy-story/?$', '^dashboards/ghostbusters/?$', '^dashboards/back-to-the-future/?$', '^dashboards/doctor-who/?$' ) as $known ) {
 				if ( isset( $stored[ $known ] ) && ! isset( $expected[ $known ] ) ) {
 					return false;
 				}
@@ -273,7 +285,7 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
-	 * Make sure all six console rules are actually stored.
+	 * Make sure the index and six console rules are stored.
 	 *
 	 * No success stamp is trusted. A mismatch gets one flush
 	 * and a read back; a rule another plugin keeps filtering
@@ -284,8 +296,13 @@ class CEAM_Display_Dashboards {
 	 * Star Wars, nor the two console record the first flush
 	 * that adds Toy Story, nor the three console record the
 	 * first flush that adds Ghostbusters, nor the four console record the
-	 * first flush that adds Back to the Future, and a later
-	 * page or permalink change is a different set again.
+	 * first flush that adds Back to the Future, nor the six
+	 * console record the first flush that adds the dashboards
+	 * index, and a later page or permalink change is a
+	 * different set again. Every pattern is anchored, so the
+	 * index rule can never swallow a console address, and a
+	 * stale index rule is removed by the same match check
+	 * where a genuine dashboards page has since been made.
 	 *
 	 * @return void
 	 */
@@ -327,6 +344,24 @@ class CEAM_Display_Dashboards {
 	public static function add_query_var( $vars ) {
 		$vars[] = self::QUERY_VAR;
 		return $vars;
+	}
+
+	/**
+	 * The dashboards index address for links and Settings.
+	 *
+	 * Pretty permalinks give /dashboards/ where no genuine
+	 * WordPress page lives there. Plain permalinks, and a
+	 * site whose own page wins that address, get the query
+	 * form, ?ceam_display=index, exactly as each console
+	 * falls back to its own theme name.
+	 *
+	 * @return string
+	 */
+	public static function index_url() {
+		if ( '' !== get_option( 'permalink_structure' ) && ! get_page_by_path( 'dashboards' ) ) {
+			return home_url( '/dashboards/' );
+		}
+		return add_query_arg( self::QUERY_VAR, 'index', home_url( '/' ) );
 	}
 
 	/**
@@ -469,6 +504,28 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
+	 * Whether the dashboards index page may be served.
+	 *
+	 * @return bool
+	 */
+	public static function index_enabled() {
+		return self::enabled( self::INDEX_ENABLED_OPTION );
+	}
+
+	/**
+	 * Whether at least one console is switched on.
+	 *
+	 * The index itself shows an honest empty state where
+	 * none is, but the member feature notice has nothing
+	 * worth announcing then, so it asks this first.
+	 *
+	 * @return bool
+	 */
+	public static function any_console_enabled() {
+		return self::jarvis_enabled() || self::star_wars_enabled() || self::toy_story_enabled() || self::ghostbusters_enabled() || self::back_to_the_future_enabled() || self::doctor_who_enabled();
+	}
+
+	/**
 	 * Whether eligible viewers may receive the members panel.
 	 *
 	 * @return bool
@@ -524,6 +581,7 @@ class CEAM_Display_Dashboards {
 			'ghostbusters_enabled' => self::ghostbusters_enabled(),
 			'back_to_the_future_enabled' => self::back_to_the_future_enabled(),
 			'doctor_who_enabled'  => self::doctor_who_enabled(),
+			'index_enabled'       => self::index_enabled(),
 			'members_panel'        => self::members_panel_enabled(),
 			'max_events'           => self::int_setting( self::MAX_EVENTS_OPTION, 12, 3, 12 ),
 			'events_per_page'      => self::EVENTS_PER_PAGE,
@@ -1173,11 +1231,14 @@ class CEAM_Display_Dashboards {
 			return;
 		}
 		$theme = is_scalar( $theme ) ? sanitize_key( $theme ) : '';
-		if ( ( 'jarvis' !== $theme && 'star-wars' !== $theme && 'toy-story' !== $theme && 'ghostbusters' !== $theme && 'back-to-the-future' !== $theme && 'doctor-who' !== $theme ) || ( 'jarvis' === $theme && ! self::jarvis_enabled() ) || ( 'star-wars' === $theme && ! self::star_wars_enabled() ) || ( 'toy-story' === $theme && ! self::toy_story_enabled() ) || ( 'ghostbusters' === $theme && ! self::ghostbusters_enabled() ) || ( 'back-to-the-future' === $theme && ! self::back_to_the_future_enabled() ) || ( 'doctor-who' === $theme && ! self::doctor_who_enabled() ) ) {
+		if ( ( 'index' !== $theme && 'jarvis' !== $theme && 'star-wars' !== $theme && 'toy-story' !== $theme && 'ghostbusters' !== $theme && 'back-to-the-future' !== $theme && 'doctor-who' !== $theme ) || ( 'jarvis' === $theme && ! self::jarvis_enabled() ) || ( 'star-wars' === $theme && ! self::star_wars_enabled() ) || ( 'toy-story' === $theme && ! self::toy_story_enabled() ) || ( 'ghostbusters' === $theme && ! self::ghostbusters_enabled() ) || ( 'back-to-the-future' === $theme && ! self::back_to_the_future_enabled() ) || ( 'doctor-who' === $theme && ! self::doctor_who_enabled() ) || ( 'index' === $theme && ! self::index_enabled() ) ) {
 			self::refuse( 404, __( 'That display is not available.', 'cosplay-event-attendees-manager' ) );
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
 			self::refuse( 503, CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The display is temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) ) );
+		}
+		if ( 'index' === $theme ) {
+			self::render_index();
 		}
 		if ( 'star-wars' === $theme ) {
 			self::render_star_wars();
@@ -2246,6 +2307,220 @@ class CEAM_Display_Dashboards {
 </main>
 <script type="application/json" id="ceam-who-data"><?php echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode with every HTML hex flag above. ?></script>
 <script src="<?php echo esc_url( self::asset_url( 'assets/js/ceam-display-doctor-who.js' ) ); ?>"></script>
+</body>
+</html>
+		<?php
+		exit;
+	}
+
+
+	/**
+	 * The dashboards index cards, switched on consoles only.
+	 *
+	 * Settings only, by design. The index needs no event,
+	 * count or member fact to describe a console, so it
+	 * calls neither the public contract nor the members
+	 * panel and runs no CEAM table query of any kind. A
+	 * switched off console is simply not in this list, so
+	 * its name, preview and address never reach the page.
+	 * Each address comes from that console's own URL
+	 * method, so pretty permalinks, plain permalinks and a
+	 * genuine page at one console address are all answered
+	 * by the rules that console already follows.
+	 *
+	 * @return array List of card arrays.
+	 */
+	private static function index_cards() {
+		$cards = array();
+		if ( self::jarvis_enabled() ) {
+			$cards[] = array(
+				'slug'        => 'jarvis',
+				'title'       => __( 'Jarvis', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'A glowing core, event targets and a live countdown, with Sir Reginald in the character file.', 'cosplay-event-attendees-manager' ),
+				'link_label'  => __( 'Open the Jarvis dashboard', 'cosplay-event-attendees-manager' ),
+				'url'         => self::jarvis_url(),
+			);
+		}
+		if ( self::star_wars_enabled() ) {
+			$cards[] = array(
+				'slug'        => 'star-wars',
+				'title'       => __( 'Star Wars inspired', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'A radar scope and targeting computer over a starfield, in Rebel orange or Imperial red.', 'cosplay-event-attendees-manager' ),
+				'link_label'  => __( 'Open the Star Wars inspired dashboard', 'cosplay-event-attendees-manager' ),
+				'url'         => self::star_wars_url(),
+			);
+		}
+		if ( self::toy_story_enabled() ) {
+			$cards[] = array(
+				'slug'        => 'toy-story',
+				'title'       => __( 'Toy Story inspired', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'A claw machine full of event capsules. Drop the claw, or double tap the machine.', 'cosplay-event-attendees-manager' ),
+				'link_label'  => __( 'Open the Toy Story inspired dashboard', 'cosplay-event-attendees-manager' ),
+				'url'         => self::toy_story_url(),
+			);
+		}
+		if ( self::ghostbusters_enabled() ) {
+			$cards[] = array(
+				'slug'        => 'ghostbusters',
+				'title'       => __( 'Ghostbusters inspired', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'A firehouse containment unit, a spectral meter and one canister for each event.', 'cosplay-event-attendees-manager' ),
+				'link_label'  => __( 'Open the Ghostbusters inspired dashboard', 'cosplay-event-attendees-manager' ),
+				'url'         => self::ghostbusters_url(),
+			);
+		}
+		if ( self::back_to_the_future_enabled() ) {
+			$cards[] = array(
+				'slug'        => 'back-to-the-future',
+				'title'       => __( 'Back to the Future inspired', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'Time circuits over a steel dashboard and clock tower. Planned dates stay unconfirmed.', 'cosplay-event-attendees-manager' ),
+				'link_label'  => __( 'Open the Back to the Future inspired dashboard', 'cosplay-event-attendees-manager' ),
+				'url'         => self::back_to_the_future_url(),
+			);
+		}
+		if ( self::doctor_who_enabled() ) {
+			$cards[] = array(
+				'slug'        => 'doctor-who',
+				'title'       => __( 'Doctor Who inspired', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'A copper and teal console room with a moving central column and a vortex flight.', 'cosplay-event-attendees-manager' ),
+				'link_label'  => __( 'Open the Doctor Who inspired dashboard', 'cosplay-event-attendees-manager' ),
+				'url'         => self::doctor_who_url(),
+			);
+		}
+		return $cards;
+	}
+
+	/**
+	 * One original preview scene for an index card.
+	 *
+	 * Inline SVG drawn for CEAM, one finished mini scene a
+	 * theme: the Jarvis core, a radar scope, the claw
+	 * machine, the containment unit, the clock tower and
+	 * dashboard, and the console room. No official logo,
+	 * still, character artwork or traced asset, and no
+	 * binary screenshot to go stale. The configured
+	 * character image addresses are deliberately not used
+	 * here: any of them may be empty, they would load six
+	 * large Media Library pictures to decorate a menu, and
+	 * a character portrait would not show what a console
+	 * looks like. Every scene is decorative, hidden from
+	 * screen readers beside a real heading and description,
+	 * and carries no event, date, count or member fact.
+	 *
+	 * @param string $slug Console slug.
+	 * @return void
+	 */
+	private static function index_preview( $slug ) {
+		if ( 'jarvis' === $slug ) {
+			?>
+<svg viewBox="0 0 640 360" role="presentation" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="jv-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a2742"/><stop offset="1" stop-color="#020912"/></linearGradient><radialGradient id="jv-core"><stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#8ee9ff"/><stop offset="1" stop-color="#087ea8"/></radialGradient><pattern id="jv-grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#1d5b78" stroke-width="1"/></pattern></defs><rect x="0" y="0" width="640" height="360" fill="url(#jv-bg)"/><rect x="0" y="0" width="640" height="360" fill="url(#jv-grid)" opacity=".38"/><text x="320" y="36" text-anchor="middle" font-family="Rajdhani, sans-serif" font-size="23" font-weight="700" letter-spacing="7" fill="#bdefff">R.E.G.G.I.E.</text><rect x="26" y="58" width="132" height="250" fill="#061a2e" rx="14" stroke="#2d7ea3" stroke-width="2"/><rect x="42" y="78" width="100" height="10" fill="#35c6ef" rx="5"/><rect x="42" y="108" width="100" height="8" fill="#174d6b" rx="4"/><circle cx="138" cy="112" r="4" fill="#55e0c2"/><rect x="42" y="142" width="82" height="8" fill="#174d6b" rx="4"/><circle cx="138" cy="146" r="4" fill="#ffb454"/><rect x="42" y="176" width="64" height="8" fill="#174d6b" rx="4"/><circle cx="138" cy="180" r="4" fill="#55e0c2"/><rect x="42" y="210" width="100" height="8" fill="#174d6b" rx="4"/><circle cx="138" cy="214" r="4" fill="#ffb454"/><rect x="42" y="244" width="82" height="8" fill="#174d6b" rx="4"/><circle cx="138" cy="248" r="4" fill="#55e0c2"/><rect x="44" y="286" width="10" height="8" fill="#1598c4" rx="2"/><rect x="62" y="279" width="10" height="15" fill="#1598c4" rx="2"/><rect x="80" y="272" width="10" height="22" fill="#1598c4" rx="2"/><rect x="98" y="265" width="10" height="29" fill="#1598c4" rx="2"/><rect x="116" y="282" width="10" height="12" fill="#1598c4" rx="2"/><rect x="134" y="275" width="10" height="19" fill="#1598c4" rx="2"/><rect x="482" y="58" width="132" height="250" fill="#061a2e" rx="14" stroke="#2d7ea3" stroke-width="2"/><rect x="498" y="78" width="100" height="10" fill="#35c6ef" rx="5"/><rect x="498" y="108" width="100" height="8" fill="#174d6b" rx="4"/><circle cx="594" cy="112" r="4" fill="#55e0c2"/><rect x="498" y="142" width="82" height="8" fill="#174d6b" rx="4"/><circle cx="594" cy="146" r="4" fill="#ffb454"/><rect x="498" y="176" width="64" height="8" fill="#174d6b" rx="4"/><circle cx="594" cy="180" r="4" fill="#55e0c2"/><rect x="498" y="210" width="100" height="8" fill="#174d6b" rx="4"/><circle cx="594" cy="214" r="4" fill="#ffb454"/><rect x="498" y="244" width="82" height="8" fill="#174d6b" rx="4"/><circle cx="594" cy="248" r="4" fill="#55e0c2"/><rect x="500" y="286" width="10" height="8" fill="#1598c4" rx="2"/><rect x="518" y="279" width="10" height="15" fill="#1598c4" rx="2"/><rect x="536" y="272" width="10" height="22" fill="#1598c4" rx="2"/><rect x="554" y="265" width="10" height="29" fill="#1598c4" rx="2"/><rect x="572" y="282" width="10" height="12" fill="#1598c4" rx="2"/><rect x="590" y="275" width="10" height="19" fill="#1598c4" rx="2"/><path d="M320 178 L414 104 A122 122 0 0 1 438 158 Z" fill="#35c6ef" opacity=".16"/><circle cx="320" cy="178" r="122" fill="none" stroke="#45d2f2" stroke-width="2" stroke-dasharray="4 9"/><circle cx="320" cy="178" r="104" fill="none" stroke="#45d2f2" stroke-width="5" stroke-dasharray="18 8"/><circle cx="320" cy="178" r="82" fill="none" stroke="#45d2f2" stroke-width="2" stroke-dasharray="3 6"/><circle cx="320" cy="178" r="62" fill="none" stroke="#45d2f2" stroke-width="4" stroke-dasharray="26 10"/><circle cx="320" cy="178" r="46" fill="none" stroke="#45d2f2" stroke-width="2"/><line x1="440" y1="178" x2="452" y2="178" stroke="#7ee7ff" stroke-width="2"/><line x1="444" y1="200" x2="450" y2="201" stroke="#7ee7ff" stroke-width="2"/><line x1="438" y1="221" x2="444" y2="223" stroke="#7ee7ff" stroke-width="2"/><line x1="424" y1="238" x2="434" y2="244" stroke="#7ee7ff" stroke-width="2"/><line x1="417" y1="259" x2="421" y2="263" stroke="#7ee7ff" stroke-width="2"/><line x1="401" y1="275" x2="405" y2="279" stroke="#7ee7ff" stroke-width="2"/><line x1="380" y1="282" x2="386" y2="292" stroke="#7ee7ff" stroke-width="2"/><line x1="363" y1="296" x2="365" y2="302" stroke="#7ee7ff" stroke-width="2"/><line x1="342" y1="302" x2="343" y2="308" stroke="#7ee7ff" stroke-width="2"/><line x1="320" y1="298" x2="320" y2="310" stroke="#7ee7ff" stroke-width="2"/><line x1="298" y1="302" x2="297" y2="308" stroke="#7ee7ff" stroke-width="2"/><line x1="277" y1="296" x2="275" y2="302" stroke="#7ee7ff" stroke-width="2"/><line x1="260" y1="282" x2="254" y2="292" stroke="#7ee7ff" stroke-width="2"/><line x1="239" y1="275" x2="235" y2="279" stroke="#7ee7ff" stroke-width="2"/><line x1="223" y1="259" x2="219" y2="263" stroke="#7ee7ff" stroke-width="2"/><line x1="216" y1="238" x2="206" y2="244" stroke="#7ee7ff" stroke-width="2"/><line x1="202" y1="221" x2="196" y2="223" stroke="#7ee7ff" stroke-width="2"/><line x1="196" y1="200" x2="190" y2="201" stroke="#7ee7ff" stroke-width="2"/><line x1="200" y1="178" x2="188" y2="178" stroke="#7ee7ff" stroke-width="2"/><line x1="196" y1="156" x2="190" y2="155" stroke="#7ee7ff" stroke-width="2"/><line x1="202" y1="135" x2="196" y2="133" stroke="#7ee7ff" stroke-width="2"/><line x1="216" y1="118" x2="206" y2="112" stroke="#7ee7ff" stroke-width="2"/><line x1="223" y1="97" x2="219" y2="93" stroke="#7ee7ff" stroke-width="2"/><line x1="239" y1="81" x2="235" y2="77" stroke="#7ee7ff" stroke-width="2"/><line x1="260" y1="74" x2="254" y2="64" stroke="#7ee7ff" stroke-width="2"/><line x1="277" y1="60" x2="275" y2="54" stroke="#7ee7ff" stroke-width="2"/><line x1="298" y1="54" x2="297" y2="48" stroke="#7ee7ff" stroke-width="2"/><line x1="320" y1="58" x2="320" y2="46" stroke="#7ee7ff" stroke-width="2"/><line x1="342" y1="54" x2="343" y2="48" stroke="#7ee7ff" stroke-width="2"/><line x1="363" y1="60" x2="365" y2="54" stroke="#7ee7ff" stroke-width="2"/><line x1="380" y1="74" x2="386" y2="64" stroke="#7ee7ff" stroke-width="2"/><line x1="401" y1="81" x2="405" y2="77" stroke="#7ee7ff" stroke-width="2"/><line x1="417" y1="97" x2="421" y2="93" stroke="#7ee7ff" stroke-width="2"/><line x1="424" y1="118" x2="434" y2="112" stroke="#7ee7ff" stroke-width="2"/><line x1="438" y1="135" x2="444" y2="133" stroke="#7ee7ff" stroke-width="2"/><line x1="444" y1="156" x2="450" y2="155" stroke="#7ee7ff" stroke-width="2"/><circle cx="320" cy="178" r="36" fill="url(#jv-core)"/><circle cx="320" cy="178" r="15" fill="#eafcff"/><circle cx="226" cy="96" r="6" fill="#071c30" stroke="#6ee7ff" stroke-width="3"/><circle cx="226" cy="96" r="2" fill="#fff"/><circle cx="420" cy="252" r="6" fill="#071c30" stroke="#6ee7ff" stroke-width="3"/><circle cx="420" cy="252" r="2" fill="#fff"/><circle cx="398" cy="82" r="6" fill="#071c30" stroke="#6ee7ff" stroke-width="3"/><circle cx="398" cy="82" r="2" fill="#fff"/><circle cx="238" cy="268" r="6" fill="#071c30" stroke="#6ee7ff" stroke-width="3"/><circle cx="238" cy="268" r="2" fill="#fff"/><polyline points="190,332 220,332 236,314 252,346 268,326 292,326 308,304 326,350 342,320 366,320 382,332 450,332" fill="none" stroke="#55e0c2" stroke-width="3" stroke-linejoin="round"/></svg>
+			<?php
+		} 		elseif ( 'star-wars' === $slug ) {
+			?>
+<svg viewBox="0 0 640 360" role="presentation" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="sw-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a0f1e"/><stop offset="1" stop-color="#020308"/></linearGradient><radialGradient id="sw-moon"><stop offset="0" stop-color="#f2f4f8"/><stop offset="1" stop-color="#7d8798"/></radialGradient></defs><rect x="0" y="0" width="640" height="360" fill="url(#sw-bg)"/><circle cx="55" cy="190" r="1.0" fill="#dbeafe" opacity="0.35"/><circle cx="179" cy="84" r="1.7" fill="#dbeafe" opacity="0.48"/><circle cx="377" cy="26" r="2.4" fill="#dbeafe" opacity="0.61"/><circle cx="111" cy="112" r="1.0" fill="#dbeafe" opacity="0.74"/><circle cx="13" cy="118" r="1.7" fill="#dbeafe" opacity="0.87"/><circle cx="187" cy="28" r="2.4" fill="#dbeafe" opacity="0.35"/><circle cx="553" cy="58" r="1.0" fill="#dbeafe" opacity="0.48"/><circle cx="561" cy="240" r="1.7" fill="#dbeafe" opacity="0.61"/><circle cx="567" cy="102" r="2.4" fill="#dbeafe" opacity="0.74"/><circle cx="223" cy="220" r="1.0" fill="#dbeafe" opacity="0.87"/><circle cx="551" cy="18" r="1.7" fill="#dbeafe" opacity="0.35"/><circle cx="525" cy="48" r="2.4" fill="#dbeafe" opacity="0.48"/><circle cx="451" cy="182" r="1.0" fill="#dbeafe" opacity="0.61"/><circle cx="131" cy="180" r="1.7" fill="#dbeafe" opacity="0.74"/><circle cx="509" cy="122" r="2.4" fill="#dbeafe" opacity="0.87"/><circle cx="57" cy="168" r="1.0" fill="#dbeafe" opacity="0.35"/><circle cx="95" cy="102" r="1.7" fill="#dbeafe" opacity="0.48"/><circle cx="95" cy="60" r="2.4" fill="#dbeafe" opacity="0.61"/><circle cx="535" cy="162" r="1.0" fill="#dbeafe" opacity="0.74"/><circle cx="119" cy="24" r="1.7" fill="#dbeafe" opacity="0.87"/><circle cx="535" cy="158" r="2.4" fill="#dbeafe" opacity="0.35"/><circle cx="571" cy="204" r="1.0" fill="#dbeafe" opacity="0.48"/><circle cx="15" cy="202" r="1.7" fill="#dbeafe" opacity="0.61"/><circle cx="209" cy="216" r="2.4" fill="#dbeafe" opacity="0.74"/><circle cx="235" cy="214" r="1.0" fill="#dbeafe" opacity="0.87"/><circle cx="289" cy="164" r="1.7" fill="#dbeafe" opacity="0.35"/><circle cx="631" cy="186" r="2.4" fill="#dbeafe" opacity="0.48"/><circle cx="467" cy="224" r="1.0" fill="#dbeafe" opacity="0.61"/><circle cx="275" cy="206" r="1.7" fill="#dbeafe" opacity="0.74"/><circle cx="563" cy="108" r="2.4" fill="#dbeafe" opacity="0.87"/><circle cx="361" cy="218" r="1.0" fill="#dbeafe" opacity="0.35"/><circle cx="551" cy="16" r="1.7" fill="#dbeafe" opacity="0.48"/><circle cx="501" cy="198" r="2.4" fill="#dbeafe" opacity="0.61"/><circle cx="101" cy="212" r="1.0" fill="#dbeafe" opacity="0.74"/><circle cx="107" cy="266" r="1.7" fill="#dbeafe" opacity="0.87"/><circle cx="313" cy="16" r="2.4" fill="#dbeafe" opacity="0.35"/><circle cx="527" cy="222" r="1.0" fill="#dbeafe" opacity="0.48"/><circle cx="563" cy="52" r="1.7" fill="#dbeafe" opacity="0.61"/><circle cx="65" cy="130" r="2.4" fill="#dbeafe" opacity="0.74"/><circle cx="405" cy="208" r="1.0" fill="#dbeafe" opacity="0.87"/><circle cx="263" cy="118" r="1.7" fill="#dbeafe" opacity="0.35"/><circle cx="443" cy="204" r="2.4" fill="#dbeafe" opacity="0.48"/><circle cx="149" cy="34" r="1.0" fill="#dbeafe" opacity="0.61"/><circle cx="285" cy="200" r="1.7" fill="#dbeafe" opacity="0.74"/><circle cx="9" cy="134" r="2.4" fill="#dbeafe" opacity="0.87"/><circle cx="93" cy="180" r="1.0" fill="#dbeafe" opacity="0.35"/><circle cx="601" cy="50" r="1.7" fill="#dbeafe" opacity="0.48"/><circle cx="51" cy="208" r="2.4" fill="#dbeafe" opacity="0.61"/><circle cx="311" cy="174" r="1.0" fill="#dbeafe" opacity="0.74"/><circle cx="367" cy="196" r="1.7" fill="#dbeafe" opacity="0.87"/><circle cx="503" cy="250" r="2.4" fill="#dbeafe" opacity="0.35"/><circle cx="423" cy="16" r="1.0" fill="#dbeafe" opacity="0.48"/><circle cx="517" cy="86" r="1.7" fill="#dbeafe" opacity="0.61"/><circle cx="299" cy="20" r="2.4" fill="#dbeafe" opacity="0.74"/><circle cx="127" cy="50" r="1.0" fill="#dbeafe" opacity="0.87"/><circle cx="145" cy="80" r="1.7" fill="#dbeafe" opacity="0.35"/><circle cx="373" cy="278" r="2.4" fill="#dbeafe" opacity="0.48"/><circle cx="7" cy="252" r="1.0" fill="#dbeafe" opacity="0.61"/><circle cx="409" cy="210" r="1.7" fill="#dbeafe" opacity="0.74"/><circle cx="473" cy="104" r="2.4" fill="#dbeafe" opacity="0.87"/><circle cx="171" cy="270" r="1.0" fill="#dbeafe" opacity="0.35"/><circle cx="475" cy="196" r="1.7" fill="#dbeafe" opacity="0.48"/><circle cx="483" cy="218" r="2.4" fill="#dbeafe" opacity="0.61"/><circle cx="517" cy="32" r="1.0" fill="#dbeafe" opacity="0.74"/><circle cx="561" cy="14" r="1.7" fill="#dbeafe" opacity="0.87"/><circle cx="125" cy="204" r="2.4" fill="#dbeafe" opacity="0.35"/><circle cx="155" cy="202" r="1.0" fill="#dbeafe" opacity="0.48"/><circle cx="319" cy="96" r="1.7" fill="#dbeafe" opacity="0.61"/><circle cx="137" cy="198" r="2.4" fill="#dbeafe" opacity="0.74"/><circle cx="247" cy="100" r="1.0" fill="#dbeafe" opacity="0.87"/><circle cx="43" cy="266" r="1.7" fill="#dbeafe" opacity="0.35"/><circle cx="327" cy="96" r="2.4" fill="#dbeafe" opacity="0.48"/><circle cx="395" cy="174" r="1.0" fill="#dbeafe" opacity="0.61"/><circle cx="141" cy="220" r="1.7" fill="#dbeafe" opacity="0.74"/><circle cx="495" cy="10" r="2.4" fill="#dbeafe" opacity="0.87"/><circle cx="277" cy="128" r="1.0" fill="#dbeafe" opacity="0.35"/><circle cx="511" cy="238" r="1.7" fill="#dbeafe" opacity="0.48"/><circle cx="5" cy="36" r="2.4" fill="#dbeafe" opacity="0.61"/><circle cx="63" cy="146" r="1.0" fill="#dbeafe" opacity="0.74"/><circle cx="269" cy="88" r="1.7" fill="#dbeafe" opacity="0.87"/><circle cx="249" cy="94" r="2.4" fill="#dbeafe" opacity="0.35"/><circle cx="71" cy="228" r="1.0" fill="#dbeafe" opacity="0.48"/><circle cx="433" cy="50" r="1.7" fill="#dbeafe" opacity="0.61"/><circle cx="513" cy="112" r="2.4" fill="#dbeafe" opacity="0.74"/><circle cx="505" cy="22" r="1.0" fill="#dbeafe" opacity="0.87"/><circle cx="566" cy="58" r="34" fill="url(#sw-moon)"/><circle cx="552" cy="48" r="7" fill="#9aa3b2"/><circle cx="580" cy="72" r="5" fill="#8b95a5"/><polygon points="0,360 190,252 450,252 640,360" fill="#111827"/><line x1="208" y1="252" x2="-100" y2="360" stroke="#7c3f12" stroke-width="2"/><line x1="236" y1="252" x2="5" y2="360" stroke="#7c3f12" stroke-width="2"/><line x1="264" y1="252" x2="110" y2="360" stroke="#7c3f12" stroke-width="2"/><line x1="292" y1="252" x2="215" y2="360" stroke="#7c3f12" stroke-width="2"/><line x1="320" y1="252" x2="320" y2="360" stroke="#7c3f12" stroke-width="2"/><line x1="348" y1="252" x2="425" y2="360" stroke="#7c3f12" stroke-width="2"/><line x1="376" y1="252" x2="530" y2="360" stroke="#7c3f12" stroke-width="2"/><line x1="404" y1="252" x2="635" y2="360" stroke="#7c3f12" stroke-width="2"/><line x1="432" y1="252" x2="740" y2="360" stroke="#7c3f12" stroke-width="2"/><line x1="230" y1="268" x2="410" y2="268" stroke="#a85a18" stroke-width="2"/><line x1="195" y1="290" x2="445" y2="290" stroke="#a85a18" stroke-width="2"/><line x1="145" y1="320" x2="495" y2="320" stroke="#a85a18" stroke-width="2"/><path d="M320 168 L426 96 A126 126 0 0 1 444 150 Z" fill="#ff8a1e" opacity=".18"/><circle cx="320" cy="168" r="126" fill="none" stroke="#ff9a2e" stroke-width="2" opacity=".9"/><circle cx="320" cy="168" r="92" fill="none" stroke="#ff9a2e" stroke-width="2" opacity=".9"/><circle cx="320" cy="168" r="58" fill="none" stroke="#ff9a2e" stroke-width="2" opacity=".9"/><circle cx="320" cy="168" r="24" fill="none" stroke="#ff9a2e" stroke-width="2" opacity=".9"/><line x1="194" y1="168" x2="446" y2="168" stroke="#b86416" stroke-width="1"/><line x1="320" y1="42" x2="320" y2="294" stroke="#b86416" stroke-width="1"/><circle cx="320" cy="168" r="6" fill="#ffd29a"/><g fill="#cbd5e1" stroke="#475569" stroke-width="3"><polygon points="92,74 122,58 122,158 92,142"/><polygon points="176,74 146,58 146,158 176,142"/><rect x="118" y="103" width="32" height="10" fill="#64748b"/><circle cx="134" cy="108" r="19"/></g><circle cx="134" cy="108" r="9" fill="#172033"/><path d="M102 82 L112 76 V140 L102 134 Z M166 82 L156 76 V140 L166 134 Z" fill="#7f8b9d"/><g stroke="#d7dde8" stroke-width="7" stroke-linecap="round"><path d="M500 142 L442 104 M500 142 L442 184 M500 142 L560 108 M500 142 L560 180"/></g><polygon points="474,142 516,128 548,142 516,158" fill="#e2e8f0" stroke="#64748b" stroke-width="3"/><circle cx="512" cy="142" r="9" fill="#273449"/><circle cx="442" cy="104" r="5" fill="#ff5a2e"/><circle cx="442" cy="184" r="5" fill="#ff5a2e"/><circle cx="560" cy="108" r="5" fill="#ff5a2e"/><circle cx="560" cy="180" r="5" fill="#ff5a2e"/><circle cx="238" cy="96" r="5" fill="#ffcf87"/><circle cx="238" cy="96" r="12" fill="none" stroke="#ff8a1e" stroke-width="2"/><circle cx="392" cy="220" r="5" fill="#ffcf87"/><circle cx="392" cy="220" r="12" fill="none" stroke="#ff8a1e" stroke-width="2"/><circle cx="268" cy="238" r="5" fill="#ffcf87"/><circle cx="268" cy="238" r="12" fill="none" stroke="#ff8a1e" stroke-width="2"/><rect x="36" y="306" width="568" height="34" fill="#0b1120" rx="8" stroke="#7c3f12" stroke-width="2"/><circle cx="70" cy="323" r="6" fill="#e63b2e"/><circle cx="104" cy="323" r="6" fill="#ff8a1e"/><circle cx="138" cy="323" r="6" fill="#ff8a1e"/><circle cx="172" cy="323" r="6" fill="#e63b2e"/><circle cx="206" cy="323" r="6" fill="#ff8a1e"/><circle cx="240" cy="323" r="6" fill="#ff8a1e"/><circle cx="274" cy="323" r="6" fill="#e63b2e"/><circle cx="308" cy="323" r="6" fill="#ff8a1e"/><circle cx="342" cy="323" r="6" fill="#ff8a1e"/><circle cx="376" cy="323" r="6" fill="#e63b2e"/><circle cx="410" cy="323" r="6" fill="#ff8a1e"/><circle cx="444" cy="323" r="6" fill="#ff8a1e"/><circle cx="478" cy="323" r="6" fill="#e63b2e"/><circle cx="512" cy="323" r="6" fill="#ff8a1e"/><circle cx="546" cy="323" r="6" fill="#ff8a1e"/></svg>
+			<?php
+		} 		elseif ( 'toy-story' === $slug ) {
+			?>
+<svg viewBox="0 0 640 360" role="presentation" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="ty-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#65b9ec"/><stop offset="1" stop-color="#c9ecff"/></linearGradient><linearGradient id="ty-red" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#a91f2d"/><stop offset=".5" stop-color="#e63b45"/><stop offset="1" stop-color="#951a28"/></linearGradient></defs><rect x="0" y="0" width="640" height="360" fill="url(#ty-sky)"/><g fill="#ffffff" opacity=".95"><ellipse cx="90" cy="62" rx="58" ry="22"/><ellipse cx="62" cy="68" rx="36" ry="17"/><ellipse cx="120" cy="67" rx="40" ry="18"/></g><g fill="#ffffff" opacity=".95"><ellipse cx="540" cy="52" rx="63.800000000000004" ry="24.200000000000003"/><ellipse cx="509.2" cy="58" rx="39.6" ry="18.700000000000003"/><ellipse cx="573.0" cy="57" rx="44.0" ry="19.8"/></g><g fill="#ffffff" opacity=".95"><ellipse cx="120" cy="150" rx="43.5" ry="16.5"/><ellipse cx="99.0" cy="156" rx="27.0" ry="12.75"/><ellipse cx="142.5" cy="155" rx="30.0" ry="13.5"/></g><g fill="#ffffff" opacity=".95"><ellipse cx="555" cy="150" rx="40.599999999999994" ry="15.399999999999999"/><ellipse cx="535.4" cy="156" rx="25.2" ry="11.899999999999999"/><ellipse cx="576.0" cy="155" rx="28.0" ry="12.6"/></g><rect x="0" y="302" width="640" height="58" fill="#b97943"/><line x1="0" y1="314" x2="640" y2="314" stroke="#8d572e" stroke-width="2"/><line x1="0" y1="326" x2="640" y2="326" stroke="#8d572e" stroke-width="2"/><line x1="0" y1="338" x2="640" y2="338" stroke="#8d572e" stroke-width="2"/><line x1="0" y1="350" x2="640" y2="350" stroke="#8d572e" stroke-width="2"/><g font-family="Barlow, sans-serif" font-size="34" font-weight="700" text-anchor="middle"><rect x="42" y="238" width="64" height="64" rx="8" fill="#ffd23f" stroke="#fff" stroke-width="5"/><text x="74" y="283" fill="#b91c1c">C</text><rect x="100" y="258" width="58" height="58" rx="8" fill="#2f9e8f" stroke="#fff" stroke-width="5"/><text x="129" y="300" fill="#fff">A</text></g><circle cx="548" cy="272" r="48" fill="#f8fafc"/><path d="M500 272 A48 48 0 0 1 596 272 Z" fill="#e63b45"/><path d="M512 306 A48 48 0 0 0 584 306 L560 272 L536 272 Z" fill="#ffd23f"/><circle cx="548" cy="272" r="12" fill="#2563eb"/><rect x="188" y="28" width="264" height="316" fill="url(#ty-red)" rx="28" stroke="#70131e" stroke-width="4"/><rect x="206" y="42" width="228" height="38" fill="#7c1622" rx="18"/><circle cx="228" cy="61" r="8" fill="#ffe08a" stroke="#d97706" stroke-width="2"/><circle cx="254" cy="61" r="8" fill="#ffe08a" stroke="#d97706" stroke-width="2"/><circle cx="280" cy="61" r="8" fill="#ffe08a" stroke="#d97706" stroke-width="2"/><circle cx="306" cy="61" r="8" fill="#ffe08a" stroke="#d97706" stroke-width="2"/><circle cx="332" cy="61" r="8" fill="#ffe08a" stroke="#d97706" stroke-width="2"/><circle cx="358" cy="61" r="8" fill="#ffe08a" stroke="#d97706" stroke-width="2"/><circle cx="384" cy="61" r="8" fill="#ffe08a" stroke="#d97706" stroke-width="2"/><circle cx="410" cy="61" r="8" fill="#ffe08a" stroke="#d97706" stroke-width="2"/><rect x="210" y="92" width="220" height="176" fill="#dff6ff" rx="16" stroke="#f8fafc" stroke-width="6"/><circle cx="238" cy="244" r="19" fill="#ef4444"/><path d="M219 244 A19 19 0 0 1 257 244 Z" fill="#ffffff" opacity=".82"/><circle cx="231" cy="236" r="4" fill="#fff" opacity=".9"/><circle cx="272" cy="244" r="19" fill="#f59e0b"/><path d="M253 244 A19 19 0 0 1 291 244 Z" fill="#ffffff" opacity=".82"/><circle cx="265" cy="236" r="4" fill="#fff" opacity=".9"/><circle cx="306" cy="244" r="19" fill="#22c55e"/><path d="M287 244 A19 19 0 0 1 325 244 Z" fill="#ffffff" opacity=".82"/><circle cx="299" cy="236" r="4" fill="#fff" opacity=".9"/><circle cx="340" cy="244" r="19" fill="#3b82f6"/><path d="M321 244 A19 19 0 0 1 359 244 Z" fill="#ffffff" opacity=".82"/><circle cx="333" cy="236" r="4" fill="#fff" opacity=".9"/><circle cx="374" cy="244" r="19" fill="#a855f7"/><path d="M355 244 A19 19 0 0 1 393 244 Z" fill="#ffffff" opacity=".82"/><circle cx="367" cy="236" r="4" fill="#fff" opacity=".9"/><circle cx="408" cy="244" r="19" fill="#ec4899"/><path d="M389 244 A19 19 0 0 1 427 244 Z" fill="#ffffff" opacity=".82"/><circle cx="401" cy="236" r="4" fill="#fff" opacity=".9"/><circle cx="246" cy="217" r="19" fill="#14b8a6"/><path d="M227 217 A19 19 0 0 1 265 217 Z" fill="#ffffff" opacity=".82"/><circle cx="239" cy="209" r="4" fill="#fff" opacity=".9"/><circle cx="280" cy="217" r="19" fill="#ef4444"/><path d="M261 217 A19 19 0 0 1 299 217 Z" fill="#ffffff" opacity=".82"/><circle cx="273" cy="209" r="4" fill="#fff" opacity=".9"/><circle cx="314" cy="217" r="19" fill="#f59e0b"/><path d="M295 217 A19 19 0 0 1 333 217 Z" fill="#ffffff" opacity=".82"/><circle cx="307" cy="209" r="4" fill="#fff" opacity=".9"/><circle cx="348" cy="217" r="19" fill="#22c55e"/><path d="M329 217 A19 19 0 0 1 367 217 Z" fill="#ffffff" opacity=".82"/><circle cx="341" cy="209" r="4" fill="#fff" opacity=".9"/><circle cx="382" cy="217" r="19" fill="#3b82f6"/><path d="M363 217 A19 19 0 0 1 401 217 Z" fill="#ffffff" opacity=".82"/><circle cx="375" cy="209" r="4" fill="#fff" opacity=".9"/><circle cx="416" cy="217" r="19" fill="#a855f7"/><path d="M397 217 A19 19 0 0 1 435 217 Z" fill="#ffffff" opacity=".82"/><circle cx="409" cy="209" r="4" fill="#fff" opacity=".9"/><circle cx="238" cy="190" r="19" fill="#ec4899"/><path d="M219 190 A19 19 0 0 1 257 190 Z" fill="#ffffff" opacity=".82"/><circle cx="231" cy="182" r="4" fill="#fff" opacity=".9"/><circle cx="272" cy="190" r="19" fill="#14b8a6"/><path d="M253 190 A19 19 0 0 1 291 190 Z" fill="#ffffff" opacity=".82"/><circle cx="265" cy="182" r="4" fill="#fff" opacity=".9"/><circle cx="306" cy="190" r="19" fill="#ef4444"/><path d="M287 190 A19 19 0 0 1 325 190 Z" fill="#ffffff" opacity=".82"/><circle cx="299" cy="182" r="4" fill="#fff" opacity=".9"/><circle cx="340" cy="190" r="19" fill="#f59e0b"/><path d="M321 190 A19 19 0 0 1 359 190 Z" fill="#ffffff" opacity=".82"/><circle cx="333" cy="182" r="4" fill="#fff" opacity=".9"/><circle cx="374" cy="190" r="19" fill="#22c55e"/><path d="M355 190 A19 19 0 0 1 393 190 Z" fill="#ffffff" opacity=".82"/><circle cx="367" cy="182" r="4" fill="#fff" opacity=".9"/><circle cx="408" cy="190" r="19" fill="#3b82f6"/><path d="M389 190 A19 19 0 0 1 427 190 Z" fill="#ffffff" opacity=".82"/><circle cx="401" cy="182" r="4" fill="#fff" opacity=".9"/><line x1="222" y1="108" x2="418" y2="108" stroke="#64748b" stroke-width="6"/><rect x="302" y="96" width="36" height="22" fill="#475569" rx="6"/><line x1="320" y1="118" x2="320" y2="158" stroke="#334155" stroke-width="4"/><g fill="none" stroke="#475569" stroke-width="7" stroke-linecap="round"><path d="M320 156 C286 166 282 196 298 212"/><path d="M320 156 C354 166 358 196 342 212"/><path d="M320 156 V196"/></g><circle cx="320" cy="198" r="24" fill="#a855f7"/><path d="M296 198 A24 24 0 0 1 344 198 Z" fill="#fff" opacity=".9"/><circle cx="311" cy="187" r="5" fill="#fff"/><polygon points="232,92 282,92 226,268 210,268 210,150" fill="#ffffff" opacity=".18"/><rect x="210" y="282" width="220" height="44" fill="#7c1622" rx="10"/><line x1="268" y1="318" x2="268" y2="292" stroke="#cbd5e1" stroke-width="6"/><circle cx="268" cy="288" r="13" fill="#ffd23f"/><circle cx="356" cy="304" r="17" fill="#22c55e" stroke="#dcfce7" stroke-width="4"/><rect x="388" y="292" width="28" height="24" fill="#111827" rx="4"/></svg>
+			<?php
+		} 		elseif ( 'ghostbusters' === $slug ) {
+			?>
+<svg viewBox="0 0 640 360" role="presentation" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs><pattern id="gh-brick" width="64" height="32" patternUnits="userSpaceOnUse"><rect width="64" height="32" fill="#4a2b28"/><path d="M0 0H64M0 16H64M0 32H64M32 0V16M0 16V32M64 16V32" stroke="#2d1a18" stroke-width="3"/></pattern><pattern id="gh-hazard" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="14" height="28" fill="#f2c230"/><rect x="14" width="14" height="28" fill="#171717"/></pattern><radialGradient id="gh-glow"><stop offset="0" stop-color="#d9ffe2"/><stop offset=".45" stop-color="#35d873"/><stop offset="1" stop-color="#075c35"/></radialGradient><linearGradient id="gh-steel" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#29333b"/><stop offset=".5" stop-color="#5b6a72"/><stop offset="1" stop-color="#242d34"/></linearGradient></defs><rect x="0" y="0" width="640" height="360" fill="url(#gh-brick)"/><rect x="0" y="318" width="640" height="42" fill="#1c1f22"/><rect x="70" y="20" width="24" height="300" fill="#33414a" rx="10"/><rect x="65" y="60" width="34" height="12" fill="#697780" rx="4"/><rect x="65" y="130" width="34" height="12" fill="#697780" rx="4"/><rect x="65" y="200" width="34" height="12" fill="#697780" rx="4"/><rect x="65" y="270" width="34" height="12" fill="#697780" rx="4"/><rect x="540" y="20" width="24" height="300" fill="#33414a" rx="10"/><rect x="535" y="60" width="34" height="12" fill="#697780" rx="4"/><rect x="535" y="130" width="34" height="12" fill="#697780" rx="4"/><rect x="535" y="200" width="34" height="12" fill="#697780" rx="4"/><rect x="535" y="270" width="34" height="12" fill="#697780" rx="4"/><path d="M82 54 C170 20 220 42 260 58 M552 54 C470 20 420 42 382 58" fill="none" stroke="#46545e" stroke-width="18"/><rect x="184" y="38" width="272" height="306" fill="url(#gh-steel)" rx="22" stroke="#12181d" stroke-width="5"/><rect x="202" y="54" width="236" height="30" fill="#182126" rx="8"/><text x="320" y="76" text-anchor="middle" font-family="Rajdhani, sans-serif" font-size="19" font-weight="700" letter-spacing="4" fill="#b7f7c8">CONTAINMENT</text><rect x="184" y="92" width="272" height="18" fill="url(#gh-hazard)"/><circle cx="320" cy="188" r="82" fill="#151d23"/><circle cx="320" cy="188" r="70" fill="url(#gh-glow)"/><path d="M268 188 C286 142 350 140 366 178 C378 210 340 240 310 228 C286 218 286 188 306 180 C324 173 340 188 332 204" fill="none" stroke="#d9ffe2" stroke-width="8" stroke-linecap="round" opacity=".75"/><circle cx="282" cy="226" r="4" fill="#d9ffe2" opacity=".75"/><circle cx="299" cy="203" r="6" fill="#d9ffe2" opacity=".75"/><circle cx="316" cy="180" r="8" fill="#d9ffe2" opacity=".75"/><circle cx="333" cy="157" r="4" fill="#d9ffe2" opacity=".75"/><circle cx="350" cy="206" r="6" fill="#d9ffe2" opacity=".75"/><circle cx="367" cy="183" r="8" fill="#d9ffe2" opacity=".75"/><circle cx="400" cy="188" r="5" fill="#aeb9c0"/><circle cx="389" cy="228" r="5" fill="#aeb9c0"/><circle cx="360" cy="257" r="5" fill="#aeb9c0"/><circle cx="320" cy="268" r="5" fill="#aeb9c0"/><circle cx="280" cy="257" r="5" fill="#aeb9c0"/><circle cx="251" cy="228" r="5" fill="#aeb9c0"/><circle cx="240" cy="188" r="5" fill="#aeb9c0"/><circle cx="251" cy="148" r="5" fill="#aeb9c0"/><circle cx="280" cy="119" r="5" fill="#aeb9c0"/><circle cx="320" cy="108" r="5" fill="#aeb9c0"/><circle cx="360" cy="119" r="5" fill="#aeb9c0"/><circle cx="389" cy="148" r="5" fill="#aeb9c0"/><circle cx="222" cy="142" r="27" fill="#e8e2cf" stroke="#151d23" stroke-width="6"/><line x1="205" y1="142" x2="200" y2="142" stroke="#334155" stroke-width="2"/><line x1="207" y1="133" x2="203" y2="131" stroke="#334155" stroke-width="2"/><line x1="213" y1="127" x2="211" y2="123" stroke="#334155" stroke-width="2"/><line x1="222" y1="125" x2="222" y2="120" stroke="#334155" stroke-width="2"/><line x1="231" y1="127" x2="233" y2="123" stroke="#334155" stroke-width="2"/><line x1="237" y1="133" x2="241" y2="131" stroke="#334155" stroke-width="2"/><line x1="239" y1="142" x2="244" y2="142" stroke="#334155" stroke-width="2"/><line x1="222" y1="142" x2="236" y2="126" stroke="#c62f2f" stroke-width="4"/><circle cx="222" cy="142" r="5" fill="#222"/><circle cx="418" cy="142" r="27" fill="#e8e2cf" stroke="#151d23" stroke-width="6"/><line x1="401" y1="142" x2="396" y2="142" stroke="#334155" stroke-width="2"/><line x1="403" y1="133" x2="399" y2="131" stroke="#334155" stroke-width="2"/><line x1="409" y1="127" x2="407" y2="123" stroke="#334155" stroke-width="2"/><line x1="418" y1="125" x2="418" y2="120" stroke="#334155" stroke-width="2"/><line x1="427" y1="127" x2="429" y2="123" stroke="#334155" stroke-width="2"/><line x1="433" y1="133" x2="437" y2="131" stroke="#334155" stroke-width="2"/><line x1="435" y1="142" x2="440" y2="142" stroke="#334155" stroke-width="2"/><line x1="418" y1="142" x2="432" y2="126" stroke="#c62f2f" stroke-width="4"/><circle cx="418" cy="142" r="5" fill="#222"/><g stroke="#c62f2f" stroke-width="7" fill="none"><circle cx="222" cy="228" r="25"/><path d="M197 228H247M222 203V253M204 210L240 246M240 210L204 246"/></g><circle cx="222" cy="228" r="8" fill="#7f1d1d"/><rect x="252" y="282" width="40" height="52" fill="#202a31" rx="9" stroke="#93a3ad" stroke-width="3"/><rect x="260" y="294" width="24" height="24" fill="#1f9d5c" rx="5"/><circle cx="272" cy="288" r="4" fill="#7dffad"/><rect x="300" y="282" width="40" height="52" fill="#202a31" rx="9" stroke="#93a3ad" stroke-width="3"/><rect x="308" y="294" width="24" height="24" fill="#1f9d5c" rx="5"/><circle cx="320" cy="288" r="4" fill="#7dffad"/><rect x="348" y="282" width="40" height="52" fill="#202a31" rx="9" stroke="#93a3ad" stroke-width="3"/><rect x="356" y="294" width="24" height="24" fill="#1f9d5c" rx="5"/><circle cx="368" cy="288" r="4" fill="#7dffad"/><circle cx="410" cy="228" r="6" fill="#35d873"/><circle cx="426" cy="228" r="6" fill="#f2c230"/><circle cx="442" cy="228" r="6" fill="#35d873"/><path d="M500 92 C500 52 532 34 556 52 C584 72 580 112 584 142 L566 128 L552 146 L536 128 L520 146 L506 128 C492 142 500 118 500 92 Z" fill="#8ff5b1" opacity=".82"/><circle cx="534" cy="84" r="6" fill="#07351f"/><circle cx="560" cy="84" r="6" fill="#07351f"/><ellipse cx="547" cy="106" rx="9" ry="13" fill="#07351f"/><circle cx="522" cy="64" r="10" fill="#d9ffe2" opacity=".7"/></svg>
+			<?php
+		} 		elseif ( 'back-to-the-future' === $slug ) {
+			?>
+<svg viewBox="0 0 640 360" role="presentation" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="bf-night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#101b3d"/><stop offset="1" stop-color="#35456e"/></linearGradient><linearGradient id="bf-steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b98a5"/><stop offset=".35" stop-color="#46525e"/><stop offset="1" stop-color="#151c24"/></linearGradient></defs><rect x="0" y="0" width="640" height="360" fill="url(#bf-night)"/><circle cx="547" cy="146" r="1.0" fill="#dbeafe" opacity="0.35"/><circle cx="347" cy="24" r="1.7" fill="#dbeafe" opacity="0.48"/><circle cx="579" cy="70" r="2.4" fill="#dbeafe" opacity="0.61"/><circle cx="33" cy="148" r="1.0" fill="#dbeafe" opacity="0.74"/><circle cx="303" cy="110" r="1.7" fill="#dbeafe" opacity="0.87"/><circle cx="51" cy="20" r="2.4" fill="#dbeafe" opacity="0.35"/><circle cx="173" cy="126" r="1.0" fill="#dbeafe" opacity="0.48"/><circle cx="583" cy="60" r="1.7" fill="#dbeafe" opacity="0.61"/><circle cx="93" cy="14" r="2.4" fill="#dbeafe" opacity="0.74"/><circle cx="341" cy="104" r="1.0" fill="#dbeafe" opacity="0.87"/><circle cx="269" cy="110" r="1.7" fill="#dbeafe" opacity="0.35"/><circle cx="347" cy="132" r="2.4" fill="#dbeafe" opacity="0.48"/><circle cx="455" cy="106" r="1.0" fill="#dbeafe" opacity="0.61"/><circle cx="147" cy="12" r="1.7" fill="#dbeafe" opacity="0.74"/><circle cx="447" cy="130" r="2.4" fill="#dbeafe" opacity="0.87"/><circle cx="533" cy="112" r="1.0" fill="#dbeafe" opacity="0.35"/><circle cx="393" cy="106" r="1.7" fill="#dbeafe" opacity="0.48"/><circle cx="273" cy="120" r="2.4" fill="#dbeafe" opacity="0.61"/><circle cx="377" cy="162" r="1.0" fill="#dbeafe" opacity="0.74"/><circle cx="323" cy="116" r="1.7" fill="#dbeafe" opacity="0.87"/><circle cx="561" cy="34" r="2.4" fill="#dbeafe" opacity="0.35"/><circle cx="127" cy="180" r="1.0" fill="#dbeafe" opacity="0.48"/><circle cx="271" cy="66" r="1.7" fill="#dbeafe" opacity="0.61"/><circle cx="601" cy="28" r="2.4" fill="#dbeafe" opacity="0.74"/><circle cx="195" cy="130" r="1.0" fill="#dbeafe" opacity="0.87"/><circle cx="41" cy="132" r="1.7" fill="#dbeafe" opacity="0.35"/><circle cx="487" cy="18" r="2.4" fill="#dbeafe" opacity="0.48"/><circle cx="455" cy="16" r="1.0" fill="#dbeafe" opacity="0.61"/><circle cx="157" cy="130" r="1.7" fill="#dbeafe" opacity="0.74"/><circle cx="617" cy="20" r="2.4" fill="#dbeafe" opacity="0.87"/><circle cx="177" cy="158" r="1.0" fill="#dbeafe" opacity="0.35"/><circle cx="125" cy="136" r="1.7" fill="#dbeafe" opacity="0.48"/><circle cx="593" cy="158" r="2.4" fill="#dbeafe" opacity="0.61"/><circle cx="605" cy="20" r="1.0" fill="#dbeafe" opacity="0.74"/><circle cx="9" cy="142" r="1.7" fill="#dbeafe" opacity="0.87"/><circle cx="485" cy="120" r="2.4" fill="#dbeafe" opacity="0.35"/><circle cx="155" cy="74" r="1.0" fill="#dbeafe" opacity="0.48"/><circle cx="371" cy="72" r="1.7" fill="#dbeafe" opacity="0.61"/><circle cx="409" cy="18" r="2.4" fill="#dbeafe" opacity="0.74"/><circle cx="299" cy="180" r="1.0" fill="#dbeafe" opacity="0.87"/><circle cx="55" cy="22" r="1.7" fill="#dbeafe" opacity="0.35"/><circle cx="127" cy="132" r="2.4" fill="#dbeafe" opacity="0.48"/><circle cx="225" cy="30" r="1.0" fill="#dbeafe" opacity="0.61"/><circle cx="583" cy="124" r="1.7" fill="#dbeafe" opacity="0.74"/><circle cx="617" cy="30" r="2.4" fill="#dbeafe" opacity="0.87"/><circle cx="473" cy="28" r="1.0" fill="#dbeafe" opacity="0.35"/><circle cx="597" cy="46" r="1.7" fill="#dbeafe" opacity="0.48"/><circle cx="441" cy="176" r="2.4" fill="#dbeafe" opacity="0.61"/><circle cx="633" cy="142" r="1.0" fill="#dbeafe" opacity="0.74"/><circle cx="329" cy="40" r="1.7" fill="#dbeafe" opacity="0.87"/><circle cx="65" cy="126" r="2.4" fill="#dbeafe" opacity="0.35"/><circle cx="263" cy="64" r="1.0" fill="#dbeafe" opacity="0.48"/><circle cx="429" cy="10" r="1.7" fill="#dbeafe" opacity="0.61"/><circle cx="103" cy="28" r="2.4" fill="#dbeafe" opacity="0.74"/><circle cx="179" cy="126" r="1.0" fill="#dbeafe" opacity="0.87"/><circle cx="574" cy="48" r="27" fill="#e5e7eb"/><circle cx="562" cy="42" r="24" fill="#101b3d"/><rect x="18" y="100" width="105" height="112" fill="#26324f"/><polygon points="13,100 70,72 128,100" fill="#17213a"/><rect x="32" y="114" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="60" y="114" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="88" y="114" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="32" y="142" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="60" y="142" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="88" y="142" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="122" y="124" width="82" height="88" fill="#303c5c"/><polygon points="117,124 163,96 209,124" fill="#17213a"/><rect x="136" y="138" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="164" y="138" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="192" y="138" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="136" y="166" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="164" y="166" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="192" y="166" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="438" y="120" width="84" height="92" fill="#2a3552"/><polygon points="433,120 480,92 527,120" fill="#17213a"/><rect x="452" y="134" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="480" y="134" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="508" y="134" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="452" y="162" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="480" y="162" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="508" y="162" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="522" y="94" width="100" height="118" fill="#232e4a"/><polygon points="517,94 572,66 627,94" fill="#17213a"/><rect x="536" y="108" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="564" y="108" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="592" y="108" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="536" y="136" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="564" y="136" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="592" y="136" width="15" height="19" fill="#ffd98a" opacity=".9"/><rect x="272" y="74" width="96" height="148" fill="#6d7180" stroke="#3e4352" stroke-width="4"/><polygon points="258,78 320,18 382,78" fill="#30384f"/><polygon points="306,34 320,4 334,34" fill="#20283e"/><line x1="276" y1="96" x2="364" y2="96" stroke="#565c6c" stroke-width="2"/><line x1="276" y1="118" x2="364" y2="118" stroke="#565c6c" stroke-width="2"/><line x1="276" y1="140" x2="364" y2="140" stroke="#565c6c" stroke-width="2"/><line x1="276" y1="162" x2="364" y2="162" stroke="#565c6c" stroke-width="2"/><line x1="276" y1="184" x2="364" y2="184" stroke="#565c6c" stroke-width="2"/><line x1="276" y1="206" x2="364" y2="206" stroke="#565c6c" stroke-width="2"/><circle cx="320" cy="104" r="38" fill="#f3e8c8" stroke="#333a4d" stroke-width="7"/><line x1="347" y1="104" x2="352" y2="104" stroke="#333a4d" stroke-width="3"/><line x1="343" y1="118" x2="348" y2="120" stroke="#333a4d" stroke-width="3"/><line x1="334" y1="127" x2="336" y2="132" stroke="#333a4d" stroke-width="3"/><line x1="320" y1="131" x2="320" y2="136" stroke="#333a4d" stroke-width="3"/><line x1="306" y1="127" x2="304" y2="132" stroke="#333a4d" stroke-width="3"/><line x1="297" y1="118" x2="292" y2="120" stroke="#333a4d" stroke-width="3"/><line x1="293" y1="104" x2="288" y2="104" stroke="#333a4d" stroke-width="3"/><line x1="297" y1="90" x2="292" y2="88" stroke="#333a4d" stroke-width="3"/><line x1="306" y1="81" x2="304" y2="76" stroke="#333a4d" stroke-width="3"/><line x1="320" y1="77" x2="320" y2="72" stroke="#333a4d" stroke-width="3"/><line x1="334" y1="81" x2="336" y2="76" stroke="#333a4d" stroke-width="3"/><line x1="343" y1="90" x2="348" y2="88" stroke="#333a4d" stroke-width="3"/><line x1="320" y1="104" x2="320" y2="78" stroke="#22283a" stroke-width="5"/><line x1="320" y1="104" x2="342" y2="116" stroke="#22283a" stroke-width="5"/><circle cx="320" cy="104" r="6" fill="#22283a"/><path d="M298 222 V182 A22 22 0 0 1 342 182 V222 Z" fill="#252c40"/><line x1="150" y1="222" x2="150" y2="154" stroke="#161d30" stroke-width="6"/><circle cx="150" cy="146" r="13" fill="#ffe1a0"/><circle cx="150" cy="146" r="25" fill="#ffd98a" opacity=".22"/><line x1="486" y1="222" x2="486" y2="154" stroke="#161d30" stroke-width="6"/><circle cx="486" cy="146" r="13" fill="#ffe1a0"/><circle cx="486" cy="146" r="25" fill="#ffd98a" opacity=".22"/><rect x="0" y="212" width="640" height="30" fill="#1d2947"/><path d="M18 360 C42 258 140 228 320 228 C500 228 598 258 622 360 Z" fill="url(#bf-steel)" stroke="#0d131c" stroke-width="5"/><rect x="48" y="258" width="190" height="78" fill="#090d14" rx="10" stroke="#697583" stroke-width="3"/><rect x="66" y="270" width="28" height="13" fill="#ff3b30" rx="3" opacity=".92"/><rect x="104" y="270" width="28" height="13" fill="#ff3b30" rx="3" opacity=".92"/><rect x="142" y="270" width="28" height="13" fill="#ff3b30" rx="3" opacity=".92"/><rect x="180" y="270" width="28" height="13" fill="#ff3b30" rx="3" opacity=".92"/><rect x="66" y="292" width="28" height="13" fill="#2ee66b" rx="3" opacity=".92"/><rect x="104" y="292" width="28" height="13" fill="#2ee66b" rx="3" opacity=".92"/><rect x="142" y="292" width="28" height="13" fill="#2ee66b" rx="3" opacity=".92"/><rect x="180" y="292" width="28" height="13" fill="#2ee66b" rx="3" opacity=".92"/><rect x="66" y="314" width="28" height="13" fill="#ffb020" rx="3" opacity=".92"/><rect x="104" y="314" width="28" height="13" fill="#ffb020" rx="3" opacity=".92"/><rect x="142" y="314" width="28" height="13" fill="#ffb020" rx="3" opacity=".92"/><rect x="180" y="314" width="28" height="13" fill="#ffb020" rx="3" opacity=".92"/><circle cx="320" cy="304" r="58" fill="#0a0f17" stroke="#aeb9c4" stroke-width="6"/><line x1="284" y1="325" x2="277" y2="329" stroke="#dbeafe" stroke-width="4"/><line x1="278" y1="308" x2="270" y2="309" stroke="#dbeafe" stroke-width="4"/><line x1="280" y1="291" x2="272" y2="289" stroke="#dbeafe" stroke-width="4"/><line x1="289" y1="276" x2="283" y2="271" stroke="#dbeafe" stroke-width="4"/><line x1="303" y1="266" x2="300" y2="258" stroke="#dbeafe" stroke-width="4"/><line x1="320" y1="262" x2="320" y2="254" stroke="#dbeafe" stroke-width="4"/><line x1="337" y1="266" x2="340" y2="258" stroke="#dbeafe" stroke-width="4"/><line x1="351" y1="276" x2="357" y2="271" stroke="#dbeafe" stroke-width="4"/><line x1="360" y1="291" x2="368" y2="289" stroke="#dbeafe" stroke-width="4"/><line x1="362" y1="308" x2="370" y2="309" stroke="#ff5a3c" stroke-width="4"/><line x1="356" y1="325" x2="363" y2="329" stroke="#ff5a3c" stroke-width="4"/><line x1="320" y1="304" x2="356" y2="270" stroke="#ff3b30" stroke-width="5"/><circle cx="320" cy="304" r="8" fill="#cbd5e1"/><text x="320" y="344" text-anchor="middle" font-family="Rajdhani, sans-serif" font-size="20" font-weight="700" fill="#ffcf87">88</text><rect x="424" y="250" width="164" height="92" fill="#101923" rx="14" stroke="#7dd3fc" stroke-width="3"/><g fill="none" stroke="#56d8ff" stroke-width="8" stroke-linecap="round"><path d="M506 296 L506 268 M506 296 L466 326 M506 296 L546 326"/></g><g fill="none" stroke="#d9f6ff" stroke-width="3"><path d="M506 296 L506 268 M506 296 L466 326 M506 296 L546 326"/></g><circle cx="506" cy="296" r="15" fill="#bdf1ff"/><circle cx="506" cy="264" r="9" fill="#f2c230" stroke="#fff2c2" stroke-width="3"/><circle cx="462" cy="330" r="9" fill="#f2c230" stroke="#fff2c2" stroke-width="3"/><circle cx="550" cy="330" r="9" fill="#f2c230" stroke="#fff2c2" stroke-width="3"/><path d="M30 246 C180 220 460 220 610 246" fill="none" stroke="#ff5a3c" stroke-width="4" opacity=".8"/><path d="M38 256 C190 232 450 232 602 256" fill="none" stroke="#56d8ff" stroke-width="3" opacity=".8"/></svg>
+			<?php
+		} 		elseif ( 'doctor-who' === $slug ) {
+			?>
+<svg viewBox="0 0 640 360" role="presentation" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="dw-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#123d43"/><stop offset="1" stop-color="#07191d"/></linearGradient><radialGradient id="dw-round"><stop offset="0" stop-color="#c9f6ef"/><stop offset=".55" stop-color="#2b7d7a"/><stop offset="1" stop-color="#103d42"/></radialGradient><linearGradient id="dw-copper" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6e3d22"/><stop offset=".5" stop-color="#c47a3d"/><stop offset="1" stop-color="#5f331e"/></linearGradient></defs><rect x="0" y="0" width="640" height="360" fill="url(#dw-bg)"/><circle cx="58" cy="58" r="31" fill="#8a532d"/><circle cx="58" cy="58" r="25" fill="url(#dw-round)"/><circle cx="50" cy="49" r="6" fill="#e6fffa" opacity=".65"/><circle cx="58" cy="140" r="31" fill="#8a532d"/><circle cx="58" cy="140" r="25" fill="url(#dw-round)"/><circle cx="50" cy="131" r="6" fill="#e6fffa" opacity=".65"/><circle cx="58" cy="222" r="31" fill="#8a532d"/><circle cx="58" cy="222" r="25" fill="url(#dw-round)"/><circle cx="50" cy="213" r="6" fill="#e6fffa" opacity=".65"/><circle cx="150" cy="58" r="31" fill="#8a532d"/><circle cx="150" cy="58" r="25" fill="url(#dw-round)"/><circle cx="142" cy="49" r="6" fill="#e6fffa" opacity=".65"/><circle cx="150" cy="140" r="31" fill="#8a532d"/><circle cx="150" cy="140" r="25" fill="url(#dw-round)"/><circle cx="142" cy="131" r="6" fill="#e6fffa" opacity=".65"/><circle cx="150" cy="222" r="31" fill="#8a532d"/><circle cx="150" cy="222" r="25" fill="url(#dw-round)"/><circle cx="142" cy="213" r="6" fill="#e6fffa" opacity=".65"/><circle cx="426" cy="58" r="31" fill="#8a532d"/><circle cx="426" cy="58" r="25" fill="url(#dw-round)"/><circle cx="418" cy="49" r="6" fill="#e6fffa" opacity=".65"/><circle cx="426" cy="140" r="31" fill="#8a532d"/><circle cx="426" cy="140" r="25" fill="url(#dw-round)"/><circle cx="418" cy="131" r="6" fill="#e6fffa" opacity=".65"/><circle cx="426" cy="222" r="31" fill="#8a532d"/><circle cx="426" cy="222" r="25" fill="url(#dw-round)"/><circle cx="418" cy="213" r="6" fill="#e6fffa" opacity=".65"/><circle cx="518" cy="58" r="31" fill="#8a532d"/><circle cx="518" cy="58" r="25" fill="url(#dw-round)"/><circle cx="510" cy="49" r="6" fill="#e6fffa" opacity=".65"/><circle cx="518" cy="140" r="31" fill="#8a532d"/><circle cx="518" cy="140" r="25" fill="url(#dw-round)"/><circle cx="510" cy="131" r="6" fill="#e6fffa" opacity=".65"/><circle cx="518" cy="222" r="31" fill="#8a532d"/><circle cx="518" cy="222" r="25" fill="url(#dw-round)"/><circle cx="510" cy="213" r="6" fill="#e6fffa" opacity=".65"/><circle cx="610" cy="58" r="31" fill="#8a532d"/><circle cx="610" cy="58" r="25" fill="url(#dw-round)"/><circle cx="602" cy="49" r="6" fill="#e6fffa" opacity=".65"/><circle cx="610" cy="140" r="31" fill="#8a532d"/><circle cx="610" cy="140" r="25" fill="url(#dw-round)"/><circle cx="602" cy="131" r="6" fill="#e6fffa" opacity=".65"/><circle cx="610" cy="222" r="31" fill="#8a532d"/><circle cx="610" cy="222" r="25" fill="url(#dw-round)"/><circle cx="602" cy="213" r="6" fill="#e6fffa" opacity=".65"/><path d="M0 360 C120 292 520 292 640 360 Z" fill="#26343a"/><ellipse cx="320" cy="356" rx="110" ry="27" fill="none" stroke="#3f6d6c" stroke-width="3"/><ellipse cx="320" cy="356" rx="190" ry="47" fill="none" stroke="#3f6d6c" stroke-width="3"/><ellipse cx="320" cy="356" rx="275" ry="68" fill="none" stroke="#3f6d6c" stroke-width="3"/><rect x="38" y="176" width="126" height="86" fill="#0a2028" rx="12" stroke="#c47a3d" stroke-width="5"/><circle cx="101" cy="219" r="34" fill="none" stroke="#55d6c2" stroke-width="3"/><circle cx="101" cy="219" r="18" fill="none" stroke="#2b7d7a" stroke-width="2"/><line x1="101" y1="219" x2="128" y2="194" stroke="#8ff5e4" stroke-width="4"/><circle cx="56" cy="196" r="2.5" fill="#c9f6ef"/><circle cx="72" cy="209" r="2.5" fill="#c9f6ef"/><circle cx="88" cy="222" r="2.5" fill="#c9f6ef"/><circle cx="104" cy="235" r="2.5" fill="#c9f6ef"/><circle cx="120" cy="200" r="2.5" fill="#c9f6ef"/><circle cx="136" cy="213" r="2.5" fill="#c9f6ef"/><circle cx="152" cy="226" r="2.5" fill="#c9f6ef"/><rect x="512" y="92" width="92" height="222" fill="#174a7c" rx="6" stroke="#0b2d4f" stroke-width="6"/><rect x="526" y="112" width="30" height="36" fill="#cfe8f5" rx="3" stroke="#0b2d4f" stroke-width="3"/><rect x="566" y="112" width="30" height="36" fill="#cfe8f5" rx="3" stroke="#0b2d4f" stroke-width="3"/><rect x="526" y="160" width="30" height="36" fill="#123d68" rx="3" stroke="#0b2d4f" stroke-width="3"/><rect x="566" y="160" width="30" height="36" fill="#123d68" rx="3" stroke="#0b2d4f" stroke-width="3"/><rect x="526" y="208" width="30" height="36" fill="#123d68" rx="3" stroke="#0b2d4f" stroke-width="3"/><rect x="566" y="208" width="30" height="36" fill="#123d68" rx="3" stroke="#0b2d4f" stroke-width="3"/><rect x="526" y="256" width="30" height="36" fill="#123d68" rx="3" stroke="#0b2d4f" stroke-width="3"/><rect x="566" y="256" width="30" height="36" fill="#123d68" rx="3" stroke="#0b2d4f" stroke-width="3"/><circle cx="552" cy="226" r="5" fill="#d8b25c"/><rect x="282" y="24" width="76" height="226" fill="#bdeeea" rx="34" opacity=".28" stroke="#9ee8dd" stroke-width="4"/><rect x="313" y="34" width="14" height="210" fill="url(#dw-copper)" rx="7"/><ellipse cx="320" cy="58" rx="42" ry="13" fill="none" stroke="#d99a55" stroke-width="7"/><ellipse cx="320" cy="87" rx="35" ry="13" fill="none" stroke="#7ff0dc" stroke-width="7"/><ellipse cx="320" cy="116" rx="42" ry="13" fill="none" stroke="#d99a55" stroke-width="7"/><ellipse cx="320" cy="145" rx="35" ry="13" fill="none" stroke="#7ff0dc" stroke-width="7"/><ellipse cx="320" cy="174" rx="42" ry="13" fill="none" stroke="#d99a55" stroke-width="7"/><ellipse cx="320" cy="203" rx="35" ry="13" fill="none" stroke="#7ff0dc" stroke-width="7"/><circle cx="320" cy="140" r="24" fill="#c9f6ef" opacity=".9"/><circle cx="320" cy="140" r="11" fill="#ffffff"/><path d="M320 24 C250 4 190 18 150 48 M320 24 C390 4 450 18 490 48" fill="none" stroke="#8a532d" stroke-width="10"/><polygon points="190,270 252,238 388,238 450,270 414,336 226,336" fill="url(#dw-copper)" stroke="#3c2415" stroke-width="5"/><polygon points="214,272 264,250 316,250 316,286 240,292" fill="#12333a"/><polygon points="324,250 378,250 428,272 402,292 324,286" fill="#173f45"/><polygon points="242,300 398,300 414,336 226,336" fill="#2c211b"/><circle cx="238" cy="270" r="6" fill="#f2c230"/><circle cx="256" cy="270" r="6" fill="#55d6c2"/><circle cx="274" cy="270" r="6" fill="#f2c230"/><circle cx="292" cy="270" r="6" fill="#55d6c2"/><circle cx="310" cy="270" r="6" fill="#f2c230"/><circle cx="344" cy="270" r="6" fill="#55d6c2"/><circle cx="362" cy="270" r="6" fill="#f2c230"/><circle cx="380" cy="270" r="6" fill="#55d6c2"/><circle cx="398" cy="270" r="6" fill="#f2c230"/><circle cx="416" cy="270" r="6" fill="#55d6c2"/><line x1="262" y1="318" x2="238" y2="276" stroke="#d8dee6" stroke-width="6"/><circle cx="238" cy="272" r="11" fill="#c62f2f"/><line x1="320" y1="318" x2="328" y2="276" stroke="#d8dee6" stroke-width="6"/><circle cx="328" cy="272" r="11" fill="#2b7d7a"/><line x1="382" y1="318" x2="408" y2="276" stroke="#d8dee6" stroke-width="6"/><circle cx="408" cy="272" r="11" fill="#c62f2f"/><circle cx="320" cy="252" r="34" fill="#5f331e"/><circle cx="320" cy="252" r="24" fill="#2b7d7a"/></svg>
+			<?php
+		}
+	}
+
+	/**
+	 * Serve the dashboards index page (0.68.0).
+	 *
+	 * Simon asked for a dashboards page showing the
+	 * different dashboard types with links to the pages.
+	 * This is that page and nothing more: a standalone
+	 * document with one bundled stylesheet, no theme, no
+	 * wp_head, no JavaScript at all, no sound and nothing
+	 * that moves by itself. It reads the display switches
+	 * and the console addresses only. No member data is
+	 * built, and no event or count is queried either,
+	 * because the cards are plain descriptions of the
+	 * consoles rather than a second copy of their facts.
+	 *
+	 * Where every console is switched off the page still
+	 * answers, with an honest empty state in words, rather
+	 * than a 404 at an address a menu may point to. The
+	 * index switch itself is the way to take the page away
+	 * altogether, and that returns the same plain uncoded
+	 * 404 as a switched off console. A database that is
+	 * not ready keeps CEAM-GEN-003 in the shared gate,
+	 * because every card would otherwise link to a console
+	 * that cannot answer.
+	 *
+	 * Type: Rajdhani and Barlow from Google Fonts, both
+	 * open source under the SIL Open Font License, Rajdhani
+	 * for headings and Barlow for every description and
+	 * link, so the words stay readable. That is the page's
+	 * one external dependency, recorded in the Admin Help.
+	 *
+	 * @return void
+	 */
+	private static function render_index() {
+		$cards = self::index_cards();
+		status_header( 200 );
+		nocache_headers();
+		header( 'Content-Type: text/html; charset=' . get_bloginfo( 'charset' ) );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'Referrer-Policy: same-origin' );
+		?>
+<!doctype html>
+<html lang="<?php echo esc_attr( get_bloginfo( 'language' ) ); ?>">
+<head>
+<meta charset="<?php echo esc_attr( get_bloginfo( 'charset' ) ); ?>">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title><?php esc_html_e( 'Cosplay Allstars Dashboards', 'cosplay-event-attendees-manager' ); ?></title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&amp;family=Barlow:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-index.css' ) ); ?>">
+</head>
+<body>
+<main class="ceam-index">
+	<header class="ceam-index-header">
+		<p class="ceam-index-brand"><?php esc_html_e( 'Cosplay Allstars', 'cosplay-event-attendees-manager' ); ?></p>
+		<h1><?php esc_html_e( 'Dashboards', 'cosplay-event-attendees-manager' ); ?></h1>
+		<p class="ceam-index-intro"><?php esc_html_e( 'Choose a display. Every dashboard uses the same Cosplay Allstars events and counts, dressed a different way, and each one fills the screen.', 'cosplay-event-attendees-manager' ); ?></p>
+		<p class="ceam-index-motto"><?php esc_html_e( 'CREATE. INSPIRE. UNITE.', 'cosplay-event-attendees-manager' ); ?></p>
+	</header>
+<?php if ( $cards ) { ?>
+	<div class="ceam-index-grid">
+<?php foreach ( $cards as $card ) { ?>
+		<article class="ceam-index-card ceam-index-card-<?php echo esc_attr( $card['slug'] ); ?>">
+			<div class="ceam-index-preview"><?php self::index_preview( $card['slug'] ); ?></div>
+			<div class="ceam-index-card-body">
+				<h2><?php echo esc_html( $card['title'] ); ?></h2>
+				<p><?php echo esc_html( $card['description'] ); ?></p>
+				<p class="ceam-index-card-link"><a href="<?php echo esc_url( $card['url'] ); ?>"><?php echo esc_html( $card['link_label'] ); ?></a></p>
+			</div>
+		</article>
+<?php } ?>
+	</div>
+<?php } else { ?>
+	<section class="ceam-index-empty">
+		<h2><?php esc_html_e( 'No dashboards are switched on', 'cosplay-event-attendees-manager' ); ?></h2>
+		<p><?php esc_html_e( 'No display dashboards are switched on at the moment. Please check back later.', 'cosplay-event-attendees-manager' ); ?></p>
+	</section>
+<?php } ?>
+	<footer class="ceam-index-footer">
+		<p><a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php esc_html_e( 'Cosplay Allstars home', 'cosplay-event-attendees-manager' ); ?></a></p>
+		<p><?php esc_html_e( 'The inspired dashboards are fan made displays, not official products.', 'cosplay-event-attendees-manager' ); ?></p>
+	</footer>
+</main>
 </body>
 </html>
 		<?php
