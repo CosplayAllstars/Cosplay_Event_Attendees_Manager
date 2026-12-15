@@ -189,7 +189,7 @@ class CEAM_Admin {
 				'key'         => 'history',
 				'slug'        => 'ceam-history',
 				'label'       => __( 'History entries', 'cosplay-event-attendees-manager' ),
-				'description' => __( 'The imported participation history; previous (archived) events and the historical import are in the same menu.', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'The imported participation history; previous (archived) events, the historical import and private member history queries are in the same menu.', 'cosplay-event-attendees-manager' ),
 			),
 			array(
 				'key'         => 'reports',
@@ -251,6 +251,7 @@ class CEAM_Admin {
 			'ceam-history'              => 'history',
 			'ceam-history-import'       => 'history',
 			'ceam-previous-events'      => 'history',
+			'ceam-history-queries'      => 'history',
 			'ceam-reports'              => 'reports',
 			'ceam-admin-help'           => 'admin-help',
 		);
@@ -501,6 +502,16 @@ class CEAM_Admin {
 		// every console and Our Allstars. Empty or invalid
 		// reads back as the shipped figures.
 		register_setting( 'ceam_settings', CEAM_Display_Dashboards::PARADE_GROWTH_OPTION, array( 'sanitize_callback' => array( 'CEAM_Display_Dashboards', 'sanitize_parade_growth' ) ) );
+		// 0.76.0: member history queries. No defaults are
+		// registered: CEAM_History_Queries applies the switch,
+		// the two member limits and the retention period where
+		// they are read, as with the settings above. The two
+		// email switches are CEAM_Mail types and register with
+		// the other notification types.
+		register_setting( 'ceam_settings', CEAM_History_Queries::ENABLED_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		foreach ( array( CEAM_History_Queries::MAX_OPEN_OPTION, CEAM_History_Queries::PER_DAY_OPTION, CEAM_History_Queries::RETENTION_OPTION ) as $history_query_number ) {
+			register_setting( 'ceam_settings', $history_query_number, array( 'sanitize_callback' => 'absint' ) );
+		}
 	}
 
 	/**
@@ -751,6 +762,15 @@ class CEAM_Admin {
 			<p><?php esc_html_e( 'Stage 8 behaviour. Events are archived automatically the day after they end, and appear on the Previous events list. The hidden field before the checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
 				<input type="hidden" name="ceam_archive_freeze" value="no">
 				<p><label><input type="checkbox" name="ceam_archive_freeze" value="yes"<?php checked( CEAM_Archive::freeze_enabled() ); ?>> <?php esc_html_e( 'Freeze archived events', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, as agreed: while an event is archived, the event, its activities and its registrations cannot be changed. To change one, un-archive it first - saving it on the Events screen with a different status. Untick to let archived events stay editable, as they were before Stage 8.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<h2><?php esc_html_e( 'Member history queries', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'The private Something missing or wrong route under Your History on My Profile, for active CEAM members only. A member never edits history and a query changes no profile by itself; an administrator decides in History queries, and every decision is logged. Email alone never links anybody, because families share addresses. The two email switches are under Notifications below, and the wording is on Email templates.', 'cosplay-event-attendees-manager' ); ?></p>
+				<input type="hidden" name="ceam_history_queries_enabled" value="no">
+				<p><label><input type="checkbox" name="ceam_history_queries_enabled" value="yes"<?php checked( CEAM_History_Queries::enabled() ); ?>> <?php esc_html_e( 'New history queries enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Untick to close new queries; queries already sent stay visible to their member, a member asked for more information can still answer, and the inbox still works.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<p>
+				<label><?php esc_html_e( 'Open queries per member', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_history_queries_max_open" value="<?php echo esc_attr( CEAM_History_Queries::max_open() ); ?>" step="1" style="width: 5em;"></label>
+				<label><?php esc_html_e( 'Queries per member per day', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_history_queries_per_day" value="<?php echo esc_attr( CEAM_History_Queries::per_day() ); ?>" step="1" style="width: 5em;"></label>
+				<label><?php esc_html_e( 'Closed query retention months', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_history_queries_retention_months" value="<?php echo esc_attr( CEAM_History_Queries::retention_months() ); ?>" step="1" style="width: 5em;"></label><br>
+				<small><?php esc_html_e( 'Defaults 5, 5 and 24. The limits are clamped to 1-50 and retention to 1-240 months. The same open query is refused whatever these say. Retention only puts a review count and a ticked delete button in the inbox; nothing is deleted automatically.', 'cosplay-event-attendees-manager' ); ?></small></p>
 			<h2><?php esc_html_e( 'Finder & map', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'How the Member character finder and the member directory search behave. Each checkbox defaults to the agreed Stage 5 behaviour; unticking one turns that behaviour off. The hidden field before each checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
 				<?php foreach ( CEAM_Member_Portal::get_finder_setting_definitions() as $setting_key => $definition ) : ?>

@@ -4025,3 +4025,43 @@
 	font-size: 0.8em;
 	color: var(--ceam-body);
 }
+
+/* 0.76.0: private history queries under Your History. The
+   profile form rules above already dress the labels, text
+   fields, selects, textareas and notices; this adds the
+   year field, keeps long member text inside the panel at
+   phone width and separates one query from the next. */
+.ceam-history-queries {
+	box-sizing: border-box;
+	max-width: 100%;
+	overflow-wrap: break-word;
+}
+
+.ceam-history-queries input[type="number"] {
+	width: 100%;
+	max-width: 10rem;
+	box-sizing: border-box;
+}
+
+.ceam-history-query-list {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.ceam-history-query-list > li {
+	box-sizing: border-box;
+	max-width: 100%;
+	margin: 0 0 1em;
+	padding: 0.85em 1em;
+	border: 2px solid var(--ceam-ink);
+	border-radius: 0;
+}
+
+.ceam-history-query-list > li > p:first-child {
+	margin-top: 0;
+}
+
+.ceam-history-query-list > li > p:last-child {
+	margin-bottom: 0;
+}
