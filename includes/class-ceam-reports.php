@@ -1197,7 +1197,7 @@ class CEAM_Reports {
 	/**
 	 * One leading console sentence for a window (0.69.0).
 	 *
-	 * Consoles only, never the index that links to them. A
+	 * Consoles only, never the For Fun hub or the index that link to them. A
 	 * tie is said as a tie, and an empty window says nothing
 	 * has been counted, so the screen never names a winner
 	 * the figures do not support.
@@ -1260,7 +1260,7 @@ class CEAM_Reports {
 		$report = CEAM_Dashboard_Visits::report();
 		?>
 		<h2 id="ceam-dashboard-visits"><?php esc_html_e( 'Dashboard visits', 'cosplay-event-attendees-manager' ); ?></h2>
-		<p><?php esc_html_e( 'Page loads for the dashboards index and each console, counted by CEAM because those pages are served without the theme and site analytics probably never see them. One count per dashboard per day in the site timezone, and nothing else: no cookies, no IP addresses, no user agents, no referrers, no member tracking and no row per visit. These are visits or page loads, never unique visitors: without tracking CEAM cannot know how many people they were, so please do not quote them as people.', 'cosplay-event-attendees-manager' ); ?></p>
+		<p><?php esc_html_e( 'Page loads for the For Fun hub, the dashboards index and each console, counted by CEAM because those pages are served without the theme and site analytics probably never see them. One count per dashboard per day in the site timezone, and nothing else: no cookies, no IP addresses, no user agents, no referrers, no member tracking and no row per visit. These are visits or page loads, never unique visitors: without tracking CEAM cannot know how many people they were, so please do not quote them as people.', 'cosplay-event-attendees-manager' ); ?></p>
 		<p><?php esc_html_e( 'Only a served page counts, never a switched off console, a missing page, a database not ready answer or a HEAD check. Obvious bots and health checks are skipped without storing anything about them, and logged in administrators are not counted unless Settings says otherwise, so testing does not inflate the figures. The limits, plainly: some bots will still count, some real loads may be answered by a cache before CEAM sees them, and one person reloading a console counts every time. Last 7 days and last 30 days are calendar days including today.', 'cosplay-event-attendees-manager' ); ?></p>
 		<?php if ( null === $report ) : ?>
 			<div class="notice notice-error inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The dashboard visits table is not available, so no visit figures can be shown. The dashboards themselves are unaffected. Check the database and reload this screen.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
@@ -1281,14 +1281,14 @@ class CEAM_Reports {
 		}
 		?>
 		<table class="widefat striped" style="max-width: 1000px;">
-			<thead><tr><th><?php esc_html_e( 'Dashboard', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Today', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Last 7 days', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Last 30 days', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'All time', 'cosplay-event-attendees-manager' ); ?></th><th style="width: 30%;"><?php esc_html_e( 'All time, compared with the busiest page', 'cosplay-event-attendees-manager' ); ?></th></tr></thead>
+			<thead><tr><th><?php esc_html_e( 'Page', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Today', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Last 7 days', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Last 30 days', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'All time', 'cosplay-event-attendees-manager' ); ?></th><th style="width: 30%;"><?php esc_html_e( 'All time, compared with the busiest page', 'cosplay-event-attendees-manager' ); ?></th></tr></thead>
 			<tbody>
 				<?php foreach ( $labels as $key => $label ) : ?>
 					<?php $total = $report['totals'][ $key ]; ?>
 					<tr><th scope="row"><?php echo esc_html( $label ); ?></th><td><?php echo esc_html( number_format_i18n( $total['today'] ) ); ?></td><td><?php echo esc_html( number_format_i18n( $total['last_7'] ) ); ?></td><td><?php echo esc_html( number_format_i18n( $total['last_30'] ) ); ?></td><td><?php echo esc_html( number_format_i18n( $total['all_time'] ) ); ?></td><td><span aria-hidden="true" style="display: block; height: 1em; background: #2271b1; width: <?php echo esc_attr( $busiest ? (int) round( $total['all_time'] * 100 / $busiest ) : 0 ); ?>%;"></span></td></tr>
 				<?php endforeach; ?>
 			</tbody>
-			<tfoot><tr><th scope="row"><?php esc_html_e( 'All dashboard pages', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( number_format_i18n( $overall['today'] ) ); ?></td><td><?php echo esc_html( number_format_i18n( $overall['last_7'] ) ); ?></td><td><?php echo esc_html( number_format_i18n( $overall['last_30'] ) ); ?></td><td><?php echo esc_html( number_format_i18n( $overall['all_time'] ) ); ?></td><td></td></tr></tfoot>
+			<tfoot><tr><th scope="row"><?php esc_html_e( 'All counted pages', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( number_format_i18n( $overall['today'] ) ); ?></td><td><?php echo esc_html( number_format_i18n( $overall['last_7'] ) ); ?></td><td><?php echo esc_html( number_format_i18n( $overall['last_30'] ) ); ?></td><td><?php echo esc_html( number_format_i18n( $overall['all_time'] ) ); ?></td><td></td></tr></tfoot>
 		</table>
 		<h3><?php esc_html_e( 'Visits by day, last 30 days', 'cosplay-event-attendees-manager' ); ?></h3>
 		<p><?php esc_html_e( 'Newest first, in the site timezone, with quiet days shown as zeros rather than left out. The CSV below carries every day counted, not only these 30.', 'cosplay-event-attendees-manager' ); ?></p>
