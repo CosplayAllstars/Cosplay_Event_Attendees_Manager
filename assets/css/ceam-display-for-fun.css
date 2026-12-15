@@ -83,6 +83,14 @@ body {
   box-shadow: 0 24px 48px rgba(0,0,0,.5);
 }
 .ceam-fun-card-dashboards { --ceam-fun-accent: #ffb020; }
+.ceam-fun-card-random-cosplay-challenge { --ceam-fun-accent: #ff7078; }
+.ceam-fun-card-which-allstar-are-you { --ceam-fun-accent: #a5b4fc; }
+.ceam-fun-card-carnival-bingo { --ceam-fun-accent: #2dd4bf; }
+.ceam-fun-card-character-memory-game { --ceam-fun-accent: #7dd3fc; }
+.ceam-fun-card-reggie-says { --ceam-fun-accent: #e9c46a; }
+.ceam-fun-card-cosplay-name-generator { --ceam-fun-accent: #f472b6; }
+.ceam-fun-card-countdown-share-cards { --ceam-fun-accent: #22d3ee; }
+.ceam-fun-card-our-allstars { --ceam-fun-accent: #e9c46a; }
 .ceam-fun-preview { line-height: 0; background: #241126; }
 .ceam-fun-preview svg { display: block; width: 100%; height: auto; }
 .ceam-fun-card-body { display: flex; flex-direction: column; flex: 1; padding: 22px 24px 24px; }

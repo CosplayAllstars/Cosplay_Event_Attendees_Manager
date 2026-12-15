@@ -64,6 +64,14 @@ class CEAM_Dashboard_Visits {
 			'ghostbusters'       => __( 'Ghostbusters inspired', 'cosplay-event-attendees-manager' ),
 			'back-to-the-future' => __( 'Back to the Future inspired', 'cosplay-event-attendees-manager' ),
 			'doctor-who'         => __( 'Doctor Who inspired', 'cosplay-event-attendees-manager' ),
+			'random-cosplay-challenge' => __( 'Random Cosplay Challenge', 'cosplay-event-attendees-manager' ),
+			'which-allstar-are-you' => __( 'Which Allstar Are You?', 'cosplay-event-attendees-manager' ),
+			'carnival-bingo'     => __( 'Carnival Bingo', 'cosplay-event-attendees-manager' ),
+			'character-memory-game' => __( 'Character Memory Game', 'cosplay-event-attendees-manager' ),
+			'reggie-says'        => __( 'Reggie Says', 'cosplay-event-attendees-manager' ),
+			'cosplay-name-generator' => __( 'Cosplay Name Generator', 'cosplay-event-attendees-manager' ),
+			'countdown-share-cards' => __( 'Countdown Share Cards', 'cosplay-event-attendees-manager' ),
+			'our-allstars'       => __( 'Our Allstars', 'cosplay-event-attendees-manager' ),
 		);
 	}
 
@@ -289,8 +297,9 @@ class CEAM_Dashboard_Visits {
 	/**
 	 * The leading consoles for one window (0.69.0).
 	 *
-	 * Consoles only: the For Fun hub and the index are the
-	 * pages that link to them, so either winning would
+	 * Consoles only, named outright: the For Fun hub, the
+	 * index and every For Fun game or homage page are not
+	 * consoles, so any of them winning would
 	 * answer a question nobody
 	 * asked. Every console tied at the top is returned, so
 	 * the screen can say tied rather than picking a winner
@@ -304,14 +313,14 @@ class CEAM_Dashboard_Visits {
 	public static function leaders( $totals, $window ) {
 		$best = 0;
 		foreach ( $totals as $key => $total ) {
-			if ( 'for-fun' !== $key && 'index' !== $key && isset( $total[ $window ] ) ) {
+			if ( in_array( $key, array( 'jarvis', 'star-wars', 'toy-story', 'ghostbusters', 'back-to-the-future', 'doctor-who' ), true ) && isset( $total[ $window ] ) ) {
 				$best = max( $best, (int) $total[ $window ] );
 			}
 		}
 		$leaders = array();
 		if ( $best > 0 ) {
 			foreach ( $totals as $key => $total ) {
-				if ( 'for-fun' !== $key && 'index' !== $key && isset( $total[ $window ] ) && (int) $total[ $window ] === $best ) {
+				if ( in_array( $key, array( 'jarvis', 'star-wars', 'toy-story', 'ghostbusters', 'back-to-the-future', 'doctor-who' ), true ) && isset( $total[ $window ] ) && (int) $total[ $window ] === $best ) {
 					$leaders[] = $key;
 				}
 			}
