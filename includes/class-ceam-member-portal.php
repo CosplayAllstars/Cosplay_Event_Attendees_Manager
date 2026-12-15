@@ -1633,6 +1633,18 @@ class CEAM_Member_Portal {
 		// announcement and new-event emails; unticking it stores
 		// the opt-out flag CEAM_Mail checks before any broadcast.
 		// Transactional emails are not covered by the opt-out.
+		// 0.71.0: Our Allstars. The tick box starts ticked,
+		// because the page only reuses profile material for
+		// an audience the member has already allowed, and
+		// unticking it removes the member from the homage
+		// without hiding their profile. Visibility always
+		// wins either way, so a Private profile never
+		// appears whatever this says.
+		if ( isset( $_POST['ceam_show_on_our_allstars'] ) ) {
+			delete_user_meta( $user_id, CEAM_For_Fun::HOMAGE_OPT_OUT_META );
+		} else {
+			update_user_meta( $user_id, CEAM_For_Fun::HOMAGE_OPT_OUT_META, '1' );
+		}
 		if ( isset( $_POST['ceam_announcement_emails'] ) ) {
 			delete_user_meta( $user_id, CEAM_Mail::OPT_OUT_META );
 		} else {
@@ -1912,6 +1924,7 @@ class CEAM_Member_Portal {
 				<p><label for="ceam_birthdate"><?php esc_html_e( 'Birthdate', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_birthdate" name="ceam_birthdate" type="date" value="<?php echo esc_attr( $birthdate_value ); ?>"><br><small><?php esc_html_e( 'Your birthdate is only visible to you here. It is never shown in the member directory or to other members.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><label for="ceam_biography"><?php esc_html_e( 'Biography', 'cosplay-event-attendees-manager' ); ?></label><br><textarea id="ceam_biography" name="ceam_biography" rows="4"><?php echo esc_textarea( get_user_meta( $user_id, 'ceam_biography', true ) ); ?></textarea></p>
 				<p><label for="ceam_profile_visibility"><?php esc_html_e( 'Profile visibility', 'cosplay-event-attendees-manager' ); ?></label><br><select id="ceam_profile_visibility" name="ceam_profile_visibility"><option value="private" <?php selected( $visibility, 'private' ); ?>><?php esc_html_e( 'Private', 'cosplay-event-attendees-manager' ); ?></option><option value="members" <?php selected( $visibility, 'members' ); ?>><?php esc_html_e( 'Members only', 'cosplay-event-attendees-manager' ); ?></option><option value="public" <?php selected( $visibility, 'public' ); ?>><?php esc_html_e( 'Public', 'cosplay-event-attendees-manager' ); ?></option></select></p>
+				<p><label><input type="checkbox" name="ceam_show_on_our_allstars" value="1" <?php checked( '1' !== (string) get_user_meta( $user_id, CEAM_For_Fun::HOMAGE_OPT_OUT_META, true ) ); ?>> <?php esc_html_e( 'Show me on Our Allstars', 'cosplay-event-attendees-manager' ); ?></label><br><small><?php esc_html_e( 'Our Allstars is the Cosplay Allstars thank you page. It only ever follows your profile visibility above: a Public profile may appear in public, a Members only profile only to logged in members, and a Private profile never appears. Untick this to stay off the thank you page without changing your profile. A parent or guardian should make this choice for a young member.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><label><input type="checkbox" name="ceam_announcement_emails" value="1" <?php checked( ! CEAM_Mail::announcements_opted_out( $user_id ) ); ?>> <?php esc_html_e( 'Email me about new events and announcements', 'cosplay-event-attendees-manager' ); ?></label><br><small><?php esc_html_e( 'Untick this if you do not want announcement emails or the automatic email when a new event is added. Emails about your own registrations, membership and character proposals are always sent.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<fieldset class="ceam-social-links"><legend><?php esc_html_e( 'Social links', 'cosplay-event-attendees-manager' ); ?></legend>
 					<?php // 0.45.0: one field per network, filled from the member's stored links. The display rule is the owner's: a network with no address shows nothing on the profile at all, so the fields are all optional and clearing one is how a link is removed.
@@ -2524,7 +2537,7 @@ class CEAM_Member_Portal {
 	 * @param WP_User $member The member.
 	 * @return string Four-digit year, or '' when there is none.
 	 */
-	private static function get_member_since_year( $member ) {
+	public static function get_member_since_year( $member ) {
 		static $cache = array();
 		$member_id = (int) $member->ID;
 		if ( $member_id && array_key_exists( $member_id, $cache ) ) {
