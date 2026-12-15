@@ -42,6 +42,18 @@
  * an administrator presses its button on the Member onboarding
  * screen, so the button is the control.
  *
+ * 0.73.1: the past-participant mailshot safety fix. A live
+ * template edit used {register_url} where the code only
+ * replaced {register_link}, so every link placeholder now
+ * also answers to its _url spelling (and {site_url} to
+ * {site_link}) in the one render path, without touching any
+ * stored template. The invitation panel reads the CEAM mail
+ * log, flags who has already been invited and when, keeps
+ * them out of Select all, warns about repeated exact names
+ * and suspicious addresses without changing any data, and
+ * the two-step confirm says how many people are selected.
+ * No automatic send is added and no email is sent by the fix.
+ *
  * @package CosplayEventAttendeesManager
  */
 
@@ -239,7 +251,7 @@ class CEAM_Mail {
 			),
 			'past_participant'    => array(
 				'label'        => __( 'Past participant invitation (to a past participant who is not a member)', 'cosplay-event-attendees-manager' ),
-				'placeholders' => '{participant_name}, {register_link}, {login_link}, {site_name}, {site_url}',
+				'placeholders' => '{participant_name}, {register_link} (or {register_url}), {login_link}, {site_name}, {site_url}',
 				'subject'      => 'You are invited to join the {site_name} members area',
 				'body'         => "Hello {participant_name},\n\nYou have taken part in past Cosplay Allstars carnival events with us, and we would like to invite you to join the new members area on our website.\n\nThe members area is where we now organise everything: register for events, keep your characters up to date and hear about what is coming up. Joining is free - just create your account here:\n\n{register_link}\n\nAlready have an account? Log in here: {login_link}\n\nWe hope to see you at a carnival again soon.\n\n{site_name}\n{site_url}",
 			),
@@ -545,6 +557,44 @@ class CEAM_Mail {
 	}
 
 	/**
+	 * Add the safe placeholder aliases (0.73.1).
+	 *
+	 * A live past-participant template was edited to use
+	 * {register_url} where the code only replaced
+	 * {register_link}, so the placeholder would have been sent
+	 * as typed. The audit of every template found one pattern
+	 * that is always unambiguous: a placeholder whose value is
+	 * an address can plausibly be spelled ending in _link or
+	 * _url, and both spellings mean the same address. So where
+	 * a send supplies one spelling, the other is filled from
+	 * it: register, login, profile, my_registrations,
+	 * registration, verification and coming_up, plus
+	 * {site_link} from {site_url}. Nothing else is aliased.
+	 * Names, dates, statuses, notes and references keep one
+	 * spelling only, because a guessed alias there could mean
+	 * a different person or a different thing, and an alias is
+	 * only ever added where the send already supplies the
+	 * value, so no template gains data its email never had.
+	 * Stored templates are not read, rewritten or migrated.
+	 *
+	 * @param array $placeholders Placeholder => value.
+	 * @return array Placeholder => value, aliases added.
+	 */
+	private static function placeholder_aliases( $placeholders ) {
+		$stems = array( 'register', 'login', 'profile', 'my_registrations', 'registration', 'verification', 'coming_up', 'site' );
+		foreach ( $stems as $stem ) {
+			$link = '{' . $stem . '_link}';
+			$url  = '{' . $stem . '_url}';
+			if ( isset( $placeholders[ $link ] ) && ! isset( $placeholders[ $url ] ) ) {
+				$placeholders[ $url ] = $placeholders[ $link ];
+			} elseif ( isset( $placeholders[ $url ] ) && ! isset( $placeholders[ $link ] ) ) {
+				$placeholders[ $link ] = $placeholders[ $url ];
+			}
+		}
+		return $placeholders;
+	}
+
+	/**
 	 * Render a template with its placeholders replaced.
 	 * Public since 0.54.0 so CEAM_Enquiries renders its
 	 * templates through this one path.
@@ -554,7 +604,8 @@ class CEAM_Mail {
 	 * @return array array( subject, body ).
 	 */
 	public static function render_template( $key, $placeholders ) {
-		$template = self::get_template( $key );
+		$template     = self::get_template( $key );
+		$placeholders = self::placeholder_aliases( $placeholders );
 		return array(
 			strtr( $template['subject'], $placeholders ),
 			strtr( $template['body'], $placeholders ),
@@ -951,7 +1002,7 @@ class CEAM_Mail {
 	public static function send_announcement( $subject, $body ) {
 		$sent = 0;
 		foreach ( self::broadcast_recipients() as $user ) {
-			$placeholders = self::common_placeholders( $user );
+			$placeholders = self::placeholder_aliases( self::common_placeholders( $user ) );
 			if ( self::send_to_user( 'announcement', $user->ID, strtr( $subject, $placeholders ), strtr( $body, $placeholders ) ) ) {
 				++$sent;
 			}
@@ -1131,7 +1182,17 @@ class CEAM_Mail {
 	 * email address. Entries are grouped by email address - one
 	 * recipient per person, with every year they took part.
 	 *
-	 * @return array List of array( name, email, years ).
+	 * Since 0.73.1 each recipient also carries what the CEAM
+	 * mail log knows and any check-before-sending warnings,
+	 * so the panel and the send handler read one list. The
+	 * qualifying rule itself is unchanged: already invited
+	 * people still qualify, because an administrator may
+	 * deliberately tick one by hand, and a warning never
+	 * removes, merges or corrects anybody.
+	 *
+	 * @return array List of array( name, email, years,
+	 *               invited_at, failed_at, name_count,
+	 *               suspicious, warnings ).
 	 */
 	public static function past_participant_recipients() {
 		global $wpdb;
@@ -1161,7 +1222,177 @@ class CEAM_Mail {
 				unset( $recipients[ $key ] );
 			}
 		}
+		// 0.73.1: repeated exact names. Exact means the same
+		// name once case and repeated spaces are set aside,
+		// never a fuzzy match: two different people can share
+		// a name, and one person can be in the history under
+		// two addresses, so this is a check for a person to
+		// make, not a merge for the plugin to guess at.
+		$name_counts = array();
+		foreach ( $recipients as $recipient ) {
+			$name_key = self::past_participant_name_key( $recipient['name'] );
+			if ( '' !== $name_key ) {
+				$name_counts[ $name_key ] = isset( $name_counts[ $name_key ] ) ? $name_counts[ $name_key ] + 1 : 1;
+			}
+		}
+		$log = self::past_participant_mail_log();
+		foreach ( $recipients as $key => $recipient ) {
+			$name_key   = self::past_participant_name_key( $recipient['name'] );
+			$name_count = '' !== $name_key && isset( $name_counts[ $name_key ] ) ? $name_counts[ $name_key ] : 1;
+			$warnings   = array();
+			if ( $name_count > 1 ) {
+				$warnings[] = sprintf(
+					/* translators: %d: how many addresses in the list carry this exact name. */
+					__( 'Same exact name as another address in this list (%d addresses in all). It may be one person with two addresses, or two people who share a name.', 'cosplay-event-attendees-manager' ),
+					$name_count
+				);
+			}
+			$suspicious                        = self::suspicious_email_warnings( $recipient['email'] );
+			$recipients[ $key ]['invited_at']  = isset( $log[ $key ]['sent'] ) ? $log[ $key ]['sent'] : '';
+			$recipients[ $key ]['failed_at']   = isset( $log[ $key ]['failed'] ) ? $log[ $key ]['failed'] : '';
+			$recipients[ $key ]['name_count']  = $name_count;
+			$recipients[ $key ]['suspicious']  = ! empty( $suspicious );
+			$recipients[ $key ]['warnings']    = array_merge( $warnings, $suspicious );
+		}
 		return array_values( $recipients );
+	}
+
+	/**
+	 * A name reduced for the repeated exact name check
+	 * (0.73.1): trimmed, repeated spaces collapsed, case set
+	 * aside. Punctuation and spelling still count, so a near
+	 * duplicate is never reported as an exact one.
+	 *
+	 * @param string $name Name from a history entry.
+	 * @return string
+	 */
+	private static function past_participant_name_key( $name ) {
+		$name = trim( preg_replace( '/\s+/', ' ', (string) $name ) );
+		return function_exists( 'mb_strtolower' ) ? mb_strtolower( $name ) : strtolower( $name );
+	}
+
+	/**
+	 * What the CEAM mail log knows about past-participant
+	 * invitations (0.73.1), by normalised address.
+	 *
+	 * Only this email type is read, and the two statuses are
+	 * kept apart on purpose. 'sent' means wp_mail() accepted
+	 * the invitation, so that address counts as already
+	 * invited and stays out of Select all. 'failed' means
+	 * WordPress could not hand the message to the mail system
+	 * at all, so nobody was invited: the attempt is shown,
+	 * but it never suppresses a later send. 'skipped' rows
+	 * carry no valid address to match and are not read. The
+	 * latest row of each status wins. sent_at is written with
+	 * current_time( 'mysql' ), the site timezone, so it is
+	 * displayed as that local date and never converted. The
+	 * log is the whole record: purging a past-participant row
+	 * on the Mail log screen removes that invitation from
+	 * this check, which the panel and Admin Help say plainly.
+	 *
+	 * @return array Normalised email => array( sent, failed ).
+	 */
+	private static function past_participant_mail_log() {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$rows   = $wpdb->get_results( $wpdb->prepare( "SELECT recipient_email, status, sent_at FROM {$tables['mail_log']} WHERE email_type = %s AND status IN ('sent', 'failed') ORDER BY sent_at ASC, id ASC", 'past_participant' ) );
+		$log    = array();
+		foreach ( (array) $rows as $row ) {
+			$key = strtolower( trim( (string) $row->recipient_email ) );
+			if ( '' === $key || ! in_array( $row->status, array( 'sent', 'failed' ), true ) ) {
+				continue;
+			}
+			if ( ! isset( $log[ $key ] ) ) {
+				$log[ $key ] = array( 'sent' => '', 'failed' => '' );
+			}
+			$log[ $key ][ $row->status ] = (string) $row->sent_at;
+		}
+		return $log;
+	}
+
+	/**
+	 * Conservative check-before-sending warnings for one
+	 * address (0.73.1). Warnings only: the address is never
+	 * corrected, removed or guessed at, and a warning can be
+	 * a perfectly real address an administrator recognises.
+	 *
+	 * Three patterns, each explained on the screen:
+	 * 1. Eight or more digits in a row before the @, which is
+	 *    how a phone number pasted into an address looks. A
+	 *    year or a short number never trips it.
+	 * 2. A mistyped ending such as .con, .cmo, .ocm, .comm,
+	 *    .couk or .co.ik.
+	 * 3. A domain very close to a well known mail provider,
+	 *    or a well known provider name with an unusual common
+	 *    ending. Known provider domains, including real ones
+	 *    that merely look close such as mail.com and
+	 *    ymail.com, are never warned about, and a provider
+	 *    domain in another country, such as a .fr or .de
+	 *    address, is left alone.
+	 *
+	 * @param string $email A syntactically valid address.
+	 * @return string[] Warnings, empty where nothing looks odd.
+	 */
+	private static function suspicious_email_warnings( $email ) {
+		$warnings = array();
+		$at       = strrpos( (string) $email, '@' );
+		if ( false === $at ) {
+			return $warnings;
+		}
+		$local  = substr( (string) $email, 0, $at );
+		$domain = strtolower( substr( (string) $email, $at + 1 ) );
+		if ( preg_match( '/[0-9]{8,}/', $local ) ) {
+			$warnings[] = __( 'The part before the @ contains 8 or more digits in a row, which can mean a phone number was pasted into the address.', 'cosplay-event-attendees-manager' );
+		}
+		$common = array( 'gmail.com', 'googlemail.com', 'hotmail.com', 'hotmail.co.uk', 'outlook.com', 'outlook.co.uk', 'live.com', 'live.co.uk', 'yahoo.com', 'yahoo.co.uk', 'icloud.com', 'btinternet.com', 'virginmedia.com', 'talktalk.net', 'ntlworld.com', 'sky.com', 'aol.com', 'msn.com', 'me.com', 'protonmail.com', 'proton.me' );
+		$known  = array_merge( $common, array( 'googlemail.co.uk', 'mail.com', 'ymail.com', 'rocketmail.com', 'gmx.com', 'gmx.co.uk', 'fastmail.com', 'zoho.com', 'tutanota.com', 'tuta.com', 'blueyonder.co.uk', 'tiscali.co.uk', 'wanadoo.co.uk', 'freeserve.co.uk', 'orange.net', 'o2.co.uk', 'tesco.net', 'plus.com', 'force9.co.uk', 'dsl.pipex.com' ) );
+		if ( in_array( $domain, $known, true ) ) {
+			return $warnings;
+		}
+		if ( preg_match( '/\.(con|cmo|ocm|comm|couk)$/', $domain ) || preg_match( '/\.co\.ik$/', $domain ) ) {
+			$warnings[] = __( 'The ending of the domain looks mistyped.', 'cosplay-event-attendees-manager' );
+			return $warnings;
+		}
+		$dot    = strpos( $domain, '.' );
+		$label  = false === $dot ? $domain : substr( $domain, 0, $dot );
+		$suffix = false === $dot ? '' : substr( $domain, $dot + 1 );
+		$providers = array( 'gmail', 'googlemail', 'hotmail', 'outlook', 'yahoo', 'icloud', 'btinternet', 'virginmedia', 'protonmail' );
+		if ( in_array( $label, $providers, true ) && in_array( $suffix, array( 'com', 'co.uk', 'net', 'org', 'me', 'co' ), true ) ) {
+			$warnings[] = __( 'The domain uses a well known mail provider name with an unusual ending.', 'cosplay-event-attendees-manager' );
+			return $warnings;
+		}
+		foreach ( $common as $provider_domain ) {
+			$distance = levenshtein( $domain, $provider_domain );
+			$provider_dot = strpos( $provider_domain, '.' );
+			$close = 1 === $distance || ( 2 === $distance && strlen( $provider_domain ) >= 9 && '' !== $domain && $domain[0] === $provider_domain[0] && $suffix === substr( $provider_domain, $provider_dot + 1 ) );
+			if ( $close ) {
+				$warnings[] = sprintf(
+					/* translators: %s: the well known mail domain this address is very close to. */
+					__( 'The domain is very close to %s, so it may be a typing mistake.', 'cosplay-event-attendees-manager' ),
+					$provider_domain
+				);
+				break;
+			}
+		}
+		return $warnings;
+	}
+
+	/**
+	 * A mail log date for the invitation panel (0.73.1).
+	 * sent_at is site local time, so only its date part is
+	 * taken and it is formatted at noon, the same way event
+	 * dates are: no timezone conversion can move the day.
+	 *
+	 * @param string $sent_at Mail log sent_at value.
+	 * @return string Formatted date, or the raw value where it
+	 *                does not look like a stored date.
+	 */
+	private static function past_participant_log_date( $sent_at ) {
+		$date = substr( (string) $sent_at, 0, 10 );
+		if ( ! preg_match( '/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', $date ) ) {
+			return (string) $sent_at;
+		}
+		return date_i18n( get_option( 'date_format' ), strtotime( $date . ' 12:00:00' ) );
 	}
 
 	/**
@@ -1189,7 +1420,12 @@ class CEAM_Mail {
 	 * Send the invitation to the recipients ticked on the Email
 	 * templates screen. The ticked addresses are re-checked
 	 * against the live recipient list, so a stale or tampered
-	 * form can only ever email people who qualify right now.
+	 * form can only ever email people who qualify right now,
+	 * and since 0.73.1 each address is sent to at most once
+	 * per send however many times the form repeats it. An
+	 * already invited address ticked by hand is still sent:
+	 * Select all leaves them out, the server does not overrule
+	 * a deliberate tick.
 	 *
 	 * @return void
 	 */
@@ -1202,11 +1438,16 @@ class CEAM_Mail {
 			$by_email[ strtolower( $recipient['email'] ) ] = $recipient;
 		}
 		$sent = 0;
+		$seen = array();
 		foreach ( $selected as $email ) {
 			$key = strtolower( (string) $email );
-			if ( ! isset( $by_email[ $key ] ) ) {
+			// 0.73.1: one invitation per address per send,
+			// however many times a stale or tampered form
+			// repeats it.
+			if ( isset( $seen[ $key ] ) || ! isset( $by_email[ $key ] ) ) {
 				continue;
 			}
+			$seen[ $key ] = true;
 			if ( self::send_past_participant_invitation( $by_email[ $key ]['email'], $by_email[ $key ]['name'] ) ) {
 				++$sent;
 			}
@@ -1381,6 +1622,7 @@ class CEAM_Mail {
 						<td>
 							<textarea id="ceam_tpl_body" name="ceam_tpl_body" class="large-text" rows="12"><?php echo esc_textarea( $values['body'] ); ?></textarea>
 							<p class="description"><?php esc_html_e( 'Placeholders:', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( $definition['placeholders'] ); ?></p>
+						<p class="description"><?php esc_html_e( 'A link placeholder also works ending in _url instead of _link, so {register_url} and {register_link} give the same address, and {site_link} works as well as {site_url}. Every other placeholder has one spelling only.', 'cosplay-event-attendees-manager' ); ?></p>
 						</td>
 					</tr>
 				</table>
@@ -1440,6 +1682,18 @@ class CEAM_Mail {
 	 * checkbox each, sent by hand. This is the pilot mechanism -
 	 * an administrator can tick just one or two people.
 	 *
+	 * 0.73.1 makes a big send checkable before it happens: the
+	 * exact qualifying, already invited and not yet invited
+	 * counts, an Invited column from the CEAM mail log with
+	 * the latest invited date, Select all ticking only the
+	 * people not yet invited, plain warnings about repeated
+	 * exact names and suspicious addresses, and a two-step
+	 * confirm that says how many people are selected. Changing
+	 * the ticks after the first click disarms the button, so
+	 * the count that was read is always the count that sends.
+	 * An already invited person can still be ticked by hand.
+	 * Nothing here sends, deletes, merges or corrects anything.
+	 *
 	 * @return void
 	 */
 	private function render_past_participant_panel() {
@@ -1455,24 +1709,125 @@ class CEAM_Mail {
 			<p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-011', __( 'Nobody is waiting for an invitation: everyone in the history with an email address already has an account, or has no email address stored. An email address can be added to an entry on the History entries screen.', 'cosplay-event-attendees-manager' ) ) ); ?></p>
 			<?php return; ?>
 		<?php endif; ?>
+		<?php
+		$invited_count     = 0;
+		$duplicate_count   = 0;
+		$suspicious_count  = 0;
+		foreach ( $recipients as $recipient ) {
+			if ( '' !== $recipient['invited_at'] ) {
+				++$invited_count;
+			}
+			if ( $recipient['name_count'] > 1 ) {
+				++$duplicate_count;
+			}
+			if ( $recipient['suspicious'] ) {
+				++$suspicious_count;
+			}
+		}
+		$not_invited_count = count( $recipients ) - $invited_count;
+		?>
+		<p><strong><?php echo esc_html( sprintf(
+			/* translators: 1: qualifying addresses, 2: already invited, 3: not yet invited. */
+			__( 'Qualifying addresses: %1$d. Already invited: %2$d. Not yet invited: %3$d.', 'cosplay-event-attendees-manager' ),
+			count( $recipients ),
+			$invited_count,
+			$not_invited_count
+		) ); ?></strong></p>
+		<p><?php esc_html_e( 'Already invited comes from the CEAM mail log: a past participant invitation WordPress accepted for that address, with the latest date shown. Accepted is not proof of delivery, a failed attempt does not count as an invitation, and purging a row from the Mail log removes it from this check. Select all ticks only the people not yet invited. Somebody already invited can still be ticked by hand, one row at a time, where a second invitation is really meant.', 'cosplay-event-attendees-manager' ); ?></p>
+		<p><?php echo esc_html( sprintf(
+			/* translators: 1: rows sharing an exact name, 2: rows with a suspicious address. */
+			__( 'Check before sending: %1$d rows share an exact name with another address, and %2$d rows have an address that looks suspicious. The reason is on each row. A warning never removes, merges or corrects anybody, and a warned address can be a real one you recognise. Near duplicates with a different spelling are not guessed at, so read the list as well.', 'cosplay-event-attendees-manager' ),
+			$duplicate_count,
+			$suspicious_count
+		) ); ?></p>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="ceam_send_past_participant">
 			<?php wp_nonce_field( 'ceam_send_past_participant' ); ?>
-			<table class="widefat striped" style="max-width: 900px;">
-				<thead><tr><td class="check-column"><input type="checkbox" id="ceam-pp-select-all"></td><th><?php esc_html_e( 'Name', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Email', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Years they took part', 'cosplay-event-attendees-manager' ); ?></th></tr></thead>
+			<p><label><input type="checkbox" id="ceam-pp-select-all"> <?php echo esc_html( sprintf(
+				/* translators: %d: people not yet invited. */
+				__( 'Select all not yet invited (%d)', 'cosplay-event-attendees-manager' ),
+				$not_invited_count
+			) ); ?></label></p>
+			<table class="widefat striped" style="max-width: 1100px;">
+				<thead><tr><td class="check-column"></td><th><?php esc_html_e( 'Name', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Email', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Years they took part', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Invited', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Check before sending', 'cosplay-event-attendees-manager' ); ?></th></tr></thead>
 				<tbody>
 					<?php foreach ( $recipients as $recipient ) : ?>
 						<tr>
-							<td class="check-column"><input type="checkbox" name="ceam_pp_recipients[]" value="<?php echo esc_attr( $recipient['email'] ); ?>"></td>
+							<td class="check-column"><input type="checkbox" name="ceam_pp_recipients[]" value="<?php echo esc_attr( $recipient['email'] ); ?>"<?php echo '' !== $recipient['invited_at'] ? ' data-ceam-invited="1"' : ''; ?> aria-label="<?php echo esc_attr( sprintf(
+								/* translators: 1: person name, 2: email address. */
+								__( 'Select %1$s (%2$s)', 'cosplay-event-attendees-manager' ),
+								$recipient['name'],
+								$recipient['email']
+							) ); ?>"></td>
 							<td><?php echo esc_html( $recipient['name'] ); ?></td>
 							<td><?php echo esc_html( $recipient['email'] ); ?></td>
 							<td><?php echo esc_html( implode( ', ', $recipient['years'] ) ); ?></td>
+							<td>
+								<?php if ( '' !== $recipient['invited_at'] ) : ?>
+									<strong><?php echo esc_html( sprintf(
+										/* translators: %s: latest invited date. */
+										__( 'Already invited: %s', 'cosplay-event-attendees-manager' ),
+										self::past_participant_log_date( $recipient['invited_at'] )
+									) ); ?></strong>
+								<?php else : ?>
+									<?php esc_html_e( 'Not invited', 'cosplay-event-attendees-manager' ); ?>
+									<?php if ( '' !== $recipient['failed_at'] ) : ?>
+										<br><small><?php echo esc_html( sprintf(
+											/* translators: %s: date a send failed. */
+											__( 'A send failed on %s, so no invitation went out.', 'cosplay-event-attendees-manager' ),
+											self::past_participant_log_date( $recipient['failed_at'] )
+										) ); ?></small>
+									<?php endif; ?>
+								<?php endif; ?>
+							</td>
+							<td>
+								<?php if ( $recipient['warnings'] ) : ?>
+									<?php foreach ( $recipient['warnings'] as $warning ) : ?>
+										<?php echo esc_html( $warning ); ?><br>
+									<?php endforeach; ?>
+								<?php endif; ?>
+							</td>
 						</tr>
 					<?php endforeach; ?>
 				</tbody>
 			</table>
-			<script>document.getElementById("ceam-pp-select-all").addEventListener("change",function(){var boxes=document.querySelectorAll("input[name=\"ceam_pp_recipients[]\"]");for(var i=0;i<boxes.length;i++){boxes[i].checked=this.checked;}});</script>
-			<p><button type="submit" class="button button-primary ceam-confirm-submit" data-ceam-confirm-label="<?php esc_attr_e( 'Click again to send the invitations', 'cosplay-event-attendees-manager' ); ?>"><?php esc_html_e( 'Send invitation to selected', 'cosplay-event-attendees-manager' ); ?></button></p>
+			<p><?php esc_html_e( 'Selected:', 'cosplay-event-attendees-manager' ); ?> <strong id="ceam-pp-selected-count">0</strong></p>
+			<p><button type="submit" id="ceam-pp-send" class="button button-primary ceam-confirm-submit" data-ceam-confirm-label="<?php esc_attr_e( 'Click again to send the invitations', 'cosplay-event-attendees-manager' ); ?>" data-ceam-confirm-one="<?php esc_attr_e( 'Click again to send the invitation to 1 selected person', 'cosplay-event-attendees-manager' ); ?>" data-ceam-confirm-many="<?php esc_attr_e( 'Click again to send invitations to %d selected people', 'cosplay-event-attendees-manager' ); ?>"><?php esc_html_e( 'Send invitation to selected', 'cosplay-event-attendees-manager' ); ?></button></p>
+			<script>
+			(function () {
+				var all = document.getElementById("ceam-pp-select-all");
+				var button = document.getElementById("ceam-pp-send");
+				var count = document.getElementById("ceam-pp-selected-count");
+				var boxes = document.querySelectorAll("input[name=\"ceam_pp_recipients[]\"]");
+				if (!all || !button || !count) { return; }
+				var original = button.textContent;
+				function update(disarm) {
+					var n = 0;
+					for (var i = 0; i < boxes.length; i++) { if (boxes[i].checked) { n++; } }
+					count.textContent = String(n);
+					button.disabled = 0 === n;
+					button.setAttribute("data-ceam-confirm-label", 1 === n ? button.getAttribute("data-ceam-confirm-one") : button.getAttribute("data-ceam-confirm-many").replace("%d", String(n)));
+					if (disarm) {
+						button.removeAttribute("data-ceam-armed");
+						button.textContent = original;
+					}
+				}
+				all.addEventListener("change", function () {
+					for (var i = 0; i < boxes.length; i++) {
+						if (all.checked) {
+							if ("1" !== boxes[i].getAttribute("data-ceam-invited")) { boxes[i].checked = true; }
+						} else {
+							boxes[i].checked = false;
+						}
+					}
+					update(true);
+				});
+				for (var i = 0; i < boxes.length; i++) {
+					boxes[i].addEventListener("change", function () { update(true); });
+				}
+				update(false);
+			})();
+			</script>
 		</form>
 		<?php
 	}
