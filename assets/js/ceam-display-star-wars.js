@@ -45,7 +45,7 @@
 			countsTitle: 'Fleet intel',
 			feedTitle: 'Droid feed',
 			clockLabel: 'MISSION CLOCK',
-			droid: 'R2-CEAM',
+			droid: 'R2-ALLSTARS',
 			code: 'MISSION',
 			locked: 'TARGET LOCKED. STAY ON TARGET.',
 			unconfirmed: 'TARGET UNCONFIRMED',
@@ -65,7 +65,7 @@
 			countsTitle: 'Imperial intel',
 			feedTitle: 'Probe droid feed',
 			clockLabel: 'OPERATIONS CLOCK',
-			droid: 'PROBE CEAM-1',
+			droid: 'PROBE ALLSTARS-1',
 			code: 'OPERATION',
 			locked: 'TARGET LOCKED. PROCEED.',
 			unconfirmed: 'TARGET UNCONFIRMED',
@@ -255,7 +255,7 @@
 			'UNCONFIRMED ..... ' + unconfirmed,
 			'MEMBER PANEL .... ' + (members.length ? 'AUTHORISED' : 'NOT IN THIS RESPONSE'),
 			'SOUND ........... ' + (sound ? 'ON' : 'OFF'),
-			'DATA SOURCE ..... CEAM'
+			'DATA SOURCE ..... COSPLAY ALLSTARS'
 		].forEach(function (line) { text(feed, 'li', line); });
 		el('ceam-sw-generated').textContent = data.generated_at ? 'Data ' + new Date(data.generated_at).toLocaleString() : '';
 	}

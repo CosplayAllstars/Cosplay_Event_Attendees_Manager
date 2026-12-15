@@ -1333,7 +1333,7 @@ class CEAM_History_Queries {
 	/** Register the WordPress personal data exporter. */
 	public static function register_exporter( $exporters ) {
 		$exporters['ceam-history-queries'] = array(
-			'exporter_friendly_name' => __( 'CEAM history queries', 'cosplay-event-attendees-manager' ),
+			'exporter_friendly_name' => __( 'Cosplay Allstars history queries', 'cosplay-event-attendees-manager' ),
 			'callback'               => array( __CLASS__, 'export_personal_data' ),
 		);
 		return $exporters;
@@ -1342,7 +1342,7 @@ class CEAM_History_Queries {
 	/** Register the WordPress personal data eraser. */
 	public static function register_eraser( $erasers ) {
 		$erasers['ceam-history-queries'] = array(
-			'eraser_friendly_name' => __( 'CEAM history queries', 'cosplay-event-attendees-manager' ),
+			'eraser_friendly_name' => __( 'Cosplay Allstars history queries', 'cosplay-event-attendees-manager' ),
 			'callback'             => array( __CLASS__, 'erase_personal_data' ),
 		);
 		return $erasers;
@@ -1376,7 +1376,7 @@ class CEAM_History_Queries {
 			}
 			$data[] = array(
 				'group_id'    => 'ceam-history-queries',
-				'group_label' => __( 'CEAM history queries', 'cosplay-event-attendees-manager' ),
+				'group_label' => __( 'Cosplay Allstars history queries', 'cosplay-event-attendees-manager' ),
 				'item_id'     => 'history-query-' . (int) $query->id,
 				'data'        => array(
 					array( 'name' => __( 'Type', 'cosplay-event-attendees-manager' ), 'value' => self::type_label( $query->query_type ) ),
