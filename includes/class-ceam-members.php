@@ -672,6 +672,11 @@ class CEAM_Members {
 					<p><small><?php esc_html_e( 'The character shown under the member\'s name, with its card first. Only their current active characters are listed; a character ticked in this save can be chosen after the form reloads. With several characters and no favourite, none is shown under their name; a single character is shown either way.', 'cosplay-event-attendees-manager' ); ?></small></p>
 					<?php if ( $favourite_character_id && ! $favourite_is_active ) : ?><p><small><?php esc_html_e( 'A previously stored favourite is not a current active character, so it is not shown on the profile or listed here. Saving this form clears that stale stored choice unless a current character is chosen above.', 'cosplay-event-attendees-manager' ); ?></small></p><?php endif; ?>
 				</td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'Our Allstars photo', 'cosplay-event-attendees-manager' ); ?></th><td>
+					<input type="hidden" name="ceam_homage_profile_photo_submitted" value="1">
+					<p><label><input type="checkbox" name="ceam_homage_use_profile_photo" value="1" <?php checked( CEAM_For_Fun::homage_profile_photo_chosen( $member_id ) ); ?>> <?php esc_html_e( 'Use profile photo on Our Allstars', 'cosplay-event-attendees-manager' ); ?></label></p>
+					<p><small><?php esc_html_e( 'The same choice the member has on My Profile, off unless ticked. Tick it to show this member\'s profile photo on their Our Allstars card instead of their personal cosplay photo, or untick it to return them to the usual photo preference. It changes this member only and does not change their personal character photo, favourite cosplay or the global preference. With no profile photo, CEAM uses the usual photo rather than leaving the card blank. Profile visibility and Show me on Our Allstars always win.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				</td></tr>
 				<tr><th scope="row"><?php esc_html_e( 'Awards', 'cosplay-event-attendees-manager' ); ?></th><td>
 					<?php $award_types = CEAM_Awards::get_types(); $member_award_keys = CEAM_Awards::get_member_award_keys( $member_id ); ?>
 					<?php if ( $award_types ) : ?>
@@ -769,6 +774,14 @@ class CEAM_Members {
 			$visibility = 'private';
 		}
 		update_user_meta( $member_id, 'ceam_profile_visibility', $visibility );
+		// 0.73.0: the member's Our Allstars photo choice,
+		// through the same one flag as My Profile and only
+		// after the capability, nonce and member checks
+		// above. The submitted marker means a form left
+		// open over the update preserves it.
+		if ( isset( $_POST['ceam_homage_profile_photo_submitted'] ) ) {
+			CEAM_For_Fun::set_homage_profile_photo_choice( $member_id, isset( $_POST['ceam_homage_use_profile_photo'] ) && is_scalar( $_POST['ceam_homage_use_profile_photo'] ) && '1' === (string) wp_unslash( $_POST['ceam_homage_use_profile_photo'] ) );
+		}
 		// 0.33.0: awards and the carnival count save with the rest
 		// of the admin-edited fields. The ticked keys are validated
 		// against the defined types inside CEAM_Awards.

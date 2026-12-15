@@ -17,9 +17,12 @@
  * the page with a clear reset. Catalogue pages read
  * active master catalogue rows only, never a member,
  * a personal photo or an admin note. Countdown Share
- * Cards read the next dated Worthing Carnival through
- * the display class, so a planned event can never gain
- * an invented date or countdown. Our Allstars is the
+ * Cards read dated public upcoming events through the
+ * display class, so a planned event can never gain an
+ * invented date or countdown. Since 0.73.0 every
+ * downloadable or printed card carries the real site
+ * logo where WordPress holds one, the website and the
+ * motto, and copied words carry the website too. Our Allstars is the
  * one page with member data and its audience is proved
  * inside its data method: Public profiles in public,
  * Members only added only for a logged in active CEAM
@@ -42,8 +45,14 @@ class CEAM_For_Fun {
 	/** User-meta flag: the member unticked Show me on Our Allstars. */
 	const HOMAGE_OPT_OUT_META = 'ceam_homage_opt_out';
 
+	/** User-meta flag: use this member's profile photo on Our Allstars. */
+	const HOMAGE_PROFILE_PHOTO_META = 'ceam_homage_use_profile_photo';
+
 	/** Option: homage photo preference. */
 	const PHOTO_PREFERENCE_OPTION = 'ceam_homage_photo_preference';
+
+	/** Option: logo address override for downloadable cards. */
+	const LOGO_URL_OPTION = 'ceam_for_fun_logo_url';
 
 	/**
 	 * Every For Fun feature, in hub order.
@@ -90,7 +99,7 @@ class CEAM_For_Fun {
 			),
 			'countdown-share-cards'    => array(
 				'title'       => __( 'Countdown Share Cards', 'cosplay-event-attendees-manager' ),
-				'description' => __( 'Pick a style and download a Worthing Carnival countdown picture for your socials, from the real event in CEAM.', 'cosplay-event-attendees-manager' ),
+				'description' => __( 'Choose any dated Cosplay Allstars event, pick a style and download a branded countdown picture for your socials, from the real events in CEAM.', 'cosplay-event-attendees-manager' ),
 				'link_label'  => __( 'Make a card', 'cosplay-event-attendees-manager' ),
 			),
 			'our-allstars'             => array(
@@ -236,6 +245,118 @@ class CEAM_For_Fun {
 	 */
 	public static function sanitize_photo_preference( $value ) {
 		return 'profile' === $value ? 'profile' : 'personal';
+	}
+
+	/**
+	 * Whether one member chose their profile photo here.
+	 *
+	 * Off unless the member, or an administrator on the
+	 * existing member edit screen, deliberately ticked it,
+	 * so adding the choice changes nobody's card.
+	 *
+	 * @param int $user_id Member ID.
+	 * @return bool
+	 */
+	public static function homage_profile_photo_chosen( $user_id ) {
+		return '1' === (string) get_user_meta( $user_id, self::HOMAGE_PROFILE_PHOTO_META, true );
+	}
+
+	/**
+	 * Set or clear one member's Our Allstars photo choice.
+	 *
+	 * The member's own My Profile save and the administrator
+	 * member edit save both come through here, after their
+	 * own capability, nonce and identity checks. This writes
+	 * one flag and nothing else: no personal character photo,
+	 * favourite, profile photo or global preference changes.
+	 *
+	 * @param int  $user_id Member ID.
+	 * @param bool $chosen  Whether to use the profile photo.
+	 * @return void
+	 */
+	public static function set_homage_profile_photo_choice( $user_id, $chosen ) {
+		if ( $chosen ) {
+			update_user_meta( $user_id, self::HOMAGE_PROFILE_PHOTO_META, '1' );
+		} else {
+			delete_user_meta( $user_id, self::HOMAGE_PROFILE_PHOTO_META );
+		}
+	}
+
+	/**
+	 * One Our Allstars photo, under the member's own choice.
+	 *
+	 * A ticked choice with a real profile photo wins for
+	 * that member alone. A ticked choice with no profile
+	 * photo falls back to the existing global rule rather
+	 * than leaving a blank card, and an unticked member gets
+	 * the existing global rule exactly as before. Inclusion
+	 * is settled before this is called, so it can never put
+	 * a Private, inactive or opted out member on the page.
+	 *
+	 * @param string $personal_photo Personal headline character photo.
+	 * @param string $profile_photo  Profile photo.
+	 * @param string $preference     Global personal or profile preference.
+	 * @param bool   $use_profile    This member's own choice.
+	 * @return string
+	 */
+	public static function homage_photo( $personal_photo, $profile_photo, $preference, $use_profile ) {
+		if ( $use_profile && '' !== $profile_photo ) {
+			return $profile_photo;
+		}
+		return 'profile' === $preference
+			? ( '' !== $profile_photo ? $profile_photo : $personal_photo )
+			: ( '' !== $personal_photo ? $personal_photo : $profile_photo );
+	}
+
+	/**
+	 * The real site logo address, or an empty string.
+	 *
+	 * Simon, 15 December 2026: anything downloadable
+	 * carries the Cosplay Allstars logo and website, to
+	 * maximise exposure. This is the site's own logo,
+	 * never a redrawn imitation. An administrator override
+	 * in Settings wins, then the WordPress site logo, then
+	 * the theme custom logo Astra sets, then the site icon.
+	 * Nothing set anywhere gives an empty string and the
+	 * cards fall back to clean words alone.
+	 *
+	 * @return string
+	 */
+	public static function logo_url() {
+		$override = trim( (string) get_option( self::LOGO_URL_OPTION, '' ) );
+		if ( '' !== $override ) {
+			return $override;
+		}
+		foreach ( array( absint( get_option( 'site_logo' ) ), absint( get_theme_mod( 'custom_logo' ) ) ) as $attachment_id ) {
+			if ( $attachment_id ) {
+				$url = (string) wp_get_attachment_image_url( $attachment_id, 'full' );
+				if ( '' !== $url ) {
+					return $url;
+				}
+			}
+		}
+		return (string) get_site_icon_url( 512 );
+	}
+
+	/**
+	 * The branding every downloadable card carries.
+	 *
+	 * The website is read from the site address itself, so
+	 * the cards always name the site they came from, and
+	 * the motto is the one group facts copy the consoles
+	 * and Our Allstars already use.
+	 *
+	 * @return array Logo, website and motto.
+	 */
+	public static function brand() {
+		$group = CEAM_Display_Dashboards::group_facts();
+		$host  = (string) wp_parse_url( home_url( '/' ), PHP_URL_HOST );
+		return array(
+			'logo_url' => self::logo_url(),
+			'website'  => '' !== $host ? $host : home_url( '/' ),
+			'home_url' => home_url( '/' ),
+			'motto'    => $group['motto'],
+		);
 	}
 
 	/**
@@ -447,9 +568,7 @@ class CEAM_For_Fun {
 			if ( $photo_id ) {
 				$profile_photo = (string) wp_get_attachment_image_url( $photo_id, 'medium' );
 			}
-			$photo = 'profile' === self::photo_preference()
-				? ( '' !== $profile_photo ? $profile_photo : $personal_photo )
-				: ( '' !== $personal_photo ? $personal_photo : $profile_photo );
+			$photo = self::homage_photo( $personal_photo, $profile_photo, self::photo_preference(), self::homage_profile_photo_chosen( $user_id ) );
 			$award_keys   = CEAM_Awards::get_member_award_keys( $user_id );
 			$award_labels = array();
 			foreach ( $award_keys as $key ) {
@@ -825,13 +944,15 @@ class CEAM_For_Fun {
 	public static function render( $slug ) {
 		$features = self::features();
 		$feature  = $features[ $slug ];
-		$data     = array( 'slug' => $slug );
+		$data     = array( 'slug' => $slug, 'brand' => self::brand() );
 		if ( 'random-cosplay-challenge' === $slug ) {
 			$data['characters'] = self::catalogue( false );
 		} elseif ( 'character-memory-game' === $slug ) {
 			$data['characters'] = self::catalogue( true );
 		} elseif ( 'countdown-share-cards' === $slug ) {
-			$data['event'] = CEAM_Display_Dashboards::countdown_event();
+			$countdown = CEAM_Display_Dashboards::countdown_events();
+			$data['events'] = $countdown['events'];
+			$data['default_index'] = $countdown['default_index'];
 		}
 		$json = wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
 		if ( false === $json ) {
@@ -877,7 +998,7 @@ class CEAM_For_Fun {
 <?php if ( 'carnival-bingo' === $slug ) { ?>
 	<p class="ceam-ff-privacy"><?php esc_html_e( 'Your bingo card and taps are kept only in this browser on this device, so they survive a refresh on parade day. They are never sent to Cosplay Allstars, there is no account and no cookie, and Reset card clears them.', 'cosplay-event-attendees-manager' ); ?></p>
 <?php } elseif ( 'countdown-share-cards' === $slug ) { ?>
-	<p class="ceam-ff-privacy"><?php esc_html_e( 'The date comes from the real Worthing Carnival event in CEAM. A planned event with no exact date never gets a countdown here.', 'cosplay-event-attendees-manager' ); ?></p>
+	<p class="ceam-ff-privacy"><?php esc_html_e( 'Every date comes from a real dated event in CEAM. Planned events with no exact date, drafts and events that have finished are never offered, so no countdown is ever invented.', 'cosplay-event-attendees-manager' ); ?></p>
 <?php } else { ?>
 	<p class="ceam-ff-privacy"><?php esc_html_e( 'Just for fun, in your browser. No account, and nothing you do here is sent to or stored by Cosplay Allstars.', 'cosplay-event-attendees-manager' ); ?></p>
 <?php } ?>
