@@ -247,7 +247,7 @@ button { min-height: 44px; cursor: pointer; }
 
 /* Parade growth as glass containment tubes: one a year, the
    green level from the contract, bubbles in the liquid. */
-#ceam-ghost-growth { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 9px; height: 216px; padding-top: 8px; }
+#ceam-ghost-growth { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 9px; height: 216px; padding-top: 8px; }
 .ceam-ghost-tube-col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; height: 100%; }
 .ceam-ghost-tube-col strong { font-family: var(--mono); font-size: 12px; line-height: 1.15; text-align: center; margin-bottom: 8px; color: var(--accent-2); overflow-wrap: anywhere; }
 .ceam-ghost-tube {
@@ -349,7 +349,9 @@ button { min-height: 44px; cursor: pointer; }
 	#ceam-ghost-member { grid-template-columns: 88px minmax(0,1fr); }
 	#ceam-ghost-member img, .ceam-ghost-member-placeholder { width: 88px; height: 88px; }
 	.ceam-ghost-count strong { font-size: 19px; padding: 4px 10px; }
-	#ceam-ghost-growth { height: 192px; gap: 6px; }
+	#ceam-ghost-growth { height: 192px; gap: 4px; }
+	.ceam-ghost-tube-col strong { font-size: 10px; }
+	.ceam-ghost-tube-year { font-size: 10px; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
 	*, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }

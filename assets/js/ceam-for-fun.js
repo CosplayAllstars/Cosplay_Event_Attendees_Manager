@@ -1,4 +1,4 @@
-/* CEAM For Fun pages (0.71.0).
+/* CEAM For Fun pages (0.71.0, branded cards 0.73.0).
    Games and generators in the visitor's browser only:
    no account, no sound, nothing sent to or stored by
    the site. Carnival Bingo alone keeps its card and
@@ -200,9 +200,40 @@
   }
   function countdownLine(result) {
     if (!result) { return ""; }
-    if (result.state === "underway") { return "It is carnival time"; }
+    if (result.state === "underway") { return "Happening now"; }
     if (result.state === "today") { return "Today"; }
     return result.days === 1 ? "1 day to go" : result.days + " days to go";
+  }
+
+  /* Copied words always carry the website, once. */
+  function brandCopy(text, brand) {
+    var site = brand && brand.website ? String(brand.website) : "";
+    text = String(text);
+    if (!site || text.indexOf(site) >= 0) { return text; }
+    return text + " " + site;
+  }
+  /* The selector default, clamped to the real list. */
+  function countdownChoice(events, defaultIndex) {
+    if (!events || !events.length) { return -1; }
+    var index = Math.floor(Number(defaultIndex));
+    if (isNaN(index) || index < 0) { return 0; }
+    return Math.min(index, events.length - 1);
+  }
+  function eventCountdown(nowMs, event) {
+    if (!event || !event.countdown_target) { return null; }
+    return countdown(nowMs, Date.parse(event.countdown_target),
+      event.countdown_end ? Date.parse(event.countdown_end) : null);
+  }
+  function cardFilename(title) {
+    var slug = String(title || "event").toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+    return "cosplay-allstars-" + (slug || "event") + "-countdown.png";
+  }
+  /* A logo fitted inside its plate area, never stretched. */
+  function logoFit(width, height, maxWidth, maxHeight) {
+    if (!width || !height) { return null; }
+    var scale = Math.min(maxWidth / width, maxHeight / height);
+    return { width: Math.round(width * scale), height: Math.round(height * scale) };
   }
 
   var logic = {
@@ -211,7 +242,9 @@
     pick: pick, shuffle: shuffle, challenge: challenge, quizResult: quizResult,
     bingoCard: bingoCard, bingoLines: bingoLines, validBingo: validBingo,
     memoryDeck: memoryDeck, isMatch: isMatch, generatedName: generatedName,
-    saying: saying, countdown: countdown, countdownLine: countdownLine
+    saying: saying, countdown: countdown, countdownLine: countdownLine,
+    brandCopy: brandCopy, countdownChoice: countdownChoice,
+    eventCountdown: eventCountdown, cardFilename: cardFilename, logoFit: logoFit
   };
   if (typeof module !== "undefined" && module.exports) { module.exports = logic; }
   if (typeof document === "undefined") { return; }
@@ -222,6 +255,37 @@
   var data = {};
   try { data = JSON.parse(dataNode.textContent || "{}"); } catch (error) { data = {}; }
   var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var brand = data.brand || {};
+  if (!brand.website) { brand.website = window.location.host; }
+  if (!brand.motto) { brand.motto = "Create. Inspire. Unite."; }
+  /* The real site logo, loaded once. Same origin needs
+     no permission dance. A logo on another origin is
+     asked for with CORS, so it either loads cleanly or
+     not at all, and a canvas can never be tainted into
+     refusing its download. Failure, slowness or no logo
+     at all all fall back to clean words. */
+  var logoImage = null, logoState = "none", logoWaiters = [];
+  function logoSettled(state) {
+    if (logoState !== "loading") { return; }
+    logoState = state;
+    logoWaiters.splice(0).forEach(function (waiter) { waiter(); });
+  }
+  function whenLogoReady(callback) {
+    if (logoState === "loading") { logoWaiters.push(callback); } else { callback(); }
+  }
+  if (brand.logo_url) {
+    logoState = "loading";
+    logoImage = new Image();
+    try {
+      if (new URL(brand.logo_url, window.location.href).origin !== window.location.origin) {
+        logoImage.crossOrigin = "anonymous";
+      }
+    } catch (error) { /* A relative address is same origin. */ }
+    logoImage.onload = function () { logoSettled(logoImage.naturalWidth ? "ready" : "failed"); };
+    logoImage.onerror = function () { logoSettled("failed"); };
+    window.setTimeout(function () { logoSettled("failed"); }, 4000);
+    logoImage.src = brand.logo_url;
+  }
 
   function el(tag, className, text) {
     var node = document.createElement(tag);
@@ -247,6 +311,7 @@
     return node;
   }
   function copyText(text, status) {
+    text = brandCopy(text, brand);
     function done() { status.textContent = "Copied. Paste it wherever you like."; }
     function failed() { status.textContent = "Copy did not work in this browser. The words are on the page to copy by hand."; }
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -264,12 +329,20 @@
     document.body.removeChild(area);
   }
   function download(canvas, filename) {
-    var link = document.createElement("a");
-    link.download = filename;
-    link.href = canvas.toDataURL("image/png");
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    /* Wait for the logo attempt, redraw with whatever
+       arrived, then download. A failed logo is words
+       alone, never a failed download. */
+    whenLogoReady(function () {
+      if (canvas._ceamCard) {
+        drawCard(canvas, canvas._ceamCard[0], canvas._ceamCard[1], canvas._ceamCard[2], canvas._ceamCard[3]);
+      }
+      var link = document.createElement("a");
+      link.download = filename;
+      link.href = canvas.toDataURL("image/png");
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    });
   }
 
   var STYLES = {
@@ -300,11 +373,15 @@
     ctx.fillStyle = colour;
     ctx.fill();
   }
-  /* One original coded share card, 1080 by 1080. No
-     picture, logo or artwork is loaded, so the download
-     can never fail on somebody else's file. */
+  /* One share card, 1080 by 1080, original coded art
+     with a cream brand plate at the foot of every card:
+     the real site logo where it loaded, Cosplay
+     Allstars, the website and the motto. The plate is
+     pale on purpose, so a logo drawn for a website
+     header stays readable on every style. */
   function drawCard(canvas, styleKey, kicker, heading, lines) {
     var style = STYLES[styleKey] || STYLES.plum;
+    canvas._ceamCard = [styleKey, kicker, heading, lines];
     canvas.width = 1080; canvas.height = 1080;
     var ctx = canvas.getContext("2d");
     var gradient = ctx.createLinearGradient(0, 0, 0, 1080);
@@ -346,32 +423,66 @@
     ctx.fillStyle = "rgba(10,5,16,.72)";
     ctx.strokeStyle = style.accent; ctx.lineWidth = 6;
     ctx.beginPath();
-    if (ctx.roundRect) { ctx.roundRect(80, 205, 920, 680, 42); } else { ctx.rect(80, 205, 920, 680); }
+    if (ctx.roundRect) { ctx.roundRect(80, 185, 920, 615, 42); } else { ctx.rect(80, 185, 920, 615); }
     ctx.fill(); ctx.stroke();
     ctx.textAlign = "center";
     ctx.fillStyle = style.accent;
     ctx.font = "700 38px Rajdhani, Barlow, sans-serif";
-    ctx.fillText(String(kicker).toUpperCase(), 540, 292);
-    star(ctx, 540, 348, 34, style.accent);
+    ctx.fillText(String(kicker).toUpperCase(), 540, 268);
+    star(ctx, 540, 320, 32, style.accent);
     ctx.fillStyle = style.ink;
-    ctx.font = "700 86px Rajdhani, Barlow, sans-serif";
-    var headingLines = wrap(ctx, heading, 800).slice(0, 3);
-    y = 470;
-    headingLines.forEach(function (line) { ctx.fillText(line, 540, y); y += 94; });
-    ctx.font = "600 42px Barlow, sans-serif";
-    ctx.fillStyle = style.soft;
-    y += 22;
-    lines.forEach(function (line) {
-      wrap(ctx, line, 790).slice(0, 2).forEach(function (part) {
-        if (y < 845) { ctx.fillText(part, 540, y); y += 54; }
-      });
+    /* Type steps down for long real names, sayings and
+       venues rather than truncating them to make room for
+       the brand plate. */
+    var headingSize = 86, headingLines = [];
+    while (headingSize >= 48) {
+      ctx.font = "700 " + headingSize + "px Rajdhani, Barlow, sans-serif";
+      headingLines = wrap(ctx, heading, 800);
+      if (headingLines.length <= 3) { break; }
+      headingSize -= 8;
+    }
+    headingLines = headingLines.slice(0, 3);
+    y = 438;
+    headingLines.forEach(function (line) {
+      ctx.fillText(line, 540, y);
+      y += Math.round(headingSize * 1.08);
     });
-    ctx.fillStyle = style.accent;
-    ctx.font = "700 34px Rajdhani, Barlow, sans-serif";
-    ctx.fillText("COSPLAY ALLSTARS", 540, 955);
+    y += 18;
+    var bodySizes = [42, 38, 34, 30, 27], bodySize = 27, bodyLines = [];
+    for (i = 0; i < bodySizes.length; i++) {
+      bodySize = bodySizes[i];
+      ctx.font = "600 " + bodySize + "px Barlow, sans-serif";
+      bodyLines = [];
+      lines.forEach(function (line) {
+        bodyLines = bodyLines.concat(wrap(ctx, line, 790));
+      });
+      if (y + Math.max(0, bodyLines.length - 1) * Math.round(bodySize * 1.28) <= 778) { break; }
+    }
     ctx.fillStyle = style.soft;
-    ctx.font = "700 27px Rajdhani, Barlow, sans-serif";
-    ctx.fillText("CREATE. INSPIRE. UNITE.", 540, 1002);
+    bodyLines.forEach(function (part) {
+      if (y <= 778) { ctx.fillText(part, 540, y); y += Math.round(bodySize * 1.28); }
+    });
+    ctx.fillStyle = "#fff7ea";
+    ctx.strokeStyle = style.accent; ctx.lineWidth = 6;
+    ctx.beginPath();
+    if (ctx.roundRect) { ctx.roundRect(80, 822, 920, 205, 38); } else { ctx.rect(80, 822, 920, 205); }
+    ctx.fill(); ctx.stroke();
+    var fit = logoState === "ready" && logoImage
+      ? logoFit(logoImage.naturalWidth, logoImage.naturalHeight, 360, 165) : null;
+    var brandX = 540;
+    if (fit) {
+      ctx.drawImage(logoImage, 300 - fit.width / 2, 924 - fit.height / 2, fit.width, fit.height);
+      brandX = 752;
+    }
+    ctx.fillStyle = "#2a1429";
+    ctx.font = "700 " + (fit ? 42 : 50) + "px Rajdhani, Barlow, sans-serif";
+    ctx.fillText("COSPLAY ALLSTARS", brandX, 900);
+    ctx.fillStyle = "#8e2f4f";
+    ctx.font = "700 " + (fit ? 38 : 44) + "px Rajdhani, Barlow, sans-serif";
+    ctx.fillText(String(brand.website), brandX, 954);
+    ctx.fillStyle = "#5c4356";
+    ctx.font = "700 28px Rajdhani, Barlow, sans-serif";
+    ctx.fillText(String(brand.motto).toUpperCase(), brandX, 1000);
     return canvas;
   }
   function cardCanvas(styleKey, kicker, heading, lines) {
@@ -488,6 +599,18 @@
     function save() {
       try { window.localStorage.setItem(key, JSON.stringify(state)); } catch (error) { /* A browser that refuses storage still plays for this visit. */ }
     }
+    var printBrand = el("div", "ceam-ff-print-brand");
+    if (brand.logo_url) {
+      var printLogo = document.createElement("img");
+      printLogo.src = brand.logo_url;
+      printLogo.alt = "Cosplay Allstars logo";
+      printLogo.onerror = function () { printLogo.remove(); };
+      printBrand.appendChild(printLogo);
+    }
+    printBrand.appendChild(el("strong", "", "COSPLAY ALLSTARS"));
+    printBrand.appendChild(el("span", "", brand.website));
+    printBrand.appendChild(el("span", "", String(brand.motto).toUpperCase()));
+    box.appendChild(printBrand);
     box.appendChild(el("h2", "", "Spot them, tap them"));
     box.appendChild(el("p", "", "A line across, down or corner to corner wins the moment. The full card wins the day, and probably a spotter's respect."));
     var status = statusLine(box);
@@ -652,29 +775,50 @@
   }
 
   function countdownCards() {
-    var box = panel(false), event = data.event || null;
-    var target = event && event.countdown_target ? Date.parse(event.countdown_target) : null;
-    var result = countdown(Date.now(), target, event && event.end_date ? Date.parse(event.end_date + "T23:59:59") : null);
-    if (!event || !result) {
-      box.appendChild(el("h2", "", "No dated carnival to count to"));
-      box.appendChild(el("p", "", "CEAM has no upcoming Worthing Carnival with an exact date just now, so there is no countdown card rather than an invented one. A planned event never gets a date here."));
+    var box = panel(false), events = data.events || [];
+    var chosenIndex = countdownChoice(events, data.default_index);
+    if (chosenIndex < 0) {
+      box.appendChild(el("h2", "", "No dated event to count to"));
+      box.appendChild(el("p", "", "CEAM has no public upcoming event with an exact date just now, so there is no countdown card rather than an invented one. Planned events, drafts and events that have finished are never offered here."));
       return;
     }
-    box.appendChild(el("h2", "", event.title));
-    box.appendChild(el("p", "", event.date_label + (event.location ? ", " + event.location : "") + ". " + countdownLine(result) + "."));
-    box.appendChild(el("p", "ceam-ff-note", "Pick a style, then download a square picture made for socials."));
+    box.appendChild(el("h2", "", "Choose an event"));
+    box.appendChild(el("p", "", "Anyone can make a card for any dated Cosplay Allstars event. Pick the event and a style, then download a square picture made for socials, logo, website and all."));
+    var label = el("label", "ceam-ff-select-label", "Event");
+    label.htmlFor = "ceam-ff-event";
+    box.appendChild(label);
+    var select = el("select", "ceam-ff-select");
+    select.id = "ceam-ff-event";
+    events.forEach(function (event, index) {
+      var option = el("option", "", event.title + " - " + event.date_label);
+      option.value = String(index);
+      select.appendChild(option);
+    });
+    select.value = String(chosenIndex);
+    box.appendChild(select);
+    var summary = el("p", "ceam-ff-event-summary", "");
+    summary.setAttribute("aria-live", "polite");
+    box.appendChild(summary);
     var styles = el("div", "ceam-ff-styles");
     var canvas = el("canvas", "ceam-ff-canvas");
     canvas.setAttribute("role", "img");
-    canvas.setAttribute("aria-label", event.title + ", " + event.date_label + ", " + countdownLine(result));
-    var chosen = "seaside";
+    var chosen = "seaside", current = null, result = null;
     function draw() {
-      drawCard(canvas, chosen, "Worthing Carnival", countdownLine(result),
-        [event.title, event.date_label, event.location].filter(Boolean));
+      current = events[chosenIndex];
+      result = eventCountdown(Date.now(), current);
+      summary.textContent = current.title + ". " + current.date_label +
+        (current.location ? ", " + current.location : "") + ". " + countdownLine(result) + ".";
+      canvas.setAttribute("aria-label", current.title + ", " + current.date_label + ", " + countdownLine(result));
+      drawCard(canvas, chosen, "Countdown", countdownLine(result),
+        [current.title, current.date_label, current.location].filter(Boolean));
       Array.prototype.forEach.call(styles.children, function (node) {
         node.setAttribute("aria-pressed", node._style === chosen ? "true" : "false");
       });
     }
+    select.addEventListener("change", function () {
+      chosenIndex = countdownChoice(events, Number(select.value));
+      draw();
+    });
     Object.keys(STYLES).forEach(function (key) {
       var node = button(STYLES[key].label, "secondary", function () { chosen = key; draw(); });
       node._style = key;
@@ -685,15 +829,17 @@
     var status = statusLine(box);
     var actions = el("div", "ceam-ff-actions");
     actions.appendChild(button("Download countdown card", "", function () {
-      download(canvas, "worthing-carnival-countdown.png");
+      download(canvas, cardFilename(current.title));
       status.textContent = "Your countdown card has downloaded.";
     }));
     actions.appendChild(button("Copy the words", "secondary", function () {
-      copyText(countdownLine(result) + ". " + event.title + ", " + event.date_label +
-        (event.location ? ", " + event.location : "") + ". Cosplay Allstars. Create, inspire, unite.", status);
+      copyText(countdownLine(result) + ". " + current.title + ", " + current.date_label +
+        (current.location ? ", " + current.location : "") + ". Cosplay Allstars. " + brand.motto, status);
     }));
     box.appendChild(actions);
+    box.appendChild(el("p", "ceam-ff-note", "Dated public upcoming events only, in date order, with Worthing Carnival chosen first where there is one. A planned event has no exact date, so it never gets a countdown, and drafts and finished events are not offered."));
     draw();
+    whenLogoReady(draw);
   }
 
   var pages = {

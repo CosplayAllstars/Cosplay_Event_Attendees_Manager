@@ -245,7 +245,7 @@ button { min-height: 44px; cursor: pointer; }
 .ceam-who-history { color: var(--dim); font-size: 14px; margin: 12px 0 4px; }
 
 /* Parade growth as glass rotor tubes, level from contract. */
-#ceam-who-growth { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 9px; height: 216px; padding-top: 8px; }
+#ceam-who-growth { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 9px; height: 216px; padding-top: 8px; }
 .ceam-who-marker-col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; height: 100%; }
 .ceam-who-marker-col strong { font-family: var(--mono); font-size: 12px; line-height: 1.15; text-align: center; margin-bottom: 8px; color: var(--accent-2); overflow-wrap: anywhere; }
 .ceam-who-tube {
@@ -338,7 +338,9 @@ button { min-height: 44px; cursor: pointer; }
 	#ceam-who-member { grid-template-columns: 88px minmax(0,1fr); }
 	#ceam-who-member img, .ceam-who-member-placeholder { width: 88px; height: 88px; }
 	.ceam-who-count strong { font-size: 19px; padding: 4px 10px; }
-	#ceam-who-growth { height: 192px; gap: 6px; }
+	#ceam-who-growth { height: 192px; gap: 4px; }
+	.ceam-who-marker-col strong { font-size: 10px; }
+	.ceam-who-marker-year { font-size: 10px; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
 	*, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }

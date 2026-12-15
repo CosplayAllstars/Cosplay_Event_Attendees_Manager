@@ -250,7 +250,7 @@ button { min-height: 44px; cursor: pointer; }
 
 /* Parade growth as building blocks: one stack a year, seams
    between the blocks and a stud on top. */
-#ceam-toy-growth { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 9px; height: 208px; padding-top: 10px; }
+#ceam-toy-growth { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 9px; height: 208px; padding-top: 10px; }
 .ceam-toy-block-col { display: flex; flex-direction: column; justify-content: flex-end; align-items: center; min-width: 0; height: 100%; }
 .ceam-toy-block-col strong { font-family: var(--display); font-weight: 600; font-size: 13px; line-height: 1.15; text-align: center; margin-bottom: 12px; overflow-wrap: anywhere; }
 .ceam-toy-block-stack {
@@ -271,6 +271,8 @@ button { min-height: 44px; cursor: pointer; }
 .ceam-toy-block-col:nth-child(3) .ceam-toy-block-stack { --block: #2ec4b6; }
 .ceam-toy-block-col:nth-child(4) .ceam-toy-block-stack { --block: #3a86ff; }
 .ceam-toy-block-col:nth-child(5) .ceam-toy-block-stack { --block: #7b61c9; }
+.ceam-toy-block-col:nth-child(6) .ceam-toy-block-stack { --block: #ff8fab; }
+.ceam-toy-block-col:nth-child(7) .ceam-toy-block-stack { --block: #80b918; }
 .ceam-toy-block-year { font-family: var(--mono); font-size: 11px; color: var(--dim); margin-top: 7px; }
 
 /* The spelling toy: an orange plastic shell, a green screen
@@ -372,7 +374,9 @@ button { min-height: 44px; cursor: pointer; }
 	#ceam-toy-member { grid-template-columns: 88px minmax(0,1fr); }
 	#ceam-toy-member img, .ceam-toy-member-placeholder { width: 88px; height: 88px; }
 	.ceam-toy-menu-item strong { font-size: 20px; padding: 4px 10px; }
-	#ceam-toy-growth { height: 184px; gap: 6px; }
+	#ceam-toy-growth { height: 184px; gap: 4px; }
+	.ceam-toy-block-col strong { font-size: 10px; }
+	.ceam-toy-block-year { font-size: 10px; white-space: nowrap; }
 	.ceam-toy footer { border-radius: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {

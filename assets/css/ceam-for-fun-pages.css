@@ -1,4 +1,4 @@
-/* CEAM For Fun pages (0.71.0).
+/* CEAM For Fun pages (0.71.0, branded cards 0.73.0).
    Eight pages in the hub family, plum and amber, mobile
    first because these are phone pages at events: one
    column, big tap targets, no horizontal overflow, no
@@ -179,6 +179,19 @@ body {
 .ceam-ff-category { color: #e9c46a; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; font-size: 14px; }
 
 /* Countdown cards */
+.ceam-ff-select-label {
+  display: block; font-weight: 700; color: #ffe1a0;
+  letter-spacing: .08em; text-transform: uppercase;
+  font-size: 14px; margin: 18px 0 8px;
+}
+.ceam-ff-select {
+  display: block; width: 100%; min-height: 56px;
+  font: inherit; font-weight: 700; color: #ffffff;
+  background: #1e0f22; border: 2px solid #ffb020;
+  border-radius: 14px; padding: 12px 16px;
+}
+.ceam-ff-event-summary { font-size: 19px; color: #ffffff; margin-top: 16px; }
+.ceam-ff-print-brand { display: none; }
 .ceam-ff-styles { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0; }
 .ceam-ff-styles button[aria-pressed="true"] { background: #ffb020; color: #2a1429; }
 .ceam-ff-canvas {
@@ -270,4 +283,12 @@ body {
   .ceam-ff-panel { border: 2px solid #111111; background: #ffffff; box-shadow: none; }
   .ceam-ff-bingo button { border: 2px solid #111111; background: #ffffff; color: #111111; min-height: 110px; }
   .ceam-ff-bingo button[aria-pressed="true"] { background: #dddddd; color: #111111; }
+  .ceam-ff-crumbs, .ceam-crumbs { display: none; }
+  .ceam-ff-print-brand {
+    display: flex; flex-direction: column; align-items: center;
+    gap: 2px; text-align: center; margin: 0 0 18px; color: #111111;
+  }
+  .ceam-ff-print-brand img { max-width: 260px; max-height: 120px; object-fit: contain; }
+  .ceam-ff-print-brand strong { font-size: 24px; letter-spacing: .12em; }
+  .ceam-ff-print-brand span { font-weight: 700; }
 }
