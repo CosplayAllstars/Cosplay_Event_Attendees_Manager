@@ -1,10 +1,10 @@
 # Cosplay Event Attendees Manager - Admin How To Guide
 
-**Cosplay Allstars | CEAM 0.74.0 | Database 1.11.0 | 15 December 2026**
+**Cosplay Allstars | CEAM 0.75.0 | Database 1.12.0 | 15 December 2026**
 
-This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.74.0. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0, for Member since dating a member from their earliest linked history year in 0.55.1, for the simple historical attendance CSV added in 0.56.0 and for the upcoming-events shortcode added in 0.57.0, for the 16:9 event cover display in 0.57.1 for adding event gallery photos several at a time in 0.58.0 for the secure read-only dashboard feed in 0.59.0 for the phone header login panel fix in 0.59.1 for the member login redirect guard in 0.59.2 for the member toolbar guard in 0.59.3 for My Favourite Cosplay in 0.60.0 for its no-default headline and administrator control in 0.60.1 for the automatic Member Feature Notice and sidebar version in 0.61.0 for the Jarvis display dashboard in 0.62.0 for its prototype fonts and Sir Reginald image fix in 0.62.1 for the Star Wars inspired display dashboard in 0.63.0 for its phone header fix in 0.63.1 for the Toy Story inspired display dashboard in 0.64.0 for its double tap claw machine fix in 0.64.1 for the Ghostbusters inspired display dashboard in 0.65.0 for the Back to the Future inspired display dashboard in 0.66.0 for the Doctor Who inspired display dashboard in 0.67.0 for the dashboards index page in 0.68.0 for the two phone clock styling fixes in 0.68.1 for the privacy light dashboard visit counter in 0.69.0 for the For Fun hub in 0.70.0 for the eight For Fun pages, breadcrumbs and Our Allstars in 0.71.0 for the previous and next dashboard links in 0.72.0 and for the branded downloadable cards, countdown event selector, parade growth setting and member Our Allstars photo choice in 0.73.0 and for the past-participant mailshot safety fix in 0.73.1 and for the per-event character choices lock and catalogue master image rule in 0.74.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
+This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.75.0. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0, for Member since dating a member from their earliest linked history year in 0.55.1, for the simple historical attendance CSV added in 0.56.0 and for the upcoming-events shortcode added in 0.57.0, for the 16:9 event cover display in 0.57.1 for adding event gallery photos several at a time in 0.58.0 for the secure read-only dashboard feed in 0.59.0 for the phone header login panel fix in 0.59.1 for the member login redirect guard in 0.59.2 for the member toolbar guard in 0.59.3 for My Favourite Cosplay in 0.60.0 for its no-default headline and administrator control in 0.60.1 for the automatic Member Feature Notice and sidebar version in 0.61.0 for the Jarvis display dashboard in 0.62.0 for its prototype fonts and Sir Reginald image fix in 0.62.1 for the Star Wars inspired display dashboard in 0.63.0 for its phone header fix in 0.63.1 for the Toy Story inspired display dashboard in 0.64.0 for its double tap claw machine fix in 0.64.1 for the Ghostbusters inspired display dashboard in 0.65.0 for the Back to the Future inspired display dashboard in 0.66.0 for the Doctor Who inspired display dashboard in 0.67.0 for the dashboards index page in 0.68.0 for the two phone clock styling fixes in 0.68.1 for the privacy light dashboard visit counter in 0.69.0 for the For Fun hub in 0.70.0 for the eight For Fun pages, breadcrumbs and Our Allstars in 0.71.0 for the previous and next dashboard links in 0.72.0 and for the branded downloadable cards, countdown event selector, parade growth setting and member Our Allstars photo choice in 0.73.0 and for the past-participant mailshot safety fix in 0.73.1 and for the per-event character choices lock and catalogue master image rule in 0.74.0 and for the Event Enquiries Release B shared conversation in 0.75.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
 
-A build being available is not by itself an instruction to put it on live, and installing 0.74.0 opens neither the public enquiry form nor the dashboard feed: both are off by default, and switching either on is a deliberate, separate decision (sections 3.13 and 4.11). The public Jarvis, Star Wars inspired, Toy Story inspired, Ghostbusters inspired, Back to the Future inspired and Doctor Who inspired displays are separate and on by default, each with its own Settings switch, and so are the dashboards index page that lists them and the For Fun hub above it (section 4.12). The privacy light visit counter is on by default too, one count per page per day with no cookies, no IP addresses and no member tracking, and logged in administrators are not counted unless Settings says otherwise (sections 4.6 and 4.12). Report issues with the exact message, the screen you were on, and what you were trying to do.
+A build being available is not by itself an instruction to put it on live, and installing 0.75.0 opens neither the public enquiry form nor the dashboard feed: both are off by default, and switching either on is a deliberate, separate decision (sections 3.13 and 4.11). The public Jarvis, Star Wars inspired, Toy Story inspired, Ghostbusters inspired, Back to the Future inspired and Doctor Who inspired displays are separate and on by default, each with its own Settings switch, and so are the dashboards index page that lists them and the For Fun hub above it (section 4.12). The privacy light visit counter is on by default too, one count per page per day with no cookies, no IP addresses and no member tracking, and logged in administrators are not counted unless Settings says otherwise (sections 4.6 and 4.12). Report issues with the exact message, the screen you were on, and what you were trying to do.
 
 > **Golden rules:** take a backup before imports, deletions or resets; never use the full event-data reset on live; test with clearly labelled TEST data; and if a message blocks you, read it - CEAM usually refuses to protect data, and Chapter 5 explains why and how to fix it.
 
@@ -211,6 +211,10 @@ Cautions: the My Profile opt-out covers announcements and the automatic new-even
 | **Verification link days** | 7 | How long a single-use verification link lasts; clamped to 1-60. |
 | **Enquiries per address per day** | 10 | Accepted public enquiries in a day from one hashed network address; clamped to 1-500. |
 | **Enquiries per email per day** | 5 | Accepted public enquiries in a day from one email address; clamped to 1-500. This is also the verification-mail limit. |
+| **Shared enquiry conversation enabled** | On | Inert until an administrator sends a link or a shared reply. Untick to refuse every secure conversation link at once; messages stay as the record and an email confirmation can still complete. |
+| **Conversation link days** | 30 | One live link per enquiry; a new link or reply replaces it once the email is accepted. Clamped to 1-180. |
+| **Secure link requests per address per hour** | 60 | Valid and invalid together, by hashed network address, checked before a token lookup. Clamped to 5-500. |
+| **Organiser changes per enquiry per day** | 20 | Messages, detail changes and withdrawal together. Clamped to 1-200. |
 | **Spam retention days** | 30 | Retention review period for spam; clamped to 1-3650. |
 | **Declined retention months** | 12 | Retention review period for declined or withdrawn enquiries; clamped to 1-240. |
 | **Confirmed retention years** | 3 | Retention review period for confirmed or archived enquiries; clamped to 1-50. |
@@ -993,7 +997,7 @@ Cards follow the registration every time they are reconciled:
 
 Every enquiry screen and action needs `manage_options`, like the rest of the CEAM admin. There is no smaller enquiry-only capability in 0.54.0, so every WordPress administrator can read every enquiry. Database 1.9.0 adds six tables for this: the enquiries, private organiser and venue records, internal notes, hashed verification tokens and an append-only activity record.
 
-Deliberately not in 0.54.0: organiser accounts, a shared message thread or secure organiser link, attachments, inbound email parsing (a reply by email does not enter CEAM), a public organiser or venue directory, record merging, an enquiry report or export, and any delete, anonymise or silent retention deletion. Later releases may add some of those; do not promise them to an organiser.
+Release A in 0.54.0 deliberately had no shared thread. **0.75.0 Release B adds it, below.** Still not here: organiser accounts, attachments, inbound email parsing (a reply by email does not enter CEAM), a public organiser or venue directory, record merging, Release C insights or an enquiry export, and any delete, anonymise or silent retention deletion. Do not promise those to an organiser.
 
 ### The public enquiry form
 
@@ -1004,7 +1008,7 @@ Before switching it on:
 1. Put the shortcode on its page. It renders no heading of its own, so the page's Heading block is the title.
 2. Set **Privacy notice URL**, **Responsible for enquiry data** and **Privacy notice version** in Settings, and check the **Enquiry alert recipient**.
 3. Leave **Response-time wording** blank unless the team can really keep the time it states. Blank makes no promise.
-4. Read the four enquiry email templates (section 4.1). Keep `{verification_link}` in the verification template.
+4. Read the enquiry email templates (section 4.1). Keep `{verification_link}` in the verification template; a conversation or confirmation link is added to the body if an edited template loses it, and stripped from a subject so the Mail log never holds it.
 5. Test with a controlled external address, then switch the form on deliberately.
 
 The form says at the top that submitting it does not confirm an appearance, volunteer numbers or particular characters, and that "not known yet" is always an acceptable answer. Its sections are **About you**, **About the event**, **When and where**, **What you would like** and **Practical details (optional)**. There are no attachments, and it never asks for a home address, date of birth, identity or bank details, medical details or children's data. A private party is asked for the general type only, and a school or youth event must confirm responsible adults will be present throughout.
@@ -1029,7 +1033,7 @@ With verification off, a public enquiry is **New** at once and the received emai
 
 **Event enquiries** is a work queue. **New** enquiries and then overdue ones come first, then by **Reply by** and last activity, and at most 100 are listed, so filter or search to narrow them. Status counts above the list link straight to that status. **Search** matches reference, event, organisation, contact name, contact email or venue; the other filters are **Status**, **Source**, **Assigned to**, **Town** and **Month** (the start date's month or the planned month). Rows show the event, reference and organisation, a **possible duplicate** or **converted** note where it applies, status, when, town, source, reply by - marked **Overdue** where the date has passed and the enquiry is still live - and the next action.
 
-Where enquiries are past the retention periods in Settings, a warning gives the counts: spam, declined or withdrawn, and confirmed or archived. That is a review prompt only. Nothing is deleted automatically, and 0.54.0 has no enquiry delete or anonymise button, so do not treat the warning as a tool or promise an organiser a deletion CEAM cannot yet do. The counts and this warning are the whole of enquiry reporting in 0.54.0: there is no dashboard, report or export.
+Where enquiries are past the retention periods in Settings, a warning gives the counts: spam, declined or withdrawn, and confirmed or archived. That is a review prompt only. Nothing is deleted automatically, and 0.54.0 has no enquiry delete or anonymise button, so do not treat the warning as a tool or promise an organiser a deletion CEAM cannot yet do. The counts and this warning are the whole of enquiry reporting: Release C insights are not built, and there is no enquiry dashboard, report or export.
 
 ### Adding an enquiry manually
 
@@ -1039,7 +1043,7 @@ Where enquiries are past the retention periods in Settings, a warning gives the 
 2. Fill in what is actually known, in the same fields as the public form. Validation is deliberately light: an event name, at least a contact name or an organisation, a valid email address only if one is given, and an end date not before the start.
 3. Press **Add enquiry**. You land on the enquiry, with **Enquiry added. No email was sent.**
 
-An email address is optional, though no shared thread will be possible in a later release until one is supplied, and the declined email needs one. Summarise rather than copying a whole chat, and leave out irrelevant personal and third-party details and photos. A refused manual entry comes back with everything typed still in it. Migrate live enquiries and recent repeat organisers rather than every old message, and remember a historical enquiry cannot be converted into a past event (below).
+An email address is optional, though no shared conversation link is possible until one is supplied and confirmed, and the declined email needs one. Summarise rather than copying a whole chat, and leave out irrelevant personal and third-party details and photos. A refused manual entry comes back with everything typed still in it. Migrate live enquiries and recent repeat organisers rather than every old message, and remember a historical enquiry cannot be converted into a past event (below).
 
 ### Reviewing an enquiry
 
@@ -1069,6 +1073,24 @@ A **possible duplicate** warning means an earlier enquiry has the same email add
 **Organiser and venue** holds one private record link each. Records are never shown to members or the public, and there is no directory, map or public picker. Suggestions are exact matches only: an organiser by normalised organisation name or by website or email domain, a venue by normalised venue name or postcode. They are labelled **Suggested:** in the dropdown, above every other active record.
 
 Choose a record, **Create a new record from this enquiry**, or **Unlink**, then **Save link**. Nothing auto-merges, and 0.54.0 has no merge tool and no record editing screen, so linking to the right record here is what keeps duplicates from forming. Check that a suggestion really is the same organisation or venue - the same name or domain is not proof. A new record is made from the enquiry's snapshot, and the enquiry keeps its own snapshot either way, so a later record never rewrites what was sent. Do not create a reusable venue record for a private home.
+
+### The shared conversation, since 0.75.0
+
+**Shared conversation** on an enquiry is the same conversation the organiser sees. There is no organiser WordPress account and no link is sent by installing the release, by a public submission or by a manual entry. An administrator presses **Email secure conversation link**, or posts the first reply with **Send to organiser**. That is deliberate: existing and manual enquiries are never mailed by surprise.
+
+The link is 64 random characters for one enquiry only. Only its hash is stored, it lasts **Conversation link days** (30 by default), and one conversation link is live at a time. **Email a new secure link** or a shared reply replaces it once WordPress accepts the email, so the organiser should always use the latest email; a failed send leaves the earlier link alone. **Revoke secure link** stops it at once and sends nothing. No token or hash is shown in the admin, written to activity, put in an export (there is no enquiry export) or kept in the Mail log, whose subject has any link stripped. CEAM cannot control a hosting access log recording an address a browser requested, so treat the link as private and revoke or replace it if it may have been shared.
+
+The organiser page is served without the theme, scripts, images or analytics, with no cache, no index, no referrer and no framing. Unknown, expired, revoked, used, malformed, rate limited and switched off links all get CEAM-ENQ-022, the same page. Requests are limited per hashed network address before a token is looked up, with no raw address stored. Writes are POST only, with a two hour, one-off form signed for that action and token, and organiser changes are limited per enquiry per day.
+
+While an enquiry is new, reviewing, awaiting the organiser, in member interest, provisionally accepted, confirmed or on hold, the organiser can read the shared messages, reply in up to 4,000 characters with at most three links, update only their name, phone, preferred contact, approximate times and venue name, town, postcode and confirmed tick, and withdraw with an optional message and a confirmation tick. Dates, the event, the request, the email address, the status and every internal field cannot be changed there; a date change belongs in a message. Detail changes are audited by field name only, never by value. Declined and withdrawn pages are read only. Unverified, duplicate, spam and archived enquiries open nothing, and moving an enquiry to duplicate, spam or archived revokes its links and clears a pending email change. Withdrawal closes the enquiry and alerts the team; it does not by itself cancel or change a converted event, which needs a person.
+
+Internal notes are excluded by the conversation query itself, which selects only shared messages and no author user ID, and the admin screen uses that same query. The organiser sees a friendly status, never the member summary, internal decline reason, assignee, checklist or decision notes. Administrators appear as **Cosplay Allstars**; the existing patterns have no optional first name, and no personal contact detail is shown. There are no attachments.
+
+Four editable templates cover the secure link, a conversation update to the organiser, a conversation update to the admin and an email confirmation. Notifications say to use the secure link and that email replies are not added; they carry no message text, and the admin one carries no contact details. There is no inbound parsing. If somebody emails anyway, summarise it yourself.
+
+**Organiser email address** is the only change route. Check the address with the organiser, tick the checked box and press **Request email confirmation**. Every earlier conversation and verification link stops working at once, the new address is pending, and it changes only when somebody opens its single-use confirmation link and presses the button there, so a mail scanner alone changes nothing. A manual enquiry with no email uses the same route and gets no conversation link until the address confirms itself. **Cancel pending email change** clears the pending address; revoked links stay revoked.
+
+Members are not told about this release and nothing member-facing changes: they still see only the administrator written member-safe summary, with no organiser contact details. Privacy, retention, spam and withdrawal rules from Release A stay, and the conversation is personal data in the same retention review. Nothing is deleted automatically.
 
 ### The member-safe summary
 
@@ -1641,7 +1663,7 @@ The same register ships in machine-usable form beside this file in the plugin: `
 
 ## The register
 
-Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 46, REG 52, CARD 10, MAIL 11, HIST 31, FILE 16, AWARD 14, GROUP 5, HELP 10, ENQ 21, API 3. Total 295 codes.
+Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 46, REG 52, CARD 10, MAIL 11, HIST 31, FILE 16, AWARD 14, GROUP 5, HELP 10, ENQ 26, API 3. Total 300 codes.
 
 ### GEN: General, security, database and reorder
 
@@ -4305,6 +4327,51 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 46, REG 52, CARD 10, MAIL 11, HIST 31,
 - **When:** The inbox finds spam, declined or withdrawn, or confirmed or archived enquiries past the retention periods in Settings, and names the counts
 - **Why:** Enquiries have been kept longer than the agreed schedule
 - **How to fix:** A review prompt, not a tool: nothing is deleted or anonymised automatically and 0.54.0 has no enquiry delete or anonymise button. Review them, keep what there is a reason to keep, and treat any erasure as a considered administrator procedure rather than an improvised database edit
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-022 - Blocked - public
+
+**Message:** That secure link is not valid any more. Please contact Cosplay Allstars if you still need to discuss an enquiry.
+
+- **When:** The one generic secure link refusal (0.75.0): database not ready, hourly hashed address limit, conversation switched off, or a thread or email confirmation token that is malformed, unknown, expired, revoked, used, orphaned, for an unreadable enquiry, or posted with an invalid, expired or replayed token bound form
+- **Why:** One answer for every case, so the endpoint never confirms whether a token or enquiry exists or which check tripped
+- **How to fix:** Do not tell the visitor which case it was. Check the enquiry, switch and settings in the admin, then email a new link if the enquiry is real and readable
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-023 - Blocked - public
+
+**Message:** That could not be saved. Check the form, or contact Cosplay Allstars if this enquiry is closed or you have already made many changes today. Nothing was changed.
+
+- **When:** A valid organiser link posts to a closed enquiry, reaches the daily organiser change limit, sends an empty or link heavy message, removes the only contact name, omits the withdrawal tick, or the write fails (0.75.0)
+- **Why:** The token was valid, so the page can say the action was refused, without separating the reasons into an oracle
+- **How to fix:** Nothing was changed. Check the form and try again, wait until tomorrow where the daily limit was reached, or contact Cosplay Allstars another way
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-024 - Blocked - admin
+
+**Message:** A shared conversation needs the conversation switched on, a readable enquiry, a confirmed email address with no change pending, and, for a reply, an open enquiry and a message. Nothing was sent or saved.
+
+- **When:** An administrator issues a link or posts a shared reply while the conversation is off, the enquiry is unreadable or closed for a reply, the email is missing or a change is pending, the reply is empty, or the message insert fails (0.75.0)
+- **Why:** A manual enquiry with no confirmed email has no safe place to send a private link, and closed enquiries are read only
+- **How to fix:** Check Settings, the status and the email state on the enquiry. Supply and confirm an address first where there is none
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-025 - Serious - admin
+
+**Message:** The conversation email could not be sent. Check the Mail log and the site mail setup. A saved message stays saved.
+
+- **When:** A secure link, conversation notification or email confirmation token cannot be stored or wp_mail() refuses the email (0.75.0). A failed thread email revokes its new token and leaves an earlier link alone; an email change stays pending with earlier links already revoked
+- **Why:** The site mail transport or a database failure
+- **How to fix:** Check the Mail log, which never holds the link, and the site mail setup, then send a new link or request the email confirmation again
+- **Source:** includes/class-ceam-enquiries.php
+
+#### CEAM-ENQ-026 - Blocked - admin
+
+**Message:** An email change needs a readable enquiry, a different valid address and the checked tick. Nothing was changed or sent.
+
+- **When:** The administrator email change route is posted for an unreadable enquiry, with an invalid or unchanged address, or without the checked tick (0.75.0)
+- **Why:** Changing where a private link goes must be a checked human decision, and the new address must still confirm itself
+- **How to fix:** Check the address with the organiser, tick the box and request confirmation again. The old links stop working as soon as a valid request is made
 - **Source:** includes/class-ceam-enquiries.php
 
 ### API: Dashboard feed
