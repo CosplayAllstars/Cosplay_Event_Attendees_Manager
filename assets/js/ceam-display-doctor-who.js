@@ -61,7 +61,7 @@
 				'The roundels are warm and the kettle is on. Sir Reginald has checked the coordinates twice.',
 				'No exact date has been invented. The question mark is doing honest work.',
 				'Top hat straight. Monocle polished. Central column merely showing off.',
-				'The scanner is decorative. The events and counts are real CEAM data.',
+				'The scanner is decorative. The events and counts are real Cosplay Allstars data.',
 				'All journeys are display only. The carnival remains in Worthing.'
 			],
 			paint: { glow: '#55e6d5', warm: '#ffb36b', copper: '#c47a3a' }
@@ -282,7 +282,7 @@
 			'UNCONFIRMED  ' + unconfirmed,
 			'MEMBERS .... ' + (members.length ? 'AUTHORISED' : 'NOT IN THIS RESPONSE'),
 			'SOUND ...... ' + (sound ? 'ON' : 'OFF'),
-			'DATA ....... CEAM'
+			'DATA ....... COSPLAY ALLSTARS'
 		].forEach(function (line) { text(feed, 'li', line); });
 		el('ceam-who-generated').textContent = data.generated_at ? 'Data ' + new Date(data.generated_at).toLocaleString() : '';
 	}
