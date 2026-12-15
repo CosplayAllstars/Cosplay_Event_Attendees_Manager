@@ -92,6 +92,14 @@
  * exists and is switched on, today the dashboards index
  * alone, and no member, event or count data at all.
  *
+ * 0.72.0 adds previous and next dashboard links at the
+ * bottom of each console, dressed in that console's own
+ * colours, so a visitor can keep scrolling between them
+ * without going back to the index. The links are built
+ * from index_cards(), the one list the index itself uses,
+ * so their order, names, switches and addresses can never
+ * drift from the index, and they read settings only.
+ *
  * The consoles themselves need no database change: settings
  * live in options, and every count is derived from existing
  * rows or from a small display fact an administrator can
@@ -180,6 +188,9 @@ class CEAM_Display_Dashboards {
 
 	/** Option: the For Fun hub page on or off. Default on. */
 	const FOR_FUN_ENABLED_OPTION = 'ceam_display_for_fun_enabled';
+
+	/** Option: previous and next dashboard links on or off. Default on. */
+	const DASHBOARD_LINKS_OPTION = 'ceam_display_dashboard_links_enabled';
 
 	/** Events visible in the console window at one time. */
 	const EVENTS_PER_PAGE = 3;
@@ -578,6 +589,20 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
+	 * Whether the previous and next dashboard links show.
+	 *
+	 * On by default. This is a plain kill switch for a wall
+	 * screen that should stay one console, nothing more: the
+	 * order, the wrap at the ends and the switched off rules
+	 * are the same wherever the links show.
+	 *
+	 * @return bool
+	 */
+	public static function dashboard_links_enabled() {
+		return self::enabled( self::DASHBOARD_LINKS_OPTION );
+	}
+
+	/**
 	 * Whether at least one console is switched on.
 	 *
 	 * The index itself shows an honest empty state where
@@ -648,6 +673,7 @@ class CEAM_Display_Dashboards {
 			'doctor_who_enabled'  => self::doctor_who_enabled(),
 			'index_enabled'       => self::index_enabled(),
 			'for_fun_enabled'     => self::for_fun_enabled(),
+			'dashboard_links_enabled' => self::dashboard_links_enabled(),
 			'members_panel'        => self::members_panel_enabled(),
 			'max_events'           => self::int_setting( self::MAX_EVENTS_OPTION, 12, 3, 12 ),
 			'events_per_page'      => self::EVENTS_PER_PAGE,
@@ -1412,6 +1438,7 @@ class CEAM_Display_Dashboards {
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&amp;family=Rajdhani:wght@400;500;600;700&amp;family=Share+Tech+Mono&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-jarvis.css' ) ); ?>">
 <?php CEAM_For_Fun::breadcrumb_style(); ?>
+<link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-dashboard-links.css' ) ); ?>">
 </head>
 <body>
 <?php $ceam_trail = CEAM_For_Fun::trail_start(); $ceam_trail[] = CEAM_For_Fun::dashboards_crumb(); $ceam_trail[] = array( 'label' => __( 'Jarvis', 'cosplay-event-attendees-manager' ), 'url' => '' ); CEAM_For_Fun::breadcrumbs( $ceam_trail, 'jarvis' ); ?>
@@ -1497,6 +1524,7 @@ class CEAM_Display_Dashboards {
 		</section>
 	</div>
 	<footer><span><?php esc_html_e( 'Cosplay Allstars', 'cosplay-event-attendees-manager' ); ?></span><span id="ceam-jarvis-generated"></span></footer>
+<?php self::dashboard_links( 'jarvis' ); ?>
 </main>
 <script type="application/json" id="ceam-jarvis-data"><?php echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode with every HTML hex flag above. ?></script>
 <script src="<?php echo esc_url( self::asset_url( 'assets/js/ceam-display-jarvis.js' ) ); ?>"></script>
@@ -1580,6 +1608,7 @@ class CEAM_Display_Dashboards {
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&amp;family=Share+Tech+Mono&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-star-wars.css' ) ); ?>">
 <?php CEAM_For_Fun::breadcrumb_style(); ?>
+<link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-dashboard-links.css' ) ); ?>">
 </head>
 <body>
 <?php $ceam_trail = CEAM_For_Fun::trail_start(); $ceam_trail[] = CEAM_For_Fun::dashboards_crumb(); $ceam_trail[] = array( 'label' => __( 'Star Wars inspired', 'cosplay-event-attendees-manager' ), 'url' => '' ); CEAM_For_Fun::breadcrumbs( $ceam_trail, 'star-wars' ); ?>
@@ -1675,6 +1704,7 @@ class CEAM_Display_Dashboards {
 		</section>
 	</div>
 	<footer><span><?php esc_html_e( 'Cosplay Allstars. A fan made inspired display, not an official Star Wars product.', 'cosplay-event-attendees-manager' ); ?></span><span id="ceam-sw-generated"></span></footer>
+<?php self::dashboard_links( 'star-wars' ); ?>
 </main>
 <script type="application/json" id="ceam-sw-data"><?php echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode with every HTML hex flag above. ?></script>
 <script src="<?php echo esc_url( self::asset_url( 'assets/js/ceam-display-star-wars.js' ) ); ?>"></script>
@@ -1766,6 +1796,7 @@ class CEAM_Display_Dashboards {
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@400;600;700;800&amp;family=Space+Mono:wght@400;700&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-toy-story.css' ) ); ?>">
 <?php CEAM_For_Fun::breadcrumb_style(); ?>
+<link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-dashboard-links.css' ) ); ?>">
 </head>
 <body>
 <?php $ceam_trail = CEAM_For_Fun::trail_start(); $ceam_trail[] = CEAM_For_Fun::dashboards_crumb(); $ceam_trail[] = array( 'label' => __( 'Toy Story inspired', 'cosplay-event-attendees-manager' ), 'url' => '' ); CEAM_For_Fun::breadcrumbs( $ceam_trail, 'toy-story' ); ?>
@@ -1866,6 +1897,7 @@ class CEAM_Display_Dashboards {
 		</section>
 	</div>
 	<footer><span><?php esc_html_e( 'Cosplay Allstars. A fan made inspired display, not an official Toy Story product.', 'cosplay-event-attendees-manager' ); ?></span><span id="ceam-toy-generated"></span></footer>
+<?php self::dashboard_links( 'toy-story' ); ?>
 </main>
 <script type="application/json" id="ceam-toy-data"><?php echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode with every HTML hex flag above. ?></script>
 <script src="<?php echo esc_url( self::asset_url( 'assets/js/ceam-display-toy-story.js' ) ); ?>"></script>
@@ -1959,6 +1991,7 @@ class CEAM_Display_Dashboards {
 <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&amp;family=Barlow:wght@400;500;600;700&amp;family=Share+Tech+Mono&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-ghostbusters.css' ) ); ?>">
 <?php CEAM_For_Fun::breadcrumb_style(); ?>
+<link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-dashboard-links.css' ) ); ?>">
 </head>
 <body>
 <?php $ceam_trail = CEAM_For_Fun::trail_start(); $ceam_trail[] = CEAM_For_Fun::dashboards_crumb(); $ceam_trail[] = array( 'label' => __( 'Ghostbusters inspired', 'cosplay-event-attendees-manager' ), 'url' => '' ); CEAM_For_Fun::breadcrumbs( $ceam_trail, 'ghostbusters' ); ?>
@@ -2051,6 +2084,7 @@ class CEAM_Display_Dashboards {
 		</section>
 	</div>
 	<footer><span><?php esc_html_e( 'Cosplay Allstars. A fan made inspired display, not an official Ghostbusters product.', 'cosplay-event-attendees-manager' ); ?></span><span id="ceam-ghost-generated"></span></footer>
+<?php self::dashboard_links( 'ghostbusters' ); ?>
 </main>
 <script type="application/json" id="ceam-ghost-data"><?php echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode with every HTML hex flag above. ?></script>
 <script src="<?php echo esc_url( self::asset_url( 'assets/js/ceam-display-ghostbusters.js' ) ); ?>"></script>
@@ -2155,6 +2189,7 @@ class CEAM_Display_Dashboards {
 <link href="https://fonts.googleapis.com/css2?family=Audiowide&amp;family=Barlow:wght@400;500;600;700&amp;family=Share+Tech+Mono&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-back-to-the-future.css' ) ); ?>">
 <?php CEAM_For_Fun::breadcrumb_style(); ?>
+<link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-dashboard-links.css' ) ); ?>">
 </head>
 <body>
 <?php $ceam_trail = CEAM_For_Fun::trail_start(); $ceam_trail[] = CEAM_For_Fun::dashboards_crumb(); $ceam_trail[] = array( 'label' => __( 'Back to the Future inspired', 'cosplay-event-attendees-manager' ), 'url' => '' ); CEAM_For_Fun::breadcrumbs( $ceam_trail, 'back-to-the-future' ); ?>
@@ -2277,6 +2312,7 @@ class CEAM_Display_Dashboards {
 		</section>
 	</div>
 	<footer><span><?php esc_html_e( 'Cosplay Allstars. A fan made inspired display, not an official Back to the Future product.', 'cosplay-event-attendees-manager' ); ?></span><span id="ceam-time-generated"></span></footer>
+<?php self::dashboard_links( 'back-to-the-future' ); ?>
 </main>
 <script type="application/json" id="ceam-time-data"><?php echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode with every HTML hex flag above. ?></script>
 <script src="<?php echo esc_url( self::asset_url( 'assets/js/ceam-display-back-to-the-future.js' ) ); ?>"></script>
@@ -2343,6 +2379,7 @@ class CEAM_Display_Dashboards {
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&amp;family=Barlow:wght@400;500;600;700&amp;family=Share+Tech+Mono&amp;display=swap" rel="stylesheet">
 <link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-doctor-who.css' ) ); ?>">
 <?php CEAM_For_Fun::breadcrumb_style(); ?>
+<link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-dashboard-links.css' ) ); ?>">
 </head>
 <body>
 <?php $ceam_trail = CEAM_For_Fun::trail_start(); $ceam_trail[] = CEAM_For_Fun::dashboards_crumb(); $ceam_trail[] = array( 'label' => __( 'Doctor Who inspired', 'cosplay-event-attendees-manager' ), 'url' => '' ); CEAM_For_Fun::breadcrumbs( $ceam_trail, 'doctor-who' ); ?>
@@ -2435,6 +2472,7 @@ class CEAM_Display_Dashboards {
 		</section>
 	</div>
 	<footer><span><?php esc_html_e( 'Cosplay Allstars. A fan made inspired display, not an official Doctor Who product.', 'cosplay-event-attendees-manager' ); ?></span><span id="ceam-who-generated"></span></footer>
+<?php self::dashboard_links( 'doctor-who' ); ?>
 </main>
 <script type="application/json" id="ceam-who-data"><?php echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode with every HTML hex flag above. ?></script>
 <script src="<?php echo esc_url( self::asset_url( 'assets/js/ceam-display-doctor-who.js' ) ); ?>"></script>
@@ -2518,6 +2556,117 @@ class CEAM_Display_Dashboards {
 			);
 		}
 		return $cards;
+	}
+
+	/**
+	 * Where the previous and next links on a console lead.
+	 *
+	 * The cards are index_cards(), already in dashboards
+	 * index order with every switched off console absent, so
+	 * this is only the ring arithmetic and it holds no second
+	 * copy of the order. The ends wrap, because the point is
+	 * to keep scrolling between the dashboards: the last
+	 * console's next link is the first switched on console,
+	 * and the first one's previous link is the last. One
+	 * switched on console, or a console that is not in the
+	 * list at all, gives no links, because a link to the page
+	 * a visitor is already on is pointless. Two switched on
+	 * consoles give one link, not two: previous and next
+	 * would both be the same other console, and two big
+	 * targets to one address would read as a mistake.
+	 *
+	 * @param string $current Console slug being served.
+	 * @param array  $cards   Switched on consoles, index order.
+	 * @return array List of direction and card pairs.
+	 */
+	private static function dashboard_link_targets( $current, $cards ) {
+		$count    = count( $cards );
+		$position = false;
+		foreach ( $cards as $index => $card ) {
+			if ( $current === $card['slug'] ) {
+				$position = $index;
+				break;
+			}
+		}
+		if ( false === $position || $count < 2 ) {
+			return array();
+		}
+		if ( 2 === $count ) {
+			return array(
+				array(
+					'direction' => 'other',
+					'card'      => $cards[ 1 - $position ],
+				),
+			);
+		}
+		return array(
+			array(
+				'direction' => 'previous',
+				'card'      => $cards[ ( $position - 1 + $count ) % $count ],
+			),
+			array(
+				'direction' => 'next',
+				'card'      => $cards[ ( $position + 1 ) % $count ],
+			),
+		);
+	}
+
+	/**
+	 * Previous and next dashboard links, at the bottom.
+	 *
+	 * Simon asked for dashboard themed links at the bottom of
+	 * each dashboard so people can scroll between them. They
+	 * sit in normal flow below the console footer and inside
+	 * the console element, never fixed or absolute, so nothing
+	 * can overlap a panel, clock or control, and a console
+	 * that changes its colour variables for a mode takes the
+	 * links with it. The breadcrumbs stay at the top and are
+	 * unchanged. Settings only: index_cards() reads the
+	 * console switches and each console's own address method,
+	 * so pretty permalinks, plain permalinks and a genuine
+	 * WordPress page at one console address are answered by
+	 * the rules that console already follows, a switched off
+	 * console is skipped, and the links still work where the
+	 * index page itself is switched off. No member, event or
+	 * count data, no JavaScript and no tracking of any kind:
+	 * following a link is an ordinary page load, counted by
+	 * the existing visit counter when the destination is
+	 * served, under exactly its usual rules. The whole card
+	 * is the link, with the direction in words and the full
+	 * dashboard name, so a phone target is big and a screen
+	 * reader hears where it leads rather than an arrow.
+	 *
+	 * @param string $current Console slug being served.
+	 * @return void
+	 */
+	private static function dashboard_links( $current ) {
+		if ( ! self::dashboard_links_enabled() ) {
+			return;
+		}
+		$targets = self::dashboard_link_targets( $current, self::index_cards() );
+		if ( empty( $targets ) ) {
+			return;
+		}
+		$labels = array(
+			'previous' => __( 'Previous dashboard', 'cosplay-event-attendees-manager' ),
+			'next'     => __( 'Next dashboard', 'cosplay-event-attendees-manager' ),
+			'other'    => __( 'The other dashboard', 'cosplay-event-attendees-manager' ),
+		);
+		$rels   = array(
+			'previous' => 'prev',
+			'next'     => 'next',
+			'other'    => '',
+		);
+		?>
+	<nav class="ceam-dash-nav ceam-dash-nav-<?php echo esc_attr( $current ); ?><?php echo 1 === count( $targets ) ? ' ceam-dash-nav-single' : ''; ?>" aria-label="<?php esc_attr_e( 'Previous and next dashboards', 'cosplay-event-attendees-manager' ); ?>">
+		<?php foreach ( $targets as $target ) : ?>
+		<a class="ceam-dash-nav-<?php echo esc_attr( $target['direction'] ); ?>" href="<?php echo esc_url( $target['card']['url'] ); ?>"<?php echo '' !== $rels[ $target['direction'] ] ? ' rel="' . esc_attr( $rels[ $target['direction'] ] ) . '"' : ''; ?>>
+			<span class="ceam-dash-nav-arrow" aria-hidden="true"><?php echo 'previous' === $target['direction'] ? '&larr;' : '&rarr;'; ?></span>
+			<span class="ceam-dash-nav-text"><span class="ceam-dash-nav-kicker"><?php echo esc_html( $labels[ $target['direction'] ] ); ?></span><span class="ceam-dash-nav-name"><?php echo esc_html( $target['card']['title'] ); ?></span></span>
+		</a>
+		<?php endforeach; ?>
+	</nav>
+		<?php
 	}
 
 	/**
