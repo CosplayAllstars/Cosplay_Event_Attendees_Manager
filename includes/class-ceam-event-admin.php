@@ -120,6 +120,8 @@ class CEAM_Event_Admin {
 				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-EVENT-009', __( 'The planned month was not a real month. Nothing was changed - choose a month and year, or leave it empty.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'cards_shape' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-EVENT-010', __( 'Character cards were not switched on: they only support an event starting on a Sunday and ending the following Monday, because the card IDs are defined for those days. Nothing was changed.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_message'] ) && 'character_lock_error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-EVENT-046', __( 'The character choices lock was not saved. It must be a real date and time, after registration opens and no later than registration closes where those times are set. Nothing was changed.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'error' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-EVENT-011', __( 'The event could not be saved. Check the details and try again.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_message'] ) && 'frozen' === sanitize_key( wp_unslash( $_GET['ceam_message'] ) ) ) : ?>
@@ -227,6 +229,13 @@ class CEAM_Event_Admin {
 						</td>
 					</tr>
 					<tr>
+						<th scope="row"><label for="ceam-character-lock"><?php esc_html_e( 'Character choices lock', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td>
+							<input name="character_lock" id="ceam-character-lock" type="datetime-local" value="<?php echo esc_attr( $this->mysql_to_datetime_local( $event && isset( $event->character_lock ) ? $event->character_lock : '' ) ); ?>" <?php disabled( $exact_dates_unknown ); ?>>
+							<p class="description"><?php esc_html_e( 'Optional. Uses the WordPress site timezone. Leave it empty to lock member character choices when registration closes; with no closing time either, there is no character lock beyond the event status. Set it earlier to settle characters before registration closes. It must be after registration opens and no later than registration closes where those times are set. After the lock a member cannot change a live character registration or start a new one online, staff registration and other details follow the ordinary close, withdrawal is unchanged, and administrators can always override it.', 'cosplay-event-attendees-manager' ); ?></p>
+						</td>
+					</tr>
+					<tr>
 						<th scope="row"><label for="ceam-status"><?php esc_html_e( 'Status', 'cosplay-event-attendees-manager' ); ?></label></th>
 						<td>
 							<select name="status" id="ceam-status">
@@ -331,7 +340,7 @@ class CEAM_Event_Admin {
 			</table>
 			<script>document.addEventListener("click",function(e){var link=e.target.closest(".ceam-confirm-link");if(!link){return;}if(link.getAttribute("data-ceam-armed")==="1"){return;}e.preventDefault();link.setAttribute("data-ceam-armed","1");link.textContent=link.getAttribute("data-ceam-confirm-label")||"Confirm?";});</script>
 			<script>document.addEventListener("click",function(e){var btn=e.target.closest(".ceam-cover-image-select");if(btn){e.preventDefault();if(typeof wp==="undefined"||!wp.media)return;var field=btn.closest(".ceam-cover-image-field");var frame=wp.media({title:<?php echo wp_json_encode( __( 'Select a cover image', 'cosplay-event-attendees-manager' ) ); ?>,button:{text:<?php echo wp_json_encode( __( 'Use this image', 'cosplay-event-attendees-manager' ) ); ?>},library:{type:"image"},multiple:false});frame.on("select",function(){var att=frame.state().get("selection").first().toJSON();field.querySelector(".ceam-cover-image-id").value=att.id;var url=(att.sizes&&att.sizes.medium)?att.sizes.medium.url:att.url;var preview=field.querySelector(".ceam-cover-image-preview");preview.innerHTML="";var img=document.createElement("img");img.src=url;img.alt="";img.style.maxWidth="300px";img.style.height="auto";img.style.display="block";img.style.marginBottom="8px";preview.appendChild(img);var remove=field.querySelector(".ceam-cover-image-remove");if(remove){remove.disabled=false;}});frame.open();return;}var removeBtn=e.target.closest(".ceam-cover-image-remove");if(removeBtn){e.preventDefault();var rField=removeBtn.closest(".ceam-cover-image-field");rField.querySelector(".ceam-cover-image-id").value="0";rField.querySelector(".ceam-cover-image-preview").innerHTML="";removeBtn.disabled=true;}});</script>
-			<script>document.addEventListener("DOMContentLoaded",function(){var box=document.getElementById("ceam-exact-dates-unknown");if(!box){return;}var monthRow=document.getElementById("ceam-planned-month-row");var month=document.getElementById("ceam-planned-month");var exact=["ceam-start-date","ceam-end-date","ceam-registration-open","ceam-registration-close"].map(function(id){return document.getElementById(id);});function sync(){exact.forEach(function(field){if(field){field.disabled=box.checked;}});if(month){month.disabled=!box.checked;}if(monthRow){monthRow.style.display=box.checked?"":"none";}}box.addEventListener("change",sync);sync();});</script>
+			<script>document.addEventListener("DOMContentLoaded",function(){var box=document.getElementById("ceam-exact-dates-unknown");if(!box){return;}var monthRow=document.getElementById("ceam-planned-month-row");var month=document.getElementById("ceam-planned-month");var exact=["ceam-start-date","ceam-end-date","ceam-registration-open","ceam-registration-close","ceam-character-lock"].map(function(id){return document.getElementById(id);});function sync(){exact.forEach(function(field){if(field){field.disabled=box.checked;}});if(month){month.disabled=!box.checked;}if(monthRow){monthRow.style.display=box.checked?"":"none";}}box.addEventListener("change",sync);sync();});</script>
 		</div>
 		<?php
 	}
@@ -375,6 +384,7 @@ class CEAM_Event_Admin {
 			$end_date           = null;
 			$registration_open  = null;
 			$registration_close = null;
+			$character_lock     = null;
 			$planned_month      = $this->sanitize_planned_month( isset( $_POST['planned_month'] ) ? wp_unslash( $_POST['planned_month'] ) : '' );
 			if ( false === $planned_month ) {
 				$this->redirect( 'planned_month_error' );
@@ -384,6 +394,7 @@ class CEAM_Event_Admin {
 			$end_date           = $this->sanitize_date( $_POST['end_date'] ?? '' );
 			$registration_open  = $this->sanitize_datetime_local( $_POST['registration_open'] ?? '' );
 			$registration_close = $this->sanitize_datetime_local( $_POST['registration_close'] ?? '' );
+			$character_lock     = $this->sanitize_datetime_local( $_POST['character_lock'] ?? '' );
 		}
 		$status             = isset( $_POST['status'] ) ? sanitize_key( wp_unslash( $_POST['status'] ) ) : 'draft';
 		$event_id           = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
@@ -425,6 +436,28 @@ class CEAM_Event_Admin {
 
 		if ( $registration_open && $registration_close && $registration_close < $registration_open ) {
 			$this->redirect( 'error' );
+		}
+
+		// 0.74.0: the character lock is a dated event's
+		// setting. A planned event forces it empty above,
+		// and an event saved with neither exact date clears
+		// it here too, so an undated event never carries a
+		// lock with nothing to lock. A past lock is allowed
+		// on purpose: setting one is how an administrator
+		// locks choices now. It must still leave a real
+		// interval after registration opens, and a lock
+		// after registration closes would never be reached
+		// by the member form, so both are refused rather
+		// than saved as a setting that lies. Empty means
+		// the closing time; both empty means no lock.
+		if ( false === $character_lock ) {
+			$this->redirect( 'character_lock_error' );
+		}
+		if ( ! $start_date && ! $end_date ) {
+			$character_lock = null;
+		}
+		if ( $character_lock && ( ( $registration_open && $character_lock <= $registration_open ) || ( $registration_close && $character_lock > $registration_close ) ) ) {
+			$this->redirect( 'character_lock_error' );
 		}
 
 		global $wpdb;
@@ -494,6 +527,7 @@ class CEAM_Event_Admin {
 			'planned_month'      => $planned_month,
 			'registration_open'  => $registration_open,
 			'registration_close' => $registration_close,
+			'character_lock'     => $character_lock,
 			'status'             => $status,
 			'updated_at'         => $now,
 		);
@@ -1118,7 +1152,7 @@ class CEAM_Event_Admin {
 						<tr>
 							<th scope="row"><label for="ceam-duplicate-start-date"><?php esc_html_e( 'New start date', 'cosplay-event-attendees-manager' ); ?></label></th>
 							<td><input name="start_date" id="ceam-duplicate-start-date" type="date" required value="<?php echo esc_attr( $new_date ); ?>">
-							<p class="description"><?php esc_html_e( 'The end date, every activity date and the registration opening and closing dates move by the same number of days, keeping their times. The copy is a draft, so check them before opening it. A copy dated in the past can be archived by the usual auto-archive check.', 'cosplay-event-attendees-manager' ); ?></p></td>
+							<p class="description"><?php esc_html_e( 'The end date, every activity date, the registration opening and closing dates and the character choices lock move by the same number of days, keeping their times. The copy is a draft, so check them before opening it. A copy dated in the past can be archived by the usual auto-archive check.', 'cosplay-event-attendees-manager' ); ?></p></td>
 						</tr>
 					<?php else : ?>
 						<tr>
@@ -1231,6 +1265,7 @@ class CEAM_Event_Admin {
 		$planned_month      = null;
 		$registration_open  = null;
 		$registration_close = null;
+		$character_lock     = null;
 		$delta              = 0;
 		if ( $start || $end ) {
 			$new_start = $this->sanitize_date( $raw_date );
@@ -1245,7 +1280,16 @@ class CEAM_Event_Admin {
 			$end                = $end ? $this->shift_date( $end, $delta ) : null;
 			$registration_open  = $this->shift_stored_datetime( $source->registration_open, $delta );
 			$registration_close = $this->shift_stored_datetime( $source->registration_close, $delta );
-			if ( false === $registration_open || false === $registration_close || ( $registration_open && $registration_close && $registration_close < $registration_open ) ) {
+			// 0.74.0: the character lock moves with the
+			// event, keeping its time and its distance from
+			// the event. A planned copy keeps it empty. A
+			// stored lock outside its own registration
+			// window is source data the edit screen would
+			// refuse, so the copy is refused with the rest
+			// of the unsafe source records rather than
+			// quietly corrected.
+			$character_lock     = $this->shift_stored_datetime( isset( $source->character_lock ) ? $source->character_lock : null, $delta );
+			if ( false === $registration_open || false === $registration_close || false === $character_lock || ( $registration_open && $registration_close && $registration_close < $registration_open ) || ( $character_lock && $registration_open && $character_lock <= $registration_open ) || ( $character_lock && $registration_close && $character_lock > $registration_close ) ) {
 				$fail( 'duplicate_invalid' );
 			}
 		} else {
@@ -1295,6 +1339,7 @@ class CEAM_Event_Admin {
 			'planned_month'            => $planned_month,
 			'registration_open'        => $registration_open,
 			'registration_close'       => $registration_close,
+			'character_lock'           => $character_lock,
 			'status'                   => 'draft',
 			'created_by'               => get_current_user_id(),
 			'created_at'               => $now,
