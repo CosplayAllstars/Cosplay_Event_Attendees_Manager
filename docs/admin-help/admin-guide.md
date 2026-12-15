@@ -1,10 +1,10 @@
 # Cosplay Event Attendees Manager - Admin How To Guide
 
-**Cosplay Allstars | CEAM 0.73.1 | Database 1.10.0 | 15 December 2026**
+**Cosplay Allstars | CEAM 0.74.0 | Database 1.11.0 | 15 December 2026**
 
-This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.73.1. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0, for Member since dating a member from their earliest linked history year in 0.55.1, for the simple historical attendance CSV added in 0.56.0 and for the upcoming-events shortcode added in 0.57.0, for the 16:9 event cover display in 0.57.1 for adding event gallery photos several at a time in 0.58.0 for the secure read-only dashboard feed in 0.59.0 for the phone header login panel fix in 0.59.1 for the member login redirect guard in 0.59.2 for the member toolbar guard in 0.59.3 for My Favourite Cosplay in 0.60.0 for its no-default headline and administrator control in 0.60.1 for the automatic Member Feature Notice and sidebar version in 0.61.0 for the Jarvis display dashboard in 0.62.0 for its prototype fonts and Sir Reginald image fix in 0.62.1 for the Star Wars inspired display dashboard in 0.63.0 for its phone header fix in 0.63.1 for the Toy Story inspired display dashboard in 0.64.0 for its double tap claw machine fix in 0.64.1 for the Ghostbusters inspired display dashboard in 0.65.0 for the Back to the Future inspired display dashboard in 0.66.0 for the Doctor Who inspired display dashboard in 0.67.0 for the dashboards index page in 0.68.0 for the two phone clock styling fixes in 0.68.1 for the privacy light dashboard visit counter in 0.69.0 for the For Fun hub in 0.70.0 for the eight For Fun pages, breadcrumbs and Our Allstars in 0.71.0 for the previous and next dashboard links in 0.72.0 and for the branded downloadable cards, countdown event selector, parade growth setting and member Our Allstars photo choice in 0.73.0 and for the past-participant mailshot safety fix in 0.73.1, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
+This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.74.0. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0, for Member since dating a member from their earliest linked history year in 0.55.1, for the simple historical attendance CSV added in 0.56.0 and for the upcoming-events shortcode added in 0.57.0, for the 16:9 event cover display in 0.57.1 for adding event gallery photos several at a time in 0.58.0 for the secure read-only dashboard feed in 0.59.0 for the phone header login panel fix in 0.59.1 for the member login redirect guard in 0.59.2 for the member toolbar guard in 0.59.3 for My Favourite Cosplay in 0.60.0 for its no-default headline and administrator control in 0.60.1 for the automatic Member Feature Notice and sidebar version in 0.61.0 for the Jarvis display dashboard in 0.62.0 for its prototype fonts and Sir Reginald image fix in 0.62.1 for the Star Wars inspired display dashboard in 0.63.0 for its phone header fix in 0.63.1 for the Toy Story inspired display dashboard in 0.64.0 for its double tap claw machine fix in 0.64.1 for the Ghostbusters inspired display dashboard in 0.65.0 for the Back to the Future inspired display dashboard in 0.66.0 for the Doctor Who inspired display dashboard in 0.67.0 for the dashboards index page in 0.68.0 for the two phone clock styling fixes in 0.68.1 for the privacy light dashboard visit counter in 0.69.0 for the For Fun hub in 0.70.0 for the eight For Fun pages, breadcrumbs and Our Allstars in 0.71.0 for the previous and next dashboard links in 0.72.0 and for the branded downloadable cards, countdown event selector, parade growth setting and member Our Allstars photo choice in 0.73.0 and for the past-participant mailshot safety fix in 0.73.1 and for the per-event character choices lock and catalogue master image rule in 0.74.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
 
-A build being available is not by itself an instruction to put it on live, and installing 0.73.1 opens neither the public enquiry form nor the dashboard feed: both are off by default, and switching either on is a deliberate, separate decision (sections 3.13 and 4.11). The public Jarvis, Star Wars inspired, Toy Story inspired, Ghostbusters inspired, Back to the Future inspired and Doctor Who inspired displays are separate and on by default, each with its own Settings switch, and so are the dashboards index page that lists them and the For Fun hub above it (section 4.12). The privacy light visit counter is on by default too, one count per page per day with no cookies, no IP addresses and no member tracking, and logged in administrators are not counted unless Settings says otherwise (sections 4.6 and 4.12). Report issues with the exact message, the screen you were on, and what you were trying to do.
+A build being available is not by itself an instruction to put it on live, and installing 0.74.0 opens neither the public enquiry form nor the dashboard feed: both are off by default, and switching either on is a deliberate, separate decision (sections 3.13 and 4.11). The public Jarvis, Star Wars inspired, Toy Story inspired, Ghostbusters inspired, Back to the Future inspired and Doctor Who inspired displays are separate and on by default, each with its own Settings switch, and so are the dashboards index page that lists them and the For Fun hub above it (section 4.12). The privacy light visit counter is on by default too, one count per page per day with no cookies, no IP addresses and no member tracking, and logged in administrators are not counted unless Settings says otherwise (sections 4.6 and 4.12). Report issues with the exact message, the screen you were on, and what you were trying to do.
 
 > **Golden rules:** take a backup before imports, deletions or resets; never use the full event-data reset on live; test with clearly labelled TEST data; and if a message blocks you, read it - CEAM usually refuses to protect data, and Chapter 5 explains why and how to fix it.
 
@@ -442,7 +442,7 @@ While editing, **Who holds this character** lists members holding allocations, w
 
 ### Images and allocation rules
 
-Click **Select image**, choose or upload an image in the media window headed **Select a character image**, click **Use this image**, then save the character. Selecting alone saves nothing. **Remove image** only unlinks it; the file stays in the Media Library. A character with no image shows the awaiting image from **Character awaiting image URL** in **Settings**, if set. Changing the catalogue image does not change photos members uploaded for themselves, but it does change what shows for members who have none.
+Click **Select image**, choose or upload an image in the media window headed **Select a character image**, click **Use this image**, then save the character. Selecting alone saves nothing. **Remove image** only unlinks it; the file stays in the Media Library. A character with no image shows the awaiting image from **Character awaiting image URL** in **Settings**, if set. Changing the catalogue image does not change photos members uploaded for themselves, but it does change what shows for members who have none. The reverse is a hard rule since 0.74.0: a member personal character photo, costume photo or proposal image never replaces this catalogue master by itself, not even for a custom or one off character. Only an administrator deliberately selecting an image here, importing a catalogue image ID, or ticking the proposal box in section 2.4 sets a master.
 
 | Rule | Effect |
 |---|---|
@@ -504,11 +504,11 @@ On **Event Attendees > Character proposals**, tabs are **Visible**, **Pending**,
 2. Correct **Approved character name** and **Franchise / Theme**, using the franchise spelling already in use.
 3. Write **Moderation notes** for the member. They are included in the outcome email, so they are not a private aside.
 4. Choose **Action**: **Approve into catalogue**, **Merge with existing character** or **Reject**.
-5. For approval, set **Character image (for approval)** with **Select image** or **Remove image**, then **Allocation rule (for approval)** and **Maximum allocations (Capped only)** if capped. The image starts as the member's attachment.
+5. For approval, **Catalogue image (for approval)** starts empty, whatever the member submitted. Leave it empty for no catalogue image, use **Select image** to choose one deliberately, or, where the proposal has an image, tick **Use submitted image as catalogue image**. The tick is off unless you tick it, and a selected image is used instead of the tick. Then set **Allocation rule (for approval)** and **Maximum allocations (Capped only)** if capped.
 6. For a merge, choose **Existing character for merge**.
 7. Click **Save moderation decision**.
 
-Approval creates an active character from the member's description and gives the proposer a claim. Merging claims the existing character for them, and the email names that character. Rejection creates nothing. The proposer is emailed either way, so no decision is quiet.
+Approval creates an active character from the member's description and gives the proposer a claim. The submitted image stays with the proposal unless the tick above made it the new character's catalogue image; it is not copied into the proposer's personal character photo. Merging, and **Use the existing character** below, claim the existing character for them and never change its catalogue image or any other character field, and the email names that character. Rejection creates nothing. The proposer is emailed either way, so no decision is quiet.
 
 If the proposal looks like an existing character, allowing for case, punctuation and a franchise repeated in brackets, the card asks which should happen. **Use the existing character** is pre-selected because it cannot duplicate. **Create a new character anyway** suits genuine near-namesakes, but an exact active match is still refused.
 
@@ -647,6 +647,7 @@ CEAM 0.58.0, for WordPress administrators. Labels are exact. An appearance enqui
 | **Event dates: Exact dates not known yet** | Leave unticked for a dated event. Ticking it makes a planned event, covered in section 2. |
 | **Start date** and **End date** | The event's first and last days. The end date cannot be before the start date. For a one-day event, set both to the same day: automatic archiving and several lists rely on the end date. |
 | **Registration opens** and **Registration closes** | Optional date and time, using the WordPress site timezone. Closing cannot be before opening. Leave either empty for no limit at that end. |
+| **Character choices lock** | Optional date and time in the site timezone, since 0.74.0. Empty locks member character choices when registration closes; both empty means no character lock beyond the event status. An earlier lock settles characters while other details and staff registration stay open. It must be after registration opens and no later than registration closes where those are set. A past time inside that window is allowed and locks choices now. Planned and undated events carry no lock. |
 | **Status** | **Draft**, **Open**, **Closed** or **Archived**. A new event starts on **Draft**. |
 
 Press **Create event**. You should see **Event saved.** If you see **The event could not be saved. Check the details and try again.**, the usual causes are an empty name, an invalid date, an end date before the start date, a registration closing time before the opening time, or a cover image that is not a Media Library image.
@@ -664,6 +665,8 @@ Editing protections: a date change that would leave an activity outside the new 
 
 Registration is usable only when all of these are true: the status is **Open**, the event has dates, the current time is at or after **Registration opens** (if set) and at or before **Registration closes** (if set), and at least one activity is **Active**. An open dated event outside its window still appears to members with a reason such as **Registration opens on** a date or **Registration closed on** a date. An open event with no active activities says **No activities have been published for this event yet, so registration is not available.**
 
+**The character lock, exactly.** It takes effect at its stated time. A live confirmed or pending character registration must keep its role, exactly its still-active activities and exactly its character for every attended date, because allocation is per activity and adding or dropping an activity could grab or free a Single or Capped place. An activity you have since cancelled is not demanded back. Questions, notes and costume photos still follow **Registration closes**, and the ordinary Reserved, hidden, capacity and duplicate checks still run, so an archived or newly hidden character can still need your help. A live staff registration can change activities and details but cannot become a character online. Nobody with no live registration, a withdrawn member included, can start or restart a character registration online after the lock; staff registration stays open until the ordinary close. Withdrawal is unchanged and still works before the event starts, so nobody who cannot attend is trapped, but withdrawal and re-registering can never change a character. Administrators override the lock on the member form and on **Registrations**, including approving a pending registration, subject to the usual character checks and a frozen archived event. Members see the lock time before and after on the registration form and My registrations.
+
 An event is archived automatically the day after its end date, with no grace period, whatever its previous status. Events with no end date are never auto-archived, which is another reason to set both dates. Whether an archived event is frozen depends on the **Freeze archived events** setting.
 
 > **Danger: Delete.** Deleting an event permanently deletes it together with its activities, registrations and question responses, and its other attached records such as rules, votes, files links, gallery links, information values and cards. There is a two-step confirmation (**Confirm delete event & records?**, or a sterner wording for an archived event), but no undo. The one hard refusal is an event with imported history entries attached: imported history is never deleted by the event tools. Media Library files themselves are not deleted. An enquiry converted into the event is unlinked inside the same transaction and kept, with its notes and personal data, so deleting the event is never a way to delete the enquiry. Prefer **Closed** or **Archived** for real events.
@@ -671,7 +674,7 @@ An event is archived automatically the day after its end date, with no grace per
 ## 3.2 Planned months, unplanned events and voting
 
 1. On **Events**, enter at least the **Event name**, and any description, type, location or cover image you already have.
-2. Tick **Exact dates not known yet**. The exact and registration date fields are disabled, and on save they are cleared whatever a stale form contained.
+2. Tick **Exact dates not known yet**. The exact, registration and character lock date fields are disabled, and on save they are cleared whatever a stale form contained. An event saved with neither exact date clears the character lock too.
 3. Optionally set **Planned month** to a month and year. Leave it empty if even the month is unknown.
 4. Set **Status** to **Open** or **Closed** when you want members to see and vote on it. A **Draft** planned event is hidden from members, and **Archived** is not votable.
 5. Press **Create event** or **Update event**.
@@ -705,7 +708,7 @@ It never copies registrations, responses, allocations, votes, imported history, 
 To duplicate:
 
 1. Check the **New event name**. It is pre-filled with the source name plus **(copy)**; change it to the real name, up to 200 characters. The copy gets its own web address from this name.
-2. For a dated source, enter the **New start date**. The end date, every activity date and the registration opening and closing dates move by the same number of days, keeping their times.
+2. For a dated source, enter the **New start date**. The end date, every activity date, the registration opening and closing dates and the character choices lock move by the same number of days, keeping their times and the lock's distance from the event. A planned copy has no lock, and a stored lock outside its own registration window refuses the copy as unsafe source data.
 3. For a planned source, review the optional **New planned month**, pre-filled from the source. The copy stays planned with no exact dates.
 4. Press **Duplicate as draft**.
 
@@ -877,7 +880,7 @@ Approval re-checks current data and is refused if not pending, no activities, no
 
 ### Viewing and editing
 
-**View / edit** shows **Event question responses**, the **Member’s notes for the organiser** (read only), **Attending as** (read only: **As a character** or **Staff - spotter, photographer or event team**), **Registration status**, **Admin notes**, and **Activities and daily characters** grouped by date. Activity checkboxes are labelled with their ID and name, cancelled activities are marked, and any **Member’s costume photo** is shown under its activity. For a character registration, each date has **Character for this date** with **Choose character**; reserved characters are labelled **Reserved**. For staff, the screen says **Attending as staff - no character is selected for this date.**
+**View / edit** shows **Event question responses**, the **Member’s notes for the organiser** (read only), **Attending as** (**As a character** or **Staff - spotter, photographer or event team**, an administrator control since 0.74.0), **Registration status**, **Admin notes**, and **Activities and daily characters** grouped by date. Activity checkboxes are labelled with their ID and name, cancelled activities are marked, and any **Member’s costume photo** is shown under its activity. For a character registration, each date has **Character for this date** with **Choose character**; reserved characters are labelled **Reserved**. The character picker is shown for staff too, so an administrator can change the role and choose characters in one save; it is ignored while the role stays staff.
 
 To edit:
 
@@ -892,7 +895,7 @@ Rules on save: a confirmed registration must include at least one active activit
 
 ### Staff
 
-Members choose **As staff - spotter, photographer or event team** on the registration form. Staff select activities and answer questions, but character fields and costume photos are hidden, no character is allocated, and they never appear in confirmed characters or cards. Staff registrations still start pending and still need approval; approval skips the character checks. Because the role cannot be changed in admin, a member who picked the wrong role should amend their own registration while the window is open, or you can withdraw it and ask them to register again. Note that a fresh member registration after withdrawal is pending again.
+Members choose **As staff - spotter, photographer or event team** on the registration form. Staff select activities and answer questions, but character fields and costume photos are hidden, no character is allocated, and they never appear in confirmed characters or cards. Staff registrations still start pending and still need approval; approval skips the character checks. A member who picked the wrong role should normally amend their own registration before the character lock. Since 0.74.0 the registration edit screen also has an **Attending as** administrator control, so an administrator can override the lock for another member too: staff clears character allocations and costume photo links, and a character needs a character for every selected date. Note that a fresh member registration after withdrawal is pending again.
 
 ### Adding a registration by hand
 
@@ -907,7 +910,7 @@ The member must not already have a registration for that event, activities must 
 
 ### Withdrawing and deleting
 
-On the edit screen, confirmed and pending registrations have **Withdraw registration**, a two-step link confirmed with **Confirm withdrawal?** Withdrawal sets the registration and its attendance to withdrawn and its allocations inactive, freeing character places, files access and restricted information. The member is emailed, subject to settings. Unlike members, admins are not stopped by the event start date, but a frozen archived event still refuses. A withdrawn registration keeps its history and can be seen with the **Withdrawn** filter; the member can register again through the form while it is open, which revives the registration as pending.
+On the edit screen, confirmed and pending registrations have **Withdraw registration**, a two-step link confirmed with **Confirm withdrawal?** Withdrawal sets the registration and its attendance to withdrawn and its allocations inactive, freeing character places, files access and restricted information. The member is emailed, subject to settings. Unlike members, admins are not stopped by the event start date, but a frozen archived event still refuses. A withdrawn registration keeps its history and can be seen with the **Withdrawn** filter; the member can register again through the form while it is open and before the character lock, which revives the registration as pending. After the lock they can come back as staff online, but a character registration needs an administrator.
 
 **Delete this registration** is separate and permanent. After **Click again to delete permanently**, **Delete registration permanently** removes the registration, attendance, allocations and question responses. The member and event are not affected, and a frozen archived event refuses. No status email is sent by deletion.
 
@@ -919,7 +922,7 @@ On the edit screen, confirmed and pending registrations have **Withdraw registra
 
 **Event registration** (`[ceam_event_registration]`, one form for all open events) is for active CA Members and administrators; logged-out, non-member and inactive accounts get an explanation instead. Each open dated event is saved separately, with cover image, dates, location, a state such as **Not registered** or **Registered - Pending approval**, and **Register now** or **Amend**. Existing selections are pre-filled. The member answers **How are you attending?** (**As a character** or **As staff - spotter, photographer or event team**), ticks activities by date, picks **Character for this date** for each attended date using **Search characters…**, optionally adds a **Costume photo (optional, JPG, PNG or WebP)** per activity up to 5 MB if costume photos are on (**Remove costume photo** removes one), answers your questions, adds **Notes for the organiser** (administrators only), and presses **Save registration for** the event.
 
-Validation is all or nothing: at least one activity, required questions answered, and one available, non-hidden, non-full, non-reserved character per attended date. An error means no changes were saved.
+Validation is all or nothing: at least one activity, required questions answered, and one available, non-hidden, non-full, non-reserved character per attended date. An error means no changes were saved. Since 0.74.0 each event with a lock says **Character choices lock at** its date and time, and after it the form says what is fixed for that member: a live character registration shows role, activities and character disabled as saved, staff keeps editable activities, and somebody with no live registration is offered staff only. The server compares a live character registration with the database, so a stale or edited form gets CEAM-REG-051, and a new or restarted character registration gets CEAM-REG-052.
 
 **My registrations** (`[ceam_my_registrations]`) filters by **Event** and sorts by **Date**, **Event name** or **Status**, showing status, activities, character per date or **Attending as staff**, and cards where switched on. **Amend registration** appears while the window is open. **Withdraw from event** (**Confirm withdrawal?**) works only before the start date; afterwards members must contact an administrator.
 
@@ -982,7 +985,7 @@ Cards follow the registration every time they are reconciled:
 - **Withdrawal, pending status, staff role or deleted registration:** no active card. The old card is superseded, not served, and excluded from the ZIP.
 - **Cards switched off:** cards are not listed or served. Switching back on for the same Sunday to Monday event reconciles them again.
 
-> **Danger: print is a snapshot.** Nothing stops a member amending a confirmed registration, changing a photo or withdrawing after you download the ZIP, while registration remains open. Set a cards deadline, consider closing registration or setting **Registration closes** before the print run, download the final ZIP after that point, and check the manifest again. A card in a printed pack for someone who has since withdrawn is a process problem, not a plugin error.
+> **Danger: print is a snapshot.** Since 0.74.0 a **Character choices lock** stops members changing a live character, its activities or role, or adding a character registration online, but it does not stop a costume or personal photo changing while registration remains open, a withdrawal before the event starts, or an administrator override. Set the lock before the print run, consider **Registration closes** as the photo deadline, download the final ZIP after the point you mean to print from, and check the manifest again. No usable real member photo still means no automatic card file, whatever catalogue image exists. A card in a printed pack for someone who has since withdrawn is a process problem, not a plugin error.
 
 ## 3.13 Event appearance enquiries
 
@@ -1638,7 +1641,7 @@ The same register ships in machine-usable form beside this file in the plugin: `
 
 ## The register
 
-Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 31, FILE 16, AWARD 14, GROUP 5, HELP 10, ENQ 21, API 3. Total 292 codes.
+Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 46, REG 52, CARD 10, MAIL 11, HIST 31, FILE 16, AWARD 14, GROUP 5, HELP 10, ENQ 21, API 3. Total 295 codes.
 
 ### GEN: General, security, database and reorder
 
@@ -2741,6 +2744,15 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 31,
 - **How to fix:** Check the error log and try again
 - **Source:** includes/class-ceam-event-info.php
 
+#### CEAM-EVENT-046 - Blocked - admin
+
+**Message:** The character choices lock was not saved. It must be a real date and time, after registration opens and no later than registration closes where those times are set. Nothing was changed.
+
+- **When:** Character choices lock is not a real datetime, is at or before registration opens, or is after registration closes on a dated event save (0.74.0)
+- **Why:** A lock at or before opening leaves no interval to choose in, and one after closing would never be reached by the member form
+- **How to fix:** Leave it empty to lock at registration close, or set a real time after opening and no later than closing. A past lock inside that window is allowed and locks choices now
+- **Source:** includes/class-ceam-event-admin.php
+
 ### REG: Registrations, withdrawal and voting
 
 #### CEAM-REG-001 - Blocked - member
@@ -3195,6 +3207,24 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 45, REG 50, CARD 10, MAIL 11, HIST 31,
 - **When:** A vote is posted by a logged-in account that CEAM_Public::user_can_register() refuses: not an administrator, and either without the CA Member role or marked inactive (0.54.0)
 - **Why:** Planned events can carry the member-safe summary of a private appearance enquiry, so voting is no longer open to any logged-in account
 - **How to fix:** Nothing was saved and the message names no event. Approve the member, or mark them active, if they should be voting; dated events are unchanged and still visible to any logged-in account
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-051 - Blocked - member
+
+**Message:** Character choices locked at [date and time], so that change cannot be made online. No changes have been saved. Contact an administrator if your character must change.
+
+- **When:** A non-administrator saves at or after the effective character lock and a live registration changes role, or a live character registration changes its still-active activities or its character for an attended date (0.74.0)
+- **Why:** Allocation is per activity, so a late role, activity or character change could grab or free a Single or Capped place
+- **How to fix:** Nothing was saved. The member can still update questions, notes and costume photos with the saved choice, withdraw before the event starts, or ask an administrator to override the lock
+- **Source:** includes/class-ceam-public.php
+
+#### CEAM-REG-052 - Blocked - member
+
+**Message:** Character choices locked at [date and time], so a character registration cannot be started or restarted online. You can still register as staff while registration is open, or contact an administrator. No changes have been saved.
+
+- **When:** A non-administrator with no live registration, a withdrawn registration included, tries to save as a character at or after the effective character lock (0.74.0)
+- **Why:** A late new request could take a place freed by a withdrawal, and withdrawal followed by re-registering must not change character
+- **How to fix:** Nothing was saved. Register as staff while registration is open, or an administrator can add or restore a character registration deliberately
 - **Source:** includes/class-ceam-public.php
 
 ### CARD: Character cards
