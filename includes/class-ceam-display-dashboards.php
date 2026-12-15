@@ -1400,6 +1400,15 @@ class CEAM_Display_Dashboards {
 	 * shows the character file without an image, never a
 	 * crude drawing.
 	 *
+	 * 0.64.1: a double tap or double click on the machine
+	 * drops the claw too, because on a phone the button is a
+	 * long scroll from the machine and the grab was over by
+	 * the time a visitor scrolled back. Simon ruled that with
+	 * a double tap the button can stay where it is, so Drop
+	 * the Claw is neither moved nor duplicated, and one small
+	 * hint under the machine says so. The script owns the
+	 * gesture; no fact, query or setting changes.
+	 *
 	 * @return void
 	 */
 	private static function render_toy_story() {
@@ -1473,6 +1482,7 @@ class CEAM_Display_Dashboards {
 				<div class="ceam-toy-stage">
 					<canvas id="ceam-toy-claw" aria-hidden="true"></canvas>
 				</div>
+				<p class="ceam-toy-claw-hint"><?php esc_html_e( 'Double tap or double click the machine to drop the claw.', 'cosplay-event-attendees-manager' ); ?></p>
 				<div class="ceam-toy-readout">
 					<p id="ceam-toy-clock-label"><?php esc_html_e( 'BEDROOM CLOCK', 'cosplay-event-attendees-manager' ); ?></p>
 					<p class="ceam-toy-clock" id="ceam-toy-clock"></p>

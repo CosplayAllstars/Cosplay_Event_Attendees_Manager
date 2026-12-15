@@ -1,5 +1,5 @@
 /*
- * CEAM 0.64.0 Toy Story inspired display.
+ * CEAM 0.64.1 Toy Story inspired display.
  *
  * A skin only: every event, count and group fact arrives in
  * the shared CEAM display contract printed into the document,
@@ -41,6 +41,9 @@
 	var clawRatio = 0.5;
 	var dropStarted = 0;
 	var dropDuration = 3600;
+	var clawTapStart = null;
+	var clawLastTap = null;
+	var clawGrabAt = 0;
 	var modes = {
 		cowboy: {
 			subtitle: 'Cowboy toy box',
@@ -665,16 +668,92 @@
 	});
 	el('ceam-toy-mode-cowboy').addEventListener('click', function () { setMode('cowboy', true); });
 	el('ceam-toy-mode-ranger').addEventListener('click', function () { setMode('ranger', true); });
-	el('ceam-toy-drop').addEventListener('click', function () {
+	/*
+	 * One drop, however it is asked for. The Drop the Claw
+	 * button stays in the toy box controls, exactly where it
+	 * was, and a double tap or double click on the machine
+	 * itself calls this same function, so the two can never
+	 * drift apart. A grab already running is left to finish
+	 * rather than restarted, no events and a paused or reduced
+	 * motion console answer in words, and a real drop resets
+	 * the auto cycle timer, like choosing an event does, so the
+	 * cycle does not change the capsule mid grab at the usual
+	 * setting.
+	 */
+	function dropClaw() {
+		if (animated && dropStarted && Date.now() - dropStarted < dropDuration) { return; }
 		if (!events.length) {
 			el('ceam-toy-status').textContent = 'No capsule to grab just now. The claw is practising patience.';
 			return;
 		}
-		if (animated) { dropStarted = Date.now(); clawRatio = selectedRatio(); }
+		if (animated) { dropStarted = Date.now(); clawRatio = selectedRatio(); lastCycle = Date.now(); }
 		el('ceam-toy-status').textContent = animated
 			? 'Down goes the claw for capsule ' + String(selected + 1).padStart(2, '0') + '.'
 			: 'Animation is paused, so the chosen capsule stays ringed in the lights.';
 		beep(880, 0.7, 440);
+	}
+	el('ceam-toy-drop').addEventListener('click', dropClaw);
+	/*
+	 * Double tap the machine (0.64.1). On a phone the button is
+	 * a long scroll from the machine, and by the time a visitor
+	 * scrolls back the grab is over, so the machine itself
+	 * takes a double tap, and a double click with a mouse.
+	 * There is deliberately no single click or single tap
+	 * handler: one tap, on a capsule or anywhere else on the
+	 * machine, does nothing at all.
+	 *
+	 * A touch or pen tap must be short and nearly still, and the
+	 * second must land within half a second and near the first.
+	 * A scroll, drag or pinch clears the pair: the browser
+	 * either cancels the pointer when it takes the gesture over
+	 * for scrolling, or the pointer travels too far to be a tap,
+	 * and a second finger clears it too. The canvas keeps
+	 * touch-action manipulation in the stylesheet, so the page
+	 * still scrolls and pinches as normal and only the double
+	 * tap zoom is given up on the machine itself.
+	 *
+	 * One guard stops a double firing where a browser sends
+	 * both the custom touch pair and a dblclick for the same
+	 * double tap, and a dblclick that names a touch or pen
+	 * pointer is left to the tap pair. Keyboard visitors keep
+	 * the real button, which is why the canvas itself stays
+	 * unfocusable and aria-hidden.
+	 */
+	function machineGrab() {
+		var now = Date.now();
+		if (now - clawGrabAt < 700) { return; }
+		clawGrabAt = now;
+		dropClaw();
+	}
+	var clawMachine = el('ceam-toy-claw');
+	clawMachine.addEventListener('dblclick', function (event) {
+		if (event.pointerType && event.pointerType !== 'mouse') { return; }
+		event.preventDefault();
+		machineGrab();
+	});
+	clawMachine.addEventListener('pointerdown', function (event) {
+		if (event.pointerType === 'mouse') { return; }
+		if (clawTapStart) { clawTapStart = null; clawLastTap = null; return; }
+		clawTapStart = { id: event.pointerId, time: Date.now(), x: event.clientX, y: event.clientY };
+	});
+	clawMachine.addEventListener('pointercancel', function () {
+		clawTapStart = null; clawLastTap = null;
+	});
+	clawMachine.addEventListener('pointerup', function (event) {
+		if (event.pointerType === 'mouse' || !clawTapStart || event.pointerId !== clawTapStart.id) { return; }
+		var now = Date.now();
+		var travelled = Math.hypot(event.clientX - clawTapStart.x, event.clientY - clawTapStart.y);
+		var held = now - clawTapStart.time;
+		clawTapStart = null;
+		if (held > 500 || travelled > 24) { clawLastTap = null; return; }
+		if (clawLastTap && now - clawLastTap.time <= 500 &&
+			Math.hypot(event.clientX - clawLastTap.x, event.clientY - clawLastTap.y) <= 60) {
+			clawLastTap = null;
+			event.preventDefault();
+			machineGrab();
+			return;
+		}
+		clawLastTap = { time: now, x: event.clientX, y: event.clientY };
 	});
 	el('ceam-toy-cycle').addEventListener('click', function () {
 		cycling = !cycling && cycleSeconds > 0; lastCycle = Date.now(); setControl('ceam-toy-cycle', cycling); beep(659);
