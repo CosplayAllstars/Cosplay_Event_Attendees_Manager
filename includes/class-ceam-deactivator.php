@@ -23,6 +23,11 @@ class CEAM_Deactivator {
 		// CEAM_Archive::init() schedules it again if the plugin
 		// is reactivated.
 		wp_clear_scheduled_hook( CEAM_Archive::CRON_HOOK );
+		// 0.78.0: stop the bulk mail queue job too. Queued
+		// rows stay exactly as they are and CEAM_Mail::init()
+		// schedules the job again on reactivation, so
+		// deactivating pauses bulk mail rather than losing it.
+		wp_clear_scheduled_hook( CEAM_Mail::CRON_HOOK );
 		// 0.19.0: drop the pretty member-URL rewrite rule again.
 		flush_rewrite_rules();
 	}

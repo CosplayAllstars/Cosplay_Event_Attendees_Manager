@@ -54,6 +54,12 @@
  * the two-step confirm says how many people are selected.
  * No automatic send is added and no email is sent by the fix.
  *
+ * 0.78.0: bulk mail throttling and honest delivery state,
+ * after the host discarded most of a 112 recipient mailshot
+ * it had accepted. Lists are queued and handed over in
+ * batches under a rolling hourly ceiling; one person
+ * emails still go at once. See the queue section below.
+ *
  * @package CosplayEventAttendeesManager
  */
 
@@ -78,6 +84,18 @@ class CEAM_Mail {
 	/** How many template change log entries are kept (0.31.0). */
 	const TPL_CHANGELOG_LIMIT = 50;
 
+	/** Option holding the hourly CEAM mail ceiling (0.78.0). */
+	const HOURLY_LIMIT_OPTION = 'ceam_mail_hourly_limit';
+
+	/** Scheduled job that hands over one bulk batch (0.78.0). */
+	const CRON_HOOK = 'ceam_process_mail_queue';
+
+	/** Most queue rows one batch touches (0.78.0), structural: small enough for one request, and the hourly ceiling is the setting that matters. */
+	const BATCH_SIZE = 25;
+
+	/** Qualifying past participants, read once per request by the queue recheck. */
+	private static $past_cache = null;
+
 	/**
 	 * Register mail hooks: the Announcements, Mail log and Email
 	 * templates screens and their handlers.
@@ -92,6 +110,20 @@ class CEAM_Mail {
 		add_action( 'admin_post_ceam_save_email_template', array( $this, 'handle_template_save' ) );
 		add_action( 'admin_post_ceam_reset_email_template', array( $this, 'handle_template_reset' ) );
 		add_action( 'admin_post_ceam_send_past_participant', array( $this, 'handle_past_participant_send' ) );
+		// 0.78.0: the bulk queue. The schedule is registered
+		// in every context, cron included, and the job is
+		// rescheduled here because replacing the plugin files
+		// does not re-run activation. It runs every five
+		// minutes and does nothing while the queue is empty,
+		// which is what makes installing send nothing.
+		add_filter( 'cron_schedules', array( __CLASS__, 'cron_schedules' ) );
+		add_action( self::CRON_HOOK, array( __CLASS__, 'process_queue' ) );
+		add_action( 'admin_post_ceam_mail_queue_action', array( $this, 'handle_queue_action' ) );
+		add_action( 'admin_post_ceam_rejected_requeue', array( $this, 'handle_rejected_requeue' ) );
+		add_action( 'deleted_user', array( __CLASS__, 'handle_deleted_user' ) );
+		if ( self::queue_ready() && ! wp_next_scheduled( self::CRON_HOOK ) ) {
+			wp_schedule_event( time() + 5 * MINUTE_IN_SECONDS, 'ceam_five_minutes', self::CRON_HOOK );
+		}
 	}
 
 	/**
@@ -116,6 +148,14 @@ class CEAM_Mail {
 			'manage_options',
 			'ceam-mail-log',
 			array( $this, 'render_log' )
+		);
+		add_submenu_page(
+			'ceam-dashboard',
+			__( 'Mail queue', 'cosplay-event-attendees-manager' ),
+			__( 'Mail queue', 'cosplay-event-attendees-manager' ),
+			'manage_options',
+			'ceam-mail-queue',
+			array( $this, 'render_queue' )
 		);
 		add_submenu_page(
 			'ceam-dashboard',
@@ -423,7 +463,12 @@ class CEAM_Mail {
 	 * The From filters are added only around this send and removed
 	 * straight afterwards, so WordPress core mail and other plugins
 	 * keep their own sender. A recipient with no valid address is
-	 * logged as skipped, never an error.
+	 * logged as skipped, never an error. 0.78.0: this is the
+	 * one person path, transactional mail and the queue's
+	 * own batch. Transactional mail goes at once even where
+	 * the hourly ceiling is reached; the ceiling governs
+	 * bulk headroom, and this row in the log is what makes
+	 * the queue yield. A success is stored handed_over.
 	 *
 	 * @param string $email_type     Log type key (e.g. registration_status).
 	 * @param string $to_email       Recipient address.
@@ -456,7 +501,7 @@ class CEAM_Mail {
 			$to_email,
 			$to_user_id,
 			$subject,
-			$sent ? 'sent' : 'failed',
+			$sent ? 'handed_over' : 'failed',
 			$sent ? '' : CEAM_Faults::tag( 'CEAM-MAIL-002', __( 'wp_mail() returned false - WordPress could not hand the message to the mail system.', 'cosplay-event-attendees-manager' ) )
 		);
 		return (bool) $sent;
@@ -489,7 +534,7 @@ class CEAM_Mail {
 	 * @param string $recipient_email Recipient address ('' when unknown).
 	 * @param int    $recipient_user_id Recipient user ID (0 stores NULL).
 	 * @param string $subject        Subject line.
-	 * @param string $status         sent, failed or skipped.
+	 * @param string $status         handed_over, failed, skipped or rejected. Older sent rows mean handed_over.
 	 * @param string $details        Extra detail (failure/skip reason).
 	 * @return void
 	 */
@@ -517,6 +562,18 @@ class CEAM_Mail {
 	 *
 	 * @return array Type key => label.
 	 */
+	/** An honest mail log state (0.78.0): older sent rows were never more than handed over. */
+	public static function log_status_label( $status ) {
+		$labels = array(
+			'sent'        => __( 'Handed to the mail system', 'cosplay-event-attendees-manager' ),
+			'handed_over' => __( 'Handed to the mail system', 'cosplay-event-attendees-manager' ),
+			'failed'      => __( 'Failed', 'cosplay-event-attendees-manager' ),
+			'skipped'     => __( 'Skipped', 'cosplay-event-attendees-manager' ),
+			'rejected'    => __( 'Rejected after acceptance', 'cosplay-event-attendees-manager' ),
+		);
+		return isset( $labels[ $status ] ) ? $labels[ $status ] : ucfirst( (string) $status );
+	}
+
 	public static function get_log_type_labels() {
 		return array(
 			'registration_status' => __( 'Registration status (member)', 'cosplay-event-attendees-manager' ),
@@ -543,6 +600,520 @@ class CEAM_Mail {
 			'history_query_admin' => __( 'History query alert (admin)', 'cosplay-event-attendees-manager' ),
 			'history_query_outcome' => __( 'History query outcome (member)', 'cosplay-event-attendees-manager' ),
 		);
+	}
+
+
+	// ---------------------------------------------------------------
+	// Bulk mail queue and hourly throttling (0.78.0)
+	// ---------------------------------------------------------------
+	//
+	// On 2026-12-15 a 112 recipient past participant mailshot
+	// was handed to the mail system in one request. The host
+	// allows 100 emails an hour for the whole domain and
+	// discarded the excess, while CEAM and the mail logger
+	// both said sent, because WordPress had accepted every
+	// message. Two lessons shape this code. First, bulk mail
+	// is never sent in the request that starts it: it is
+	// queued, one row per recipient, and a scheduled job
+	// hands over small batches under an hourly ceiling.
+	// Second, the honest word for a wp_mail() success is
+	// handed to the mail system, never delivered.
+	//
+	// Bulk means one action emailing a list: announcements,
+	// the automatic and manual new-event mailshots, the
+	// ported members one-off, past participant invitations
+	// and the enquiry member vote invitation. Everything
+	// else is transactional, one email caused by one
+	// person's own action or one administrator decision,
+	// plus the admin test emails. Transactional mail still
+	// sends at once and is never trapped behind a mailshot;
+	// it counts towards the hour, so the queue yields to it.
+
+	/** Whether the queue tables can be used. */
+	public static function queue_ready() {
+		return CEAM_DB_VERSION === get_option( 'ceam_db_version' );
+	}
+
+	/**
+	 * The hourly ceiling, cleaned: a whole number from 1 to
+	 * 500, with anything blank, not a number or not positive
+	 * reading as the default 80 rather than as no mail or as
+	 * a huge number a typing mistake made.
+	 *
+	 * @param mixed $value Stored or submitted value.
+	 * @return int
+	 */
+	public static function sanitize_hourly_limit( $value ) {
+		if ( ! is_numeric( $value ) || (int) $value < 1 ) {
+			return 80;
+		}
+		return min( 500, (int) $value );
+	}
+
+	/**
+	 * Maximum CEAM emails an hour (Settings, Notifications).
+	 * 80 by default, safely under the host's 100 for the
+	 * whole domain, because WordPress core, other plugins
+	 * and the mailbox itself share that host limit and CEAM
+	 * can only count its own mail.
+	 *
+	 * @return int
+	 */
+	public static function hourly_limit() {
+		return self::sanitize_hourly_limit( get_option( self::HOURLY_LIMIT_OPTION, '' ) );
+	}
+
+	/**
+	 * The start of the rolling hour ending at a site local
+	 * time. Rolling, not a fixed clock hour, because a host
+	 * limit is almost certainly a rolling window and a fixed
+	 * window would let two full batches out either side of
+	 * the hour. The mail log stores site local times, so the
+	 * arithmetic is done on that wall clock in UTC terms:
+	 * no server timezone can move the result.
+	 *
+	 * @param string $now Site local Y-m-d H:i:s.
+	 * @return string Site local Y-m-d H:i:s an hour earlier.
+	 */
+	public static function window_start( $now ) {
+		return gmdate( 'Y-m-d H:i:s', strtotime( $now . ' UTC' ) - HOUR_IN_SECONDS );
+	}
+
+	/**
+	 * CEAM mail in the rolling hour, from the mail log.
+	 * Handed over counts the new handed_over rows and the
+	 * older sent rows, which mean the same thing. Attempts
+	 * adds failed rows, and attempts is what the queue
+	 * throttles on: a host may well count a refused message
+	 * against the domain, and a queue that ignored failures
+	 * would keep trying a fresh batch every few minutes
+	 * while the mail system was refusing everything.
+	 * Purging recent log rows therefore also purges the
+	 * throttle's memory, which the Mail log screen says.
+	 *
+	 * @return array array( handed, failed, attempts ).
+	 */
+	public static function window_counts() {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$start  = self::window_start( current_time( 'mysql' ) );
+		$rows   = $wpdb->get_results( $wpdb->prepare( "SELECT status, COUNT(*) AS n FROM {$tables['mail_log']} WHERE sent_at > %s AND status IN ('sent', 'handed_over', 'failed') GROUP BY status", $start ) );
+		$counts = array( 'handed' => 0, 'failed' => 0, 'attempts' => 0 );
+		foreach ( (array) $rows as $row ) {
+			if ( 'failed' === $row->status ) {
+				$counts['failed'] += (int) $row->n;
+			} else {
+				$counts['handed'] += (int) $row->n;
+			}
+		}
+		$counts['attempts'] = $counts['handed'] + $counts['failed'];
+		return $counts;
+	}
+
+	/**
+	 * How a bulk send of a given size would run: scheduled
+	 * batches of at most BATCH_SIZE every five minutes, held
+	 * under the rolling hourly ceiling. The mail already in
+	 * the hour is treated as if it all went just now, so the
+	 * minutes are the slowest honest case for CEAM's own
+	 * rules. Real life can be faster, where that mail is
+	 * older, or slower, because WordPress scheduled jobs
+	 * need visits to the site and transactional mail takes
+	 * room in the hour first.
+	 *
+	 * @param int $count Recipients.
+	 * @param int $limit Hourly ceiling.
+	 * @param int $used  CEAM attempts already in the hour.
+	 * @return array array( batches, minutes ).
+	 */
+	public static function estimate_bulk( $count, $limit, $used ) {
+		$count = max( 0, (int) $count );
+		$limit = max( 1, (int) $limit );
+		$sent  = array();
+		for ( $i = 0; $i < max( 0, (int) $used ); $i++ ) {
+			$sent[] = 0;
+		}
+		$batches = 0;
+		$minute  = 0;
+		$last    = 0;
+		while ( $count > 0 ) {
+			$in_hour = 0;
+			foreach ( $sent as $at ) {
+				if ( $at > $minute - 60 ) {
+					++$in_hour;
+				}
+			}
+			$batch = min( self::BATCH_SIZE, $count, max( 0, $limit - $in_hour ) );
+			if ( $batch > 0 ) {
+				++$batches;
+				$last   = $minute;
+				$count -= $batch;
+				for ( $i = 0; $i < $batch; $i++ ) {
+					$sent[] = $minute;
+				}
+			}
+			$minute += 5;
+		}
+		return array( 'batches' => $batches, 'minutes' => $last );
+	}
+
+	/**
+	 * The plain warning shown before every bulk send: how
+	 * many people, the ceiling, what CEAM has already done
+	 * this hour, and an estimate that says what it cannot
+	 * promise.
+	 *
+	 * @param int $count Recipients.
+	 * @return string
+	 */
+	public static function bulk_warning_text( $count ) {
+		$limit    = self::hourly_limit();
+		$window   = self::window_counts();
+		// Validator fix: mail already queued in active
+		// campaigns goes first (campaign order), so the
+		// estimate must run it ahead of this send, not
+		// pretend the queue is empty. Paused campaigns
+		// are left out, as they send nothing until resumed.
+		$ahead = 0;
+		if ( self::queue_ready() ) {
+			global $wpdb;
+			$tables = CEAM_Database::get_table_names();
+			$ahead  = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['mail_queue']} q INNER JOIN {$tables['mail_campaigns']} c ON c.id = q.campaign_id WHERE q.status IN ('queued', 'sending') AND c.status = 'active'" );
+		}
+		$estimate = self::estimate_bulk( (int) $count + $ahead, $limit, $window['attempts'] );
+		return sprintf(
+			/* translators: 1: recipients, 2: hourly ceiling, 3: handed over this hour, 4: attempts including failures, 5: batches, 6: minutes. */
+			__( 'Bulk mail is queued, never sent all at once. This would queue %1$d email(s) under a ceiling of %2$d CEAM emails an hour. CEAM has handed %3$d email(s) to the mail system in the last hour (%4$d counting failed attempts, which the queue also counts). %7$d email(s) are already queued ahead of it in active campaigns. At that rate, those and this together are about %5$d batch(es) over up to about %6$d minute(s) once the scheduled job starts. That is an estimate, not a promise: WordPress scheduled jobs need visits to the site, everyday emails take room in the hour first, and the host limit also counts other mail from this domain that CEAM cannot see. Handed to the mail system is never proof of delivery. Progress, pause and cancel are on the Mail queue screen.', 'cosplay-event-attendees-manager' ),
+			(int) $count,
+			$limit,
+			$window['handed'],
+			$window['attempts'],
+			$estimate['batches'],
+			$estimate['minutes'],
+			$ahead
+		);
+	}
+
+	/** The five minute schedule for the queue job. */
+	public static function cron_schedules( $schedules ) {
+		$schedules['ceam_five_minutes'] = array(
+			'interval' => 5 * MINUTE_IN_SECONDS,
+			'display'  => __( 'Every five minutes (CEAM mail queue)', 'cosplay-event-attendees-manager' ),
+		);
+		return $schedules;
+	}
+
+	/**
+	 * Queue one bulk campaign. The subject and body are a
+	 * snapshot, rendered per recipient now: editing a
+	 * template, an event or an announcement half way through
+	 * a campaign must not change what the second half of the
+	 * membership receives, and the administrator approved
+	 * the wording they saw. Who may still receive it is a
+	 * different question and is checked again at send time.
+	 *
+	 * One recipient once, in code and in the database unique
+	 * key, and the campaign and its rows are one transaction,
+	 * so a failure queues nothing rather than half a list.
+	 * There is no fall back to sending at once.
+	 *
+	 * @param string $email_type Log type key.
+	 * @param string $label      Administrator label.
+	 * @param int    $source_id  Event ID where one applies.
+	 * @param array  $items      Rows of user_id, email, subject, body.
+	 * @return int|false Recipients queued, 0 for nobody,
+	 *                   false where nothing could be queued.
+	 */
+	public static function queue_campaign( $email_type, $label, $source_id, $items ) {
+		$unique = array();
+		foreach ( (array) $items as $item ) {
+			$user_id = isset( $item['user_id'] ) ? (int) $item['user_id'] : 0;
+			$email   = trim( (string) ( isset( $item['email'] ) ? $item['email'] : '' ) );
+			$key     = $user_id ? 'u' . $user_id : 'e' . md5( strtolower( $email ) );
+			if ( ! isset( $unique[ $key ] ) && ( $user_id || is_email( $email ) ) ) {
+				$unique[ $key ] = array(
+					'key'     => $key,
+					'user_id' => $user_id,
+					'email'   => $email,
+					'subject' => function_exists( 'mb_substr' ) ? mb_substr( trim( preg_replace( '/[\r\n]+/', ' ', (string) $item['subject'] ) ), 0, 255 ) : substr( trim( preg_replace( '/[\r\n]+/', ' ', (string) $item['subject'] ) ), 0, 255 ),
+					'body'    => (string) $item['body'],
+				);
+			}
+		}
+		if ( ! $unique ) {
+			return 0;
+		}
+		if ( ! self::queue_ready() ) {
+			return false;
+		}
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$now    = current_time( 'mysql' );
+		$wpdb->query( 'START TRANSACTION' );
+		$ok = $wpdb->insert( $tables['mail_campaigns'], array(
+			'email_type' => $email_type,
+			'label'      => function_exists( 'mb_substr' ) ? mb_substr( (string) $label, 0, 200 ) : substr( (string) $label, 0, 200 ),
+			'source_id'  => (int) $source_id,
+			'status'     => 'active',
+			'created_by' => get_current_user_id(),
+			'created_at' => $now,
+			'updated_at' => $now,
+		) );
+		$campaign_id = $ok ? (int) $wpdb->insert_id : 0;
+		$queued      = 0;
+		if ( $campaign_id ) {
+			foreach ( $unique as $item ) {
+				$row = $wpdb->query( $wpdb->prepare(
+					"INSERT IGNORE INTO {$tables['mail_queue']} (campaign_id, recipient_key, recipient_email, recipient_user_id, subject, body, status, created_at) VALUES (%d, %s, %s, %d, %s, %s, 'queued', %s)",
+					$campaign_id,
+					$item['key'],
+					$item['email'],
+					$item['user_id'],
+					$item['subject'],
+					$item['body'],
+					$now
+				) );
+				if ( false === $row ) {
+					$ok = false;
+					break;
+				}
+				$queued += (int) $row;
+			}
+		}
+		if ( ! $ok || ! $campaign_id || ! $queued ) {
+			$wpdb->query( 'ROLLBACK' );
+			return false;
+		}
+		if ( false === $wpdb->query( 'COMMIT' ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return false;
+		}
+		return $queued;
+	}
+
+	/** The database lock name for this site's queue. */
+	private static function queue_lock_name() {
+		global $wpdb;
+		return 'ceam_mail_' . md5( DB_NAME . '|' . $wpdb->prefix );
+	}
+
+	/**
+	 * Take the queue lock. A MySQL named lock, because it is
+	 * atomic where a transient is a hope, it belongs to this
+	 * database connection, and a crashed request releases it
+	 * by itself.
+	 *
+	 * @param int $wait Seconds to wait.
+	 * @return bool
+	 */
+	private static function take_queue_lock( $wait = 0 ) {
+		global $wpdb;
+		return '1' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', self::queue_lock_name(), (int) $wait ) );
+	}
+
+	/** Release the queue lock. */
+	private static function release_queue_lock() {
+		global $wpdb;
+		$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', self::queue_lock_name() ) );
+	}
+
+	/**
+	 * May this recipient still receive this campaign, and at
+	 * what address? The wording is the queued snapshot, the
+	 * audience is not: somebody who has since joined, opted
+	 * out, lost the member role, become inactive where the
+	 * send was active members only, or had their account
+	 * deleted is skipped, and a member who changed their
+	 * address is emailed at the new one. A deleted event, or
+	 * a vote event no longer undated, open and summarised,
+	 * stops its remaining rows the same way.
+	 *
+	 * @param object $row Queue row with its campaign type and source.
+	 * @return string|false Address to use, or false to skip.
+	 */
+	private static function queue_recheck( $row ) {
+		if ( 'past_participant' === $row->email_type ) {
+			if ( null === self::$past_cache ) {
+				self::$past_cache = array();
+				foreach ( self::past_participant_recipients() as $recipient ) {
+					self::$past_cache[ strtolower( $recipient['email'] ) ] = $recipient['email'];
+				}
+			}
+			$key = strtolower( (string) $row->recipient_email );
+			return isset( self::$past_cache[ $key ] ) ? self::$past_cache[ $key ] : false;
+		}
+		if ( ( 'new_event' === $row->email_type && $row->source_id && ! self::get_event( (int) $row->source_id ) )
+			|| ( 'enquiry_vote' === $row->email_type && ! CEAM_Enquiries::vote_event_is_eligible( (int) $row->source_id ) ) ) {
+			return false;
+		}
+		$user = get_userdata( (int) $row->recipient_user_id );
+		if ( ! $user || ! is_email( $user->user_email ) ) {
+			return false;
+		}
+		if ( 'ported_members' === $row->email_type ) {
+			return get_user_meta( $user->ID, 'ceam_ported_from_peepso', true ) ? $user->user_email : false;
+		}
+		if ( ! in_array( CEAM_Onboarding::MEMBER_ROLE, (array) $user->roles, true ) || self::announcements_opted_out( $user->ID ) ) {
+			return false;
+		}
+		if ( 'enquiry_vote' === $row->email_type && ! CEAM_Public::user_can_register( $user->ID ) ) {
+			return false;
+		}
+		return $user->user_email;
+	}
+
+	/**
+	 * Hand over one batch: the scheduled job, and the Mail
+	 * queue screen's button for a site with too few visits to
+	 * wake WordPress scheduled jobs. Both take exactly the
+	 * same path, so the button can never outrun the ceiling.
+	 *
+	 * The hour is counted again before every message, so
+	 * transactional mail sent meanwhile takes the room first.
+	 * A row is claimed by a conditional update from queued to
+	 * sending inside the database lock, so overlapping jobs
+	 * cannot send it twice. A crash after the claim leaves
+	 * the row sending and it is never retried by itself: at
+	 * most once, with the stuck row shown on the Mail queue
+	 * screen for an administrator to mark failed or, knowing
+	 * it may duplicate, requeue. Failed rows are finished
+	 * too; nothing retries itself. The body is cleared when
+	 * a row finishes, so the queue does not become a second
+	 * copy of everybody's mail.
+	 *
+	 * @return array array( handed, failed, skipped, waiting ).
+	 */
+	public static function process_queue() {
+		$result = array( 'handed' => 0, 'failed' => 0, 'skipped' => 0, 'waiting' => 0, 'locked' => 0 );
+		if ( ! self::queue_ready() ) {
+			return $result;
+		}
+		if ( ! self::take_queue_lock() ) {
+			$result['locked'] = 1;
+			return $result;
+		}
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		for ( $done = 0; $done < self::BATCH_SIZE; $done++ ) {
+			if ( self::window_counts()['attempts'] >= self::hourly_limit() ) {
+				break;
+			}
+			$row = $wpdb->get_row( "SELECT q.*, c.email_type, c.source_id FROM {$tables['mail_queue']} q INNER JOIN {$tables['mail_campaigns']} c ON c.id = q.campaign_id WHERE q.status = 'queued' AND c.status = 'active' ORDER BY q.campaign_id ASC, q.id ASC LIMIT 1" );
+			if ( ! $row ) {
+				break;
+			}
+			$now     = current_time( 'mysql' );
+			$claimed = $wpdb->query( $wpdb->prepare( "UPDATE {$tables['mail_queue']} SET status = 'sending', claimed_at = %s WHERE id = %d AND status = 'queued'", $now, $row->id ) );
+			if ( 1 !== (int) $claimed ) {
+				continue;
+			}
+			$email = self::queue_recheck( $row );
+			if ( false === $email ) {
+				$details = __( 'Skipped at send time: the recipient or the event no longer qualifies for this email.', 'cosplay-event-attendees-manager' );
+				self::write_log( $row->email_type, (string) $row->recipient_email, (int) $row->recipient_user_id, (string) $row->subject, 'skipped', $details );
+				$wpdb->update( $tables['mail_queue'], array( 'status' => 'skipped', 'body' => '', 'details' => $details, 'finished_at' => current_time( 'mysql' ) ), array( 'id' => (int) $row->id, 'status' => 'sending' ) );
+				++$result['skipped'];
+				continue;
+			}
+			$sent = self::send( $row->email_type, $email, (int) $row->recipient_user_id, (string) $row->subject, (string) $row->body );
+			$wpdb->update( $tables['mail_queue'], array(
+				'status'          => $sent ? 'handed_over' : 'failed',
+				'recipient_email' => $email,
+				'body'            => '',
+				'finished_at'     => current_time( 'mysql' ),
+			), array( 'id' => (int) $row->id, 'status' => 'sending' ) );
+			++$result[ $sent ? 'handed' : 'failed' ];
+		}
+		$wpdb->query( $wpdb->prepare( "UPDATE {$tables['mail_campaigns']} c SET c.status = 'completed', c.updated_at = %s WHERE c.status = 'active' AND NOT EXISTS (SELECT 1 FROM {$tables['mail_queue']} q WHERE q.campaign_id = c.id AND q.status IN ('queued', 'sending'))", current_time( 'mysql' ) ) );
+		$result['waiting'] = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['mail_queue']} q INNER JOIN {$tables['mail_campaigns']} c ON c.id = q.campaign_id WHERE q.status = 'queued' AND c.status = 'active'" );
+		self::release_queue_lock();
+		return $result;
+	}
+
+	/**
+	 * An account is deleted: its queued bulk mail is cancelled
+	 * and the bodies cleared, rather than waiting to be
+	 * skipped. A row already sending is left to the recheck
+	 * and the stuck row rule. The mail log stays, as it
+	 * always has, until an administrator purges it.
+	 *
+	 * @param int $user_id Deleted user.
+	 * @return void
+	 */
+	public static function handle_deleted_user( $user_id ) {
+		if ( ! self::queue_ready() ) {
+			return;
+		}
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$wpdb->query( $wpdb->prepare( "UPDATE {$tables['mail_queue']} SET status = 'cancelled', body = '', finished_at = %s WHERE recipient_user_id = %d AND status = 'queued'", current_time( 'mysql' ), (int) $user_id ) );
+	}
+
+	/**
+	 * Addresses from a pasted list: one a line, or separated
+	 * by commas, semicolons or spaces, with names and angle
+	 * brackets around them where a mail program put them
+	 * there. Anything carrying an @ that is not an address is
+	 * counted, never guessed at, and a repeated address is
+	 * counted once as a duplicate however it was capitalised.
+	 *
+	 * @param string $text Pasted text.
+	 * @return array array( emails, duplicates, invalid ).
+	 */
+	public static function parse_address_list( $text ) {
+		$emails     = array();
+		$duplicates = 0;
+		$invalid    = 0;
+		foreach ( preg_split( '/[\s,;]+/', (string) $text ) as $token ) {
+			$token = trim( $token, "<>()[]\"':" );
+			if ( '' === $token || false === strpos( $token, '@' ) ) {
+				continue;
+			}
+			$token = rtrim( $token, '.' );
+			if ( ! is_email( $token ) ) {
+				++$invalid;
+				continue;
+			}
+			$key = strtolower( $token );
+			if ( isset( $emails[ $key ] ) ) {
+				++$duplicates;
+			} else {
+				$emails[ $key ] = $token;
+			}
+		}
+		return array( 'emails' => $emails, 'duplicates' => $duplicates, 'invalid' => $invalid );
+	}
+
+	/**
+	 * A pasted rejected list against the live records. Matched
+	 * means a qualifying past participant with an invitation
+	 * in the mail log and nothing already queued: only those
+	 * can be marked rejected and requeued. Somebody who has
+	 * since registered, somebody already queued, and an
+	 * address CEAM does not know or never invited are each
+	 * counted apart and never emailed from this route.
+	 *
+	 * @param array $emails Normalised address => address.
+	 * @return array Buckets, matched holding recipient rows.
+	 */
+	private static function classify_rejected( $emails ) {
+		$by_email = array();
+		foreach ( self::past_participant_recipients() as $recipient ) {
+			$by_email[ strtolower( $recipient['email'] ) ] = $recipient;
+		}
+		$out = array( 'matched' => array(), 'registered' => 0, 'queued' => 0, 'unmatched' => 0 );
+		foreach ( $emails as $key => $email ) {
+			if ( isset( $by_email[ $key ] ) && $by_email[ $key ]['queued'] ) {
+				++$out['queued'];
+			} elseif ( isset( $by_email[ $key ] ) && $by_email[ $key ]['ever_handed'] ) {
+				$out['matched'][ $key ] = $by_email[ $key ];
+			} elseif ( email_exists( $email ) ) {
+				++$out['registered'];
+			} else {
+				++$out['unmatched'];
+			}
+		}
+		return $out;
 	}
 
 	// ---------------------------------------------------------------
@@ -855,11 +1426,17 @@ class CEAM_Mail {
 		if ( ! $event ) {
 			return;
 		}
-		self::broadcast( 'new_event', 'new_event', array(
+		// 0.78.0: a list, so it is queued like every other
+		// bulk send, even though nobody pressed a button. A
+		// queue failure is logged rather than sent at once.
+		$queued = self::broadcast( 'new_event', 'new_event', array(
 			'{event_name}'       => $event->title,
 			'{event_dates}'      => self::event_dates_text( $event ),
 			'{registration_link}' => self::page_link( 'ceam_event_registration' ),
-		) );
+		), (int) $event->id, sprintf( /* translators: %s: event name. */ __( 'Automatic new-event email: %s', 'cosplay-event-attendees-manager' ), $event->title ) );
+		if ( false === $queued ) {
+			self::write_log( 'new_event', '', 0, (string) $event->title, 'skipped', CEAM_Faults::tag( 'CEAM-MAIL-012', __( 'The bulk email could not be queued, so nothing was sent. CEAM never falls back to sending a list all at once. Check the database and the error log, then try again.', 'cosplay-event-attendees-manager' ) ) );
+		}
 	}
 
 	// ---------------------------------------------------------------
@@ -899,7 +1476,7 @@ class CEAM_Mail {
 	 * list indicator always shows the most recent send.
 	 *
 	 * @param int $event_id Event ID.
-	 * @param int $count    Emails wp_mail() accepted.
+	 * @param int $count    Recipients queued (0.78.0).
 	 * @return void
 	 */
 	private static function record_event_mailshot( $event_id, $count ) {
@@ -908,6 +1485,7 @@ class CEAM_Mail {
 			'sent_at' => current_time( 'mysql' ),
 			'count'   => (int) $count,
 			'by'      => get_current_user_id(),
+			'queued'  => true,
 		);
 		update_option( self::MAILSHOT_RECORDS_OPTION, $records );
 	}
@@ -929,9 +1507,10 @@ class CEAM_Mail {
 	 * Re-sending is allowed; the record is replaced each time.
 	 *
 	 * @param int $event_id Event ID.
-	 * @return int|null Emails wp_mail() accepted; 0 when the
-	 *                  broadcast audience is empty (nothing is
-	 *                  sent and no record is written); null
+	 * @return int|false|null Recipients queued (0.78.0); 0 when
+	 *                  the broadcast audience is empty (nothing
+	 *                  is queued and no record is written);
+	 *                  false where the queue refused; null
 	 *                  when the event does not exist.
 	 */
 	public static function send_event_mailshot( $event_id ) {
@@ -946,7 +1525,10 @@ class CEAM_Mail {
 			'{event_name}'        => $event->title,
 			'{event_dates}'       => self::event_dates_text( $event ),
 			'{registration_link}' => self::page_link( 'ceam_event_registration' ),
-		) );
+		), (int) $event->id, sprintf( /* translators: %s: event name. */ __( 'Event mailshot: %s', 'cosplay-event-attendees-manager' ), $event->title ) );
+		if ( false === $sent ) {
+			return false;
+		}
 		self::record_event_mailshot( (int) $event->id, $sent );
 		return $sent;
 	}
@@ -1038,18 +1620,16 @@ class CEAM_Mail {
 	 * @param string $log_type          Log type key.
 	 * @param string $template_key      Template key.
 	 * @param array  $extra_placeholders Placeholders beyond the common set.
-	 * @return int Number of emails wp_mail() accepted.
+	 * @return int|false Recipients queued (0.78.0), or false where nothing could be queued.
 	 */
-	public static function broadcast( $log_type, $template_key, $extra_placeholders = array() ) {
-		$sent = 0;
+	public static function broadcast( $log_type, $template_key, $extra_placeholders = array(), $source_id = 0, $label = '' ) {
+		$items = array();
 		foreach ( self::broadcast_recipients() as $user ) {
 			$placeholders = self::common_placeholders( $user ) + $extra_placeholders;
 			list( $subject, $body ) = self::render_template( $template_key, $placeholders );
-			if ( self::send_to_user( $log_type, $user->ID, $subject, $body ) ) {
-				++$sent;
-			}
+			$items[] = array( 'user_id' => (int) $user->ID, 'email' => $user->user_email, 'subject' => $subject, 'body' => $body );
 		}
-		return $sent;
+		return self::queue_campaign( $log_type, $label ? $label : $log_type, $source_id, $items );
 	}
 
 	/**
@@ -1060,17 +1640,15 @@ class CEAM_Mail {
 	 *
 	 * @param string $subject Subject as typed.
 	 * @param string $body    Body as typed.
-	 * @return int Number of emails wp_mail() accepted.
+	 * @return int|false Recipients queued (0.78.0), or false where nothing could be queued.
 	 */
 	public static function send_announcement( $subject, $body ) {
-		$sent = 0;
+		$items = array();
 		foreach ( self::broadcast_recipients() as $user ) {
 			$placeholders = self::placeholder_aliases( self::common_placeholders( $user ) );
-			if ( self::send_to_user( 'announcement', $user->ID, strtr( $subject, $placeholders ), strtr( $body, $placeholders ) ) ) {
-				++$sent;
-			}
+			$items[]      = array( 'user_id' => (int) $user->ID, 'email' => $user->user_email, 'subject' => strtr( $subject, $placeholders ), 'body' => strtr( $body, $placeholders ) );
 		}
-		return $sent;
+		return self::queue_campaign( 'announcement', sprintf( /* translators: %s: announcement subject. */ __( 'Announcement: %s', 'cosplay-event-attendees-manager' ), $subject ), 0, $items );
 	}
 
 	// ---------------------------------------------------------------
@@ -1106,26 +1684,30 @@ class CEAM_Mail {
 	 * send()). Called only from the onboarding button handler -
 	 * never automatically.
 	 *
-	 * @return int Number of emails wp_mail() accepted.
+	 * @return int|false Recipients queued (0.78.0), or false where nothing could be queued.
 	 */
 	public static function send_ported_members_email() {
-		$sent = 0;
+		$items = array();
 		foreach ( self::ported_member_ids() as $user_id ) {
-			$placeholders = self::common_placeholders( get_userdata( $user_id ) ) + array(
+			$user         = get_userdata( $user_id );
+			$placeholders = self::common_placeholders( $user ) + array(
 				'{login_link}'   => self::page_link( 'ceam_login' ),
 				'{profile_link}' => self::page_link( 'ceam_member_profile' ),
 			);
 			list( $subject, $body ) = self::render_template( 'ported_members', $placeholders );
-			if ( self::send_to_user( 'ported_members', $user_id, $subject, $body ) ) {
-				++$sent;
-			}
+			$items[] = array( 'user_id' => (int) $user_id, 'email' => $user ? $user->user_email : '', 'subject' => $subject, 'body' => $body );
+		}
+		$queued = self::queue_campaign( 'ported_members', __( 'Ported members one-off email', 'cosplay-event-attendees-manager' ), 0, $items );
+		if ( false === $queued ) {
+			return false;
 		}
 		update_option( self::PORTED_SENT_OPTION, array(
 			'sent_at' => current_time( 'mysql' ),
-			'count'   => $sent,
+			'count'   => $queued,
 			'by'      => get_current_user_id(),
+			'queued'  => true,
 		) );
-		return $sent;
+		return $queued;
 	}
 
 	// ---------------------------------------------------------------
@@ -1298,7 +1880,8 @@ class CEAM_Mail {
 				$name_counts[ $name_key ] = isset( $name_counts[ $name_key ] ) ? $name_counts[ $name_key ] + 1 : 1;
 			}
 		}
-		$log = self::past_participant_mail_log();
+		$log    = self::past_participant_mail_log();
+		$queued = self::past_participant_queued();
 		foreach ( $recipients as $key => $recipient ) {
 			$name_key   = self::past_participant_name_key( $recipient['name'] );
 			$name_count = '' !== $name_key && isset( $name_counts[ $name_key ] ) ? $name_counts[ $name_key ] : 1;
@@ -1313,6 +1896,9 @@ class CEAM_Mail {
 			$suspicious                        = self::suspicious_email_warnings( $recipient['email'] );
 			$recipients[ $key ]['invited_at']  = isset( $log[ $key ]['sent'] ) ? $log[ $key ]['sent'] : '';
 			$recipients[ $key ]['failed_at']   = isset( $log[ $key ]['failed'] ) ? $log[ $key ]['failed'] : '';
+			$recipients[ $key ]['rejected_at'] = isset( $log[ $key ]['rejected'] ) ? $log[ $key ]['rejected'] : '';
+			$recipients[ $key ]['ever_handed'] = ! empty( $log[ $key ]['ever_handed'] );
+			$recipients[ $key ]['queued']      = isset( $queued[ $key ] );
 			$recipients[ $key ]['name_count']  = $name_count;
 			$recipients[ $key ]['suspicious']  = ! empty( $suspicious );
 			$recipients[ $key ]['warnings']    = array_merge( $warnings, $suspicious );
@@ -1358,19 +1944,58 @@ class CEAM_Mail {
 	private static function past_participant_mail_log() {
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
-		$rows   = $wpdb->get_results( $wpdb->prepare( "SELECT recipient_email, status, sent_at FROM {$tables['mail_log']} WHERE email_type = %s AND status IN ('sent', 'failed') ORDER BY sent_at ASC, id ASC", 'past_participant' ) );
-		$log    = array();
+		// 0.78.0: read in log order, because the story is the
+		// order. Handed over (older sent rows included) means
+		// invited, a later rejected row means the host
+		// discarded it and they were not invited after all,
+		// and a still later hand over invites them again.
+		// Failed never suppresses anything and never erases an
+		// invitation. Queued is not in the log at all: it is
+		// read from the queue, below.
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT recipient_email, status, sent_at FROM {$tables['mail_log']} WHERE email_type = %s AND status IN ('sent', 'handed_over', 'failed', 'rejected') ORDER BY id ASC", 'past_participant' ) );
+		$log  = array();
 		foreach ( (array) $rows as $row ) {
 			$key = strtolower( trim( (string) $row->recipient_email ) );
-			if ( '' === $key || ! in_array( $row->status, array( 'sent', 'failed' ), true ) ) {
+			if ( '' === $key ) {
 				continue;
 			}
 			if ( ! isset( $log[ $key ] ) ) {
-				$log[ $key ] = array( 'sent' => '', 'failed' => '' );
+				$log[ $key ] = array( 'sent' => '', 'failed' => '', 'rejected' => '', 'ever_handed' => false );
 			}
-			$log[ $key ][ $row->status ] = (string) $row->sent_at;
+			if ( 'sent' === $row->status || 'handed_over' === $row->status ) {
+				$log[ $key ]['sent']        = (string) $row->sent_at;
+				$log[ $key ]['rejected']    = '';
+				$log[ $key ]['ever_handed'] = true;
+			} elseif ( 'rejected' === $row->status && '' !== $log[ $key ]['sent'] ) {
+				$log[ $key ]['rejected'] = (string) $row->sent_at;
+				$log[ $key ]['sent']     = '';
+			} elseif ( 'failed' === $row->status ) {
+				$log[ $key ]['failed'] = (string) $row->sent_at;
+			}
 		}
 		return $log;
+	}
+
+	/**
+	 * Past participant addresses already in the queue
+	 * (0.78.0), queued or sending, paused campaigns included:
+	 * a paused invitation is still an invitation waiting, so
+	 * it must not be queued a second time. Cancelled, failed,
+	 * skipped and handed over rows do not block anything.
+	 *
+	 * @return array Normalised address => true.
+	 */
+	private static function past_participant_queued() {
+		if ( ! self::queue_ready() ) {
+			return array();
+		}
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$queued = array();
+		foreach ( (array) $wpdb->get_col( "SELECT q.recipient_email FROM {$tables['mail_queue']} q INNER JOIN {$tables['mail_campaigns']} c ON c.id = q.campaign_id WHERE c.email_type = 'past_participant' AND q.status IN ('queued', 'sending')" ) as $email ) {
+			$queued[ strtolower( trim( (string) $email ) ) ] = true;
+		}
+		return $queued;
 	}
 
 	/**
@@ -1458,25 +2083,16 @@ class CEAM_Mail {
 		return date_i18n( get_option( 'date_format' ), strtotime( $date . ' 12:00:00' ) );
 	}
 
-	/**
-	 * Send the past-participant invitation to one person.
-	 * Called only from the Email templates screen's send
-	 * handler - never automatically.
-	 *
-	 * @param string $email Recipient address.
-	 * @param string $name  Recipient's name from their history entry.
-	 * @return bool True when wp_mail() accepted the message.
-	 */
-	public static function send_past_participant_invitation( $email, $name ) {
-		$placeholders = array(
+
+	/** The invitation wording for one person, as queued (0.78.0). */
+	private static function render_past_participant_invitation( $name ) {
+		return self::render_template( 'past_participant', array(
 			'{participant_name}' => (string) $name,
 			'{register_link}'    => self::register_link(),
 			'{login_link}'       => self::page_link( 'ceam_login' ),
 			'{site_name}'        => (string) get_bloginfo( 'name' ),
 			'{site_url}'         => home_url( '/' ),
-		);
-		list( $subject, $body ) = self::render_template( 'past_participant', $placeholders );
-		return self::send( 'past_participant', $email, 0, $subject, $body );
+		) );
 	}
 
 	/**
@@ -1496,26 +2112,38 @@ class CEAM_Mail {
 		$this->access();
 		CEAM_Faults::check_admin_referer( 'ceam_send_past_participant' );
 		$selected = isset( $_POST['ceam_pp_recipients'] ) ? array_map( 'sanitize_email', (array) wp_unslash( $_POST['ceam_pp_recipients'] ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each address is sanitised by the array_map callback.
+		// Validator fix: classify and queue under the queue
+		// lock, so two administrators, or a double submit,
+		// cannot both see the same people as not queued and
+		// invite them in two campaigns.
+		if ( ! self::queue_ready() || ! self::take_queue_lock( 5 ) ) {
+			wp_safe_redirect( add_query_arg( array( 'page' => 'ceam-email-templates', 'ceam_template' => 'past_participant', 'ceam_pp_sent' => 'error' ), admin_url( 'admin.php' ) ) );
+			exit;
+		}
 		$by_email = array();
 		foreach ( self::past_participant_recipients() as $recipient ) {
 			$by_email[ strtolower( $recipient['email'] ) ] = $recipient;
 		}
-		$sent = 0;
-		$seen = array();
+		$items = array();
+		$seen  = array();
 		foreach ( $selected as $email ) {
 			$key = strtolower( (string) $email );
 			// 0.73.1: one invitation per address per send,
 			// however many times a stale or tampered form
-			// repeats it.
-			if ( isset( $seen[ $key ] ) || ! isset( $by_email[ $key ] ) ) {
+			// repeats it. 0.78.0: somebody already queued or
+			// sending is left out on the server too, so a second
+			// campaign can never double invite them. Somebody
+			// already invited and ticked by hand still goes in.
+			if ( isset( $seen[ $key ] ) || ! isset( $by_email[ $key ] ) || $by_email[ $key ]['queued'] ) {
 				continue;
 			}
 			$seen[ $key ] = true;
-			if ( self::send_past_participant_invitation( $by_email[ $key ]['email'], $by_email[ $key ]['name'] ) ) {
-				++$sent;
-			}
+			list( $subject, $body ) = self::render_past_participant_invitation( $by_email[ $key ]['name'] );
+			$items[] = array( 'user_id' => 0, 'email' => $by_email[ $key ]['email'], 'subject' => $subject, 'body' => $body );
 		}
-		wp_safe_redirect( add_query_arg( array( 'page' => 'ceam-email-templates', 'ceam_template' => 'past_participant', 'ceam_pp_sent' => $sent ), admin_url( 'admin.php' ) ) );
+		$queued = self::queue_campaign( 'past_participant', __( 'Past participant invitations', 'cosplay-event-attendees-manager' ), 0, $items );
+		self::release_queue_lock();
+		wp_safe_redirect( add_query_arg( array( 'page' => 'ceam-email-templates', 'ceam_template' => 'past_participant', 'ceam_pp_sent' => false === $queued ? 'error' : $queued ), admin_url( 'admin.php' ) ) );
 		exit;
 	}
 
@@ -1586,7 +2214,7 @@ class CEAM_Mail {
 			exit;
 		}
 		$sent = self::send_announcement( $subject, $body );
-		wp_safe_redirect( add_query_arg( array( 'page' => 'ceam-announcements', 'ceam_announcement' => 'sent', 'ceam_sent_count' => $sent ), admin_url( 'admin.php' ) ) );
+		wp_safe_redirect( add_query_arg( array( 'page' => 'ceam-announcements', 'ceam_announcement' => false === $sent ? 'queue_error' : 'sent', 'ceam_sent_count' => false === $sent ? 0 : $sent ), admin_url( 'admin.php' ) ) );
 		exit;
 	}
 
@@ -1642,7 +2270,7 @@ class CEAM_Mail {
 		$values     = self::get_template( $selected );
 		$customised = '' !== trim( (string) get_option( 'ceam_mail_tpl_' . $selected . '_subject', '' ) ) || '' !== trim( (string) get_option( 'ceam_mail_tpl_' . $selected . '_body', '' ) );
 		$notice     = isset( $_GET['ceam_tpl_notice'] ) ? sanitize_key( wp_unslash( $_GET['ceam_tpl_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- status flag only.
-		$pp_sent    = isset( $_GET['ceam_pp_sent'] ) ? absint( $_GET['ceam_pp_sent'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- status flag only.
+		$pp_sent    = isset( $_GET['ceam_pp_sent'] ) ? ( 'error' === sanitize_key( wp_unslash( $_GET['ceam_pp_sent'] ) ) ? 'error' : absint( $_GET['ceam_pp_sent'] ) ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- status flag only.
 		?>
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Email templates', 'cosplay-event-attendees-manager' ); ?></h1>
@@ -1654,7 +2282,7 @@ class CEAM_Mail {
 				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-010', __( 'That template could not be found, so nothing was changed.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php endif; ?>
 			<?php if ( null !== $pp_sent ) : ?>
-				<div class="notice notice-success"><p><?php echo esc_html( sprintf( _n( 'Invitation sent to %d recipient. The send is recorded in the Mail log.', 'Invitations sent to %d recipients. The sends are recorded in the Mail log.', $pp_sent, 'cosplay-event-attendees-manager' ), $pp_sent ) ); ?></p></div>
+				<?php if ( 'error' === $pp_sent ) : ?><div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-012', __( 'The bulk email could not be queued, so nothing was sent. CEAM never falls back to sending a list all at once. Check the database and the error log, then try again.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div><?php else : ?><div class="notice notice-success"><p><?php echo esc_html( sprintf( _n( 'Invitation queued for %d recipient. Nothing has been handed to the mail system yet; progress is on the Mail queue screen.', 'Invitations queued for %d recipients. Nothing has been handed to the mail system yet; progress is on the Mail queue screen.', $pp_sent, 'cosplay-event-attendees-manager' ), $pp_sent ) ); ?></p></div><?php endif; ?>
 			<?php endif; ?>
 			<p><?php esc_html_e( 'The subject and message for each member-facing email the plugin sends. Pick a template to edit it - only that template is shown. Clearing a field and saving restores the default wording for that field. Only the placeholders listed under the template can be used in it; anything else is sent as typed. Which email types are switched on, and the From settings, stay on the Settings screen.', 'cosplay-event-attendees-manager' ); ?></p>
 			<form method="get">
@@ -1787,7 +2415,11 @@ class CEAM_Mail {
 				++$suspicious_count;
 			}
 		}
+		$queued_count = 0;
+		foreach ( $recipients as $recipient ) { if ( $recipient['queued'] ) { ++$queued_count; } }
 		$not_invited_count = count( $recipients ) - $invited_count;
+		$selectable_count = 0;
+		foreach ( $recipients as $recipient ) { if ( '' === $recipient['invited_at'] && ! $recipient['queued'] ) { ++$selectable_count; } }
 		?>
 		<p><strong><?php echo esc_html( sprintf(
 			/* translators: 1: qualifying addresses, 2: already invited, 3: not yet invited. */
@@ -1796,7 +2428,8 @@ class CEAM_Mail {
 			$invited_count,
 			$not_invited_count
 		) ); ?></strong></p>
-		<p><?php esc_html_e( 'Already invited comes from the CEAM mail log: a past participant invitation WordPress accepted for that address, with the latest date shown. Accepted is not proof of delivery, a failed attempt does not count as an invitation, and purging a row from the Mail log removes it from this check. Select all ticks only the people not yet invited. Somebody already invited can still be ticked by hand, one row at a time, where a second invitation is really meant.', 'cosplay-event-attendees-manager' ); ?></p>
+		<p><?php esc_html_e( 'Already invited comes from the CEAM mail log: an invitation handed to the mail system for that address, with the latest date shown. Handed over is not proof of delivery, and an invitation an administrator has since marked rejected on the Mail queue screen counts as not invited again. A failed attempt does not count as an invitation, somebody already queued cannot be ticked or queued twice, and purging a row from the Mail log removes it from this check. Select all ticks only the people not yet invited and not queued. Somebody already invited can still be ticked by hand, one row at a time, where a second invitation is really meant. Rejected invitations are requeued from the Mail queue screen, from the host list, without emailing anybody else.', 'cosplay-event-attendees-manager' ); ?></p>
+		<p><?php echo esc_html( sprintf( /* translators: %d: people already queued. */ __( 'Already queued: %d. If you select everybody not yet invited and not queued, the estimate is this.', 'cosplay-event-attendees-manager' ), $queued_count ) . ' ' . self::bulk_warning_text( $selectable_count ) ); ?></p>
 		<p><?php echo esc_html( sprintf(
 			/* translators: 1: rows sharing an exact name, 2: rows with a suspicious address. */
 			__( 'Check before sending: %1$d rows share an exact name with another address, and %2$d rows have an address that looks suspicious. The reason is on each row. A warning never removes, merges or corrects anybody, and a warned address can be a real one you recognise. Near duplicates with a different spelling are not guessed at, so read the list as well.', 'cosplay-event-attendees-manager' ),
@@ -1809,14 +2442,14 @@ class CEAM_Mail {
 			<p><label><input type="checkbox" id="ceam-pp-select-all"> <?php echo esc_html( sprintf(
 				/* translators: %d: people not yet invited. */
 				__( 'Select all not yet invited (%d)', 'cosplay-event-attendees-manager' ),
-				$not_invited_count
+				$selectable_count
 			) ); ?></label></p>
 			<table class="widefat striped" style="max-width: 1100px;">
 				<thead><tr><td class="check-column"></td><th><?php esc_html_e( 'Name', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Email', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Years they took part', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Invited', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Check before sending', 'cosplay-event-attendees-manager' ); ?></th></tr></thead>
 				<tbody>
 					<?php foreach ( $recipients as $recipient ) : ?>
 						<tr>
-							<td class="check-column"><input type="checkbox" name="ceam_pp_recipients[]" value="<?php echo esc_attr( $recipient['email'] ); ?>"<?php echo '' !== $recipient['invited_at'] ? ' data-ceam-invited="1"' : ''; ?> aria-label="<?php echo esc_attr( sprintf(
+							<td class="check-column"><input type="checkbox" name="ceam_pp_recipients[]" value="<?php echo esc_attr( $recipient['email'] ); ?>"<?php echo '' !== $recipient['invited_at'] || $recipient['queued'] ? ' data-ceam-invited="1"' : ''; ?><?php disabled( $recipient['queued'] ); ?> aria-label="<?php echo esc_attr( sprintf(
 								/* translators: 1: person name, 2: email address. */
 								__( 'Select %1$s (%2$s)', 'cosplay-event-attendees-manager' ),
 								$recipient['name'],
@@ -1826,7 +2459,9 @@ class CEAM_Mail {
 							<td><?php echo esc_html( $recipient['email'] ); ?></td>
 							<td><?php echo esc_html( implode( ', ', $recipient['years'] ) ); ?></td>
 							<td>
-								<?php if ( '' !== $recipient['invited_at'] ) : ?>
+								<?php if ( $recipient['queued'] ) : ?>
+									<strong><?php esc_html_e( 'Queued', 'cosplay-event-attendees-manager' ); ?></strong>
+								<?php elseif ( '' !== $recipient['invited_at'] ) : ?>
 									<strong><?php echo esc_html( sprintf(
 										/* translators: %s: latest invited date. */
 										__( 'Already invited: %s', 'cosplay-event-attendees-manager' ),
@@ -1834,6 +2469,7 @@ class CEAM_Mail {
 									) ); ?></strong>
 								<?php else : ?>
 									<?php esc_html_e( 'Not invited', 'cosplay-event-attendees-manager' ); ?>
+									<?php if ( '' !== $recipient['rejected_at'] ) : ?><br><small><?php echo esc_html( sprintf( /* translators: %s: date marked rejected. */ __( 'An earlier invitation was marked rejected on %s, so it was not delivered.', 'cosplay-event-attendees-manager' ), self::past_participant_log_date( $recipient['rejected_at'] ) ) ); ?></small><?php endif; ?>
 									<?php if ( '' !== $recipient['failed_at'] ) : ?>
 										<br><small><?php echo esc_html( sprintf(
 											/* translators: %s: date a send failed. */
@@ -1855,7 +2491,7 @@ class CEAM_Mail {
 				</tbody>
 			</table>
 			<p><?php esc_html_e( 'Selected:', 'cosplay-event-attendees-manager' ); ?> <strong id="ceam-pp-selected-count">0</strong></p>
-			<p><button type="submit" id="ceam-pp-send" class="button button-primary ceam-confirm-submit" data-ceam-confirm-label="<?php esc_attr_e( 'Click again to send the invitations', 'cosplay-event-attendees-manager' ); ?>" data-ceam-confirm-one="<?php esc_attr_e( 'Click again to send the invitation to 1 selected person', 'cosplay-event-attendees-manager' ); ?>" data-ceam-confirm-many="<?php esc_attr_e( 'Click again to send invitations to %d selected people', 'cosplay-event-attendees-manager' ); ?>"><?php esc_html_e( 'Send invitation to selected', 'cosplay-event-attendees-manager' ); ?></button></p>
+			<p><button type="submit" id="ceam-pp-send" class="button button-primary ceam-confirm-submit" data-ceam-confirm-label="<?php esc_attr_e( 'Click again to queue the invitations', 'cosplay-event-attendees-manager' ); ?>" data-ceam-confirm-one="<?php esc_attr_e( 'Click again to queue the invitation for 1 selected person', 'cosplay-event-attendees-manager' ); ?>" data-ceam-confirm-many="<?php esc_attr_e( 'Click again to queue invitations for %d selected people', 'cosplay-event-attendees-manager' ); ?>"><?php esc_html_e( 'Queue invitation for selected', 'cosplay-event-attendees-manager' ); ?></button></p>
 			<script>
 			(function () {
 				var all = document.getElementById("ceam-pp-select-all");
@@ -1913,7 +2549,9 @@ class CEAM_Mail {
 		<div class="wrap">
 			<h1><?php esc_html_e( 'Event announcements', 'cosplay-event-attendees-manager' ); ?></h1>
 			<?php if ( 'sent' === $result ) : ?>
-				<div class="notice notice-success"><p><?php echo esc_html( sprintf( __( 'Announcement sent. wp_mail() accepted %d email(s); every send is recorded in the Mail log.', 'cosplay-event-attendees-manager' ), isset( $_GET['ceam_sent_count'] ) ? absint( $_GET['ceam_sent_count'] ) : 0 ) ); ?></p></div>
+				<div class="notice notice-success"><p><?php echo esc_html( sprintf( __( 'Announcement queued for %d recipient(s). Nothing has been handed to the mail system yet; progress is on the Mail queue screen and every hand over is recorded in the Mail log.', 'cosplay-event-attendees-manager' ), isset( $_GET['ceam_sent_count'] ) ? absint( $_GET['ceam_sent_count'] ) : 0 ) ); ?></p></div>
+			<?php elseif ( 'queue_error' === $result ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-012', __( 'The bulk email could not be queued, so nothing was sent. CEAM never falls back to sending a list all at once. Check the database and the error log, then try again.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( 'error' === $result ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-008', __( 'The announcement was not sent. Enter a subject and a message, and check that announcement emails are switched on in Settings.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php endif; ?>
@@ -1929,6 +2567,7 @@ class CEAM_Mail {
 				) );
 				?>
 			</p>
+			<p><?php echo esc_html( self::bulk_warning_text( count( $recipients ) ) ); ?></p>
 			<?php if ( ! $enabled ) : ?>
 				<div class="notice notice-warning inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-009', __( 'Announcement emails are switched off in Settings (Notifications), so this form cannot send. Turn them on there first.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php else : ?>
@@ -1948,9 +2587,318 @@ class CEAM_Mail {
 							</td>
 						</tr>
 					</table>
-					<?php submit_button( __( 'Send announcement', 'cosplay-event-attendees-manager' ) ); ?>
+					<?php submit_button( __( 'Queue announcement', 'cosplay-event-attendees-manager' ) ); ?>
 				</form>
 			<?php endif; ?>
+		</div>
+		<?php
+	}
+
+
+	/**
+	 * Mail queue actions (0.78.0): process a due batch now,
+	 * pause, resume or cancel a campaign, delete a finished
+	 * one, and decide a stuck row. Every change is a
+	 * conditional update, so a stale screen cannot pause a
+	 * finished campaign or touch a row that has moved on.
+	 *
+	 * @return void
+	 */
+	public function handle_queue_action() {
+		$this->access();
+		CEAM_Faults::check_admin_referer( 'ceam_mail_queue_action' );
+		$op   = isset( $_POST['ceam_queue_op'] ) ? sanitize_key( wp_unslash( $_POST['ceam_queue_op'] ) ) : '';
+		$id   = isset( $_POST['ceam_queue_id'] ) ? absint( $_POST['ceam_queue_id'] ) : 0;
+		$back = admin_url( 'admin.php?page=ceam-mail-queue' );
+		if ( ! self::queue_ready() ) {
+			wp_safe_redirect( add_query_arg( 'ceam_queue_notice', 'error', $back ) );
+			exit;
+		}
+		if ( 'process' === $op ) {
+			$result = self::process_queue();
+			wp_safe_redirect( add_query_arg( array(
+				'ceam_queue_notice' => ! empty( $result['locked'] ) ? 'busy' : 'processed',
+				'ceam_handed'       => $result['handed'],
+				'ceam_failed'       => $result['failed'],
+				'ceam_skipped'      => $result['skipped'],
+				'ceam_waiting'      => $result['waiting'],
+			), $back ) );
+			exit;
+		}
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$now    = current_time( 'mysql' );
+		$done   = false;
+		if ( 'pause' === $op || 'resume' === $op ) {
+			$done = 1 === (int) $wpdb->query( $wpdb->prepare( "UPDATE {$tables['mail_campaigns']} SET status = %s, updated_at = %s WHERE id = %d AND status = %s", 'pause' === $op ? 'paused' : 'active', $now, $id, 'pause' === $op ? 'active' : 'paused' ) );
+		} elseif ( 'cancel' === $op ) {
+			$done = 1 === (int) $wpdb->query( $wpdb->prepare( "UPDATE {$tables['mail_campaigns']} SET status = 'cancelled', updated_at = %s WHERE id = %d AND status IN ('active', 'paused')", $now, $id ) );
+			if ( $done && false === $wpdb->query( $wpdb->prepare( "UPDATE {$tables['mail_queue']} SET status = 'cancelled', body = '', finished_at = %s WHERE campaign_id = %d AND status = 'queued'", $now, $id ) ) ) {
+				// Never leave queued rows under a cancelled
+				// campaign: they would block past participants
+				// for ever. Put the campaign back and report.
+				$wpdb->query( $wpdb->prepare( "UPDATE {$tables['mail_campaigns']} SET status = 'paused', updated_at = %s WHERE id = %d AND status = 'cancelled'", $now, $id ) );
+				$done = false;
+			}
+		} elseif ( 'delete' === $op ) {
+			$status = $wpdb->get_var( $wpdb->prepare( "SELECT status FROM {$tables['mail_campaigns']} WHERE id = %d", $id ) );
+			$unfinished = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tables['mail_queue']} WHERE campaign_id = %d AND status IN ('queued', 'sending')", $id ) );
+			if ( in_array( $status, array( 'completed', 'cancelled' ), true ) && ! $unfinished && false !== $wpdb->delete( $tables['mail_queue'], array( 'campaign_id' => $id ), array( '%d' ) ) ) {
+				$done = 1 === (int) $wpdb->delete( $tables['mail_campaigns'], array( 'id' => $id ), array( '%d' ) );
+			}
+		} elseif ( 'stuck_failed' === $op || 'stuck_requeue' === $op ) {
+			$stuck = gmdate( 'Y-m-d H:i:s', strtotime( $now . ' UTC' ) - 30 * MINUTE_IN_SECONDS );
+			if ( 'stuck_failed' === $op ) {
+				$done = 1 === (int) $wpdb->query( $wpdb->prepare( "UPDATE {$tables['mail_queue']} SET status = 'failed', body = '', finished_at = %s, details = %s WHERE id = %d AND status = 'sending' AND claimed_at <= %s", $now, __( 'Marked failed by an administrator after the send was interrupted. It may or may not have been handed to the mail system.', 'cosplay-event-attendees-manager' ), $id, $stuck ) );
+			} else {
+				$done = 1 === (int) $wpdb->query( $wpdb->prepare( "UPDATE {$tables['mail_queue']} q INNER JOIN {$tables['mail_campaigns']} c ON c.id = q.campaign_id SET q.status = 'queued', q.claimed_at = NULL WHERE q.id = %d AND q.status = 'sending' AND q.claimed_at <= %s AND c.status IN ('active', 'paused')", $id, $stuck ) );
+			}
+		}
+		wp_safe_redirect( add_query_arg( 'ceam_queue_notice', $done ? 'done' : 'error', $back ) );
+		exit;
+	}
+
+	/**
+	 * Confirm a rejected past participant requeue (0.78.0).
+	 * The addresses are classified again here, under the queue
+	 * lock, so the preview is never trusted: somebody who
+	 * registered or was queued in between drops out. A
+	 * rejected row is added to the mail log rather than an old
+	 * row being rewritten, so the log keeps the whole story,
+	 * and the new invitations go through the throttled queue
+	 * like any other bulk mail. Nobody else is emailed.
+	 *
+	 * @return void
+	 */
+	public function handle_rejected_requeue() {
+		$this->access();
+		CEAM_Faults::check_admin_referer( 'ceam_rejected_requeue' );
+		$back      = admin_url( 'admin.php?page=ceam-mail-queue' );
+		$submitted = isset( $_POST['ceam_rejected_emails'] ) ? (array) wp_unslash( $_POST['ceam_rejected_emails'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- parsed and validated by parse_address_list below.
+		$submitted = array_filter( $submitted, 'is_scalar' );
+		$raw       = implode( "\n", array_map( 'strval', $submitted ) );
+		$parsed    = count( $submitted ) > 500 || strlen( $raw ) > 20000 ? array( 'emails' => array_fill( 0, 501, '' ), 'duplicates' => 0, 'invalid' => 0 ) : self::parse_address_list( $raw );
+		if ( ! self::queue_ready() || count( $parsed['emails'] ) > 500 || ! self::take_queue_lock( 5 ) ) {
+			wp_safe_redirect( add_query_arg( 'ceam_queue_notice', 'queue_error', $back ) );
+			exit;
+		}
+		$matched = self::classify_rejected( $parsed['emails'] )['matched'];
+		$items   = array();
+		foreach ( $matched as $recipient ) {
+			list( $subject, $body ) = self::render_past_participant_invitation( $recipient['name'] );
+			$items[] = array( 'user_id' => 0, 'email' => $recipient['email'], 'subject' => $subject, 'body' => $body );
+		}
+		$queued = $items ? self::queue_campaign( 'past_participant', __( 'Past participant invitations requeued after rejection', 'cosplay-event-attendees-manager' ), 0, $items ) : 0;
+		if ( false !== $queued ) {
+			// Queue first, log second: a failed queue must
+			// change nobody's invited state.
+			foreach ( $matched as $recipient ) {
+				if ( '' !== $recipient['invited_at'] ) {
+					self::write_log( 'past_participant', $recipient['email'], 0, __( 'Past participant invitation', 'cosplay-event-attendees-manager' ), 'rejected', __( 'Marked rejected by an administrator: the mail system accepted the invitation and the host then discarded it, so it was not delivered.', 'cosplay-event-attendees-manager' ) );
+				}
+			}
+		}
+		self::release_queue_lock();
+		wp_safe_redirect( add_query_arg( false === $queued ? array( 'ceam_queue_notice' => 'queue_error' ) : array( 'ceam_queue_notice' => 'requeued', 'ceam_queued' => $queued ), $back ) );
+		exit;
+	}
+
+	/** One small queue action form. */
+	private function queue_action_form( $op, $id, $label, $confirm = '' ) {
+		?>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;">
+			<input type="hidden" name="action" value="ceam_mail_queue_action">
+			<input type="hidden" name="ceam_queue_op" value="<?php echo esc_attr( $op ); ?>">
+			<input type="hidden" name="ceam_queue_id" value="<?php echo absint( $id ); ?>">
+			<?php wp_nonce_field( 'ceam_mail_queue_action' ); ?>
+			<button type="submit" class="button<?php echo $confirm ? ' ceam-confirm-submit' : ''; ?>"<?php echo $confirm ? ' data-ceam-confirm-label="' . esc_attr( $confirm ) . '"' : ''; ?>><?php echo esc_html( $label ); ?></button>
+		</form>
+		<?php
+	}
+
+	/**
+	 * The Mail queue screen (0.78.0), plain WordPress: the
+	 * ceiling and the hour so far, every recent campaign with
+	 * its progress, stuck rows, and the rejected past
+	 * participant route with its preview.
+	 *
+	 * @return void
+	 */
+	public function render_queue() {
+		$this->access();
+		wp_enqueue_style( 'ceam-admin' );
+		?>
+		<div class="wrap">
+			<h1><?php esc_html_e( 'Mail queue', 'cosplay-event-attendees-manager' ); ?></h1>
+			<?php if ( ! self::queue_ready() ) : ?>
+				<div class="notice notice-error inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The database is not ready, so the mail queue is unavailable. Bulk mail will not be sent at once instead.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
+				</div>
+				<?php return; ?>
+			<?php endif; ?>
+			<?php
+			global $wpdb;
+			$tables = CEAM_Database::get_table_names();
+			$notice = isset( $_GET['ceam_queue_notice'] ) ? sanitize_key( wp_unslash( $_GET['ceam_queue_notice'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- status flag only.
+			if ( 'processed' === $notice ) {
+				echo '<div class="notice notice-success"><p>' . esc_html( sprintf(
+					/* translators: 1: handed over, 2: failed, 3: skipped, 4: still queued. */
+					__( 'Batch processed: %1$d handed to the mail system, %2$d failed, %3$d skipped, %4$d still queued. Handed over is not proof of delivery.', 'cosplay-event-attendees-manager' ),
+					isset( $_GET['ceam_handed'] ) ? absint( $_GET['ceam_handed'] ) : 0,
+					isset( $_GET['ceam_failed'] ) ? absint( $_GET['ceam_failed'] ) : 0,
+					isset( $_GET['ceam_skipped'] ) ? absint( $_GET['ceam_skipped'] ) : 0,
+					isset( $_GET['ceam_waiting'] ) ? absint( $_GET['ceam_waiting'] ) : 0
+				) ) . '</p></div>';
+			} elseif ( 'busy' === $notice ) {
+				echo '<div class="notice notice-warning"><p>' . esc_html__( 'Another mail batch is already running, so this click sent nothing. Reload in a moment to see its progress.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+			} elseif ( 'requeued' === $notice ) {
+				echo '<div class="notice notice-success"><p>' . esc_html( sprintf(
+					/* translators: %d: invitations queued. */
+					__( '%d rejected invitation(s) marked in the Mail log and queued again. Nobody else was emailed, and nothing has been handed over yet.', 'cosplay-event-attendees-manager' ),
+					isset( $_GET['ceam_queued'] ) ? absint( $_GET['ceam_queued'] ) : 0
+				) ) . '</p></div>';
+			} elseif ( 'queue_error' === $notice ) {
+				echo '<div class="notice notice-error"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-MAIL-012', __( 'The bulk email could not be queued, so nothing was sent. CEAM never falls back to sending a list all at once. Check the database and the error log, then try again.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
+			} elseif ( 'error' === $notice ) {
+				echo '<div class="notice notice-error"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-MAIL-014', __( 'That mail queue change could not be made. The campaign or row may have moved on since this screen was loaded, so reload and read its state again.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
+			} elseif ( 'done' === $notice ) {
+				echo '<div class="notice notice-success"><p>' . esc_html__( 'Mail queue updated.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+			}
+			$window = self::window_counts();
+			$next   = wp_next_scheduled( self::CRON_HOOK );
+			?>
+			<p><?php echo esc_html( sprintf(
+				/* translators: 1: ceiling, 2: handed over, 3: attempts, 4: batch size. */
+				__( 'Announcements, event mailshots, the ported members email, past participant invitations and member vote invitations are queued here and handed to the mail system in batches of up to %4$d every five minutes, under a ceiling of %1$d CEAM emails in any rolling hour. CEAM has handed %2$d email(s) over in the last hour, %3$d counting failed attempts. The ceiling is in Settings, Notifications, and it should stay below the host limit for the whole domain, which also counts WordPress core, other plugins and the mailbox. Everyday emails about one person still go at once and take room in the hour first, so a mailshot yields to them. Handed to the mail system is never proof of delivery: a host can accept a message and discard it afterwards.', 'cosplay-event-attendees-manager' ),
+				self::hourly_limit(),
+				$window['handed'],
+				$window['attempts'],
+				self::BATCH_SIZE
+			) ); ?></p>
+			<p><?php echo esc_html( $next ? sprintf(
+				/* translators: %s: date and time. */
+				__( 'The next scheduled batch is due %s. WordPress scheduled jobs only run when the site is visited, so a quiet site can run late. The button below processes one due batch now, under exactly the same ceiling.', 'cosplay-event-attendees-manager' ),
+				wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $next )
+			) : __( 'No scheduled batch is showing, which can happen just after an update. Reloading an admin screen schedules it again, and the button below processes one due batch now, under exactly the same ceiling.', 'cosplay-event-attendees-manager' ) ); ?></p>
+			<?php $this->queue_action_form( 'process', 0, __( 'Process a due batch now', 'cosplay-event-attendees-manager' ) ); ?>
+			<?php
+			$campaigns = $wpdb->get_results( "SELECT * FROM {$tables['mail_campaigns']} ORDER BY id DESC LIMIT 50" );
+			$counts    = array();
+			foreach ( (array) $wpdb->get_results( "SELECT campaign_id, status, COUNT(*) AS n FROM {$tables['mail_queue']} GROUP BY campaign_id, status" ) as $count ) {
+				$counts[ (int) $count->campaign_id ][ $count->status ] = (int) $count->n;
+			}
+			?>
+			<h2><?php esc_html_e( 'Campaigns', 'cosplay-event-attendees-manager' ); ?></h2>
+			<?php if ( ! $campaigns ) : ?>
+				<p><?php esc_html_e( 'Nothing has been queued yet. Installing the queue sent nothing and queued nobody.', 'cosplay-event-attendees-manager' ); ?></p>
+			<?php else : ?>
+				<table class="widefat striped">
+					<thead><tr><th><?php esc_html_e( 'Queued', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Campaign', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'State', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Progress', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Actions', 'cosplay-event-attendees-manager' ); ?></th></tr></thead>
+					<tbody>
+					<?php foreach ( $campaigns as $campaign ) : ?>
+						<?php $c = isset( $counts[ (int) $campaign->id ] ) ? $counts[ (int) $campaign->id ] : array(); ?>
+						<tr>
+							<td><?php echo esc_html( $campaign->created_at ); ?></td>
+							<td><?php echo esc_html( $campaign->label ); ?><br><small><?php echo esc_html( $campaign->email_type ); ?></small></td>
+							<td><?php echo esc_html( ucfirst( $campaign->status ) ); ?></td>
+							<td><?php echo esc_html( sprintf(
+								/* translators: 1: total, 2: queued, 3: sending, 4: handed over, 5: failed, 6: skipped, 7: cancelled. */
+								__( '%1$d in all: %2$d queued, %3$d sending, %4$d handed to the mail system, %5$d failed, %6$d skipped, %7$d cancelled.', 'cosplay-event-attendees-manager' ),
+								array_sum( $c ),
+								isset( $c['queued'] ) ? $c['queued'] : 0,
+								isset( $c['sending'] ) ? $c['sending'] : 0,
+								isset( $c['handed_over'] ) ? $c['handed_over'] : 0,
+								isset( $c['failed'] ) ? $c['failed'] : 0,
+								isset( $c['skipped'] ) ? $c['skipped'] : 0,
+								isset( $c['cancelled'] ) ? $c['cancelled'] : 0
+							) ); ?></td>
+							<td>
+								<?php if ( 'active' === $campaign->status ) : ?>
+									<?php $this->queue_action_form( 'pause', $campaign->id, __( 'Pause', 'cosplay-event-attendees-manager' ) ); ?>
+								<?php elseif ( 'paused' === $campaign->status ) : ?>
+									<?php $this->queue_action_form( 'resume', $campaign->id, __( 'Resume', 'cosplay-event-attendees-manager' ) ); ?>
+								<?php endif; ?>
+								<?php if ( in_array( $campaign->status, array( 'active', 'paused' ), true ) ) : ?>
+									<?php $this->queue_action_form( 'cancel', $campaign->id, __( 'Cancel', 'cosplay-event-attendees-manager' ), __( 'Click again to cancel the queued remainder', 'cosplay-event-attendees-manager' ) ); ?>
+								<?php else : ?>
+									<?php $this->queue_action_form( 'delete', $campaign->id, __( 'Delete record', 'cosplay-event-attendees-manager' ), __( 'Click again to delete this finished campaign record', 'cosplay-event-attendees-manager' ) ); ?>
+								<?php endif; ?>
+							</td>
+						</tr>
+					<?php endforeach; ?>
+					</tbody>
+				</table>
+				<p class="description"><?php esc_html_e( 'Pausing stops later batches and keeps the queue. Cancelling cancels everybody still queued and clears their message text; a message already sending cannot be called back. A finished campaign record can be deleted here, which removes its queue rows and addresses; the Mail log is separate and stays until it is purged there. Message text is cleared as each row finishes either way.', 'cosplay-event-attendees-manager' ); ?></p>
+			<?php endif; ?>
+			<?php
+			$stuck_at = gmdate( 'Y-m-d H:i:s', strtotime( current_time( 'mysql' ) . ' UTC' ) - 30 * MINUTE_IN_SECONDS );
+			$stuck    = $wpdb->get_results( $wpdb->prepare( "SELECT q.*, c.label, c.status AS campaign_status FROM {$tables['mail_queue']} q INNER JOIN {$tables['mail_campaigns']} c ON c.id = q.campaign_id WHERE q.status = 'sending' AND q.claimed_at <= %s ORDER BY q.id ASC", $stuck_at ) );
+			if ( $stuck ) :
+				?>
+				<h2><?php esc_html_e( 'Interrupted sends', 'cosplay-event-attendees-manager' ); ?></h2>
+				<p><?php esc_html_e( 'These rows were claimed more than 30 minutes ago and never finished, so the request probably crashed. CEAM cannot know whether the message was handed over and will not retry it by itself, because a silent duplicate is worse than a row waiting for a decision. Mark it failed to leave it unsent, or requeue it knowing the person may receive it twice.', 'cosplay-event-attendees-manager' ); ?></p>
+				<table class="widefat striped"><tbody>
+				<?php foreach ( $stuck as $row ) : ?>
+					<tr><td><?php echo esc_html( $row->claimed_at ); ?></td><td><?php echo esc_html( $row->label ); ?></td><td><?php echo esc_html( $row->recipient_email ); ?></td><td>
+						<?php $this->queue_action_form( 'stuck_failed', $row->id, __( 'Mark failed', 'cosplay-event-attendees-manager' ) ); ?>
+						<?php if ( in_array( $row->campaign_status, array( 'active', 'paused' ), true ) ) : ?><?php $this->queue_action_form( 'stuck_requeue', $row->id, __( 'Requeue, may duplicate', 'cosplay-event-attendees-manager' ), __( 'Click again to requeue, knowing it may duplicate', 'cosplay-event-attendees-manager' ) ); ?><?php endif; ?>
+					</td></tr>
+				<?php endforeach; ?>
+				</tbody></table>
+			<?php endif; ?>
+			<h2><?php esc_html_e( 'Rejected past participant invitations', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Where the host discarded invitations it had accepted, paste the rejected addresses here, one a line or separated by commas. Nothing is changed or emailed by the preview. Only qualifying past participants with an invitation in the Mail log and nothing already queued can be marked rejected and queued again, through the same throttled queue. Somebody who has since registered is never emailed from here, and everybody not in the list is left alone. The pasted list itself is not stored.', 'cosplay-event-attendees-manager' ); ?></p>
+			<?php
+			if ( isset( $_POST['ceam_rejected_preview'] ) ) {
+				CEAM_Faults::check_admin_referer( 'ceam_rejected_preview' );
+				$text   = isset( $_POST['ceam_rejected_text'] ) ? (string) wp_unslash( $_POST['ceam_rejected_text'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- length checked, then parsed and validated address by address.
+				$parsed = strlen( $text ) > 20000 ? null : self::parse_address_list( $text );
+				if ( null === $parsed || count( $parsed['emails'] ) > 500 ) {
+					echo '<div class="notice notice-error inline"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-MAIL-013', __( 'That rejected list is too large to check safely: at most 500 addresses and 20,000 characters at a time. Nothing was changed or emailed. Split the list and preview each part.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
+				} else {
+					$found = self::classify_rejected( $parsed['emails'] );
+					?>
+					<div class="notice notice-info inline"><p><strong><?php echo esc_html( sprintf(
+						/* translators: 1: matched, 2: registered, 3: queued, 4: unmatched, 5: duplicates, 6: invalid. */
+						__( 'Preview only, nothing changed: %1$d matched and can be requeued, %2$d now registered, %3$d already queued, %4$d unmatched or never invited, %5$d duplicate(s), %6$d not an address.', 'cosplay-event-attendees-manager' ),
+						count( $found['matched'] ),
+						$found['registered'],
+						$found['queued'],
+						$found['unmatched'],
+						$parsed['duplicates'],
+						$parsed['invalid']
+					) ); ?></strong></p>
+					<?php if ( $found['matched'] ) : ?>
+						<p><?php echo esc_html( self::bulk_warning_text( count( $found['matched'] ) ) ); ?></p>
+						<ul>
+						<?php foreach ( $found['matched'] as $recipient ) : ?>
+							<li><?php echo esc_html( $recipient['name'] . ' <' . $recipient['email'] . '>' ); ?></li>
+						<?php endforeach; ?>
+						</ul>
+						<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+							<input type="hidden" name="action" value="ceam_rejected_requeue">
+							<?php wp_nonce_field( 'ceam_rejected_requeue' ); ?>
+							<?php foreach ( $found['matched'] as $recipient ) : ?>
+								<input type="hidden" name="ceam_rejected_emails[]" value="<?php echo esc_attr( $recipient['email'] ); ?>">
+							<?php endforeach; ?>
+							<p><button type="submit" class="button button-primary ceam-confirm-submit" data-ceam-confirm-label="<?php echo esc_attr( sprintf(
+								/* translators: %d: invitations. */
+								__( 'Click again to mark %d invitation(s) rejected and queue them again', 'cosplay-event-attendees-manager' ),
+								count( $found['matched'] )
+							) ); ?>"><?php esc_html_e( 'Mark rejected and queue again', 'cosplay-event-attendees-manager' ); ?></button></p>
+						</form>
+					<?php endif; ?>
+					</div>
+					<?php
+				}
+			}
+			?>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin.php?page=ceam-mail-queue' ) ); ?>">
+				<?php wp_nonce_field( 'ceam_rejected_preview' ); ?>
+				<p><label for="ceam_rejected_text"><?php esc_html_e( 'Rejected addresses', 'cosplay-event-attendees-manager' ); ?></label><br>
+				<textarea id="ceam_rejected_text" name="ceam_rejected_text" class="large-text" rows="8" maxlength="20000"></textarea></p>
+				<p><button type="submit" name="ceam_rejected_preview" value="1" class="button"><?php esc_html_e( 'Preview rejected list', 'cosplay-event-attendees-manager' ); ?></button></p>
+			</form>
+			<?php echo self::confirm_submit_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed script, no user data. ?>
 		</div>
 		<?php
 	}
@@ -1992,7 +2940,7 @@ class CEAM_Mail {
 			<?php if ( null !== $purged ) : ?>
 				<div class="notice notice-success"><p><?php echo esc_html( sprintf( _n( '%d log entry deleted.', '%d log entries deleted.', $purged, 'cosplay-event-attendees-manager' ), $purged ) ); ?></p></div>
 			<?php endif; ?>
-			<p><?php esc_html_e( 'Every email the plugin sends is recorded here - what was sent, to whom, when, and whether wp_mail() reported success. A "sent" entry means WordPress handed the message to the mail system; it is not proof of delivery. Entries are only ever removed by hand, using the purge below - nothing expires automatically.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'Every email CEAM attempts is recorded here, and bulk campaigns are on the Mail queue screen until each row is handed over, failed or skipped. Handed to the mail system, including older rows stored as sent, means WordPress accepted the message; it is not proof of delivery, because a host can accept a message and discard it afterwards. Rejected means an administrator has since learned that happened. Entries are only ever removed by hand, using the purge below, and nothing expires automatically. Purging a past participant row removes it from the already invited check, and purging rows from the last hour also removes them from the hourly throttle, so do not purge recent mail to make room.', 'cosplay-event-attendees-manager' ); ?></p>
 			<form method="get">
 				<input type="hidden" name="page" value="ceam-mail-log">
 				<p>
@@ -2051,7 +2999,7 @@ class CEAM_Mail {
 									<td><?php echo esc_html( isset( $labels[ $row->email_type ] ) ? $labels[ $row->email_type ] : $row->email_type ); ?></td>
 									<td><?php echo esc_html( $row->recipient_email ); ?><?php if ( $row->recipient_user_id ) : ?><br><small><?php echo esc_html( sprintf( __( 'User %d', 'cosplay-event-attendees-manager' ), $row->recipient_user_id ) ); ?></small><?php endif; ?></td>
 									<td><?php echo esc_html( $row->subject ); ?></td>
-									<td><?php echo esc_html( ucfirst( $row->status ) ); ?></td>
+									<td><?php echo esc_html( self::log_status_label( $row->status ) ); ?></td>
 									<td><?php echo esc_html( $row->details ); ?></td>
 								</tr>
 							<?php endforeach; ?>
