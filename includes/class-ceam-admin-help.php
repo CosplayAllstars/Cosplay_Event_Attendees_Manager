@@ -125,6 +125,7 @@ class CEAM_Admin_Help {
 			'ceam-history'              => '44-history-previous-events-and-account-association',
 			'ceam-history-import'       => '44-history-previous-events-and-account-association',
 			'ceam-previous-events'      => '44-history-previous-events-and-account-association',
+			'ceam-history-queries'      => '44-history-previous-events-and-account-association',
 			'ceam-reports'              => '46-reports-and-exports',
 			self::PAGE_SLUG             => '12-navigation-and-the-tab-bar',
 		);
