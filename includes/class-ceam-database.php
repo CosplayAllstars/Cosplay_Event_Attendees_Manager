@@ -810,6 +810,51 @@ class CEAM_Database {
 			KEY action (action)
 		) $charset_collate;";
 
+
+		// 0.78.0: the bulk mail queue (schema 1.14.0). Two
+		// additive tables; the mail log keeps its shape and no
+		// existing row is rewritten. A campaign is one bulk
+		// send an administrator or a bulk trigger started,
+		// and a queue row is one recipient of it, with the
+		// subject and body as rendered when it was queued.
+		// The unique campaign and recipient key means one
+		// recipient can never be queued twice in one
+		// campaign. Installing creates both tables empty and
+		// sends nothing.
+		$sql[] = "CREATE TABLE {$tables['mail_campaigns']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			email_type varchar(50) NOT NULL DEFAULT '',
+			label varchar(200) NOT NULL DEFAULT '',
+			source_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			status varchar(20) NOT NULL DEFAULT 'active',
+			created_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY status (status),
+			KEY email_type (email_type)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['mail_queue']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			campaign_id bigint(20) unsigned NOT NULL,
+			recipient_key varchar(80) NOT NULL DEFAULT '',
+			recipient_email varchar(100) NOT NULL DEFAULT '',
+			recipient_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			subject varchar(255) NOT NULL DEFAULT '',
+			body longtext NULL,
+			status varchar(20) NOT NULL DEFAULT 'queued',
+			details text NULL,
+			claimed_at datetime NULL,
+			finished_at datetime NULL,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY campaign_recipient (campaign_id,recipient_key),
+			KEY status_id (status,id),
+			KEY campaign_status (campaign_id,status),
+			KEY recipient_user_id (recipient_user_id)
+		) $charset_collate;";
+
 		foreach ( $sql as $statement ) {
 			dbDelta( $statement );
 		}
@@ -974,6 +1019,8 @@ class CEAM_Database {
 			'dashboard_visits' => $wpdb->prefix . 'ceam_dashboard_visits',
 			'history_queries'  => $wpdb->prefix . 'ceam_history_queries',
 			'history_query_log' => $wpdb->prefix . 'ceam_history_query_log',
+			'mail_campaigns'   => $wpdb->prefix . 'ceam_mail_campaigns',
+			'mail_queue'       => $wpdb->prefix . 'ceam_mail_queue',
 		);
 	}
 }
