@@ -337,7 +337,7 @@
 			'UNCONFIRMED  ' + unconfirmed,
 			'MEMBERS .... ' + (members.length ? 'AUTHORISED' : 'NOT IN THIS RESPONSE'),
 			'SOUND ...... ' + (sound ? 'ON' : 'OFF'),
-			'DATA ....... CEAM'
+			'DATA ....... COSPLAY ALLSTARS'
 		].forEach(function (line) { text(feed, 'li', line); });
 		el('ceam-time-generated').textContent = data.generated_at ? 'Data ' + new Date(data.generated_at).toLocaleString() : '';
 	}
