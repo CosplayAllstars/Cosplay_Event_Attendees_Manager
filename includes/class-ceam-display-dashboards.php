@@ -43,6 +43,21 @@
  * for CEAM, with no official logo, still, character artwork,
  * traced asset, branded equipment name or film catchphrase.
  *
+ * 0.66.0 adds the fifth skin, a Back to the Future inspired
+ * time circuit console at /dashboards/back-to-the-future/,
+ * over exactly the same public_data() contract and the same
+ * server gated members_panel_data(). It runs no events or
+ * counts query of its own. The circuits are held to the
+ * contract: a planned destination is a month and year with
+ * dashes for the day and UNCONFIRMED, never the first, no
+ * event clock time is shown because none is carried, and
+ * last time departed is the earliest parade growth year
+ * only, because no past event date is carried either. The
+ * dashboard, speedometer, time field, clock tower and town
+ * square are original code drawn for CEAM, with no official
+ * logo, still, car artwork, character artwork, traced
+ * asset, branded name or film catchphrase.
+ *
  * Planned events are the one deliberate console exception to
  * the standing rule that planned events are never public.
  * Simon approved them here marked UNCONFIRMED, with a planned
@@ -127,6 +142,12 @@ class CEAM_Display_Dashboards {
 	/** Option: optional Sir Reginald containment image URL. */
 	const GHOSTBUSTERS_IMAGE_OPTION = 'ceam_display_ghostbusters_character_image_url';
 
+	/** Option: the Back to the Future inspired console on or off. Default on. */
+	const BACK_TO_THE_FUTURE_ENABLED_OPTION = 'ceam_display_back_to_the_future_enabled';
+
+	/** Option: optional Sir Reginald time console image URL. */
+	const BACK_TO_THE_FUTURE_IMAGE_OPTION = 'ceam_display_back_to_the_future_character_image_url';
+
 	/** Events visible in the console window at one time. */
 	const EVENTS_PER_PAGE = 3;
 
@@ -157,7 +178,8 @@ class CEAM_Display_Dashboards {
 	 * Plain permalinks cannot apply a path rule, so the
 	 * query form is used there. A genuine WordPress page at
 	 * dashboards/jarvis, dashboards/star-wars,
-	 * dashboards/toy-story or dashboards/ghostbusters also wins for its own console
+	 * dashboards/toy-story, dashboards/ghostbusters or
+	 * dashboards/back-to-the-future also wins for its own console
 	 * only: the plugin never hijacks a page Simon has made,
 	 * and one such page never takes another console's pretty
 	 * address away.
@@ -169,7 +191,7 @@ class CEAM_Display_Dashboards {
 			return array();
 		}
 		$rules = array();
-		foreach ( array( 'jarvis', 'star-wars', 'toy-story', 'ghostbusters' ) as $theme ) {
+		foreach ( array( 'jarvis', 'star-wars', 'toy-story', 'ghostbusters', 'back-to-the-future' ) as $theme ) {
 			if ( ! get_page_by_path( 'dashboards/' . $theme ) ) {
 				$rules[] = array(
 					'pattern' => '^dashboards/' . $theme . '/?$',
@@ -203,7 +225,7 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
-	 * Whether the stored rules already match all four consoles.
+	 * Whether the stored rules already match all five consoles.
 	 *
 	 * Every expected rule must be stored exactly, and no
 	 * known console pattern may linger where it is no longer
@@ -225,7 +247,7 @@ class CEAM_Display_Dashboards {
 		}
 		$stored = get_option( 'rewrite_rules' );
 		if ( is_array( $stored ) ) {
-			foreach ( array( '^dashboards/jarvis/?$', '^dashboards/star-wars/?$', '^dashboards/toy-story/?$', '^dashboards/ghostbusters/?$' ) as $known ) {
+			foreach ( array( '^dashboards/jarvis/?$', '^dashboards/star-wars/?$', '^dashboards/toy-story/?$', '^dashboards/ghostbusters/?$', '^dashboards/back-to-the-future/?$' ) as $known ) {
 				if ( isset( $stored[ $known ] ) && ! isset( $expected[ $known ] ) ) {
 					return false;
 				}
@@ -235,7 +257,7 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
-	 * Make sure all four console rules are actually stored.
+	 * Make sure all five console rules are actually stored.
 	 *
 	 * No success stamp is trusted. A mismatch gets one flush
 	 * and a read back; a rule another plugin keeps filtering
@@ -245,8 +267,9 @@ class CEAM_Display_Dashboards {
 	 * 0.62.0 can never suppress the first flush that adds
 	 * Star Wars, nor the two console record the first flush
 	 * that adds Toy Story, nor the three console record the
-	 * first flush that adds Ghostbusters, and a later page
-	 * or permalink change is a different set again.
+	 * first flush that adds Ghostbusters, nor the four console record the
+	 * first flush that adds Back to the Future, and a later
+	 * page or permalink change is a different set again.
 	 *
 	 * @return void
 	 */
@@ -339,6 +362,18 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
+	 * The Back to the Future inspired console address for links.
+	 *
+	 * @return string
+	 */
+	public static function back_to_the_future_url() {
+		if ( '' !== get_option( 'permalink_structure' ) && ! get_page_by_path( 'dashboards/back-to-the-future' ) ) {
+			return home_url( '/dashboards/back-to-the-future/' );
+		}
+		return add_query_arg( self::QUERY_VAR, 'back-to-the-future', home_url( '/' ) );
+	}
+
+	/**
 	 * A yes or no display setting, defaulting to on.
 	 *
 	 * Only a stored no turns one off, the same fallback
@@ -385,6 +420,15 @@ class CEAM_Display_Dashboards {
 	 */
 	public static function ghostbusters_enabled() {
 		return self::enabled( self::GHOSTBUSTERS_ENABLED_OPTION );
+	}
+
+	/**
+	 * Whether the Back to the Future inspired console may be served.
+	 *
+	 * @return bool
+	 */
+	public static function back_to_the_future_enabled() {
+		return self::enabled( self::BACK_TO_THE_FUTURE_ENABLED_OPTION );
 	}
 
 	/**
@@ -441,6 +485,7 @@ class CEAM_Display_Dashboards {
 			'star_wars_enabled'    => self::star_wars_enabled(),
 			'toy_story_enabled'    => self::toy_story_enabled(),
 			'ghostbusters_enabled' => self::ghostbusters_enabled(),
+			'back_to_the_future_enabled' => self::back_to_the_future_enabled(),
 			'members_panel'        => self::members_panel_enabled(),
 			'max_events'           => self::int_setting( self::MAX_EVENTS_OPTION, 12, 3, 12 ),
 			'events_per_page'      => self::EVENTS_PER_PAGE,
@@ -1070,9 +1115,10 @@ class CEAM_Display_Dashboards {
 	 * Serve a display console request.
 	 *
 	 * Jarvis, the Star Wars inspired console, the Toy Story
-	 * inspired console and the Ghostbusters inspired console
-	 * share this gate, then Star Wars, Toy Story and
-	 * Ghostbusters hand over to their own renderers below
+	 * inspired console, the Ghostbusters inspired console and
+	 * the Back to the Future inspired console share this gate,
+	 * then Star Wars, Toy Story, Ghostbusters and Back to the
+	 * Future hand over to their own renderers below
 	 * and Jarvis continues exactly as it did in 0.62.1. The document has bundled CSS
 	 * and JavaScript, no theme and no wp_head. Its one external
 	 * dependency is Google Fonts for the prototype Orbitron,
@@ -1089,7 +1135,7 @@ class CEAM_Display_Dashboards {
 			return;
 		}
 		$theme = is_scalar( $theme ) ? sanitize_key( $theme ) : '';
-		if ( ( 'jarvis' !== $theme && 'star-wars' !== $theme && 'toy-story' !== $theme && 'ghostbusters' !== $theme ) || ( 'jarvis' === $theme && ! self::jarvis_enabled() ) || ( 'star-wars' === $theme && ! self::star_wars_enabled() ) || ( 'toy-story' === $theme && ! self::toy_story_enabled() ) || ( 'ghostbusters' === $theme && ! self::ghostbusters_enabled() ) ) {
+		if ( ( 'jarvis' !== $theme && 'star-wars' !== $theme && 'toy-story' !== $theme && 'ghostbusters' !== $theme && 'back-to-the-future' !== $theme ) || ( 'jarvis' === $theme && ! self::jarvis_enabled() ) || ( 'star-wars' === $theme && ! self::star_wars_enabled() ) || ( 'toy-story' === $theme && ! self::toy_story_enabled() ) || ( 'ghostbusters' === $theme && ! self::ghostbusters_enabled() ) || ( 'back-to-the-future' === $theme && ! self::back_to_the_future_enabled() ) ) {
 			self::refuse( 404, __( 'That display is not available.', 'cosplay-event-attendees-manager' ) );
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
@@ -1103,6 +1149,9 @@ class CEAM_Display_Dashboards {
 		}
 		if ( 'ghostbusters' === $theme ) {
 			self::render_ghostbusters();
+		}
+		if ( 'back-to-the-future' === $theme ) {
+			self::render_back_to_the_future();
 		}
 
 		$data            = self::public_data();
@@ -1776,6 +1825,230 @@ class CEAM_Display_Dashboards {
 </main>
 <script type="application/json" id="ceam-ghost-data"><?php echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode with every HTML hex flag above. ?></script>
 <script src="<?php echo esc_url( self::asset_url( 'assets/js/ceam-display-ghostbusters.js' ) ); ?>"></script>
+</body>
+</html>
+		<?php
+		exit;
+	}
+
+	/**
+	 * Serve the Back to the Future inspired console (0.66.0).
+	 *
+	 * The fifth skin over the same contract: public_data()
+	 * and the server gated members_panel_data(), nothing else
+	 * for facts, no events or counts query of its own and no
+	 * count hard coded in the skin. The time circuits,
+	 * destination list, town almanac entry, dashboard,
+	 * countdown, dashboard record, lit road parade growth and
+	 * console log are presentation only.
+	 *
+	 * Circuit honesty is the point of this skin. Destination
+	 * is a confirmed contract start date exactly, or a planned
+	 * month and year with dashes for the day and UNCONFIRMED,
+	 * never the first of the month, and dashes throughout
+	 * where no month is set. The contract carries no event
+	 * clock time, so the destination row shows its state where
+	 * a time would sit, not an invented hour. Present is the
+	 * visitor browser live clock. The contract carries no past
+	 * event date either, so last time departed shows only the
+	 * earliest parade growth year, labelled as the first
+	 * Worthing Carnival year, with dashes for month and day.
+	 * The speed test is decorative and sets no date.
+	 *
+	 * Inspired, not copied. The circuits, dashboard,
+	 * speedometer, time field, clock tower, town square and
+	 * destination plates in the script are original canvas
+	 * code drawn for CEAM, with no official logo, still, car
+	 * artwork, character artwork, traced asset, branded name
+	 * or film catchphrase. The almanac is a plain generic town
+	 * almanac page, with no official cover.
+	 *
+	 * Type: Audiowide, Barlow and Share Tech Mono from Google
+	 * Fonts, all open source under the SIL Open Font License.
+	 * Audiowide carries the dashboard headings, Barlow every
+	 * event name, date and venue, and Share Tech Mono the
+	 * circuits, log and small labels, so the facts stay
+	 * readable. No personal use font is used. Google Fonts is
+	 * the console's one external dependency, recorded in the
+	 * Admin Help.
+	 *
+	 * Simon's claw lesson is built in from the start: the Run
+	 * the Speed Test to 88 button sits directly under the
+	 * dashboard, so on a phone the button and the animation
+	 * are on screen together, and a double tap or double click
+	 * on the dashboard starts the same test. The button remains
+	 * the primary control.
+	 *
+	 * The Sir Reginald time console picture is a binary image,
+	 * so like the other character files it belongs in the
+	 * Media Library with its address in Settings. An empty
+	 * setting shows the character file without an image,
+	 * never a crude drawing.
+	 *
+	 * @return void
+	 */
+	private static function render_back_to_the_future() {
+		$data            = self::public_data();
+		$data['members'] = self::members_panel_data();
+		$image_url       = trim( (string) get_option( self::BACK_TO_THE_FUTURE_IMAGE_OPTION, '' ) );
+		$data['character'] = array(
+			'name'        => __( 'Sir Reginald Clawsworth III', 'cosplay-event-attendees-manager' ),
+			'also_known'  => __( 'Reggie the Raptor, timekeeper', 'cosplay-event-attendees-manager' ),
+			'image_url'   => $image_url,
+			'description' => __( 'Sir Reginald keeping the time circuits for the display. The real Sir Reginald is a full size walk-around dinosaur based in Worthing, about 2.5 metres tall and 4 metres long, with blinking eyes, an opening mouth and realistic sounds.', 'cosplay-event-attendees-manager' ),
+			'facts'       => array(
+				__( 'Top hat, monocle and cravat', 'cosplay-event-attendees-manager' ),
+				__( 'Timekeeping, for display only', 'cosplay-event-attendees-manager' ),
+				__( 'Camera in his nose', 'cosplay-event-attendees-manager' ),
+				__( 'Joined Cosplay Allstars in September 2026', 'cosplay-event-attendees-manager' ),
+			),
+		);
+		$json = wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+		if ( false === $json ) {
+			$json = '{}';
+		}
+
+		status_header( 200 );
+		nocache_headers();
+		header( 'Content-Type: text/html; charset=' . get_bloginfo( 'charset' ) );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'Referrer-Policy: same-origin' );
+		?>
+<!doctype html>
+<html lang="<?php echo esc_attr( get_bloginfo( 'language' ) ); ?>">
+<head>
+<meta charset="<?php echo esc_attr( get_bloginfo( 'charset' ) ); ?>">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title><?php esc_html_e( 'Cosplay Allstars Back to the Future Inspired Display', 'cosplay-event-attendees-manager' ); ?></title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Audiowide&amp;family=Barlow:wght@400;500;600;700&amp;family=Share+Tech+Mono&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-back-to-the-future.css' ) ); ?>">
+</head>
+<body>
+<main class="ceam-time" id="ceam-time" data-mode="dashboard">
+	<header class="ceam-time-strip">
+		<div class="ceam-time-brand">
+			<span class="ceam-time-badge" aria-hidden="true">CA</span>
+			<div><strong>Cosplay Allstars</strong><span id="ceam-time-subtitle"><?php esc_html_e( 'Time circuit console, 1985 dashboard', 'cosplay-event-attendees-manager' ); ?></span></div>
+		</div>
+		<p class="ceam-time-motto"><span id="ceam-time-motto"></span></p>
+		<p class="ceam-time-online"><span aria-hidden="true"></span><span id="ceam-time-online-label"><?php esc_html_e( 'CIRCUITS LIT', 'cosplay-event-attendees-manager' ); ?></span></p>
+	</header>
+
+	<div class="ceam-time-grid">
+		<section class="ceam-time-panel ceam-time-events" aria-labelledby="ceam-time-events-title">
+			<div class="ceam-time-panel-head">
+				<h2 id="ceam-time-events-title"><?php esc_html_e( 'Destination list', 'cosplay-event-attendees-manager' ); ?></h2>
+				<span id="ceam-time-event-range"></span>
+			</div>
+			<div id="ceam-time-event-list"></div>
+			<div class="ceam-time-pager">
+				<button type="button" id="ceam-time-events-previous"><?php esc_html_e( 'Previous events', 'cosplay-event-attendees-manager' ); ?></button>
+				<span id="ceam-time-event-page"></span>
+				<button type="button" id="ceam-time-events-next"><?php esc_html_e( 'More events', 'cosplay-event-attendees-manager' ); ?></button>
+			</div>
+			<div class="ceam-time-intel" id="ceam-time-intel"></div>
+		</section>
+
+		<section class="ceam-time-centre" aria-label="<?php esc_attr_e( 'Time circuits, dashboard and countdown', 'cosplay-event-attendees-manager' ); ?>">
+			<div class="ceam-time-panel ceam-time-dashboard-panel">
+				<div class="ceam-time-circuits">
+					<div class="ceam-time-circuit is-destination">
+						<p class="ceam-time-circuit-label"><span><?php esc_html_e( 'DESTINATION TIME', 'cosplay-event-attendees-manager' ); ?></span><span><?php esc_html_e( 'DATE ONLY, NO EVENT CLOCK TIME SET', 'cosplay-event-attendees-manager' ); ?></span></p>
+						<div class="ceam-time-circuit-fields">
+							<div><span class="ceam-time-led" id="ceam-time-dest-month">---</span><small><?php esc_html_e( 'MONTH', 'cosplay-event-attendees-manager' ); ?></small></div>
+							<div><span class="ceam-time-led" id="ceam-time-dest-day">--</span><small><?php esc_html_e( 'DAY', 'cosplay-event-attendees-manager' ); ?></small></div>
+							<div><span class="ceam-time-led" id="ceam-time-dest-year">----</span><small><?php esc_html_e( 'YEAR', 'cosplay-event-attendees-manager' ); ?></small></div>
+							<div><span class="ceam-time-led ceam-time-led-state" id="ceam-time-dest-state"></span><small><?php esc_html_e( 'STATE', 'cosplay-event-attendees-manager' ); ?></small></div>
+						</div>
+					</div>
+					<div class="ceam-time-circuit is-present">
+						<p class="ceam-time-circuit-label"><span><?php esc_html_e( 'PRESENT TIME', 'cosplay-event-attendees-manager' ); ?></span><span><?php esc_html_e( 'YOUR LIVE CLOCK', 'cosplay-event-attendees-manager' ); ?></span></p>
+						<div class="ceam-time-circuit-fields">
+							<div><span class="ceam-time-led" id="ceam-time-present-month">---</span><small><?php esc_html_e( 'MONTH', 'cosplay-event-attendees-manager' ); ?></small></div>
+							<div><span class="ceam-time-led" id="ceam-time-present-day">--</span><small><?php esc_html_e( 'DAY', 'cosplay-event-attendees-manager' ); ?></small></div>
+							<div><span class="ceam-time-led" id="ceam-time-present-year">----</span><small><?php esc_html_e( 'YEAR', 'cosplay-event-attendees-manager' ); ?></small></div>
+							<div><span class="ceam-time-led" id="ceam-time-present-time"></span><small><?php esc_html_e( 'TIME', 'cosplay-event-attendees-manager' ); ?></small></div>
+						</div>
+					</div>
+					<div class="ceam-time-circuit is-last">
+						<p class="ceam-time-circuit-label"><span><?php esc_html_e( 'LAST TIME DEPARTED', 'cosplay-event-attendees-manager' ); ?></span><span><?php esc_html_e( 'YEAR ONLY', 'cosplay-event-attendees-manager' ); ?></span></p>
+						<div class="ceam-time-circuit-fields">
+							<div><span class="ceam-time-led" id="ceam-time-last-month">---</span><small><?php esc_html_e( 'MONTH', 'cosplay-event-attendees-manager' ); ?></small></div>
+							<div><span class="ceam-time-led" id="ceam-time-last-day">--</span><small><?php esc_html_e( 'DAY', 'cosplay-event-attendees-manager' ); ?></small></div>
+							<div><span class="ceam-time-led" id="ceam-time-last-year">----</span><small><?php esc_html_e( 'YEAR', 'cosplay-event-attendees-manager' ); ?></small></div>
+							<div><span class="ceam-time-led ceam-time-led-state" id="ceam-time-last-state"><?php esc_html_e( 'YEAR ONLY', 'cosplay-event-attendees-manager' ); ?></span><small><?php esc_html_e( 'RECORD', 'cosplay-event-attendees-manager' ); ?></small></div>
+						</div>
+						<p class="ceam-time-circuit-note" id="ceam-time-last-note"></p>
+					</div>
+				</div>
+				<div class="ceam-time-stage">
+					<canvas id="ceam-time-dashboard" aria-hidden="true"></canvas>
+				</div>
+				<button type="button" id="ceam-time-run"><?php esc_html_e( 'Run the Speed Test to 88', 'cosplay-event-attendees-manager' ); ?></button>
+				<p class="ceam-time-dashboard-hint"><?php esc_html_e( 'Or double tap or double click the dashboard. A display test only, it sets no date.', 'cosplay-event-attendees-manager' ); ?></p>
+				<div class="ceam-time-readout">
+					<p id="ceam-time-clock-label"><?php esc_html_e( 'TOWN CLOCK', 'cosplay-event-attendees-manager' ); ?></p>
+					<p class="ceam-time-clock" id="ceam-time-clock"></p>
+					<p id="ceam-time-date"></p>
+				</div>
+				<p class="ceam-time-legend"><?php esc_html_e( 'The dashboard carries a numbered destination plate for each event on this page, the chosen plate ringed in the lights and a question mark on an unconfirmed one. The clock tower shows your live time. The speedometer and time field are decorative. Original artwork drawn for this console.', 'cosplay-event-attendees-manager' ); ?></p>
+				<p class="ceam-time-voice"><strong id="ceam-time-host-name"><?php esc_html_e( 'SIR REGINALD, TIMEKEEPER', 'cosplay-event-attendees-manager' ); ?></strong> <span id="ceam-time-status"></span></p>
+			</div>
+			<div class="ceam-time-timer">
+				<p class="ceam-time-lock" id="ceam-time-lock"></p>
+				<h1 id="ceam-time-target-title"></h1>
+				<p id="ceam-time-target-meta"></p>
+				<div class="ceam-time-countdown" id="ceam-time-countdown"></div>
+			</div>
+		</section>
+
+		<aside class="ceam-time-side">
+			<section class="ceam-time-panel" aria-labelledby="ceam-time-counts-title">
+				<div class="ceam-time-panel-head"><h2 id="ceam-time-counts-title"><?php esc_html_e( 'Dashboard record', 'cosplay-event-attendees-manager' ); ?></h2></div>
+				<div id="ceam-time-counts"></div>
+				<p class="ceam-time-history" id="ceam-time-history"></p>
+			</section>
+			<section class="ceam-time-panel" aria-labelledby="ceam-time-growth-title">
+				<div class="ceam-time-panel-head"><h2 id="ceam-time-growth-title"><?php esc_html_e( 'Parade growth', 'cosplay-event-attendees-manager' ); ?></h2></div>
+				<div id="ceam-time-growth"></div>
+			</section>
+			<section class="ceam-time-panel" aria-labelledby="ceam-time-feed-title">
+				<div class="ceam-time-panel-head"><h2 id="ceam-time-feed-title"><?php esc_html_e( 'Console log', 'cosplay-event-attendees-manager' ); ?></h2></div>
+				<ul class="ceam-time-feed" id="ceam-time-feed"></ul>
+			</section>
+		</aside>
+	</div>
+
+	<div class="ceam-time-bottom">
+		<section class="ceam-time-panel ceam-time-character" aria-labelledby="ceam-time-character-title">
+			<div class="ceam-time-panel-head"><h2 id="ceam-time-character-title"><?php esc_html_e( 'Timekeeper character file', 'cosplay-event-attendees-manager' ); ?></h2></div>
+			<div id="ceam-time-character"></div>
+		</section>
+		<section class="ceam-time-panel ceam-time-members" id="ceam-time-members-panel" aria-labelledby="ceam-time-members-title" hidden>
+			<div class="ceam-time-panel-head"><h2 id="ceam-time-members-title"><?php esc_html_e( 'Member spotlight', 'cosplay-event-attendees-manager' ); ?></h2><span><?php esc_html_e( 'Members only', 'cosplay-event-attendees-manager' ); ?></span></div>
+			<div id="ceam-time-member"></div>
+			<button type="button" id="ceam-time-member-next"><?php esc_html_e( 'Another member', 'cosplay-event-attendees-manager' ); ?></button>
+		</section>
+		<section class="ceam-time-panel ceam-time-controls" aria-labelledby="ceam-time-controls-title">
+			<div class="ceam-time-panel-head"><h2 id="ceam-time-controls-title"><?php esc_html_e( 'Console controls', 'cosplay-event-attendees-manager' ); ?></h2></div>
+			<div class="ceam-time-modes" role="group" aria-label="<?php esc_attr_e( 'Console mode', 'cosplay-event-attendees-manager' ); ?>">
+				<button type="button" id="ceam-time-mode-dashboard" aria-pressed="true"><?php esc_html_e( '1985 Dashboard', 'cosplay-event-attendees-manager' ); ?></button>
+				<button type="button" id="ceam-time-mode-lightning" aria-pressed="false"><?php esc_html_e( 'Lightning Night', 'cosplay-event-attendees-manager' ); ?></button>
+			</div>
+			<button type="button" id="ceam-time-cycle" aria-pressed="false"><?php esc_html_e( 'Auto cycle', 'cosplay-event-attendees-manager' ); ?> <span></span></button>
+			<button type="button" id="ceam-time-animation" aria-pressed="true"><?php esc_html_e( 'Animation', 'cosplay-event-attendees-manager' ); ?> <span></span></button>
+			<button type="button" id="ceam-time-sound" aria-pressed="false" hidden><?php esc_html_e( 'Console sound', 'cosplay-event-attendees-manager' ); ?> <span></span></button>
+			<button type="button" id="ceam-time-fullscreen"><?php esc_html_e( 'Fullscreen', 'cosplay-event-attendees-manager' ); ?></button>
+			<p><a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php esc_html_e( 'Cosplay Allstars home', 'cosplay-event-attendees-manager' ); ?></a></p>
+		</section>
+	</div>
+	<footer><span><?php esc_html_e( 'Cosplay Allstars. A fan made inspired display, not an official Back to the Future product.', 'cosplay-event-attendees-manager' ); ?></span><span id="ceam-time-generated"></span></footer>
+</main>
+<script type="application/json" id="ceam-time-data"><?php echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode with every HTML hex flag above. ?></script>
+<script src="<?php echo esc_url( self::asset_url( 'assets/js/ceam-display-back-to-the-future.js' ) ); ?>"></script>
 </body>
 </html>
 		<?php
