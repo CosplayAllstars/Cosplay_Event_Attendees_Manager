@@ -213,8 +213,7 @@ class CEAM_Onboarding {
 		if ( ! CEAM_Mail::ported_member_ids() ) {
 			$this->redirect( 'ported_email_none' );
 		}
-		CEAM_Mail::send_ported_members_email();
-		$this->redirect( 'ported_email_sent' );
+		$this->redirect( false === CEAM_Mail::send_ported_members_email() ? 'ported_email_queue_error' : 'ported_email_sent' );
 	}
 
 	public function handle_reopen() {
@@ -237,7 +236,8 @@ class CEAM_Onboarding {
 			'reopen_failed'  => CEAM_Faults::tag( 'CEAM-MEMBER-003', __( 'That member could not be moved back to pending.', 'cosplay-event-attendees-manager' ) ),
 			'imported'       => __( 'Peepso port run finished. Review the results below.', 'cosplay-event-attendees-manager' ),
 			'no_peepso'      => CEAM_Faults::tag( 'CEAM-MEMBER-023', __( 'The Peepso member table was not found, so there is nothing to import.', 'cosplay-event-attendees-manager' ) ),
-			'ported_email_sent' => __( 'The email to ported members has been sent. Every send is recorded in the Mail log.', 'cosplay-event-attendees-manager' ),
+			'ported_email_sent' => __( 'The email to ported members has been queued. Nothing has been handed to the mail system yet; progress is on the Mail queue screen.', 'cosplay-event-attendees-manager' ),
+			'ported_email_queue_error' => CEAM_Faults::tag( 'CEAM-MAIL-012', __( 'The bulk email could not be queued, so nothing was sent. CEAM never falls back to sending a list all at once. Check the database and the error log, then try again.', 'cosplay-event-attendees-manager' ) ),
 			'ported_email_none' => CEAM_Faults::tag( 'CEAM-MEMBER-027', __( 'There are no ported members to email.', 'cosplay-event-attendees-manager' ) ),
 		);
 		return isset( $messages[ $key ] ) ? $messages[ $key ] : '';
@@ -818,7 +818,7 @@ class CEAM_Onboarding {
 					<?php
 					echo esc_html( sprintf(
 						/* translators: 1: date the email was sent, 2: number of emails accepted. */
-						__( 'This email was sent on %1$s (%2$d email(s) accepted by wp_mail()). Sending again will email every ported member again.', 'cosplay-event-attendees-manager' ),
+						! empty( $ported_sent['queued'] ) ? __( 'This email was queued on %1$s for %2$d recipient(s). Queueing again will email every ported member again.', 'cosplay-event-attendees-manager' ) : __( 'This email was sent on %1$s (%2$d email(s) accepted by wp_mail()). Sending again will email every ported member again.', 'cosplay-event-attendees-manager' ),
 						$ported_sent['sent_at'],
 						isset( $ported_sent['count'] ) ? (int) $ported_sent['count'] : 0
 					) );
@@ -835,9 +835,10 @@ class CEAM_Onboarding {
 					) );
 					?>
 				</p>
+				<p><?php echo esc_html( CEAM_Mail::bulk_warning_text( count( $ported_ids ) ) ); ?></p>
 				<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 					<input type="hidden" name="action" value="ceam_email_ported_members"><?php wp_nonce_field( 'ceam_email_ported_members' ); ?>
-					<p><button type="submit" class="button button-primary ceam-confirm-submit" data-ceam-confirm-label="<?php esc_attr_e( 'Click again to send the email', 'cosplay-event-attendees-manager' ); ?>"><?php esc_html_e( 'Email ported members about their profile', 'cosplay-event-attendees-manager' ); ?></button></p>
+					<p><button type="submit" class="button button-primary ceam-confirm-submit" data-ceam-confirm-label="<?php esc_attr_e( 'Click again to queue the email', 'cosplay-event-attendees-manager' ); ?>"><?php esc_html_e( 'Email ported members about their profile', 'cosplay-event-attendees-manager' ); ?></button></p>
 				</form>
 				<?php echo CEAM_Mail::confirm_submit_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed script, no user data. ?>
 			<?php else : ?>
