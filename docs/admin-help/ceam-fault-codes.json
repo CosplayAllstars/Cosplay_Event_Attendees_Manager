@@ -1,9 +1,9 @@
 {
   "plugin": "Cosplay Event Attendees Manager",
-  "version": "0.73.1",
+  "version": "0.74.0",
   "baseline_version": "0.52.2",
-  "status": "active: codes are displayed by 0.73.1 on failure, warning and refusal messages, while normal login, empty, status and not-open page-load prompts are uncoded since 0.54.1 (CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 retired, never deleted or reused); extracted from the 0.52.2 code, which did not show them, plus the 0.53.0 Admin Help messages, the 0.54.0 enquiry and voting messages, the 0.55.0 all-history CSV messages, the 0.56.0 attendance CSV messages, the 0.58.0 gallery batch messages and the 0.59.0 dashboard feed messages; 0.57.0, 0.57.1, 0.59.1, 0.59.2, 0.59.3, 0.60.0, 0.60.1 and 0.61.0 add no coded message; 0.62.0 adds no fault code: a switched off or unknown display console is a normal uncoded state, and a database that is not ready keeps CEAM-GEN-003; 0.62.1 is a Jarvis font and image point fix and adds no coded message; 0.63.0 adds the Star Wars inspired display skin and no fault code: a switched off or unknown console is the same normal uncoded state, and a database that is not ready keeps CEAM-GEN-003; 0.63.1 is a Star Wars phone header stylesheet point fix and adds no coded message; 0.64.0 adds the Toy Story inspired display skin and no fault code: a switched off or unknown console is the same normal uncoded state, and a database that is not ready keeps CEAM-GEN-003; 0.64.1 is a Toy Story double tap claw machine point fix and adds no coded message; 0.65.0 adds the Ghostbusters inspired display skin and no fault code: a switched off or unknown console is the same normal uncoded state, and a database that is not ready keeps CEAM-GEN-003; 0.66.0 adds the Back to the Future inspired display skin and no fault code: a switched off or unknown console is the same normal uncoded state, and a database that is not ready keeps CEAM-GEN-003; 0.67.0 adds the Doctor Who inspired display skin and no fault code: a switched off or unknown console is the same normal uncoded state, and a database that is not ready keeps CEAM-GEN-003. 0.68.0 adds the dashboards index page and no fault code: a switched off index or console is the same normal uncoded state, an index with every console off is an honest empty state, and a database that is not ready keeps CEAM-GEN-003; 0.68.1 is a phone clock stylesheet point fix and adds no coded message. 0.69.0 adds the privacy light dashboard visit counter and no fault code: counting fails silently by design so it can never break a dashboard, and a visits table that is not available on the administrators only Reports screen or its CSV is the database not ready condition CEAM already codes, CEAM-GEN-003. 0.70.0 adds the For Fun hub and no fault code: a switched off hub is a normal uncoded state, a hub with no child card to show is an honest empty state, and a database that is not ready keeps CEAM-GEN-003. 0.71.0 adds the eight For Fun pages, breadcrumbs and Our Allstars and no fault code: a switched off page is a normal uncoded state, an empty catalogue, too few pictured characters and no dated Worthing Carnival are honest empty states, and a database that is not ready keeps CEAM-GEN-003. 0.72.0 adds previous and next dashboard links and no fault code: switched off links, one switched on console and two switched on consoles are normal uncoded states, and a database that is not ready keeps CEAM-GEN-003. 0.73.0 brands the downloadable For Fun cards, adds the countdown event selector, parade growth setting and member Our Allstars photo choice and no fault code: no site logo, a logo that cannot be loaded and no dated upcoming event, empty or invalid parade growth falling back to the shipped figures and a member photo choice with no profile photo are normal uncoded states with clean fallbacks, and a database that is not ready keeps CEAM-GEN-003. 0.73.1 makes the past-participant mailshot checkable before sending and adds no fault code: already invited from the mail log, a failed attempt that sent nothing, a repeated exact name and a suspicious address are normal states shown in words on the panel, not failures or refusals, the database not ready panel keeps CEAM-GEN-003 and nobody waiting keeps CEAM-MAIL-011.",
-  "count": 292,
+  "status": "active: codes are displayed by 0.74.0 on failure, warning and refusal messages, while normal login, empty, status and not-open page-load prompts are uncoded since 0.54.1 (CEAM-REG-003, CEAM-REG-004, CEAM-MEMBER-018 and CEAM-ENQ-001 retired, never deleted or reused); extracted from the 0.52.2 code, which did not show them, plus the 0.53.0 Admin Help messages, the 0.54.0 enquiry and voting messages, the 0.55.0 all-history CSV messages, the 0.56.0 attendance CSV messages, the 0.58.0 gallery batch messages and the 0.59.0 dashboard feed messages; 0.57.0, 0.57.1, 0.59.1, 0.59.2, 0.59.3, 0.60.0, 0.60.1 and 0.61.0 add no coded message; 0.62.0 adds no fault code: a switched off or unknown display console is a normal uncoded state, and a database that is not ready keeps CEAM-GEN-003; 0.62.1 is a Jarvis font and image point fix and adds no coded message; 0.63.0 adds the Star Wars inspired display skin and no fault code: a switched off or unknown console is the same normal uncoded state, and a database that is not ready keeps CEAM-GEN-003; 0.63.1 is a Star Wars phone header stylesheet point fix and adds no coded message; 0.64.0 adds the Toy Story inspired display skin and no fault code: a switched off or unknown console is the same normal uncoded state, and a database that is not ready keeps CEAM-GEN-003; 0.64.1 is a Toy Story double tap claw machine point fix and adds no coded message; 0.65.0 adds the Ghostbusters inspired display skin and no fault code: a switched off or unknown console is the same normal uncoded state, and a database that is not ready keeps CEAM-GEN-003; 0.66.0 adds the Back to the Future inspired display skin and no fault code: a switched off or unknown console is the same normal uncoded state, and a database that is not ready keeps CEAM-GEN-003; 0.67.0 adds the Doctor Who inspired display skin and no fault code: a switched off or unknown console is the same normal uncoded state, and a database that is not ready keeps CEAM-GEN-003. 0.68.0 adds the dashboards index page and no fault code: a switched off index or console is the same normal uncoded state, an index with every console off is an honest empty state, and a database that is not ready keeps CEAM-GEN-003; 0.68.1 is a phone clock stylesheet point fix and adds no coded message. 0.69.0 adds the privacy light dashboard visit counter and no fault code: counting fails silently by design so it can never break a dashboard, and a visits table that is not available on the administrators only Reports screen or its CSV is the database not ready condition CEAM already codes, CEAM-GEN-003. 0.70.0 adds the For Fun hub and no fault code: a switched off hub is a normal uncoded state, a hub with no child card to show is an honest empty state, and a database that is not ready keeps CEAM-GEN-003. 0.71.0 adds the eight For Fun pages, breadcrumbs and Our Allstars and no fault code: a switched off page is a normal uncoded state, an empty catalogue, too few pictured characters and no dated Worthing Carnival are honest empty states, and a database that is not ready keeps CEAM-GEN-003. 0.72.0 adds previous and next dashboard links and no fault code: switched off links, one switched on console and two switched on consoles are normal uncoded states, and a database that is not ready keeps CEAM-GEN-003. 0.73.0 brands the downloadable For Fun cards, adds the countdown event selector, parade growth setting and member Our Allstars photo choice and no fault code: no site logo, a logo that cannot be loaded and no dated upcoming event, empty or invalid parade growth falling back to the shipped figures and a member photo choice with no profile photo are normal uncoded states with clean fallbacks, and a database that is not ready keeps CEAM-GEN-003. 0.73.1 makes the past-participant mailshot checkable before sending and adds no fault code: already invited from the mail log, a failed attempt that sent nothing, a repeated exact name and a suspicious address are normal states shown in words on the panel, not failures or refusals, the database not ready panel keeps CEAM-GEN-003 and nobody waiting keeps CEAM-MAIL-011. 0.74.0 adds the per-event character choices lock and the catalogue master image rule and three codes, CEAM-EVENT-046 for a lock outside its registration window and CEAM-REG-051 and CEAM-REG-052 for a locked live change and a locked new or restarted character registration, taking the register to 295 codes. The standing lock lines before and after are normal uncoded prompts, an unticked submitted image is a normal moderation choice, and a database that is not ready keeps CEAM-GEN-003.",
+  "count": 295,
   "codes": [
     {
       "code": "CEAM-GEN-001",
@@ -1458,6 +1458,18 @@
       "status": "active"
     },
     {
+      "code": "CEAM-EVENT-046",
+      "area": "EVENT",
+      "severity": "Blocked",
+      "audience": "admin",
+      "message": "The character choices lock was not saved. It must be a real date and time, after registration opens and no later than registration closes where those times are set. Nothing was changed.",
+      "condition": "Character choices lock is not a real datetime, is at or before registration opens, or is after registration closes on a dated event save (0.74.0)",
+      "source_file": "includes/class-ceam-event-admin.php",
+      "why": "A lock at or before opening leaves no interval to choose in, and one after closing would never be reached by the member form",
+      "fix": "Leave it empty to lock at registration close, or set a real time after opening and no later than closing. A past lock inside that window is allowed and locks choices now",
+      "status": "active"
+    },
+    {
       "code": "CEAM-REG-001",
       "area": "REG",
       "severity": "Blocked",
@@ -2055,6 +2067,30 @@
       "source_file": "includes/class-ceam-public.php",
       "why": "Planned events can carry the member-safe summary of a private appearance enquiry, so voting is no longer open to any logged-in account",
       "fix": "Nothing was saved and the message names no event. Approve the member, or mark them active, if they should be voting; dated events are unchanged and still visible to any logged-in account",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-REG-051",
+      "area": "REG",
+      "severity": "Blocked",
+      "audience": "member",
+      "message": "Character choices locked at [date and time], so that change cannot be made online. No changes have been saved. Contact an administrator if your character must change.",
+      "condition": "A non-administrator saves at or after the effective character lock and a live registration changes role, or a live character registration changes its still-active activities or its character for an attended date (0.74.0)",
+      "source_file": "includes/class-ceam-public.php",
+      "why": "Allocation is per activity, so a late role, activity or character change could grab or free a Single or Capped place",
+      "fix": "Nothing was saved. The member can still update questions, notes and costume photos with the saved choice, withdraw before the event starts, or ask an administrator to override the lock",
+      "status": "active"
+    },
+    {
+      "code": "CEAM-REG-052",
+      "area": "REG",
+      "severity": "Blocked",
+      "audience": "member",
+      "message": "Character choices locked at [date and time], so a character registration cannot be started or restarted online. You can still register as staff while registration is open, or contact an administrator. No changes have been saved.",
+      "condition": "A non-administrator with no live registration, a withdrawn registration included, tries to save as a character at or after the effective character lock (0.74.0)",
+      "source_file": "includes/class-ceam-public.php",
+      "why": "A late new request could take a place freed by a withdrawal, and withdrawal followed by re-registering must not change character",
+      "fix": "Nothing was saved. Register as staff while registration is open, or an administrator can add or restore a character registration deliberately",
       "status": "active"
     },
     {
