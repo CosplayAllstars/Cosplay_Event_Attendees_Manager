@@ -1,0 +1,289 @@
+/* CEAM dashboard links (0.72.0).
+   Previous and next links at the bottom of each display
+   console, in normal flow below the console footer, never
+   fixed or absolute, so they cannot overlap a panel, clock
+   or control at any width. One shared shape keeps the tap
+   targets, wrapping and keyboard focus the same everywhere,
+   and one block per console below dresses it in that
+   console's own colours and type. The links sit inside the
+   console element on purpose, so where a console changes
+   its colour variables for a mode, Rebel or Imperial,
+   cowboy or ranger, containment or alarm, the links change
+   with it. No picture, no font file and no external asset:
+   every motif here is plain CSS over colours the console
+   already carries. */
+.ceam-dash-nav {
+  --nav-ink: #ffffff;
+  --nav-dim: #d6e2ee;
+  --nav-accent: #7dd3fc;
+  --nav-line: rgba(255,255,255,.45);
+  --nav-bg: rgba(10,18,32,.92);
+  --nav-radius: 16px;
+  --nav-focus: #ffffff;
+  position: relative;
+  z-index: 2;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  width: 100%;
+  margin-top: 18px;
+  font-family: var(--sans, system-ui, -apple-system, "Segoe UI", Arial, sans-serif);
+}
+.ceam-dash-nav *, .ceam-dash-nav *::before, .ceam-dash-nav *::after { box-sizing: border-box; }
+.ceam-dash-nav-single { grid-template-columns: minmax(0, 1fr); }
+.ceam-dash-nav a {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+  min-height: 92px;
+  padding: 18px 20px;
+  border: 2px solid var(--nav-line);
+  border-radius: var(--nav-radius);
+  background: var(--nav-bg);
+  color: var(--nav-ink);
+  font-weight: 700;
+  text-decoration: none;
+  overflow: hidden;
+  transition: transform .16s ease, box-shadow .16s ease, border-color .16s ease;
+}
+.ceam-dash-nav a:hover { transform: translateY(-2px); border-color: var(--nav-accent); }
+.ceam-dash-nav a:focus-visible {
+  outline: 4px solid var(--nav-focus);
+  outline-offset: 3px;
+  border-color: var(--nav-accent);
+}
+.ceam-dash-nav-next { flex-direction: row-reverse; text-align: right; }
+.ceam-dash-nav-other { justify-content: center; text-align: center; }
+.ceam-dash-nav-arrow {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  border: 2px solid var(--nav-accent);
+  border-radius: 50%;
+  color: var(--nav-accent);
+  font-size: 27px;
+  font-weight: 700;
+  line-height: 1;
+}
+.ceam-dash-nav-text { display: block; min-width: 0; }
+.ceam-dash-nav-kicker {
+  display: block;
+  color: var(--nav-dim);
+  font-family: var(--mono, ui-monospace, Menlo, Consolas, monospace);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.ceam-dash-nav-name {
+  display: block;
+  margin-top: 4px;
+  color: var(--nav-ink);
+  font-family: var(--display, var(--sans, system-ui, sans-serif));
+  font-size: clamp(21px, 2.4vw, 30px);
+  font-weight: 700;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+/* Jarvis: cyan glass over the console grid, a soft core glow
+   behind the arrow and Orbitron names, like the panels above. */
+.ceam-dash-nav-jarvis {
+  --nav-ink: var(--ink, #e3f7ff);
+  --nav-dim: var(--dim, #9bc7da);
+  --nav-accent: var(--cyan, #38dcff);
+  --nav-line: var(--line, rgba(56,220,255,.34));
+  --nav-bg: rgba(6,24,42,.86);
+  --nav-radius: 14px;
+  --nav-focus: var(--cyan-2, #8cecff);
+}
+.ceam-dash-nav-jarvis a {
+  background:
+    radial-gradient(220px 130px at 8% 50%, rgba(56,220,255,.20), transparent 70%),
+    linear-gradient(180deg, rgba(8,34,58,.88), rgba(4,18,34,.92));
+  box-shadow: inset 0 0 0 1px rgba(56,220,255,.10), 0 0 22px rgba(56,220,255,.08);
+}
+.ceam-dash-nav-jarvis .ceam-dash-nav-next {
+  background:
+    radial-gradient(220px 130px at 92% 50%, rgba(56,220,255,.20), transparent 70%),
+    linear-gradient(180deg, rgba(8,34,58,.88), rgba(4,18,34,.92));
+}
+.ceam-dash-nav-jarvis .ceam-dash-nav-arrow { box-shadow: 0 0 18px rgba(56,220,255,.35), inset 0 0 12px rgba(56,220,255,.22); }
+
+/* Star Wars inspired: a targeting computer plate, near black
+   with heavy side brackets in the faction colour, so Imperial
+   red takes the links with it. Names stay in readable Rajdhani
+   rather than the display lettering, as the facts above do. */
+.ceam-dash-nav-star-wars {
+  --nav-ink: #fff7e8;
+  --nav-dim: var(--dim, #d8c9b8);
+  --nav-accent: var(--accent, #ff8a1e);
+  --nav-line: var(--line, rgba(255,138,30,.42));
+  --nav-bg: rgba(10,10,18,.94);
+  --nav-radius: 6px;
+  --nav-focus: var(--accent-2, #ffc06b);
+}
+.ceam-dash-nav-star-wars a {
+  border-left: 7px solid var(--nav-accent);
+  border-right: 7px solid var(--nav-accent);
+  background:
+    repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 5px),
+    linear-gradient(180deg, rgba(24,20,28,.96), rgba(8,8,16,.96));
+  box-shadow: inset 0 0 26px rgba(0,0,0,.65);
+}
+.ceam-dash-nav-star-wars .ceam-dash-nav-name {
+  font-family: var(--sans, "Rajdhani", system-ui, sans-serif);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.ceam-dash-nav-star-wars .ceam-dash-nav-arrow { border-radius: 6px; }
+
+/* Toy Story inspired: a cream toy room card with a wooden
+   frame, a stitched trim line and Fredoka names. The frame and
+   trim follow the cowboy or ranger colours. */
+.ceam-dash-nav-toy-story {
+  --nav-ink: var(--ink, #26324a);
+  --nav-dim: var(--dim, #46566e);
+  --nav-accent: var(--accent, #c73e2e);
+  --nav-line: var(--wood, #8a5a33);
+  --nav-bg: var(--cream, #fff8e8);
+  --nav-radius: 24px;
+  --nav-focus: #26324a;
+}
+.ceam-dash-nav-toy-story a {
+  border: 5px solid var(--nav-line);
+  background:
+    radial-gradient(180px 90px at 10% 0%, rgba(255,183,3,.24), transparent 72%),
+    var(--cream, #fff8e8);
+  box-shadow: 0 7px 0 rgba(100,64,31,.34);
+}
+.ceam-dash-nav-toy-story a::after {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border: 2px dashed var(--trim, #ffb703);
+  border-radius: 17px;
+  pointer-events: none;
+}
+.ceam-dash-nav-toy-story .ceam-dash-nav-arrow {
+  background: var(--nav-accent);
+  border-color: var(--accent-dark, #8e271c);
+  color: #ffffff;
+}
+
+/* Ghostbusters inspired: a riveted steel containment plate
+   with a hazard stripe along the top. The lamps follow the
+   containment green or the alarm orange. */
+.ceam-dash-nav-ghostbusters {
+  --nav-ink: var(--ink, #ece6d4);
+  --nav-dim: var(--dim, #c6cdbc);
+  --nav-accent: var(--accent, #57e389);
+  --nav-line: var(--line, #46525c);
+  --nav-bg: rgba(16,20,24,.95);
+  --nav-radius: 12px;
+  --nav-focus: var(--trim, #f2b705);
+}
+.ceam-dash-nav-ghostbusters a {
+  padding-top: 26px;
+  background: linear-gradient(180deg, #242c33, #141a1f 58%, #0e1216);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 30px rgba(0,0,0,.5);
+}
+.ceam-dash-nav-ghostbusters a::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 11px;
+  background: repeating-linear-gradient(45deg, var(--trim, #f2b705) 0 14px, #16181a 14px 28px);
+  pointer-events: none;
+}
+.ceam-dash-nav-ghostbusters .ceam-dash-nav-arrow {
+  background: radial-gradient(circle at 50% 42%, rgba(255,255,255,.22), transparent 62%), #10161a;
+  box-shadow: 0 0 16px rgba(87,227,137,.22);
+}
+
+/* Back to the Future inspired: a brushed steel dashboard plate
+   with a lit strip over it, amber circuit labels and Audiowide
+   names. Lightning night cools the strip with the console. */
+.ceam-dash-nav-back-to-the-future {
+  --nav-ink: var(--ink, #e8f1f8);
+  --nav-dim: var(--trim, #ffb347);
+  --nav-accent: var(--accent, #35d3ff);
+  --nav-line: var(--line, #3d4e63);
+  --nav-bg: rgba(15,22,34,.95);
+  --nav-radius: 12px;
+  --nav-focus: var(--trim, #ffb347);
+}
+.ceam-dash-nav-back-to-the-future a {
+  padding-top: 24px;
+  background:
+    repeating-linear-gradient(0deg, rgba(180,200,220,.055) 0 1px, transparent 1px 5px),
+    linear-gradient(180deg, #273449, #16202f 55%, #0e1624);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.18), inset 0 0 30px rgba(0,0,0,.45);
+}
+.ceam-dash-nav-back-to-the-future a::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 7px;
+  background: linear-gradient(90deg, var(--red, #ff5a47), var(--trim, #ffb347), var(--nav-accent));
+  pointer-events: none;
+}
+.ceam-dash-nav-back-to-the-future .ceam-dash-nav-arrow {
+  background: #08111e;
+  box-shadow: 0 0 16px rgba(53,211,255,.28), inset 0 0 12px rgba(53,211,255,.18);
+}
+
+/* Doctor Who inspired: copper and teal, roundel rings behind
+   the words and Cinzel names. Vortex flight turns the rings
+   and arrow with the room. */
+.ceam-dash-nav-doctor-who {
+  --nav-ink: var(--ink, #e8f1f8);
+  --nav-dim: var(--trim, #ffb36b);
+  --nav-accent: var(--accent, #55e6d5);
+  --nav-line: var(--line, #7a5232);
+  --nav-bg: rgba(24,19,25,.95);
+  --nav-radius: 18px;
+  --nav-focus: var(--trim, #ffb36b);
+}
+.ceam-dash-nav-doctor-who a {
+  border-width: 3px;
+  background:
+    radial-gradient(circle 34px at 12% 50%, transparent 25px, rgba(255,179,107,.34) 26px, transparent 30px),
+    radial-gradient(circle 22px at 88% 18%, transparent 15px, rgba(85,230,213,.26) 16px, transparent 20px),
+    radial-gradient(circle 22px at 76% 88%, transparent 15px, rgba(255,179,107,.22) 16px, transparent 20px),
+    linear-gradient(180deg, #2e2229, #1a1622 58%, #11101d);
+  box-shadow: inset 0 1px 0 rgba(255,179,107,.22), inset 0 0 30px rgba(0,0,0,.45);
+}
+.ceam-dash-nav-doctor-who .ceam-dash-nav-arrow {
+  background: radial-gradient(circle at 50% 42%, rgba(168,242,232,.28), transparent 66%), #10202a;
+  box-shadow: 0 0 0 4px rgba(122,82,50,.55), 0 0 18px rgba(85,230,213,.22);
+}
+
+/* A phone gets one clean column, previous above next, each a
+   full width target with the whole dashboard name in it. Two
+   narrow columns would squeeze a long name into a tower. */
+@media (max-width: 680px) {
+  .ceam-dash-nav { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 14px; }
+  .ceam-dash-nav a { min-height: 84px; padding: 16px; gap: 14px; }
+  .ceam-dash-nav-ghostbusters a, .ceam-dash-nav-back-to-the-future a { padding-top: 24px; }
+  .ceam-dash-nav-arrow { width: 50px; height: 50px; font-size: 26px; }
+  .ceam-dash-nav-name { font-size: 22px; }
+  .ceam-dash-nav-other { justify-content: flex-start; text-align: left; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ceam-dash-nav a { transition: none; }
+  .ceam-dash-nav a:hover { transform: none; }
+}
+@media print {
+  .ceam-dash-nav { display: none; }
+}
