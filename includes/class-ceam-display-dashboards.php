@@ -150,6 +150,9 @@ class CEAM_Display_Dashboards {
 	/** Option: year of the maximum character attendance. */
 	const MAX_ATTENDANCE_YEAR_OPTION = 'ceam_display_max_attendance_year';
 
+	/** Option: parade growth years, values and labels. */
+	const PARADE_GROWTH_OPTION = 'ceam_display_parade_growth';
+
 	/** Option: optional Sir Reginald image URL for Jarvis. */
 	const JARVIS_IMAGE_OPTION = 'ceam_display_jarvis_character_image_url';
 
@@ -1088,13 +1091,129 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
+	 * The parade growth CEAM ships with.
+	 *
+	 * Simon, 15 December 2026: 2019 was 10, which the
+	 * archived 2019 event notes also say, and 2021 was 14
+	 * in his recollection, in his words "I think". That is
+	 * exactly why the figures are an administrator setting
+	 * now rather than code: a remembered number can be
+	 * corrected in Settings the moment better evidence
+	 * turns up. There is no 2020 bar.
+	 *
+	 * @return array Year, value and label rows.
+	 */
+	public static function parade_growth_defaults() {
+		return array(
+			array( 'year' => 2018, 'value' => 3, 'label' => '3' ),
+			array( 'year' => 2019, 'value' => 10, 'label' => '10' ),
+			array( 'year' => 2021, 'value' => 14, 'label' => '14' ),
+			array( 'year' => 2022, 'value' => 20, 'label' => '20' ),
+			array( 'year' => 2023, 'value' => 39, 'label' => '39' ),
+			array( 'year' => 2024, 'value' => 65, 'label' => '65' ),
+			array( 'year' => 2025, 'value' => 120, 'label' => __( 'Over 120', 'cosplay-event-attendees-manager' ) ),
+		);
+	}
+
+	/**
+	 * Parade growth rows proved safe to display, or none.
+	 *
+	 * One validator for the Settings save and for every
+	 * read, so a value damaged outside CEAM gets exactly
+	 * the same answer as a bad form. Blank rows and rows
+	 * ticked for removal are how years are added and taken
+	 * away. Anything else must be whole and sane: at most
+	 * 20 years, one row a year, a year from 1900 to 2100,
+	 * a positive whole value for the bar, and a short label
+	 * where one is given, the value itself where it is not.
+	 * One bad row refuses the whole setting rather than
+	 * quietly showing a partial history, and the caller
+	 * falls back to the shipped figures. Rows come back in
+	 * year order whatever order they were typed in.
+	 *
+	 * @param mixed $value Submitted or stored value.
+	 * @return array Valid rows, or an empty array.
+	 */
+	private static function validated_parade_growth( $value ) {
+		if ( ! is_array( $value ) ) {
+			return array();
+		}
+		$rows = array();
+		foreach ( $value as $row ) {
+			if ( ! is_array( $row ) ) {
+				return array();
+			}
+			if ( isset( $row['remove'] ) && is_scalar( $row['remove'] ) && '1' === (string) $row['remove'] ) {
+				continue;
+			}
+			$fields = array();
+			foreach ( array( 'year', 'value', 'label' ) as $field ) {
+				if ( isset( $row[ $field ] ) && ! is_scalar( $row[ $field ] ) ) {
+					return array();
+				}
+				$fields[ $field ] = isset( $row[ $field ] ) ? trim( (string) $row[ $field ] ) : '';
+			}
+			if ( '' === $fields['year'] && '' === $fields['value'] && '' === $fields['label'] ) {
+				continue;
+			}
+			$label  = sanitize_text_field( $fields['label'] );
+			$length = function_exists( 'mb_strlen' ) ? mb_strlen( $label ) : strlen( $label );
+			if ( ! preg_match( '/^\d+$/', $fields['year'] ) || ! preg_match( '/^\d+$/', $fields['value'] ) || $length > 30 ) {
+				return array();
+			}
+			$year  = (int) $fields['year'];
+			$count = (int) $fields['value'];
+			if ( $year < 1900 || $year > 2100 || $count < 1 || $count > 100000 || isset( $rows[ $year ] ) ) {
+				return array();
+			}
+			$rows[ $year ] = array(
+				'year'  => $year,
+				'value' => $count,
+				'label' => '' !== $label ? $label : (string) $count,
+			);
+		}
+		if ( ! $rows || count( $rows ) > 20 ) {
+			return array();
+		}
+		ksort( $rows );
+		return array_values( $rows );
+	}
+
+	/**
+	 * Sanitise the parade growth setting.
+	 *
+	 * An empty or invalid save stores an empty value, which
+	 * parade_growth() reads as the shipped figures, so the
+	 * consoles can never be left with no history or half of
+	 * one.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return array Valid rows, or an empty array.
+	 */
+	public static function sanitize_parade_growth( $value ) {
+		return self::validated_parade_growth( $value );
+	}
+
+	/**
+	 * The parade growth every console and Our Allstars show.
+	 *
+	 * @return array Year, value and label rows.
+	 */
+	public static function parade_growth() {
+		$rows = self::validated_parade_growth( get_option( self::PARADE_GROWTH_OPTION, array() ) );
+		return $rows ? $rows : self::parade_growth_defaults();
+	}
+
+	/**
 	 * The agreed group facts, one copy for every page.
 	 *
 	 * The consoles and Our Allstars read the same history
 	 * and parade growth here, so no second typed copy can
-	 * drift. Mr No Stripe started in 2018, the first
-	 * Worthing Carnival. Cosplay Allstars started in June
-	 * 2024.
+	 * drift. Since 0.73.0 the growth figures come from the
+	 * one administrator setting, with the shipped figures
+	 * where it is empty or invalid. Mr No Stripe started in
+	 * 2018, the first Worthing Carnival. Cosplay Allstars
+	 * started in June 2024.
 	 *
 	 * @return array
 	 */
@@ -1103,36 +1222,63 @@ class CEAM_Display_Dashboards {
 			'name'    => 'Cosplay Allstars',
 			'motto'   => __( 'Create. Inspire. Unite.', 'cosplay-event-attendees-manager' ),
 			'history' => __( 'Mr No Stripe started in 2018, the first Worthing Carnival. Cosplay Allstars started in June 2024.', 'cosplay-event-attendees-manager' ),
-			'growth'  => array(
-				array( 'year' => 2018, 'value' => 3, 'label' => '3' ),
-				array( 'year' => 2022, 'value' => 20, 'label' => '20' ),
-				array( 'year' => 2023, 'value' => 39, 'label' => '39' ),
-				array( 'year' => 2024, 'value' => 65, 'label' => '65' ),
-				array( 'year' => 2025, 'value' => 120, 'label' => __( 'Over 120', 'cosplay-event-attendees-manager' ) ),
-			),
+			'growth'  => self::parade_growth(),
 		);
 	}
 
 	/**
-	 * The next dated Worthing Carnival for share cards.
+	 * Every event a countdown card may be made for (0.73.0).
 	 *
-	 * The same event choice as the consoles, through the
-	 * same contract, or null. next_worthing_carnival()
-	 * only ever returns an upcoming open or closed event
-	 * with a real exact date, so a planned event can never
-	 * reach a countdown card and no date is invented.
+	 * Simon asked for an event selector so anyone can make
+	 * a card for any event. The list is the consoles' own
+	 * dated rows, in date order, through the same contract:
+	 * open or closed, a real exact start date, a real end
+	 * date no earlier than the start, and not finished, so
+	 * an event underway today is included and says so.
+	 * That one rule answers every edge plainly. A planned
+	 * or undated event has no exact date and is never
+	 * offered, so no countdown can be invented. A draft is
+	 * not public and is never offered. A past or archived
+	 * event has finished and a countdown to it would be a
+	 * lie, so it is never offered either. An event
+	 * converted from a private appearance enquiry starts
+	 * life as a draft where it is dated, so it appears here
+	 * only once an administrator has deliberately opened
+	 * or closed it as a public dated event, exactly as it
+	 * appears on the consoles and its own public page, and
+	 * only its public title, dates and location travel.
 	 *
-	 * @return array|null Contract event, or null.
+	 * The default is the next Worthing Carnival through the
+	 * same choice as the consoles, where it is in the list,
+	 * otherwise the soonest event. The shape is lean on
+	 * purpose: no postcode, cover, description, registration
+	 * or member field is carried, and the end of the last
+	 * day travels with the site timezone offset so underway
+	 * means the site's day anywhere in the world.
+	 *
+	 * @return array Events and the default index.
 	 */
-	public static function countdown_event() {
-		$event = self::next_worthing_carnival( self::settings() );
-		if ( ! $event ) {
-			return null;
+	public static function countdown_events() {
+		$next    = self::next_worthing_carnival( self::settings() );
+		$events  = array();
+		$default = 0;
+		foreach ( self::dated_event_rows() as $event ) {
+			$contract = self::event_contract( $event, false );
+			$end      = date_create_immutable( $event->ceam_display_end . ' 23:59:59', wp_timezone() );
+			if ( $next && (int) $event->id === (int) $next->id ) {
+				$default = count( $events );
+			}
+			$events[] = array(
+				'title'            => $contract['title'],
+				'date_label'       => $contract['date_label'],
+				'location'         => $contract['location'],
+				'start_date'       => $contract['start_date'],
+				'end_date'         => $contract['end_date'],
+				'countdown_target' => $contract['countdown_target'],
+				'countdown_end'    => $end ? $end->format( 'c' ) : $contract['countdown_target'],
+			);
 		}
-		$event->ceam_display_end = self::empty_date( $event->end_date ) ? $event->start_date : $event->end_date;
-		$contract = self::event_contract( $event, false );
-		unset( $contract['_sort'], $contract['_planned'], $contract['_id'] );
-		return $contract;
+		return array( 'events' => $events, 'default_index' => $default );
 	}
 
 	/**
