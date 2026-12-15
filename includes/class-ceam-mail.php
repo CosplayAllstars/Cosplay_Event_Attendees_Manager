@@ -168,6 +168,18 @@ class CEAM_Mail {
 				'label'   => __( 'Event announcements - the Announcements screen can email all CA Members (Q7, Q8). Members who opted out on My Profile never receive them (Q10).', 'cosplay-event-attendees-manager' ),
 				'default' => true,
 			),
+			// 0.76.0: history queries. Both on by default and
+			// transactional: one alert for a query the member
+			// chose to send, one outcome for that member. No
+			// mailshot and no announcement opt-out question.
+			'history_query_admin' => array(
+				'label'   => __( 'History query alerts to the admin recipient - sent when an active member sends a history query or the extra information asked for, with no message text or contact details.', 'cosplay-event-attendees-manager' ),
+				'default' => true,
+			),
+			'history_query_outcome' => array(
+				'label'   => __( 'History query outcome emails to the member - sent when an administrator asks for more information, sorts a query or closes it as not changed, including the note to the member.', 'cosplay-event-attendees-manager' ),
+				'default' => true,
+			),
 			'new_event'           => array(
 				'label'   => __( 'Automatic new-event email - when a new event is created in the admin, email all CA Members (minus opt-outs) that a new event is live. Defaults OFF (Simon\'s decision, 2026-12-07).', 'cosplay-event-attendees-manager' ),
 				'default' => false,
@@ -316,6 +328,22 @@ class CEAM_Mail {
 				'placeholders' => '{contact_name}, {reference}, {event_name}, {confirmation_link}, {link_days}, {site_name}, {site_url}',
 				'subject'      => 'Please confirm this address for enquiry {reference}',
 				'body'         => "Hello {contact_name},\n\nPlease confirm this email address for the Cosplay Allstars enquiry about {event_name}, reference {reference}:\n\n{confirmation_link}\n\nThe link lasts {link_days} days and works once. Earlier secure links no longer work. If you did not expect this, you can ignore this email.\n\n{site_name}\n{site_url}",
+			),
+			// 0.76.0: member history queries. The admin alert
+			// carries no member message or contact detail; the
+			// private inbox holds both. The member outcome
+			// carries the note written for that member.
+			'history_query_admin' => array(
+				'label'        => __( 'History query alert (admin)', 'cosplay-event-attendees-manager' ),
+				'placeholders' => '{member_name}, {update_type}, {query_type}, {query_year}, {event_name}, {query_status}, {admin_link}, {site_name}, {site_url}',
+				'subject'      => 'History query: {query_type} ({query_year})',
+				'body'         => "{member_name} has sent {update_type}.\n\n{query_type}, {query_year}, {event_name}. Status: {query_status}.\n\nReview it here: {admin_link}\n\nNo message text or contact details are included in this email.\n\n{site_name}\n{site_url}",
+			),
+			'history_query_outcome' => array(
+				'label'        => __( 'History query outcome (to the member)', 'cosplay-event-attendees-manager' ),
+				'placeholders' => '{member_name}, {query_type}, {query_year}, {event_name}, {query_status}, {admin_note}, {profile_link}, {site_name}, {site_url}',
+				'subject'      => 'Your history query is now {query_status}',
+				'body'         => "Hello {member_name},\n\nYour history query about {query_type}, {query_year}, {event_name}, is now: {query_status}.\n\nNote from Cosplay Allstars: {admin_note}\n\nYou can see the query under Your History on My Profile: {profile_link}\n\n{site_name}\n{site_url}",
 			),
 		);
 	}
@@ -512,6 +540,8 @@ class CEAM_Mail {
 			'enquiry_thread_update' => __( 'Appearance enquiry conversation update (organiser)', 'cosplay-event-attendees-manager' ),
 			'enquiry_thread_admin' => __( 'Appearance enquiry conversation update (admin)', 'cosplay-event-attendees-manager' ),
 			'enquiry_email_change' => __( 'Appearance enquiry email confirmation', 'cosplay-event-attendees-manager' ),
+			'history_query_admin' => __( 'History query alert (admin)', 'cosplay-event-attendees-manager' ),
+			'history_query_outcome' => __( 'History query outcome (member)', 'cosplay-event-attendees-manager' ),
 		);
 	}
 
