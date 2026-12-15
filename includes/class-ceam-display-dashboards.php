@@ -58,6 +58,15 @@
  * logo, still, car artwork, character artwork, traced
  * asset, branded name or film catchphrase.
  *
+ * 0.67.0 adds the sixth skin, a Doctor Who inspired
+ * console room at /dashboards/doctor-who/, over exactly
+ * the same contract and members gate, no query of its own.
+ * Original central column, roundels, scanner screens,
+ * generic pocket scanner, plain blue panelled door and
+ * vortex, with no official logo, still, broadcaster
+ * artwork, traced ship, police box signage, character
+ * artwork or catchphrase.
+ *
  * Planned events are the one deliberate console exception to
  * the standing rule that planned events are never public.
  * Simon approved them here marked UNCONFIRMED, with a planned
@@ -148,6 +157,12 @@ class CEAM_Display_Dashboards {
 	/** Option: optional Sir Reginald time console image URL. */
 	const BACK_TO_THE_FUTURE_IMAGE_OPTION = 'ceam_display_back_to_the_future_character_image_url';
 
+	/** Option: the Doctor Who inspired console on or off. Default on. */
+	const DOCTOR_WHO_ENABLED_OPTION = 'ceam_display_doctor_who_enabled';
+
+	/** Option: optional Sir Reginald console room image URL. */
+	const DOCTOR_WHO_IMAGE_OPTION = 'ceam_display_doctor_who_character_image_url';
+
 	/** Events visible in the console window at one time. */
 	const EVENTS_PER_PAGE = 3;
 
@@ -179,7 +194,8 @@ class CEAM_Display_Dashboards {
 	 * query form is used there. A genuine WordPress page at
 	 * dashboards/jarvis, dashboards/star-wars,
 	 * dashboards/toy-story, dashboards/ghostbusters or
-	 * dashboards/back-to-the-future also wins for its own console
+	 * dashboards/back-to-the-future or
+	 * dashboards/doctor-who also wins for its own console
 	 * only: the plugin never hijacks a page Simon has made,
 	 * and one such page never takes another console's pretty
 	 * address away.
@@ -191,7 +207,7 @@ class CEAM_Display_Dashboards {
 			return array();
 		}
 		$rules = array();
-		foreach ( array( 'jarvis', 'star-wars', 'toy-story', 'ghostbusters', 'back-to-the-future' ) as $theme ) {
+		foreach ( array( 'jarvis', 'star-wars', 'toy-story', 'ghostbusters', 'back-to-the-future', 'doctor-who' ) as $theme ) {
 			if ( ! get_page_by_path( 'dashboards/' . $theme ) ) {
 				$rules[] = array(
 					'pattern' => '^dashboards/' . $theme . '/?$',
@@ -247,7 +263,7 @@ class CEAM_Display_Dashboards {
 		}
 		$stored = get_option( 'rewrite_rules' );
 		if ( is_array( $stored ) ) {
-			foreach ( array( '^dashboards/jarvis/?$', '^dashboards/star-wars/?$', '^dashboards/toy-story/?$', '^dashboards/ghostbusters/?$', '^dashboards/back-to-the-future/?$' ) as $known ) {
+			foreach ( array( '^dashboards/jarvis/?$', '^dashboards/star-wars/?$', '^dashboards/toy-story/?$', '^dashboards/ghostbusters/?$', '^dashboards/back-to-the-future/?$', '^dashboards/doctor-who/?$' ) as $known ) {
 				if ( isset( $stored[ $known ] ) && ! isset( $expected[ $known ] ) ) {
 					return false;
 				}
@@ -257,7 +273,7 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
-	 * Make sure all five console rules are actually stored.
+	 * Make sure all six console rules are actually stored.
 	 *
 	 * No success stamp is trusted. A mismatch gets one flush
 	 * and a read back; a rule another plugin keeps filtering
@@ -374,6 +390,18 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
+	 * The Doctor Who inspired console address for links.
+	 *
+	 * @return string
+	 */
+	public static function doctor_who_url() {
+		if ( '' !== get_option( 'permalink_structure' ) && ! get_page_by_path( 'dashboards/doctor-who' ) ) {
+			return home_url( '/dashboards/doctor-who/' );
+		}
+		return add_query_arg( self::QUERY_VAR, 'doctor-who', home_url( '/' ) );
+	}
+
+	/**
 	 * A yes or no display setting, defaulting to on.
 	 *
 	 * Only a stored no turns one off, the same fallback
@@ -432,6 +460,15 @@ class CEAM_Display_Dashboards {
 	}
 
 	/**
+	 * Whether the Doctor Who inspired console may be served.
+	 *
+	 * @return bool
+	 */
+	public static function doctor_who_enabled() {
+		return self::enabled( self::DOCTOR_WHO_ENABLED_OPTION );
+	}
+
+	/**
 	 * Whether eligible viewers may receive the members panel.
 	 *
 	 * @return bool
@@ -486,6 +523,7 @@ class CEAM_Display_Dashboards {
 			'toy_story_enabled'    => self::toy_story_enabled(),
 			'ghostbusters_enabled' => self::ghostbusters_enabled(),
 			'back_to_the_future_enabled' => self::back_to_the_future_enabled(),
+			'doctor_who_enabled'  => self::doctor_who_enabled(),
 			'members_panel'        => self::members_panel_enabled(),
 			'max_events'           => self::int_setting( self::MAX_EVENTS_OPTION, 12, 3, 12 ),
 			'events_per_page'      => self::EVENTS_PER_PAGE,
@@ -1135,7 +1173,7 @@ class CEAM_Display_Dashboards {
 			return;
 		}
 		$theme = is_scalar( $theme ) ? sanitize_key( $theme ) : '';
-		if ( ( 'jarvis' !== $theme && 'star-wars' !== $theme && 'toy-story' !== $theme && 'ghostbusters' !== $theme && 'back-to-the-future' !== $theme ) || ( 'jarvis' === $theme && ! self::jarvis_enabled() ) || ( 'star-wars' === $theme && ! self::star_wars_enabled() ) || ( 'toy-story' === $theme && ! self::toy_story_enabled() ) || ( 'ghostbusters' === $theme && ! self::ghostbusters_enabled() ) || ( 'back-to-the-future' === $theme && ! self::back_to_the_future_enabled() ) ) {
+		if ( ( 'jarvis' !== $theme && 'star-wars' !== $theme && 'toy-story' !== $theme && 'ghostbusters' !== $theme && 'back-to-the-future' !== $theme && 'doctor-who' !== $theme ) || ( 'jarvis' === $theme && ! self::jarvis_enabled() ) || ( 'star-wars' === $theme && ! self::star_wars_enabled() ) || ( 'toy-story' === $theme && ! self::toy_story_enabled() ) || ( 'ghostbusters' === $theme && ! self::ghostbusters_enabled() ) || ( 'back-to-the-future' === $theme && ! self::back_to_the_future_enabled() ) || ( 'doctor-who' === $theme && ! self::doctor_who_enabled() ) ) {
 			self::refuse( 404, __( 'That display is not available.', 'cosplay-event-attendees-manager' ) );
 		}
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
@@ -1152,6 +1190,9 @@ class CEAM_Display_Dashboards {
 		}
 		if ( 'back-to-the-future' === $theme ) {
 			self::render_back_to_the_future();
+		}
+		if ( 'doctor-who' === $theme ) {
+			self::render_doctor_who();
 		}
 
 		$data            = self::public_data();
@@ -2049,6 +2090,162 @@ class CEAM_Display_Dashboards {
 </main>
 <script type="application/json" id="ceam-time-data"><?php echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode with every HTML hex flag above. ?></script>
 <script src="<?php echo esc_url( self::asset_url( 'assets/js/ceam-display-back-to-the-future.js' ) ); ?>"></script>
+</body>
+</html>
+		<?php
+		exit;
+	}
+
+	/**
+	 * The Doctor Who inspired console (0.67.0).
+	 *
+	 * Sixth skin over the same public_data() contract and
+	 * server gated members_panel_data(), no query of its own.
+	 * Original console room, central column, roundels, scanner
+	 * screens, generic pocket scanner, plain blue panelled door
+	 * and vortex. No official logo, still, broadcaster artwork,
+	 * traced ship, police box signage, character artwork or
+	 * catchphrase. Cinzel, Barlow and Share Tech Mono from
+	 * Google Fonts, SIL Open Font License; external request
+	 * recorded in Admin Help. Vortex button directly under the
+	 * visual, guarded double tap too, button primary. Binary
+	 * Sir Reginald picture belongs in Media Library; empty
+	 * setting shows no image. No-cache either way.
+	 *
+	 * @return void
+	 */
+	private static function render_doctor_who() {
+		$data            = self::public_data();
+		$data['members'] = self::members_panel_data();
+		$image_url       = trim( (string) get_option( self::DOCTOR_WHO_IMAGE_OPTION, '' ) );
+		$data['character'] = array(
+			'name'        => __( 'Sir Reginald Clawsworth III', 'cosplay-event-attendees-manager' ),
+			'also_known'  => __( 'Reggie the Raptor, console keeper', 'cosplay-event-attendees-manager' ),
+			'image_url'   => $image_url,
+			'description' => __( 'Sir Reginald keeping the console room for the display. The real Sir Reginald is a full size walk-around dinosaur based in Worthing, about 2.5 metres tall and 4 metres long, with blinking eyes, an opening mouth and realistic sounds.', 'cosplay-event-attendees-manager' ),
+			'facts'       => array(
+				__( 'Top hat, monocle and cravat', 'cosplay-event-attendees-manager' ),
+				__( 'Console keeping, for display only', 'cosplay-event-attendees-manager' ),
+				__( 'Camera in his nose', 'cosplay-event-attendees-manager' ),
+				__( 'Joined Cosplay Allstars in September 2026', 'cosplay-event-attendees-manager' ),
+			),
+		);
+		$json = wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+		if ( false === $json ) {
+			$json = '{}';
+		}
+
+		status_header( 200 );
+		nocache_headers();
+		header( 'Content-Type: text/html; charset=' . get_bloginfo( 'charset' ) );
+		header( 'X-Content-Type-Options: nosniff' );
+		header( 'Referrer-Policy: same-origin' );
+		?>
+<!doctype html>
+<html lang="<?php echo esc_attr( get_bloginfo( 'language' ) ); ?>">
+<head>
+<meta charset="<?php echo esc_attr( get_bloginfo( 'charset' ) ); ?>">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title><?php esc_html_e( 'Cosplay Allstars Doctor Who Inspired Display', 'cosplay-event-attendees-manager' ); ?></title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&amp;family=Barlow:wght@400;500;600;700&amp;family=Share+Tech+Mono&amp;display=swap" rel="stylesheet">
+<link rel="stylesheet" href="<?php echo esc_url( self::asset_url( 'assets/css/ceam-display-doctor-who.css' ) ); ?>">
+</head>
+<body>
+<main class="ceam-who" id="ceam-who" data-mode="console">
+	<header class="ceam-who-strip">
+		<div class="ceam-who-brand">
+			<span class="ceam-who-badge" aria-hidden="true">CA</span>
+			<div><strong>Cosplay Allstars</strong><span id="ceam-who-subtitle"><?php esc_html_e( 'Console room, Worthing coordinates', 'cosplay-event-attendees-manager' ); ?></span></div>
+		</div>
+		<p class="ceam-who-motto"><span id="ceam-who-motto"></span></p>
+		<p class="ceam-who-online"><span aria-hidden="true"></span><span id="ceam-who-online-label"><?php esc_html_e( 'ROTOR TURNING', 'cosplay-event-attendees-manager' ); ?></span></p>
+	</header>
+
+	<div class="ceam-who-grid">
+		<section class="ceam-who-panel ceam-who-events" aria-labelledby="ceam-who-events-title">
+			<div class="ceam-who-panel-head">
+				<h2 id="ceam-who-events-title"><?php esc_html_e( 'Scanner coordinates', 'cosplay-event-attendees-manager' ); ?></h2>
+				<span id="ceam-who-event-range"></span>
+			</div>
+			<div id="ceam-who-event-list"></div>
+			<div class="ceam-who-pager">
+				<button type="button" id="ceam-who-events-previous"><?php esc_html_e( 'Previous events', 'cosplay-event-attendees-manager' ); ?></button>
+				<span id="ceam-who-event-page"></span>
+				<button type="button" id="ceam-who-events-next"><?php esc_html_e( 'More events', 'cosplay-event-attendees-manager' ); ?></button>
+			</div>
+			<div class="ceam-who-intel" id="ceam-who-intel"></div>
+		</section>
+
+		<section class="ceam-who-centre" aria-label="<?php esc_attr_e( 'Console room and countdown', 'cosplay-event-attendees-manager' ); ?>">
+			<div class="ceam-who-panel ceam-who-room-panel">
+				<div class="ceam-who-stage">
+					<canvas id="ceam-who-console" aria-hidden="true"></canvas>
+				</div>
+				<button type="button" id="ceam-who-run"><?php esc_html_e( 'Take a Vortex Flight', 'cosplay-event-attendees-manager' ); ?></button>
+				<p class="ceam-who-room-hint"><?php esc_html_e( 'Or double tap or double click the console room. A display flight only, it changes no date.', 'cosplay-event-attendees-manager' ); ?></p>
+				<div class="ceam-who-readout">
+					<p id="ceam-who-clock-label"><?php esc_html_e( 'CONSOLE ROOM CLOCK', 'cosplay-event-attendees-manager' ); ?></p>
+					<p class="ceam-who-clock" id="ceam-who-clock"></p>
+					<p id="ceam-who-date"></p>
+				</div>
+				<p class="ceam-who-legend"><?php esc_html_e( 'The console room carries a numbered coordinate orb for each event on this page, the chosen orb ringed in the lights and a question mark on an unconfirmed one. The central column, roundels, scanner screens and generic pocket scanner are decorative. Original artwork drawn for this console.', 'cosplay-event-attendees-manager' ); ?></p>
+				<p class="ceam-who-voice"><strong id="ceam-who-host-name"><?php esc_html_e( 'SIR REGINALD, CONSOLE KEEPER', 'cosplay-event-attendees-manager' ); ?></strong> <span id="ceam-who-status"></span></p>
+			</div>
+			<div class="ceam-who-timer">
+				<p class="ceam-who-lock" id="ceam-who-lock"></p>
+				<h1 id="ceam-who-target-title"></h1>
+				<p id="ceam-who-target-meta"></p>
+				<div class="ceam-who-countdown" id="ceam-who-countdown"></div>
+			</div>
+		</section>
+
+		<aside class="ceam-who-side">
+			<section class="ceam-who-panel" aria-labelledby="ceam-who-counts-title">
+				<div class="ceam-who-panel-head"><h2 id="ceam-who-counts-title"><?php esc_html_e( 'Console record', 'cosplay-event-attendees-manager' ); ?></h2></div>
+				<div id="ceam-who-counts"></div>
+				<p class="ceam-who-history" id="ceam-who-history"></p>
+			</section>
+			<section class="ceam-who-panel" aria-labelledby="ceam-who-growth-title">
+				<div class="ceam-who-panel-head"><h2 id="ceam-who-growth-title"><?php esc_html_e( 'Parade growth', 'cosplay-event-attendees-manager' ); ?></h2></div>
+				<div id="ceam-who-growth"></div>
+			</section>
+			<section class="ceam-who-panel" aria-labelledby="ceam-who-feed-title">
+				<div class="ceam-who-panel-head"><h2 id="ceam-who-feed-title"><?php esc_html_e( 'Pocket scanner feed', 'cosplay-event-attendees-manager' ); ?></h2></div>
+				<ul class="ceam-who-feed" id="ceam-who-feed"></ul>
+			</section>
+		</aside>
+	</div>
+
+	<div class="ceam-who-bottom">
+		<section class="ceam-who-panel ceam-who-character" aria-labelledby="ceam-who-character-title">
+			<div class="ceam-who-panel-head"><h2 id="ceam-who-character-title"><?php esc_html_e( 'Console keeper character file', 'cosplay-event-attendees-manager' ); ?></h2></div>
+			<div id="ceam-who-character"></div>
+		</section>
+		<section class="ceam-who-panel ceam-who-members" id="ceam-who-members-panel" aria-labelledby="ceam-who-members-title" hidden>
+			<div class="ceam-who-panel-head"><h2 id="ceam-who-members-title"><?php esc_html_e( 'Member spotlight', 'cosplay-event-attendees-manager' ); ?></h2><span><?php esc_html_e( 'Members only', 'cosplay-event-attendees-manager' ); ?></span></div>
+			<div id="ceam-who-member"></div>
+			<button type="button" id="ceam-who-member-next"><?php esc_html_e( 'Another member', 'cosplay-event-attendees-manager' ); ?></button>
+		</section>
+		<section class="ceam-who-panel ceam-who-controls" aria-labelledby="ceam-who-controls-title">
+			<div class="ceam-who-panel-head"><h2 id="ceam-who-controls-title"><?php esc_html_e( 'Console controls', 'cosplay-event-attendees-manager' ); ?></h2></div>
+			<div class="ceam-who-modes" role="group" aria-label="<?php esc_attr_e( 'Console mode', 'cosplay-event-attendees-manager' ); ?>">
+				<button type="button" id="ceam-who-mode-console" aria-pressed="true"><?php esc_html_e( 'Console Room', 'cosplay-event-attendees-manager' ); ?></button>
+				<button type="button" id="ceam-who-mode-vortex" aria-pressed="false"><?php esc_html_e( 'Vortex Flight', 'cosplay-event-attendees-manager' ); ?></button>
+			</div>
+			<button type="button" id="ceam-who-cycle" aria-pressed="false"><?php esc_html_e( 'Auto cycle', 'cosplay-event-attendees-manager' ); ?> <span></span></button>
+			<button type="button" id="ceam-who-animation" aria-pressed="true"><?php esc_html_e( 'Animation', 'cosplay-event-attendees-manager' ); ?> <span></span></button>
+			<button type="button" id="ceam-who-sound" aria-pressed="false" hidden><?php esc_html_e( 'Console sound', 'cosplay-event-attendees-manager' ); ?> <span></span></button>
+			<button type="button" id="ceam-who-fullscreen"><?php esc_html_e( 'Fullscreen', 'cosplay-event-attendees-manager' ); ?></button>
+			<p><a href="<?php echo esc_url( home_url( '/' ) ); ?>"><?php esc_html_e( 'Cosplay Allstars home', 'cosplay-event-attendees-manager' ); ?></a></p>
+		</section>
+	</div>
+	<footer><span><?php esc_html_e( 'Cosplay Allstars. A fan made inspired display, not an official Doctor Who product.', 'cosplay-event-attendees-manager' ); ?></span><span id="ceam-who-generated"></span></footer>
+</main>
+<script type="application/json" id="ceam-who-data"><?php echo $json; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_json_encode with every HTML hex flag above. ?></script>
+<script src="<?php echo esc_url( self::asset_url( 'assets/js/ceam-display-doctor-who.js' ) ); ?>"></script>
 </body>
 </html>
 		<?php
