@@ -384,8 +384,12 @@ button { min-height: 44px; cursor: pointer; }
 	.ceam-time-panel { padding: 14px 14px 16px; }
 	.ceam-time-dashboard-panel { padding: 8px 6px 14px; }
 	.ceam-time-circuits { padding: 9px 9px 10px; }
-	.ceam-time-circuit-fields { gap: 5px; }
-	.ceam-time-led { font-size: 18px; }
+	/* CEAM 0.68.1: the present time is eight characters, so
+	   its column takes the room the month and day do not need
+	   and the LED size eases on the narrowest phones. The
+	   final digit was clipped at phone width in 0.68.0. */
+	.ceam-time-circuit-fields { grid-template-columns: minmax(0,.85fr) minmax(0,.65fr) minmax(0,1fr) minmax(0,1.85fr); gap: 5px; }
+	.ceam-time-led { font-size: clamp(15px, 4.8vw, 18px); padding-left: 1px; padding-right: 1px; }
 	.ceam-time-circuit .ceam-time-led-state { font-size: 10px; letter-spacing: 0; padding-top: 10px; padding-bottom: 8px; }
 	.ceam-time-circuit-label { font-size: 9px; letter-spacing: .14em; }
 	#ceam-time-run { font-size: 14px; min-height: 58px; }
