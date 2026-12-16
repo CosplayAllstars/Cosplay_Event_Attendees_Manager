@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.79.1 - 2026-12-16
+
+Button lighting point fix, styling only. No database change, the schema stays 1.14.0, no functional change, no setting, no fault code and no member notice.
+
+- **Lit from above.** Real front end actions gain a top highlight, bottom shade, tight contact shadow and a soft glow in the button colour, over a gentle contrast safe pink or blue gradient. Comic square corners stay. Main actions are at least 48px high and small actions 44px, pressed buttons move down 1px with an inset shadow only, disabled buttons use a readable muted fill with no glow, and focus outlines and reduced motion are respected.
+- **Left alone on purpose.** wp-admin stays plain WordPress, the six dashboards keep their themes, bingo, memory and answer cells get no glow, the header avatar stays transparent and cookie consent is untouched. For Fun main amber actions take the same light idea. Admin Help version updated.
+
 ## 0.79.0 - 2026-12-16
 
 Administrator staff registration adding, and the Admin Help fault count corrected. No database change: the schema stays 1.14.0, installing changes no registration and sends no email. No member notice: this is administrator only and nothing member-facing changes, so the 0.77.0 birthday notice stays.
