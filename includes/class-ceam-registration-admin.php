@@ -57,7 +57,19 @@ class CEAM_Registration_Admin {
 			foreach($users as $u)echo '<option value="'.absint($u->ID).'">'.esc_html($u->display_name.' ('.$u->user_email.')').'</option>';
 			echo '</select></label></p><p><label>'.esc_html__('Event','cosplay-event-attendees-manager').' <select name="event_id" required><option value="">'.esc_html__('Select event','cosplay-event-attendees-manager').'</option>';
 			foreach($events as $e)echo '<option value="'.absint($e->id).'">'.esc_html($e->title).'</option>';
-			echo '</select></label></p><p>'.esc_html__('To add a registration, select the member and event, then submit the selected activity IDs and date character IDs below.','cosplay-event-attendees-manager').'</p><p><label>'.esc_html__('Activity IDs (comma separated)','cosplay-event-attendees-manager').' <input name="slot_ids_text" class="regular-text" required></label></p><p><label>'.esc_html__('Date to character ID pairs (one per line, YYYY-MM-DD=ID)','cosplay-event-attendees-manager').' <textarea name="character_pairs" rows="4" class="large-text" required></textarea></label></p><p><label>'.esc_html__('Admin notes','cosplay-event-attendees-manager').' <textarea name="admin_notes" rows="3" class="large-text"></textarea></label></p><p><button class="button button-primary">'.esc_html__('Create registration','cosplay-event-attendees-manager').'</button></p></form></div>';return;
+			echo '</select></label></p>';
+			// 0.79.0: the add form carries the same Attending
+			// as control as the edit screen. The save handler
+			// has understood a submitted staff role since
+			// 0.74.0, but this form never offered it and the
+			// character pairs box was browser required, so an
+			// administrator could not add staff by hand. The
+			// pairs box is no longer browser required for
+			// either role: the server stays the authority and
+			// still refuses a character registration without
+			// an active character for every selected date
+			// (CEAM-REG-044), while staff needs no character.
+			echo '<p><label>'.esc_html__('Attending as','cosplay-event-attendees-manager').' <select name="attendee_role"><option value="character">'.esc_html__('As a character','cosplay-event-attendees-manager').'</option><option value="staff">'.esc_html__('Staff - spotter, photographer or event team','cosplay-event-attendees-manager').'</option></select></label></p><p>'.esc_html__('To add a registration, select the member, event and Attending as, then submit the selected activity IDs below. A character registration also needs date character IDs, one pair per attended date. Staff needs no character and holds no character allocation or costume photo. The new registration is created confirmed and no email is sent, so tell the member yourself.','cosplay-event-attendees-manager').'</p><p><label>'.esc_html__('Activity IDs (comma separated)','cosplay-event-attendees-manager').' <input name="slot_ids_text" class="regular-text" required></label></p><p><label>'.esc_html__('Date to character ID pairs (one per line, YYYY-MM-DD=ID, character registrations only)','cosplay-event-attendees-manager').' <textarea name="character_pairs" rows="4" class="large-text"></textarea></label></p><p><label>'.esc_html__('Admin notes','cosplay-event-attendees-manager').' <textarea name="admin_notes" rows="3" class="large-text"></textarea></label></p><p><button class="button button-primary">'.esc_html__('Create registration','cosplay-event-attendees-manager').'</button></p></form></div>';return;
 		}
 		if($id){ $r=$wpdb->get_row($wpdb->prepare("SELECT r.*,e.title,e.id event_id FROM {$t['registrations']} r JOIN {$t['events']} e ON e.id=r.event_id WHERE r.id=%d",$id));
 			if(!$r){echo '<p>'.esc_html( CEAM_Faults::tag( 'CEAM-REG-038', __( 'Registration not found.', 'cosplay-event-attendees-manager' ) ) ).'</p></div>';return;}
@@ -254,13 +266,24 @@ class CEAM_Registration_Admin {
 		if(CEAM_Archive::event_is_frozen($event_id))wp_die(esc_html(CEAM_Archive::frozen_message()));
 		if($is_new&&$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['registrations']} WHERE event_id=%d AND user_id=%d",$event_id,$user_id)))wp_die(esc_html( CEAM_Faults::tag( 'CEAM-REG-040', __( 'This member already has a registration for that event.', 'cosplay-event-attendees-manager' ) ) ));
 		$status=isset($_POST['status'])?sanitize_key(wp_unslash($_POST['status'])):'confirmed';if(!in_array($status,array('confirmed','pending_approval','withdrawn'),true))$status='confirmed';
+		// 0.79.0: the add form has no status control and a
+		// registration created here has always been
+		// confirmed, with no email. Say so on the server
+		// too, so a crafted status cannot create an empty
+		// withdrawn staff row or a pending row by hand.
+		if($is_new)$status='confirmed';
 		// 0.41.0: the attendee role is normally the
 		// member's choice. 0.74.0: the edit screen carries
 		// it as the administrator override the character
 		// lock needs, so a valid submitted role wins. A
-		// form with no role field, the add form included,
-		// keeps an existing stored role and creates a
-		// character registration, exactly as before.
+		// form with no role field keeps an existing stored
+		// role and creates a character registration. Since
+		// 0.79.0 the add form carries the role too, so staff
+		// can be added by hand. This administrator save has
+		// no character choices lock check at all: it is the
+		// override, for adding and editing, staff and
+		// character alike, subject to the frozen event,
+		// activity and character checks below.
 		$stored_role=($r&&isset($r->attendee_role)&&'staff'===$r->attendee_role)?'staff':'character';
 		$submitted_role=isset($_POST['attendee_role'])?sanitize_key(wp_unslash($_POST['attendee_role'])):'';
 		$attendee_role=in_array($submitted_role,array('character','staff'),true)?$submitted_role:$stored_role;$is_staff='staff'===$attendee_role;
