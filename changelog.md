@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.79.0 - 2026-12-16
+
+Administrator staff registration adding, and the Admin Help fault count corrected. No database change: the schema stays 1.14.0, installing changes no registration and sends no email. No member notice: this is administrator only and nothing member-facing changes, so the 0.77.0 birthday notice stays.
+
+- **Staff can be added by hand.** **Add a member registration** gains the same **Attending as** control as the edit screen, **As a character** or **Staff - spotter, photographer or event team**. Staff needs at least one active activity belonging to the event and no character ID pairs, and holds no character allocation or costume photo. The character pairs box is no longer browser required, because the server is the authority: a character registration without an active character for every selected date is still refused, with the hidden, capacity, duplicate, inactive activity and frozen archived event checks unchanged.
+- **Confirmed, and no email.** A registration created on this screen is confirmed, as before, now stated on the server as well as in the form wording, and creating one sends no email. This administrator save has no character choices lock check, so adding and editing remain the administrator override after a lock, staff and character alike. No new setting and no new fault code: every refusal is an existing condition, 310 in all.
+- **Fault guide count fixed.** The guide register already held all 310 entries, CEAM-MAIL-012 to CEAM-MAIL-014 included, but its counts line still said MAIL 11 and Total 307 and its header still said 0.77.0 and Database 1.13.0. Guide, CSV and JSON now agree exactly at MAIL 14 and 310 codes, with nothing renumbered. Admin Help updated.
+
 ## 0.78.0 - 2026-12-15
 
 Bulk mail throttling and honest delivery state, after the host accepted a 112 recipient past participant mailshot and discarded the excess over its 100 an hour domain limit while CEAM said sent. Database 1.14.0 adds empty mail campaign and queue tables and rewrites no mail log row. Installing sends nothing, queues nobody and requeues no earlier mailshot. No member notice: nothing member-facing changes, so the 0.77.0 birthday notice stays.
