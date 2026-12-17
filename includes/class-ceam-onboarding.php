@@ -69,7 +69,7 @@ class CEAM_Onboarding {
 	}
 
 	public function add_menu() {
-		add_submenu_page( 'ceam-dashboard', __( 'Member onboarding', 'cosplay-event-attendees-manager' ), __( 'Member onboarding', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-onboarding', array( $this, 'render' ) );
+		CEAM_Admin_Navigation::register_page( 'ceam-dashboard', __( 'Member onboarding', 'cosplay-event-attendees-manager' ), __( 'Member onboarding', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-onboarding', array( $this, 'render' ) );
 	}
 
 	/**

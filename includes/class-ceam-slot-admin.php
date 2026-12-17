@@ -35,7 +35,7 @@ class CEAM_Slot_Admin {
 	 * @return void
 	 */
 	public function add_menu_page() {
-		add_submenu_page(
+		CEAM_Admin_Navigation::register_page(
 			'ceam-dashboard',
 			__( 'Activities', 'cosplay-event-attendees-manager' ),
 			__( 'Activities', 'cosplay-event-attendees-manager' ),

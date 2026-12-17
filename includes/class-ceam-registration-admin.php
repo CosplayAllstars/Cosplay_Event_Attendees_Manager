@@ -15,7 +15,7 @@ class CEAM_Registration_Admin {
 		add_action( 'admin_post_ceam_admin_delete_registration', array( $this, 'delete' ) );
 	}
 	public function menu() {
-		add_submenu_page( 'ceam-dashboard', __( 'Registrations', 'cosplay-event-attendees-manager' ), __( 'Registrations', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-registrations', array( $this, 'page' ) );
+		CEAM_Admin_Navigation::register_page( 'ceam-dashboard', __( 'Registrations', 'cosplay-event-attendees-manager' ), __( 'Registrations', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-registrations', array( $this, 'page' ) );
 	}
 	private function access() {
 		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to manage registrations.', 'cosplay-event-attendees-manager' ) ) ) ); }
@@ -163,7 +163,7 @@ class CEAM_Registration_Admin {
 			echo '</div>';return;
 		}
 		// 0.20.0: event and status filters (Q7).
-		$filter_event = isset( $_GET['ceam_reg_event'] ) ? absint( $_GET['ceam_reg_event'] ) : 0;
+		$filter_event = isset( $_GET['ceam_reg_event'] ) ? absint( $_GET['ceam_reg_event'] ) : ( isset( $_GET['event_id'] ) ? absint( $_GET['event_id'] ) : 0 ); // Workspace links use ceam_reg_event; event_id is accepted too.
 		$filter_status = isset( $_GET['ceam_reg_status'] ) ? sanitize_key( wp_unslash( $_GET['ceam_reg_status'] ) ) : '';
 		if ( ! in_array( $filter_status, array( 'confirmed', 'pending_approval', 'withdrawn' ), true ) ) { $filter_status = ''; }
 		// 0.21.0 (Q6): member filter, on top of the 0.20.0 filters
