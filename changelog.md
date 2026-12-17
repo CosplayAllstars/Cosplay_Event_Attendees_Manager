@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.84.0 - 2026-12-17
+
+Administrator feedback Batch A. No database change, the schema stays 1.16.0, installing changes no record, sends no email and does not replace the Profile Warrior Member Feature Notice.
+
+- **Overview.** The At a glance column is narrower on wide screens, with tighter line height and row padding, and still stacks in one column where there is not room. Each Next events entry has an Edit link to that event's existing edit screen.
+- **Members Finder.** Where geocoding failures are shown, administrators now see the members behind the counts: one list for members who could not be plotted, with the stored town or postcode area, the reason and an Edit link, and one for members with no town or postcode, with an Edit link. A member with several characters is counted and named once, so the notices and lists agree. Plotting, caching, filters and who the finder includes are unchanged.
+- **Birthdate in words.** The read only Members Profile row shows day month year in words instead of the stored year-month-day value. The stored value and date picker are unchanged, blank stays blank, and an unrecognised stored value is shown as stored rather than turned into an invented date.
+- **No new setting or fault code.** 312 codes in all. Admin Help updated.
+
 ## 0.83.0 - 2026-12-17
 
 Awards matrix, Profile Warrior and Currently awarding. No database change, the schema stays 1.16.0: manual types and member awards keep their option and user meta, and Profile Warrior stores only its icon and on or off state in one option. Installing awards nobody by hand, rewrites no member, sends no email and bundles no badge image. The Member Feature Notice is replaced.
