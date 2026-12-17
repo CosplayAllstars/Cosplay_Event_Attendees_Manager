@@ -92,7 +92,7 @@ class CEAM_Awards {
 	 * @return void
 	 */
 	public function add_menu() {
-		add_submenu_page( 'ceam-dashboard', __( 'Awards', 'cosplay-event-attendees-manager' ), __( 'Awards', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-awards', array( $this, 'render' ) );
+		CEAM_Admin_Navigation::register_page( 'ceam-dashboard', __( 'Awards', 'cosplay-event-attendees-manager' ), __( 'Awards', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-awards', array( $this, 'render' ) );
 	}
 
 	// ---------------------------------------------------------------

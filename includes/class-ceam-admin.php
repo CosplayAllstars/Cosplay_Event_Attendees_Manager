@@ -87,7 +87,7 @@ class CEAM_Admin {
 			'dashicons-groups',
 			58
 		);
-		add_submenu_page(
+		CEAM_Admin_Navigation::register_page(
 			'ceam-dashboard',
 			__( 'Settings', 'cosplay-event-attendees-manager' ),
 			__( 'Settings', 'cosplay-event-attendees-manager' ),

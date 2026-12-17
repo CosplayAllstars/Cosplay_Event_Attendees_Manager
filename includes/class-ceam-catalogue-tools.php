@@ -18,7 +18,7 @@ class CEAM_Catalogue_Tools {
 	}
 
 	public function add_menu() {
-		add_submenu_page( 'ceam-dashboard', __( 'Catalogue tools', 'cosplay-event-attendees-manager' ), __( 'Catalogue tools', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-catalogue-tools', array( $this, 'render' ) );
+		CEAM_Admin_Navigation::register_page( 'ceam-dashboard', __( 'Catalogue tools', 'cosplay-event-attendees-manager' ), __( 'Catalogue tools', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-catalogue-tools', array( $this, 'render' ) );
 	}
 
 	public function render() {

@@ -123,9 +123,9 @@ class CEAM_Archive {
 	 * @return void
 	 */
 	public function add_menu() {
-		add_submenu_page( 'ceam-dashboard', __( 'Previous events', 'cosplay-event-attendees-manager' ), __( 'Previous events', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-previous-events', array( $this, 'render_previous_events' ) );
-		add_submenu_page( 'ceam-dashboard', __( 'Historical import', 'cosplay-event-attendees-manager' ), __( 'Historical import', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-history-import', array( $this, 'render_import' ) );
-		add_submenu_page( 'ceam-dashboard', __( 'History entries', 'cosplay-event-attendees-manager' ), __( 'History entries', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-history', array( $this, 'render_history' ) );
+		CEAM_Admin_Navigation::register_page( 'ceam-dashboard', __( 'Previous events', 'cosplay-event-attendees-manager' ), __( 'Previous events', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-previous-events', array( $this, 'render_previous_events' ) );
+		CEAM_Admin_Navigation::register_page( 'ceam-dashboard', __( 'Historical import', 'cosplay-event-attendees-manager' ), __( 'Historical import', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-history-import', array( $this, 'render_import' ) );
+		CEAM_Admin_Navigation::register_page( 'ceam-dashboard', __( 'History entries', 'cosplay-event-attendees-manager' ), __( 'History entries', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-history', array( $this, 'render_history' ) );
 	}
 
 	/**

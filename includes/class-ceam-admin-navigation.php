@@ -2,9 +2,11 @@
 /**
  * Administrator navigation, action counts and at a glance panels (0.81.0).
  *
- * Every screen keeps its original slug, callback and capability. This
- * class only trims the visible WordPress submenu after all screens have
- * registered, adds short section tabs, and reads aggregate counts. It
+ * Every screen keeps its original slug, callback and capability. The
+ * eight section screens register under ceam-dashboard and the other
+ * screens register as hidden WordPress pages, so WordPress access
+ * checks still find them. This class adds short section tabs and
+ * reads aggregate counts. It
  * never writes plugin data. The only write it can make is a 60 second
  * WordPress transient holding aggregate action counts.
  *
@@ -28,7 +30,7 @@ class CEAM_Admin_Navigation {
 	 * @return void
 	 */
 	public static function init() {
-		add_action( 'admin_menu', array( __CLASS__, 'trim_menu' ), 999 );
+		add_action( 'admin_menu', array( __CLASS__, 'decorate_menu' ), 999 );
 		add_filter( 'parent_file', array( __CLASS__, 'parent_file' ) );
 		add_filter( 'submenu_file', array( __CLASS__, 'submenu_file' ), 10, 2 );
 		add_action( 'wp_dashboard_setup', array( __CLASS__, 'register_dashboard_widget' ) );
@@ -83,6 +85,42 @@ class CEAM_Admin_Navigation {
 				'screens' => array( 'ceam-settings', 'ceam-admin-help' ),
 			),
 		);
+	}
+
+
+	/**
+	 * Register one CEAM screen, visible or hidden, at registration time.
+	 *
+	 * 0.81.1: 0.81.0 removed hidden rows from the submenu after
+	 * registration, and WordPress user_can_access_admin_page() then
+	 * refused those screens. Hidden screens therefore register with
+	 * an empty string parent from the start. Core stores the row
+	 * under that parent, registers admin_page_<slug>, and finds it
+	 * again on a direct visit, while no menu item is shown. An
+	 * empty string is used rather than null because core passes the
+	 * parent to plugin_basename(), and null there is deprecated on
+	 * current PHP. The parent_file and submenu_file filters run
+	 * later, in menu-header.php, so highlighting the CEAM section
+	 * cannot break the access check.
+	 *
+	 * @param string        $parent_slug Requested parent, ceam-dashboard.
+	 * @param string        $page_title Page title.
+	 * @param string        $menu_title Menu title.
+	 * @param string        $capability Capability.
+	 * @param string        $menu_slug Screen slug.
+	 * @param callable      $callback Render callback.
+	 * @param int|float|null $position Menu position.
+	 * @return string|false Hook suffix, or false without the capability.
+	 */
+	public static function register_page( $parent_slug, $page_title, $menu_title, $capability, $menu_slug, $callback = '', $position = null ) {
+		$visible = array();
+		foreach ( self::sections() as $section ) {
+			$visible[] = $section['slug'];
+		}
+		if ( 'ceam-dashboard' === $parent_slug && ! in_array( $menu_slug, $visible, true ) ) {
+			$parent_slug = '';
+		}
+		return add_submenu_page( $parent_slug, $page_title, $menu_title, $capability, $menu_slug, $callback, $position );
 	}
 
 	/**
@@ -151,15 +189,14 @@ class CEAM_Admin_Navigation {
 	}
 
 	/**
-	 * Trim and order the visible submenu late, after registration.
+	 * Order and label the visible submenu late, after registration.
 	 *
-	 * Removing a submenu row does not unregister its page hook or change
-	 * its capability, so bookmarks and links to all 32 slugs still work.
-	 * Existing menu rows are reused rather than rebuilt.
+	 * No row is removed here. Hidden screens were never in this
+	 * submenu, and any row this class does not know is kept as it is.
 	 *
 	 * @return void
 	 */
-	public static function trim_menu() {
+	public static function decorate_menu() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
 		}
@@ -192,6 +229,17 @@ class CEAM_Admin_Navigation {
 				)
 			);
 			$visible[] = $item;
+		}
+		foreach ( $existing as $slug => $item ) {
+			$known = false;
+			foreach ( $sections as $section ) {
+				if ( $section['slug'] === $slug ) {
+					$known = true;
+				}
+			}
+			if ( ! $known ) {
+				$visible[] = $item;
+			}
 		}
 		if ( $visible ) {
 			$submenu['ceam-dashboard'] = $visible;

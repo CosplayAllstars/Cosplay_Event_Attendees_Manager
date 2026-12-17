@@ -69,7 +69,7 @@ class CEAM_Admin_Help {
 	 * @return void
 	 */
 	public function add_menu_page() {
-		add_submenu_page(
+		CEAM_Admin_Navigation::register_page(
 			'ceam-dashboard',
 			__( 'Admin Help', 'cosplay-event-attendees-manager' ),
 			__( 'Admin Help', 'cosplay-event-attendees-manager' ),

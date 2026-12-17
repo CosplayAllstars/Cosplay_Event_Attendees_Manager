@@ -89,7 +89,7 @@ class CEAM_Birthdays {
 	 * @return void
 	 */
 	public static function add_menu_page() {
-		add_submenu_page(
+		CEAM_Admin_Navigation::register_page(
 			'ceam-dashboard',
 			__( 'Birthdays', 'cosplay-event-attendees-manager' ),
 			__( 'Birthdays', 'cosplay-event-attendees-manager' ),
