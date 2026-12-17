@@ -2195,7 +2195,7 @@ class CEAM_Mail {
 			__( 'If this email arrived, WordPress mail from the plugin is working, and the notification emails will use these same From settings. wp_mail() reporting success only means WordPress handed the message to the mail system - if a test email does not arrive, the problem is the site\'s mail transport, not the plugin.', 'cosplay-event-attendees-manager' ),
 		) );
 		$sent = self::send( 'test', $recipient, 0, $subject, $body );
-		wp_safe_redirect( add_query_arg( array( 'page' => 'ceam-settings', 'ceam_test_mail' => $sent ? 'sent' : 'failed' ), admin_url( 'admin.php' ) ) );
+		wp_safe_redirect( add_query_arg( array( 'page' => 'ceam-settings', 'ceam_tab' => 'email', 'ceam_test_mail' => $sent ? 'sent' : 'failed' ), admin_url( 'admin.php' ) ) );
 		exit;
 	}
 
