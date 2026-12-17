@@ -485,3 +485,5 @@ Historical notes as of version 0.12.0:
 
 
 Integration review note: Member dashboard event filtering now excludes past events where the end date is missing, while retaining undated open events.
+
+- **Built 0.81.1 - hidden screen fix:** 0.81.0 live test on 2026-12-17 found 24 screens refused because submenu rows were removed after registration. Hidden screens now register with an empty string parent from the start, same slugs, callbacks and manage_options, eight visible sections unchanged, no post registration trim. Registrations accepts event_id as its event filter too. No database change, setting, member notice or fault code.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.81.1 - 2026-12-17
+
+Hidden administrator screen point fix. No database change, the schema stays 1.16.0, installing changes no record, sends no email and does not replace the Member Feature Notice.
+
+- **Every screen opens again.** 0.81.0 removed the 24 non-section screens from the WordPress submenu after registration, and WordPress then refused them. Those screens now register as hidden WordPress pages from the start, with the same slugs, callbacks and manage_options capability, while the eight section screens stay in the menu. Section highlighting, tabs, Help and the event workspace are unchanged, and no menu row is removed after registration.
+- **Event registrations keep their event.** Workspace links use the registrations filter, and an event_id address is accepted as the same filter.
+- **No new setting or fault code.** 310 codes in all.
+
 ## 0.81.0 - 2026-12-17
 
 Administrator navigation and at a glance. No database change, the schema stays 1.16.0, installing changes no record, sends no email and does not replace the Member Feature Notice. The Settings form and option groups are unchanged; Settings tabs are a later release.
