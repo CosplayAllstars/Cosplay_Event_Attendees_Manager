@@ -57,6 +57,18 @@
  * kind: credited to the member, and pending until an
  * administrator approves them.
  *
+ * 0.80.1: an administrator can put an existing photo's
+ * credit right without removing and adding it again.
+ * Every credit choice is No credit, Photographer
+ * credited in image, then the WordPress users. The
+ * generic choice is its own database flag (schema
+ * 1.16.0), never a fake user, for a watermarked photo
+ * or a photographer who is not a member. Existing
+ * photos save together from one form, and a separate
+ * confirmed Update all and save can apply one credit
+ * to every pending and approved photo in that event.
+ * Neither route touches a photo's order or status.
+ *
  * @package CosplayEventAttendeesManager
  */
 
@@ -84,6 +96,20 @@ class CEAM_Event_Gallery {
 	/** Nonce action shared by the drag and position controls (0.80.0). */
 	const REORDER_NONCE = 'ceam_reorder_event_gallery';
 
+	/** Dropdown value for Photographer credited in image (0.80.1). */
+	const CREDIT_IN_IMAGE_VALUE = 'image';
+
+	/** The existing-photo credits form, named for its table controls (0.80.1). */
+	const CREDITS_FORM_ID = 'ceam-event-gallery-credits-form';
+
+	/**
+	 * WordPress users for this screen's credit choices,
+	 * read once however many photo rows are listed.
+	 *
+	 * @var array|null
+	 */
+	private $credit_users = null;
+
 	/**
 	 * Register hooks: the admin screen and its handlers,
 	 * and the member submission handler.
@@ -98,6 +124,8 @@ class CEAM_Event_Gallery {
 		add_action( 'admin_post_ceam_delete_event_gallery_photo', array( $this, 'delete_photo' ) );
 		add_action( 'wp_ajax_ceam_reorder_event_gallery', array( $this, 'reorder_ajax' ) );
 		add_action( 'admin_post_ceam_move_event_gallery_photo', array( $this, 'move_photo' ) );
+		add_action( 'admin_post_ceam_save_event_gallery_credits', array( $this, 'save_credits' ) );
+		add_action( 'admin_post_ceam_update_all_event_gallery_credits', array( $this, 'update_all_credits' ) );
 		add_action( 'init', array( $this, 'handle_member_submission' ) );
 		add_shortcode( 'ceam_gallery', array( __CLASS__, 'render_gallery_shortcode' ) );
 	}
@@ -271,10 +299,88 @@ class CEAM_Event_Gallery {
 	}
 
 	/**
-	 * A photo's credit in public (0.80.0), or '' where
-	 * there is none to show.
+	 * One gallery credit in the shape every gallery
+	 * route shares (0.80.1).
 	 *
-	 * submitted_by 0 is no credit, chosen by an
+	 * A generic credit always clears the user ID, so
+	 * Photographer credited in image can never also be a
+	 * person, and no credit and a chosen user both carry
+	 * the flag at 0. That is the database rule as well:
+	 * submitted_by and credit_in_image, with no sentinel
+	 * or fake WordPress user anywhere in it.
+	 *
+	 * @param int $user_id         Credited user ID, 0 for none.
+	 * @param int $credit_in_image 1 for the generic credit.
+	 * @return array User ID and generic credit flag.
+	 */
+	private static function make_credit( $user_id = 0, $credit_in_image = 0 ) {
+		if ( $credit_in_image ) {
+			return array(
+				'user_id'         => 0,
+				'credit_in_image' => 1,
+			);
+		}
+		return array(
+			'user_id'         => max( 0, (int) $user_id ),
+			'credit_in_image' => 0,
+		);
+	}
+
+	/**
+	 * A credit array, or an older plain user ID, in the
+	 * shared shape (0.80.1).
+	 *
+	 * @param array|int $credit Credit array or user ID.
+	 * @return array User ID and generic credit flag.
+	 */
+	private static function normalise_credit( $credit ) {
+		if ( is_array( $credit ) ) {
+			return self::make_credit(
+				isset( $credit['user_id'] ) ? (int) $credit['user_id'] : 0,
+				! empty( $credit['credit_in_image'] ) ? 1 : 0
+			);
+		}
+		return self::make_credit( (int) $credit );
+	}
+
+	/**
+	 * The credit stored on one gallery row (0.80.1).
+	 *
+	 * A row read before the flag existed has no such
+	 * property and reads as flag 0, which is also the
+	 * 1.16.0 migration default. The generic flag wins
+	 * over any user ID a row outside the plugin might
+	 * have been left with, so public words can never
+	 * claim both credits at once.
+	 *
+	 * @param object $photo Gallery row.
+	 * @return array User ID and generic credit flag.
+	 */
+	private static function credit_from_row( $photo ) {
+		return self::make_credit(
+			isset( $photo->submitted_by ) ? (int) $photo->submitted_by : 0,
+			! empty( $photo->credit_in_image ) ? 1 : 0
+		);
+	}
+
+	/**
+	 * One credit as its dropdown value (0.80.1): 0 for
+	 * no credit, image for the generic credit, or the
+	 * credited user's ID.
+	 *
+	 * @param array|int $credit Credit array or user ID.
+	 * @return string Dropdown value.
+	 */
+	private static function credit_value( $credit ) {
+		$credit = self::normalise_credit( $credit );
+		return $credit['credit_in_image'] ? self::CREDIT_IN_IMAGE_VALUE : (string) $credit['user_id'];
+	}
+
+	/**
+	 * A photo's credit in public, or '' where there is
+	 * none to show.
+	 *
+	 * 0.80.0: submitted_by 0 is no credit, chosen by an
 	 * administrator or simply never recorded, and an
 	 * account that no longer exists has no name a visitor
 	 * should be shown either. Both render no credit line
@@ -282,11 +388,22 @@ class CEAM_Event_Gallery {
 	 * fallbacks are for the admin list, and never reach a
 	 * public or member page through here.
 	 *
-	 * @param int $user_id Credited user ID, 0 for none.
+	 * 0.80.1: the generic flag reads exactly
+	 * Photographer credited in image. It is a complete
+	 * credit in its own right, so Photo by is never put
+	 * in front of it. A chosen user still reads Photo by
+	 * and their name.
+	 *
+	 * @param array|int $credit Credit array, or a plain
+	 *                          user ID from an older caller.
 	 * @return string Plain text, or ''.
 	 */
-	public static function public_credit_text( $user_id ) {
-		$user_id = (int) $user_id;
+	public static function public_credit_text( $credit ) {
+		$credit = self::normalise_credit( $credit );
+		if ( $credit['credit_in_image'] ) {
+			return __( 'Photographer credited in image', 'cosplay-event-attendees-manager' );
+		}
+		$user_id = $credit['user_id'];
 		if ( ! $user_id ) {
 			return '';
 		}
@@ -303,23 +420,28 @@ class CEAM_Event_Gallery {
 	}
 
 	/**
-	 * A photo's credit in the admin list (0.80.0).
+	 * A photo's credit in the admin list.
 	 *
 	 * No credit is said plainly, because since 0.80.0 it
 	 * is a choice an administrator can make and should be
-	 * able to see they made. A deleted account keeps the
-	 * User #id fallback here, where it is a record rather
-	 * than a caption.
+	 * able to see they made. 0.80.1 says the generic
+	 * credit in the same exact public words. A deleted
+	 * account keeps the User #id fallback here, where it
+	 * is a record rather than a caption.
 	 *
-	 * @param int $user_id Credited user ID, 0 for none.
+	 * @param array|int $credit Credit array or user ID.
 	 * @return string Plain text.
 	 */
-	private static function admin_credit_text( $user_id ) {
-		if ( ! (int) $user_id ) {
+	private static function admin_credit_text( $credit ) {
+		$credit = self::normalise_credit( $credit );
+		if ( $credit['credit_in_image'] ) {
+			return __( 'Photographer credited in image', 'cosplay-event-attendees-manager' );
+		}
+		if ( ! $credit['user_id'] ) {
 			return __( 'No credit', 'cosplay-event-attendees-manager' );
 		}
 		/* translators: %s: display name of the person the photo is credited to. */
-		return sprintf( __( 'Photo by %s', 'cosplay-event-attendees-manager' ), self::member_name( (int) $user_id ) );
+		return sprintf( __( 'Photo by %s', 'cosplay-event-attendees-manager' ), self::member_name( $credit['user_id'] ) );
 	}
 
 	// ---------------------------------------------------------------
@@ -420,13 +542,13 @@ class CEAM_Event_Gallery {
 	 * shows the photo alone.
 	 *
 	 * @param int $attachment_id Attachment ID.
-	 * @param int $credit_user_id Credited user ID, 0 for none.
+	 * @param array $credit Shared gallery credit.
 	 * @return string Plain text.
 	 */
-	private static function lightbox_caption_text( $attachment_id, $credit_user_id ) {
+	private static function lightbox_caption_text( $attachment_id, $credit ) {
 		$caption = self::plain_attachment_text( wp_get_attachment_caption( (int) $attachment_id ) );
 		$words   = '' !== $caption ? $caption : self::attachment_alt_text( $attachment_id );
-		$parts   = array_filter( array( $words, self::public_credit_text( $credit_user_id ) ) );
+		$parts   = array_filter( array( $words, self::public_credit_text( $credit ) ) );
 		return implode( ' · ', $parts );
 	}
 
@@ -479,13 +601,13 @@ class CEAM_Event_Gallery {
 	 *
 	 * @param int    $event_id       Event ID.
 	 * @param int    $attachment_id  Attachment ID.
-	 * @param int    $credit_user_id Credited user ID, 0 for none.
+	 * @param array  $credit         Shared gallery credit.
 	 * @param string $image_html     The image inside the link.
 	 * @param array  $urls           Addresses from gallery_image_urls().
 	 * @param string $event_title    Event title, where the caller has it.
 	 * @return string HTML.
 	 */
-	private static function lightbox_link( $event_id, $attachment_id, $credit_user_id, $image_html, $urls, $event_title = '' ) {
+	private static function lightbox_link( $event_id, $attachment_id, $credit, $image_html, $urls, $event_title = '' ) {
 		$caption = self::plain_attachment_text( wp_get_attachment_caption( (int) $attachment_id ) );
 		$words   = '' !== $caption ? $caption : self::attachment_alt_text( $attachment_id );
 		if ( '' !== $words ) {
@@ -499,7 +621,7 @@ class CEAM_Event_Gallery {
 		}
 		return '<a class="ceam-gallery-lightbox" href="' . esc_url( $urls['href'] ) . '"'
 			. ' data-ceam-gallery-group="event-' . absint( $event_id ) . '"'
-			. ' data-ceam-gallery-caption="' . esc_attr( self::lightbox_caption_text( $attachment_id, $credit_user_id ) ) . '"'
+			. ' data-ceam-gallery-caption="' . esc_attr( self::lightbox_caption_text( $attachment_id, $credit ) ) . '"'
 			. ' data-ceam-gallery-full="' . esc_url( $urls['full'] ) . '"'
 			. ' aria-label="' . esc_attr( $label ) . '">' . $image_html . '</a>';
 	}
@@ -538,9 +660,10 @@ class CEAM_Event_Gallery {
 		if ( ! $image ) {
 			return '';
 		}
-		$html   = '<figure class="' . esc_attr( $item_class ) . '">';
-		$html  .= self::lightbox_link( $event_id, $attachment_id, (int) $photo->submitted_by, $image, $urls, $event_title );
-		$credit = self::public_credit_text( (int) $photo->submitted_by );
+		$stored_credit = self::credit_from_row( $photo );
+		$html          = '<figure class="' . esc_attr( $item_class ) . '">';
+		$html         .= self::lightbox_link( $event_id, $attachment_id, $stored_credit, $image, $urls, $event_title );
+		$credit        = self::public_credit_text( $stored_credit );
 		if ( '' !== $credit ) {
 			$html .= '<figcaption class="' . esc_attr( $credit_class ) . '">' . esc_html( $credit ) . '</figcaption>';
 		}
@@ -598,10 +721,10 @@ class CEAM_Event_Gallery {
 	 *
 	 * @param object $event          Event row.
 	 * @param int    $attachment_id  Hero attachment ID.
-	 * @param int    $credit_user_id Credited user ID, 0 for none.
+	 * @param array  $credit         Shared gallery credit.
 	 * @return string HTML, or '' where the photo cannot show.
 	 */
-	private static function gallery_hero_html( $event, $attachment_id, $credit_user_id ) {
+	private static function gallery_hero_html( $event, $attachment_id, $credit ) {
 		$urls = self::gallery_image_urls( $attachment_id );
 		if ( ! $urls ) {
 			return '';
@@ -610,11 +733,11 @@ class CEAM_Event_Gallery {
 		if ( ! $image ) {
 			return '';
 		}
-		$html   = '<figure class="ceam-gallery-hero">';
-		$html  .= self::lightbox_link( (int) $event->id, $attachment_id, $credit_user_id, $image, $urls, $event->title );
-		$credit = self::public_credit_text( $credit_user_id );
-		if ( '' !== $credit ) {
-			$html .= '<figcaption class="ceam-gallery-credit">' . esc_html( $credit ) . '</figcaption>';
+		$html        = '<figure class="ceam-gallery-hero">';
+		$html       .= self::lightbox_link( (int) $event->id, $attachment_id, $credit, $image, $urls, $event->title );
+		$credit_text = self::public_credit_text( $credit );
+		if ( '' !== $credit_text ) {
+			$html .= '<figcaption class="ceam-gallery-credit">' . esc_html( $credit_text ) . '</figcaption>';
 		}
 		$html .= '</figure>';
 		return $html;
@@ -689,16 +812,16 @@ class CEAM_Event_Gallery {
 			$cover_id = isset( $event->cover_image_id ) ? (int) $event->cover_image_id : 0;
 			if ( $cover_id && self::gallery_image_urls( $cover_id ) ) {
 				$hero_id     = $cover_id;
-				$hero_credit = 0;
+				$hero_credit = self::make_credit();
 				foreach ( $photos as $photo ) {
 					if ( (int) $photo->attachment_id === $cover_id ) {
-						$hero_credit = (int) $photo->submitted_by;
+						$hero_credit = self::credit_from_row( $photo );
 						break;
 					}
 				}
 			} else {
 				$hero_id     = (int) $photos[0]->attachment_id;
-				$hero_credit = (int) $photos[0]->submitted_by;
+				$hero_credit = self::credit_from_row( $photos[0] );
 			}
 			$hero = self::gallery_hero_html( $event, $hero_id, $hero_credit );
 			if ( '' === $hero ) {
@@ -990,7 +1113,7 @@ class CEAM_Event_Gallery {
 			$this->leave_submission_result( $user_id, $event_id, 'error', self::batch_limit_message( self::MEMBER_UPLOAD_LIMIT ) );
 			$this->redirect_back_from_submission();
 		}
-		$result = self::add_uploaded_photos( 'ceam_gallery_photo', $files, $event_id, $user_id, 'pending' );
+		$result = self::add_uploaded_photos( 'ceam_gallery_photo', $files, $event_id, self::make_credit( $user_id ), 'pending' );
 		$this->leave_submission_result( $user_id, $event_id, self::batch_result_type( $result ), self::batch_result_message( $result, false ) );
 		$this->redirect_back_from_submission();
 	}
@@ -1268,12 +1391,13 @@ class CEAM_Event_Gallery {
 	 *
 	 * @param int    $event_id      Event ID.
 	 * @param int    $attachment_id Attachment ID.
-	 * @param int    $user_id       Who the photo is credited to.
+	 * @param array  $credit        Shared gallery credit.
 	 * @param string $status        'approved' or 'pending'.
 	 * @param string $created_at    The batch's one timestamp.
 	 * @return string 'added', 'duplicate' or 'failed'.
 	 */
-	private static function insert_gallery_photo( $event_id, $attachment_id, $user_id, $status, $created_at ) {
+	private static function insert_gallery_photo( $event_id, $attachment_id, $credit, $status, $created_at ) {
+		$credit = self::normalise_credit( $credit );
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
@@ -1308,14 +1432,15 @@ class CEAM_Event_Gallery {
 		$result = $wpdb->insert(
 			$tables['event_gallery'],
 			array(
-				'event_id'      => $event_id,
-				'attachment_id' => $attachment_id,
-				'submitted_by'  => $user_id,
-				'status'        => $status,
-				'sort_order'    => count( $current ) + 1,
-				'created_at'    => $created_at,
+				'event_id'        => $event_id,
+				'attachment_id'   => $attachment_id,
+				'submitted_by'    => $credit['user_id'],
+				'credit_in_image' => $credit['credit_in_image'],
+				'status'          => $status,
+				'sort_order'      => count( $current ) + 1,
+				'created_at'      => $created_at,
 			),
-			array( '%d', '%d', '%d', '%s', '%d', '%s' )
+			array( '%d', '%d', '%d', '%d', '%s', '%d', '%s' )
 		);
 		if ( false === $result || false === $wpdb->query( 'COMMIT' ) ) {
 			$wpdb->query( 'ROLLBACK' );
@@ -1361,11 +1486,11 @@ class CEAM_Event_Gallery {
 	 * @param string $file_key The $_FILES key to stage under.
 	 * @param array  $files    Normalised single-file arrays.
 	 * @param int    $event_id Event ID.
-	 * @param int    $user_id  Who the photos are credited to.
+	 * @param array  $credit   Shared gallery credit.
 	 * @param string $status   'approved' or 'pending'.
 	 * @return array Batch tally.
 	 */
-	private static function add_uploaded_photos( $file_key, $files, $event_id, $user_id, $status ) {
+	private static function add_uploaded_photos( $file_key, $files, $event_id, $credit, $status ) {
 		$result     = self::empty_batch_result();
 		$created_at = current_time( 'mysql' );
 		$sent       = isset( $_FILES[ $file_key ] ) ? $_FILES[ $file_key ] : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- put back untouched below; each staged file is validated by media_handle_upload().
@@ -1388,7 +1513,7 @@ class CEAM_Event_Gallery {
 					$result['refusals'][ $reason ] = isset( $result['refusals'][ $reason ] ) ? $result['refusals'][ $reason ] + 1 : 1;
 					continue;
 				}
-				$written = self::insert_gallery_photo( $event_id, (int) $attachment_id, $user_id, $status, $created_at );
+				$written = self::insert_gallery_photo( $event_id, (int) $attachment_id, $credit, $status, $created_at );
 				if ( 'added' === $written ) {
 					$result['added']++;
 					continue;
@@ -1438,23 +1563,26 @@ class CEAM_Event_Gallery {
 	 * @param array    $result         Batch tally.
 	 * @param bool     $admin          Administrator batch, approved at
 	 *                                  once, rather than a member's.
-	 * @param int|null $credit_user_id Credit an administrator chose,
-	 *                                  0 for none, null where no
-	 *                                  choice was in play.
+	 * @param array|null $credit        Credit an administrator chose,
+	 *                                  null where no choice was
+	 *                                  in play.
 	 * @return string Plain text.
 	 */
-	private static function batch_result_message( $result, $admin, $credit_user_id = null ) {
+	private static function batch_result_message( $result, $admin, $credit = null ) {
 		$added   = (int) $result['added'];
 		$skipped = (int) $result['skipped'];
 		$refused = array_sum( $result['refusals'] );
 		if ( $admin ) {
 			/* translators: 1: photos added, 2: photos skipped, 3: photos refused. */
 			$message = sprintf( __( '%1$d photo(s) added. %2$d skipped. %3$d refused.', 'cosplay-event-attendees-manager' ), $added, $skipped, $refused );
-			if ( $added && 0 === $credit_user_id ) {
+			$credit = null === $credit ? null : self::normalise_credit( $credit );
+			if ( $added && null !== $credit && $credit['credit_in_image'] ) {
+				$message .= ' ' . __( 'Added photos are approved straight away and show Photographer credited in image.', 'cosplay-event-attendees-manager' );
+			} elseif ( $added && null !== $credit && ! $credit['user_id'] ) {
 				$message .= ' ' . __( 'Added photos are approved straight away, with no credit.', 'cosplay-event-attendees-manager' );
-			} elseif ( $added && null !== $credit_user_id ) {
+			} elseif ( $added && null !== $credit ) {
 				/* translators: %s: display name of the person the photos are credited to. */
-				$message .= ' ' . sprintf( __( 'Added photos are approved straight away and credited to %s.', 'cosplay-event-attendees-manager' ), self::member_name( (int) $credit_user_id ) );
+				$message .= ' ' . sprintf( __( 'Added photos are approved straight away and credited to %s.', 'cosplay-event-attendees-manager' ), self::member_name( $credit['user_id'] ) );
 			} elseif ( $added ) {
 				$message .= ' ' . __( 'Added photos are approved straight away.', 'cosplay-event-attendees-manager' );
 			}
@@ -1494,79 +1622,486 @@ class CEAM_Event_Gallery {
 	// ---------------------------------------------------------------
 
 	/**
-	 * The credit choice on an administrator's add form
-	 * (0.80.0): no credit, or any WordPress user, starting
-	 * on the administrator themselves, which is what every
-	 * administrator addition was credited as before this
-	 * release. A member gets no such choice: their own
-	 * submission is always credited to them. The email
-	 * beside each name is the reserved character picker's
-	 * pattern, there to tell two people with one name
-	 * apart, and it stays on this administrators-only
-	 * screen.
+	 * The WordPress users a gallery credit can name,
+	 * read once for the whole admin screen (0.80.1).
+	 *
+	 * The list and its display-name order are the ones
+	 * the 0.80.0 add forms already used. Caching it on
+	 * this object matters now every existing photo row
+	 * has the same choice: a long gallery must not ask
+	 * WordPress for every user once per photo.
+	 *
+	 * @return array User rows.
+	 */
+	private function credit_users() {
+		if ( null === $this->credit_users ) {
+			$this->credit_users = get_users( array( 'orderby' => 'display_name', 'fields' => array( 'ID', 'display_name', 'user_login', 'user_email' ) ) );
+		}
+		return $this->credit_users;
+	}
+
+	/**
+	 * One gallery credit dropdown (0.80.1), shared by
+	 * the add forms, every existing photo and Update
+	 * all and save so their choices can never drift.
+	 *
+	 * The order is always No credit, Photographer
+	 * credited in image, then the WordPress users in
+	 * display-name order. The email beside each name is
+	 * the reserved character picker's pattern, there to
+	 * tell two people with one name apart, and it stays
+	 * on this administrators-only screen.
+	 *
+	 * An existing photo credited to a deleted account
+	 * keeps that exact account as a selected final
+	 * option. Leaving it out would make the browser
+	 * choose No credit and a save of another row could
+	 * silently erase the record. The save check allows
+	 * that deleted ID for that row only, never as a new
+	 * credit for another photo or for the whole event.
+	 *
+	 * @param string $field_id   Element ID.
+	 * @param string $field_name Posted field name.
+	 * @param array  $credit     Selected shared credit.
+	 * @param string $form_id    Form this control belongs
+	 *                           to, where it sits in the
+	 *                           photo table.
+	 * @return string HTML select.
+	 */
+	private function credit_select_html( $field_id, $field_name, $credit, $form_id = '' ) {
+		$credit   = self::normalise_credit( $credit );
+		$selected = self::credit_value( $credit );
+		$html     = '<select id="' . esc_attr( $field_id ) . '" name="' . esc_attr( $field_name ) . '"';
+		if ( '' !== $form_id ) {
+			$html .= ' form="' . esc_attr( $form_id ) . '"';
+		}
+		$html    .= '>';
+		$html    .= '<option value="0"' . selected( $selected, '0', false ) . '>' . esc_html__( 'No credit', 'cosplay-event-attendees-manager' ) . '</option>';
+		$html    .= '<option value="' . esc_attr( self::CREDIT_IN_IMAGE_VALUE ) . '"' . selected( $selected, self::CREDIT_IN_IMAGE_VALUE, false ) . '>' . esc_html__( 'Photographer credited in image', 'cosplay-event-attendees-manager' ) . '</option>';
+		$user_ids = array();
+		foreach ( $this->credit_users() as $credit_user ) {
+			$user_id               = (int) $credit_user->ID;
+			$user_ids[ $user_id ]  = true;
+			$name                  = $credit_user->display_name ? $credit_user->display_name : $credit_user->user_login;
+			$html                 .= '<option value="' . absint( $user_id ) . '"' . selected( $selected, (string) $user_id, false ) . '>' . esc_html( $name . ' (' . $credit_user->user_email . ')' ) . '</option>';
+		}
+		if ( $credit['user_id'] && ! isset( $user_ids[ $credit['user_id'] ] ) ) {
+			/* translators: %d: user ID of a deleted account. */
+			$deleted = sprintf( __( 'User #%d (deleted account)', 'cosplay-event-attendees-manager' ), $credit['user_id'] );
+			$html   .= '<option value="' . absint( $credit['user_id'] ) . '"' . selected( $selected, (string) $credit['user_id'], false ) . '>' . esc_html( $deleted ) . '</option>';
+		}
+		$html .= '</select>';
+		return $html;
+	}
+
+	/**
+	 * The credit choice on an administrator's add form:
+	 * no credit, Photographer credited in image or any
+	 * WordPress user, starting on the administrator
+	 * themselves, which is what every administrator
+	 * addition was credited as before 0.80.0. A member
+	 * gets no such choice: their own submission is
+	 * always credited to them.
 	 *
 	 * @param string $field_id Element ID, one per form.
 	 * @return string HTML table row.
 	 */
 	private function credit_field_html( $field_id ) {
-		$current = get_current_user_id();
-		$html    = '<tr><th scope="row"><label for="' . esc_attr( $field_id ) . '">' . esc_html__( 'Credit', 'cosplay-event-attendees-manager' ) . '</label></th><td>';
-		$html   .= '<select id="' . esc_attr( $field_id ) . '" name="ceam_gallery_credit_user_id">';
-		$html   .= '<option value="0">' . esc_html__( 'No credit', 'cosplay-event-attendees-manager' ) . '</option>';
-		foreach ( get_users( array( 'orderby' => 'display_name', 'fields' => array( 'ID', 'display_name', 'user_login', 'user_email' ) ) ) as $credit_user ) {
-			$name  = $credit_user->display_name ? $credit_user->display_name : $credit_user->user_login;
-			$html .= '<option value="' . absint( $credit_user->ID ) . '" ' . selected( $current, (int) $credit_user->ID, false ) . '>' . esc_html( $name . ' (' . $credit_user->user_email . ')' ) . '</option>';
-		}
-		$html .= '</select>';
-		$html .= '<p class="description">' . esc_html__( 'Starts on you. Choose another person where the photos are theirs, or No credit where no name should show. The choice applies to every photo in this submission.', 'cosplay-event-attendees-manager' ) . '</p>';
+		$html  = '<tr><th scope="row"><label for="' . esc_attr( $field_id ) . '">' . esc_html__( 'Credit', 'cosplay-event-attendees-manager' ) . '</label></th><td>';
+		$html .= $this->credit_select_html( $field_id, 'ceam_gallery_credit', self::make_credit( get_current_user_id() ) );
+		$html .= '<p class="description">' . esc_html__( 'Starts on you. Choose another person where the photos are theirs, Photographer credited in image where a photo is watermarked or the photographer is not a member, or No credit where no name should show. The choice applies to every photo in this submission.', 'cosplay-event-attendees-manager' ) . '</p>';
 		$html .= '</td></tr>';
 		return $html;
 	}
 
 	/**
-	 * The credit an administrator posted (0.80.0), checked
-	 * before a file is stored or a row is written.
+	 * One posted credit value, checked exactly
+	 * (0.80.1).
 	 *
-	 * No field at all is a form left open over the update,
-	 * and keeps the old behaviour, the administrator
-	 * themselves. A field that is there must be 0, no
-	 * credit, or the ID of a user who exists: anything
-	 * else, a negative number absint() would quietly turn
-	 * into somebody else included, is refused whole rather
-	 * than guessed at, so a batch is never credited to a
-	 * person nobody chose.
+	 * The only usable values are 0, image, or the ID of
+	 * a WordPress user who exists. An array, a decimal,
+	 * a negative number absint() would quietly turn
+	 * into somebody else, an unknown ID and every other
+	 * word are refused rather than guessed at. The one
+	 * narrow exception is an existing photo's own
+	 * deleted account, passed in by the per-photo save
+	 * after that row has been locked, so keeping its
+	 * record is possible without letting a deleted ID
+	 * be chosen anywhere new.
 	 *
-	 * @return int|null User ID, 0 for no credit, null where invalid.
+	 * @param mixed $raw              Posted value.
+	 * @param int   $existing_user_id This row's stored user
+	 *                                ID, where there is one.
+	 * @return array|null Shared credit, or null where invalid.
 	 */
-	private function posted_credit_user_id() {
-		if ( ! isset( $_POST['ceam_gallery_credit_user_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the caller has already checked its own form nonce.
-			return get_current_user_id();
-		}
-		if ( ! is_scalar( $_POST['ceam_gallery_credit_user_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the caller has already checked its own form nonce.
+	private static function parse_credit_value( $raw, $existing_user_id = 0 ) {
+		if ( ! is_string( $raw ) && ! is_int( $raw ) ) {
 			return null;
 		}
-		$raw = sanitize_text_field( wp_unslash( $_POST['ceam_gallery_credit_user_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the caller has already checked its own form nonce.
+		$raw = sanitize_text_field( (string) $raw );
+		if ( self::CREDIT_IN_IMAGE_VALUE === $raw ) {
+			return self::make_credit( 0, 1 );
+		}
 		if ( 1 !== preg_match( '/^(0|[1-9][0-9]*)$/', $raw ) ) {
 			return null;
 		}
 		$user_id = (int) $raw;
 		if ( ! $user_id ) {
-			return 0;
+			return self::make_credit();
 		}
-		return get_userdata( $user_id ) ? $user_id : null;
+		if ( get_userdata( $user_id ) || $user_id === (int) $existing_user_id ) {
+			return self::make_credit( $user_id );
+		}
+		return null;
 	}
 
 	/**
-	 * Refuse an invalid credit before anything is stored
-	 * (0.80.0), through the same per-administrator result
-	 * a batch report uses.
+	 * The credit an administrator posted on an add form,
+	 * checked before a file is stored or a row written.
+	 *
+	 * No field at all is a form left open over an older
+	 * update, and keeps the old behaviour, the
+	 * administrator themselves. The 0.80.0 field name is
+	 * still read where the new one is absent, so a form
+	 * left open over 0.80.1 keeps the no credit or user
+	 * choice it showed.
+	 *
+	 * @return array|null Shared credit, or null where invalid.
+	 */
+	private function posted_credit() {
+		foreach ( array( 'ceam_gallery_credit', 'ceam_gallery_credit_user_id' ) as $field ) {
+			if ( isset( $_POST[ $field ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the caller has already checked its own form nonce.
+				return self::parse_credit_value( wp_unslash( $_POST[ $field ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- the caller checked its nonce and parse_credit_value() shape-checks and sanitises the value.
+			}
+		}
+		return self::make_credit( get_current_user_id() );
+	}
+
+	/**
+	 * Refuse an invalid add-form credit before anything
+	 * is stored, through the same per-administrator
+	 * result a batch report uses.
 	 *
 	 * @param int $event_id Event ID.
 	 * @return void
 	 */
 	private function refuse_invalid_credit( $event_id ) {
-		$this->leave_admin_result( $event_id, 'error', CEAM_Faults::tag( 'CEAM-FILE-014', __( 'The credit chosen is not a user on this site. Nothing was added. Choose No credit or a person and try again.', 'cosplay-event-attendees-manager' ) ) );
+		$this->leave_admin_result( $event_id, 'error', CEAM_Faults::tag( 'CEAM-FILE-014', __( 'The credit chosen is not No credit, Photographer credited in image or a user on this site. Nothing was added. Choose a credit and try again.', 'cosplay-event-attendees-manager' ) ) );
 		$this->redirect( $event_id, 'gallery_batch' );
+	}
+
+	/**
+	 * A fingerprint for one gallery's photo set and
+	 * stored credits (0.80.1).
+	 *
+	 * Photo IDs are sorted before hashing, so dragging
+	 * the same photos into a new order does not make a
+	 * credit form stale. Adding or removing a photo, or
+	 * another administrator changing any credit, does.
+	 * Status is left out on purpose: approving a pending
+	 * photo changes neither the set nor its credit, and
+	 * a credit save must leave status exactly as it is.
+	 *
+	 * @param array $photos Gallery rows.
+	 * @return string SHA-256 fingerprint.
+	 */
+	private static function gallery_credits_fingerprint( $photos ) {
+		$state = array();
+		foreach ( (array) $photos as $photo ) {
+			$state[ (int) $photo->id ] = self::credit_value( self::credit_from_row( $photo ) );
+		}
+		ksort( $state, SORT_NUMERIC );
+		return CEAM_Reorder::fingerprint( $state );
+	}
+
+	/**
+	 * Lock and verify one event gallery for a credit
+	 * change, leaving the transaction open on success
+	 * (0.80.1).
+	 *
+	 * The event row is locked first, as an insert,
+	 * delete or reorder locks it, then every photo row
+	 * in that event only. The archive freeze and the
+	 * fingerprint the page was loaded with are checked
+	 * against the locked records, so a frozen event, a
+	 * changed photo set and another administrator's
+	 * newer credits are all refused before a write. On
+	 * error the transaction has already been rolled
+	 * back.
+	 *
+	 * @param int    $event_id             Event ID.
+	 * @param string $expected_fingerprint Fingerprint from the form.
+	 * @return array Photos, or an error key.
+	 */
+	private function begin_gallery_credit_change( $event_id, $expected_fingerprint ) {
+		$event_id = (int) $event_id;
+		if ( ! $event_id ) {
+			return array( 'error' => 'invalid_event' );
+		}
+		if ( ! is_string( $expected_fingerprint ) || 1 !== preg_match( '/^[a-f0-9]{64}$/', $expected_fingerprint ) ) {
+			return array( 'error' => 'stale' );
+		}
+
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+			return array( 'error' => 'database' );
+		}
+		if ( ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['events']} WHERE id = %d FOR UPDATE", $event_id ) ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return array( 'error' => 'invalid_event' );
+		}
+		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return array( 'error' => 'frozen' );
+		}
+		$sql     = $wpdb->prepare( "SELECT * FROM {$tables['event_gallery']} WHERE event_id = %d ORDER BY " . self::photo_order_sql(), $event_id ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- the order clause is a fixed string from photo_order_sql(), with no user data in it.
+		$sql    .= ' FOR UPDATE';
+		$photos  = (array) $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared above; only a fixed FOR UPDATE is appended.
+		if ( ! $photos ) {
+			$wpdb->query( 'ROLLBACK' );
+			return array( 'error' => 'empty' );
+		}
+		if ( ! hash_equals( self::gallery_credits_fingerprint( $photos ), $expected_fingerprint ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return array( 'error' => 'stale' );
+		}
+		return array( 'photos' => $photos );
+	}
+
+	/**
+	 * Write validated credits and commit them together
+	 * (0.80.1).
+	 *
+	 * Only submitted_by and credit_in_image are in an
+	 * update, with the event in every WHERE as a second
+	 * guard beside the caller's locked exact set. Photo,
+	 * status, manual order and created time cannot move
+	 * through here. A row already carrying the chosen
+	 * pair is not rewritten, so the changed count is the
+	 * number of rows that really changed. Any database
+	 * failure rolls the whole save back.
+	 *
+	 * @param int   $event_id Event ID.
+	 * @param array $photos   Locked gallery rows.
+	 * @param array $credits  Shared credits by photo ID.
+	 * @return array Changed and total counts, or an error key.
+	 */
+	private function finish_gallery_credit_change( $event_id, $photos, $credits ) {
+		global $wpdb;
+		$tables  = CEAM_Database::get_table_names();
+		$changed = 0;
+		foreach ( $photos as $photo ) {
+			$photo_id = (int) $photo->id;
+			$credit   = self::normalise_credit( $credits[ $photo_id ] );
+			$stored   = array(
+				'user_id'         => isset( $photo->submitted_by ) ? (int) $photo->submitted_by : 0,
+				'credit_in_image' => ! empty( $photo->credit_in_image ) ? 1 : 0,
+			);
+			if ( $stored === $credit ) {
+				continue;
+			}
+			$result = $wpdb->update(
+				$tables['event_gallery'],
+				array(
+					'submitted_by'    => $credit['user_id'],
+					'credit_in_image' => $credit['credit_in_image'],
+				),
+				array(
+					'id'       => $photo_id,
+					'event_id' => (int) $event_id,
+				),
+				array( '%d', '%d' ),
+				array( '%d', '%d' )
+			);
+			if ( 1 !== $result ) {
+				$wpdb->query( 'ROLLBACK' );
+				return array( 'error' => 'database' );
+			}
+			++$changed;
+		}
+		if ( false === $wpdb->query( 'COMMIT' ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return array( 'error' => 'database' );
+		}
+		return array(
+			'changed' => $changed,
+			'total'   => count( $photos ),
+		);
+	}
+
+	/**
+	 * Save the credit chosen for every existing photo
+	 * in one event (0.80.1).
+	 *
+	 * The posted IDs must be exactly the locked photo
+	 * set, pending and approved together, and every
+	 * credit is checked before the first update. One
+	 * missing, extra, malformed or unknown choice
+	 * therefore changes nothing at all. A row may keep
+	 * its own deleted account, but that ID is not valid
+	 * for any other row.
+	 *
+	 * @param int    $event_id             Event ID.
+	 * @param mixed  $posted               Credit values by photo ID.
+	 * @param string $expected_fingerprint Fingerprint from the form.
+	 * @return array Changed and total counts, or an error key.
+	 */
+	private function save_gallery_credits( $event_id, $posted, $expected_fingerprint ) {
+		$scope = $this->begin_gallery_credit_change( $event_id, $expected_fingerprint );
+		if ( isset( $scope['error'] ) ) {
+			return $scope;
+		}
+		global $wpdb;
+		$photos = $scope['photos'];
+		if ( ! is_array( $posted ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return array( 'error' => 'invalid_credit' );
+		}
+
+		$sent = array();
+		foreach ( $posted as $key => $raw ) {
+			if ( is_int( $key ) && $key > 0 ) {
+				$photo_id = $key;
+			} elseif ( is_string( $key ) && 1 === preg_match( '/^[1-9][0-9]*$/', $key ) ) {
+				$photo_id = (int) $key;
+			} else {
+				$wpdb->query( 'ROLLBACK' );
+				return array( 'error' => 'stale' );
+			}
+			if ( array_key_exists( $photo_id, $sent ) ) {
+				$wpdb->query( 'ROLLBACK' );
+				return array( 'error' => 'stale' );
+			}
+			$sent[ $photo_id ] = $raw;
+		}
+		if ( count( $sent ) !== count( $photos ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return array( 'error' => 'stale' );
+		}
+
+		$credits = array();
+		foreach ( $photos as $photo ) {
+			$photo_id = (int) $photo->id;
+			if ( ! array_key_exists( $photo_id, $sent ) ) {
+				$wpdb->query( 'ROLLBACK' );
+				return array( 'error' => 'stale' );
+			}
+			$existing            = self::credit_from_row( $photo );
+			$credit              = self::parse_credit_value( $sent[ $photo_id ], $existing['user_id'] );
+			if ( null === $credit ) {
+				$wpdb->query( 'ROLLBACK' );
+				return array( 'error' => 'invalid_credit' );
+			}
+			$credits[ $photo_id ] = $credit;
+		}
+		return $this->finish_gallery_credit_change( $event_id, $photos, $credits );
+	}
+
+	/**
+	 * Apply one credit to every existing photo in one
+	 * event (0.80.1).
+	 *
+	 * This is the same locked, frozen and fingerprint
+	 * checked scope as the per-photo save, pending and
+	 * approved together, with the one chosen credit
+	 * checked before a write. A deleted account is never
+	 * a usable whole-event credit, even where one row
+	 * already carries it. Nothing outside the event is
+	 * read into the list or named in an update.
+	 *
+	 * @param int    $event_id             Event ID.
+	 * @param mixed  $raw_credit           Posted credit value.
+	 * @param string $expected_fingerprint Fingerprint from the form.
+	 * @return array Changed, total and credit, or an error key.
+	 */
+	private function update_all_gallery_credits( $event_id, $raw_credit, $expected_fingerprint ) {
+		$scope = $this->begin_gallery_credit_change( $event_id, $expected_fingerprint );
+		if ( isset( $scope['error'] ) ) {
+			return $scope;
+		}
+		global $wpdb;
+		$credit = self::parse_credit_value( $raw_credit );
+		if ( null === $credit ) {
+			$wpdb->query( 'ROLLBACK' );
+			return array( 'error' => 'invalid_credit' );
+		}
+		$credits = array();
+		foreach ( $scope['photos'] as $photo ) {
+			$credits[ (int) $photo->id ] = $credit;
+		}
+		$result = $this->finish_gallery_credit_change( $event_id, $scope['photos'], $credits );
+		if ( ! isset( $result['error'] ) ) {
+			$result['credit'] = $credit;
+		}
+		return $result;
+	}
+
+	/**
+	 * The plain message for a credit change error key
+	 * (0.80.1). The gallery failure code already covers
+	 * an invalid credit and a stale or hand-made admin
+	 * gallery submission, so this point fix adds no
+	 * fault code.
+	 *
+	 * @param string $error Error key.
+	 * @return string
+	 */
+	private function credit_change_error_message( $error ) {
+		if ( 'frozen' === $error ) {
+			return CEAM_Archive::frozen_message();
+		}
+		if ( 'invalid_event' === $error ) {
+			return CEAM_Faults::tag( 'CEAM-EVENT-012', __( 'Invalid event.', 'cosplay-event-attendees-manager' ) );
+		}
+		if ( 'stale' === $error ) {
+			return CEAM_Faults::tag( 'CEAM-FILE-014', __( 'The photo credits were not saved because this gallery has changed since the page was loaded. Nothing was changed. Reload the page and try again.', 'cosplay-event-attendees-manager' ) );
+		}
+		if ( 'invalid_credit' === $error ) {
+			return CEAM_Faults::tag( 'CEAM-FILE-014', __( 'The photo credits were not saved because a credit chosen is not No credit, Photographer credited in image or a user on this site. Nothing was changed. Reload the page and try again.', 'cosplay-event-attendees-manager' ) );
+		}
+		if ( 'empty' === $error ) {
+			return CEAM_Faults::tag( 'CEAM-FILE-014', __( 'The photo credits were not saved because this gallery has no photos. Nothing was changed. Reload the page and try again.', 'cosplay-event-attendees-manager' ) );
+		}
+		return CEAM_Faults::tag( 'CEAM-FILE-014', __( 'The photo credits could not be saved because of a database error. Nothing was changed. Check the error log and try again.', 'cosplay-event-attendees-manager' ) );
+	}
+
+	/**
+	 * The honest result of a per-photo credit save
+	 * (0.80.1): rows really changed, out of the whole
+	 * locked gallery.
+	 *
+	 * @param int $changed Rows changed.
+	 * @param int $total   Photos in the gallery.
+	 * @return string Plain text.
+	 */
+	private static function saved_credits_message( $changed, $total ) {
+		if ( ! $changed ) {
+			/* translators: %d: photos in the gallery. */
+			return sprintf( _n( 'No photo credits needed changing. The %d photo already had the credit chosen.', 'No photo credits needed changing. All %d photos already had the credits chosen.', $total, 'cosplay-event-attendees-manager' ), $total );
+		}
+		/* translators: 1: photo credits changed, 2: photos in the gallery. */
+		return sprintf( _n( 'Photo credits saved. %1$d of %2$d photo credit changed.', 'Photo credits saved. %1$d of %2$d photo credits changed.', $total, 'cosplay-event-attendees-manager' ), $changed, $total );
+	}
+
+	/**
+	 * The honest result of Update all and save
+	 * (0.80.1): rows really changed, the whole locked
+	 * gallery, and the credit every photo now carries.
+	 *
+	 * @param int   $changed Rows changed.
+	 * @param int   $total   Photos in the gallery.
+	 * @param array $credit  Shared credit applied.
+	 * @return string Plain text.
+	 */
+	private static function updated_all_credits_message( $changed, $total, $credit ) {
+		$credit_text = self::admin_credit_text( $credit );
+		if ( ! $changed ) {
+			/* translators: 1: photos in the gallery, 2: credit every photo already has. */
+			return sprintf( _n( 'No photo credits needed changing. The %1$d photo in this event already has this credit: %2$s.', 'No photo credits needed changing. All %1$d photos in this event already have this credit: %2$s.', $total, 'cosplay-event-attendees-manager' ), $total, $credit_text );
+		}
+		/* translators: 1: photo credits changed, 2: photos in the gallery, 3: credit every photo now has. */
+		return sprintf( _n( 'Update all and save finished. %1$d of %2$d photo credit changed. The photo in this event now has this credit: %3$s.', 'Update all and save finished. %1$d of %2$d photo credits changed. Every photo in this event now has this credit: %3$s.', $total, 'cosplay-event-attendees-manager' ), $changed, $total, $credit_text );
 	}
 
 	/**
@@ -1605,6 +2140,18 @@ class CEAM_Event_Gallery {
 	 * the manual order, pending and approved together,
 	 * dragged or moved by typed position through the
 	 * shared CEAM_Reorder controls.
+	 *
+	 * 0.80.1: at the top of an existing gallery, one
+	 * confirmed Update all and save form can apply one
+	 * credit to every pending and approved photo in the
+	 * event. Each row also has its own credit dropdown,
+	 * saved together with Save credits at the top and
+	 * bottom of the table. That form sits outside the
+	 * table and the row controls name it with the HTML
+	 * form attribute, because each typed position is
+	 * already a form of its own and forms must never be
+	 * nested. Both credit forms carry the same photo set
+	 * and stored credit fingerprint.
 	 *
 	 * A frozen archived event's gallery is read-only:
 	 * the screen shows the archive's frozen message,
@@ -1658,6 +2205,8 @@ class CEAM_Event_Gallery {
 			'event_id'    => $event_id,
 			'fingerprint' => CEAM_Reorder::fingerprint( $photo_ids ),
 		);
+		$credits_enabled     = $event_id && ! $frozen && ! empty( $photos );
+		$credits_fingerprint = $credits_enabled ? self::gallery_credits_fingerprint( $photos ) : '';
 		if ( $reorder_enabled ) {
 			CEAM_Reorder::enqueue();
 		} else {
@@ -1672,7 +2221,7 @@ class CEAM_Event_Gallery {
 				<?php $batch_class = isset( $batch_notice['type'] ) && in_array( $batch_notice['type'], array( 'success', 'warning', 'error' ), true ) ? $batch_notice['type'] : 'warning'; ?>
 				<div class="notice notice-<?php echo esc_attr( $batch_class ); ?> is-dismissible"><p><?php echo esc_html( $batch_notice['message'] ); ?></p></div>
 			<?php elseif ( 'gallery_batch' === $message ) : ?>
-				<div class="notice notice-warning is-dismissible"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-FILE-014', __( 'The gallery result is no longer available. Check the photos in this gallery before adding them again.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
+				<div class="notice notice-warning is-dismissible"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-FILE-014', __( 'The gallery result is no longer available. Check the photos in this gallery before adding or changing them again.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php elseif ( 'photo_approved' === $message ) : ?>
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Photo approved. It now appears on the public events page.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( 'photo_deleted' === $message ) : ?>
@@ -1747,9 +2296,37 @@ class CEAM_Event_Gallery {
 
 				<hr>
 				<h2><?php esc_html_e( 'Photos in this gallery', 'cosplay-event-attendees-manager' ); ?></h2>
+				<?php if ( $credits_enabled ) : ?>
+					<h3><?php esc_html_e( 'Update every photo credit', 'cosplay-event-attendees-manager' ); ?></h3>
+					<p class="description"><strong><?php esc_html_e( 'Warning:', 'cosplay-event-attendees-manager' ); ?></strong> <?php echo esc_html( sprintf( /* translators: %d: photos in this event gallery. */ _n( 'Update all and save replaces the credit on the %d photo in this event, pending or approved. It does not change photo order or status. Any per-photo credit changes below that you have not saved will be lost.', 'Update all and save replaces the credit on all %d photos in this event, pending and approved. It does not change photo order or status. Any per-photo credit changes below that you have not saved will be lost.', count( $photos ), 'cosplay-event-attendees-manager' ), count( $photos ) ) ); ?></p>
+					<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+						<input type="hidden" name="action" value="ceam_update_all_event_gallery_credits">
+						<input type="hidden" name="event_id" value="<?php echo esc_attr( $event_id ); ?>">
+						<input type="hidden" name="ceam_gallery_credits_fingerprint" value="<?php echo esc_attr( $credits_fingerprint ); ?>">
+						<?php wp_nonce_field( 'ceam_update_all_event_gallery_credits_' . $event_id, 'ceam_gallery_update_all_credits_nonce' ); ?>
+						<p>
+							<label for="ceam-gallery-update-all-credit"><?php esc_html_e( 'Credit for every photo', 'cosplay-event-attendees-manager' ); ?></label>
+							<?php echo $this->credit_select_html( 'ceam-gallery-update-all-credit', 'ceam_gallery_update_all_credit', self::make_credit() ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built above from escaped parts. ?>
+							<button type="submit" class="button ceam-confirm-submit" data-confirm-label="<?php echo esc_attr( sprintf( /* translators: %d: photos in this event gallery. */ _n( 'Click again to update the %d photo', 'Click again to update all %d photos', count( $photos ), 'cosplay-event-attendees-manager' ), count( $photos ) ) ); ?>"><?php esc_html_e( 'Update all and save', 'cosplay-event-attendees-manager' ); ?></button>
+						</p>
+					</form>
+					<?php echo CEAM_Mail::confirm_submit_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed script, no user data. ?>
+				<?php endif; ?>
 				<?php if ( $reorder_enabled ) : ?>
 					<p class="description"><?php esc_html_e( 'This is the order the photos show in. Drag a photo by its handle, or type its position and choose Move. Pending photos keep their place in the same list, so approving one never moves it, and a new photo joins the end.', 'cosplay-event-attendees-manager' ); ?></p>
 					<?php echo CEAM_Reorder::status( 'ceam-event-gallery-reorder-status' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- status line HTML built with escaped values in CEAM_Reorder. ?>
+				<?php endif; ?>
+				<?php if ( $credits_enabled ) : ?>
+					<form id="<?php echo esc_attr( self::CREDITS_FORM_ID ); ?>" method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+						<input type="hidden" name="action" value="ceam_save_event_gallery_credits">
+						<input type="hidden" name="event_id" value="<?php echo esc_attr( $event_id ); ?>">
+						<input type="hidden" name="ceam_gallery_credits_fingerprint" value="<?php echo esc_attr( $credits_fingerprint ); ?>">
+						<?php wp_nonce_field( 'ceam_save_event_gallery_credits_' . $event_id, 'ceam_gallery_credits_nonce' ); ?>
+						<p>
+							<button type="submit" class="button button-primary"><?php esc_html_e( 'Save credits', 'cosplay-event-attendees-manager' ); ?></button>
+							<span class="description"><?php esc_html_e( 'Change any photo credits below, then save them together. Photo order and status will not change.', 'cosplay-event-attendees-manager' ); ?></span>
+						</p>
+					</form>
 				<?php endif; ?>
 				<table class="widefat striped">
 					<thead>
@@ -1771,10 +2348,11 @@ class CEAM_Event_Gallery {
 							<tr><td colspan="6"><?php esc_html_e( 'No photos have been added to this event\'s gallery yet.', 'cosplay-event-attendees-manager' ); ?></td></tr>
 						<?php else : ?>
 							<?php foreach ( $photos as $photo_index => $photo ) : ?>
+								<?php $attachment_label = $this->attachment_label( (int) $photo->attachment_id ); ?>
 								<tr class="ceam-reorder-item" data-ceam-reorder-id="<?php echo esc_attr( (int) $photo->id ); ?>">
 									<td>
 										<?php echo wp_get_attachment_image( (int) $photo->attachment_id, 'thumbnail', false, array( 'alt' => '' ) ); ?>
-										<br><small><?php echo esc_html( $this->attachment_label( (int) $photo->attachment_id ) ); ?></small>
+										<br><small><?php echo esc_html( $attachment_label ); ?></small>
 									</td>
 									<td>
 										<?php
@@ -1785,14 +2363,21 @@ class CEAM_Event_Gallery {
 												'item'         => (int) $photo->id,
 												'position'     => $photo_index + 1,
 												'count'        => count( $photos ),
-												'label'        => $this->attachment_label( (int) $photo->attachment_id ),
+												'label'        => $attachment_label,
 												'context'      => $reorder_context,
 												'enabled'      => $reorder_enabled,
 											)
 										);
 										?>
 									</td>
-									<td><?php echo esc_html( self::admin_credit_text( (int) $photo->submitted_by ) ); ?></td>
+								<td>
+									<?php if ( $credits_enabled ) : ?>
+										<label class="screen-reader-text" for="ceam-gallery-credit-<?php echo absint( $photo->id ); ?>"><?php echo esc_html( sprintf( /* translators: %s: photo file name. */ __( 'Credit for %s', 'cosplay-event-attendees-manager' ), $attachment_label ) ); ?></label>
+										<?php echo $this->credit_select_html( 'ceam-gallery-credit-' . (int) $photo->id, 'ceam_gallery_credits[' . (int) $photo->id . ']', self::credit_from_row( $photo ), self::CREDITS_FORM_ID ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built above from escaped parts. ?>
+									<?php else : ?>
+										<?php echo esc_html( self::admin_credit_text( self::credit_from_row( $photo ) ) ); ?>
+									<?php endif; ?>
+								</td>
 									<td><?php echo 'pending' === $photo->status ? esc_html__( 'Pending approval', 'cosplay-event-attendees-manager' ) : esc_html__( 'Approved', 'cosplay-event-attendees-manager' ); ?></td>
 									<td><?php echo esc_html( date_i18n( get_option( 'date_format' ), strtotime( $photo->created_at ) ) ); ?></td>
 									<td>
@@ -1809,6 +2394,9 @@ class CEAM_Event_Gallery {
 						<?php endif; ?>
 					</tbody>
 				</table>
+				<?php if ( $credits_enabled ) : ?>
+					<p><button type="submit" form="<?php echo esc_attr( self::CREDITS_FORM_ID ); ?>" class="button button-primary"><?php esc_html_e( 'Save credits', 'cosplay-event-attendees-manager' ); ?></button></p>
+				<?php endif; ?>
 			<?php endif; ?>
 			<script>document.addEventListener("click",function(e){var link=e.target.closest(".ceam-confirm-link");if(!link){return;}if(link.getAttribute("data-ceam-armed")==="1"){return;}e.preventDefault();link.setAttribute("data-ceam-armed","1");link.textContent=link.getAttribute("data-ceam-confirm-label")||"Confirm?";});</script>
 			<?php $this->media_script(); ?>
@@ -1821,8 +2409,9 @@ class CEAM_Event_Gallery {
 	 * (the picker form), up to 100 in selection order
 	 * since 0.58.0. An administrator's additions are
 	 * approved at once and credited as chosen on the
-	 * form, no credit or any WordPress user, starting on
-	 * themselves (0.80.0); a photo
+	 * form, no credit, Photographer credited in image
+	 * or any WordPress user, starting on themselves; a
+	 * photo
 	 * already in the gallery, or repeated in the
 	 * selection, is skipped, and the usable rest are
 	 * kept whatever is refused.
@@ -1845,8 +2434,8 @@ class CEAM_Event_Gallery {
 			wp_die( esc_html( CEAM_Archive::frozen_message() ) );
 		}
 
-		$credit_user_id = $this->posted_credit_user_id();
-		if ( null === $credit_user_id ) {
+		$credit = $this->posted_credit();
+		if ( null === $credit ) {
 			$this->refuse_invalid_credit( $event_id );
 		}
 
@@ -1896,7 +2485,7 @@ class CEAM_Event_Gallery {
 				$result['refusals']['not_image'] = isset( $result['refusals']['not_image'] ) ? $result['refusals']['not_image'] + 1 : 1;
 				continue;
 			}
-			$written = self::insert_gallery_photo( $event_id, $attachment_id, $credit_user_id, 'approved', $created_at );
+			$written = self::insert_gallery_photo( $event_id, $attachment_id, $credit, 'approved', $created_at );
 			if ( 'added' === $written ) {
 				$result['added']++;
 			} elseif ( 'duplicate' === $written ) {
@@ -1905,7 +2494,7 @@ class CEAM_Event_Gallery {
 				$result['refusals']['save_failed'] = isset( $result['refusals']['save_failed'] ) ? $result['refusals']['save_failed'] + 1 : 1;
 			}
 		}
-		$this->leave_admin_result( $event_id, self::batch_result_type( $result ), self::batch_result_message( $result, true, $credit_user_id ) );
+		$this->leave_admin_result( $event_id, self::batch_result_type( $result ), self::batch_result_message( $result, true, $credit ) );
 		$this->redirect( $event_id, 'gallery_batch' );
 	}
 
@@ -1917,8 +2506,9 @@ class CEAM_Event_Gallery {
 	 * counted, nothing of it is stored, and the usable
 	 * rest are kept. An administrator's uploads are
 	 * approved at once and credited as chosen on the
-	 * form, no credit or any WordPress user, starting on
-	 * themselves (0.80.0). The credit is checked before
+	 * form, no credit, Photographer credited in image
+	 * or any WordPress user, starting on themselves.
+	 * The credit is checked before
 	 * a file is stored, so an invalid one uploads
 	 * nothing.
 	 *
@@ -1940,8 +2530,8 @@ class CEAM_Event_Gallery {
 			wp_die( esc_html( CEAM_Archive::frozen_message() ) );
 		}
 
-		$credit_user_id = $this->posted_credit_user_id();
-		if ( null === $credit_user_id ) {
+		$credit = $this->posted_credit();
+		if ( null === $credit ) {
 			$this->refuse_invalid_credit( $event_id );
 		}
 
@@ -1954,9 +2544,93 @@ class CEAM_Event_Gallery {
 			$this->leave_admin_result( $event_id, 'error', self::batch_limit_message( self::ADMIN_UPLOAD_LIMIT ) );
 			$this->redirect( $event_id, 'gallery_batch' );
 		}
-		$result = self::add_uploaded_photos( 'ceam_gallery_upload', $files, $event_id, $credit_user_id, 'approved' );
-		$this->leave_admin_result( $event_id, self::batch_result_type( $result ), self::batch_result_message( $result, true, $credit_user_id ) );
+		$result = self::add_uploaded_photos( 'ceam_gallery_upload', $files, $event_id, $credit, 'approved' );
+		$this->leave_admin_result( $event_id, self::batch_result_type( $result ), self::batch_result_message( $result, true, $credit ) );
 		$this->redirect( $event_id, 'gallery_batch' );
+	}
+
+	/**
+	 * Leave one credit change result and return to the
+	 * gallery (0.80.1).
+	 *
+	 * A frozen event and an invalid event stop plainly,
+	 * as the other gallery handlers stop. Every other
+	 * refusal and the honest success count use the same
+	 * per-administrator result as a batch report, named
+	 * for this event and shown once.
+	 *
+	 * @param int    $event_id        Event ID.
+	 * @param array  $result          Core credit change result.
+	 * @param string $success_message Message where it worked.
+	 * @return void
+	 */
+	private function leave_credit_change_result( $event_id, $result, $success_message ) {
+		if ( isset( $result['error'] ) ) {
+			$message = $this->credit_change_error_message( $result['error'] );
+			if ( in_array( $result['error'], array( 'frozen', 'invalid_event' ), true ) ) {
+				wp_die( esc_html( $message ) );
+			}
+			$this->leave_admin_result( $event_id, 'error', $message );
+		} else {
+			$this->leave_admin_result( $event_id, 'success', $success_message );
+		}
+		$this->redirect( $event_id, 'gallery_batch' );
+	}
+
+	/**
+	 * Save the credit chosen for each existing photo in
+	 * one event (0.80.1).
+	 *
+	 * Capability and the event's own nonce come first.
+	 * The core then locks the event and its photos,
+	 * rechecks the freeze, fingerprint and exact photo
+	 * set, and checks every credit before one update,
+	 * so a stale page or one invalid choice changes
+	 * nothing. Pending and approved photos are in the
+	 * same list, and only their credit pair can change.
+	 *
+	 * @return void
+	 */
+	public function save_credits() {
+		$this->access();
+
+		$event_id = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
+		CEAM_Faults::check_admin_referer( 'ceam_save_event_gallery_credits_' . $event_id, 'ceam_gallery_credits_nonce' );
+
+		$fingerprint = isset( $_POST['ceam_gallery_credits_fingerprint'] ) && is_scalar( $_POST['ceam_gallery_credits_fingerprint'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_gallery_credits_fingerprint'] ) ) : '';
+		$posted      = isset( $_POST['ceam_gallery_credits'] ) ? wp_unslash( $_POST['ceam_gallery_credits'] ) : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- save_gallery_credits() shape-checks every ID and parse_credit_value() sanitises every credit before a write.
+		$result      = $this->save_gallery_credits( $event_id, $posted, $fingerprint );
+		$message     = isset( $result['error'] ) ? '' : self::saved_credits_message( $result['changed'], $result['total'] );
+		$this->leave_credit_change_result( $event_id, $result, $message );
+	}
+
+	/**
+	 * Update all and save: apply one credit to every
+	 * existing photo in one event (0.80.1).
+	 *
+	 * The screen warns with the photo count and the
+	 * plugin's two-step confirm button arms before it
+	 * submits. Capability and the event's own nonce come
+	 * first here all the same, and the core locks and
+	 * rechecks that event, its freeze, fingerprint and
+	 * chosen credit before one update. Pending and
+	 * approved photos change together or not at all;
+	 * order, status and every other event stay exactly
+	 * as they were.
+	 *
+	 * @return void
+	 */
+	public function update_all_credits() {
+		$this->access();
+
+		$event_id = isset( $_POST['event_id'] ) ? absint( $_POST['event_id'] ) : 0;
+		CEAM_Faults::check_admin_referer( 'ceam_update_all_event_gallery_credits_' . $event_id, 'ceam_gallery_update_all_credits_nonce' );
+
+		$fingerprint = isset( $_POST['ceam_gallery_credits_fingerprint'] ) && is_scalar( $_POST['ceam_gallery_credits_fingerprint'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_gallery_credits_fingerprint'] ) ) : '';
+		$posted      = isset( $_POST['ceam_gallery_update_all_credit'] ) ? wp_unslash( $_POST['ceam_gallery_update_all_credit'] ) : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- parse_credit_value() shape-checks and sanitises the credit before a write.
+		$result      = $this->update_all_gallery_credits( $event_id, $posted, $fingerprint );
+		$message     = isset( $result['error'] ) ? '' : self::updated_all_credits_message( $result['changed'], $result['total'], $result['credit'] );
+		$this->leave_credit_change_result( $event_id, $result, $message );
 	}
 
 	/**
