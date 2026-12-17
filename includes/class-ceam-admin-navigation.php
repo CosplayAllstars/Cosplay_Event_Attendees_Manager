@@ -7,8 +7,9 @@
  * screens register as hidden WordPress pages, so WordPress access
  * checks still find them. This class adds short section tabs and
  * reads aggregate counts. It
- * never writes plugin data. The only write it can make is a 60 second
- * WordPress transient holding aggregate action counts.
+ * never writes plugin data. The only writes it can make are a 60 second
+ * WordPress transient holding aggregate action counts, and clearing
+ * that transient after an Overview quick action (0.85.0).
  *
  * @package CosplayEventAttendeesManager
  */
@@ -497,6 +498,35 @@ class CEAM_Admin_Navigation {
 	}
 
 	/**
+	 * Forget the action counts, cached and in this request.
+	 *
+	 * Called after every successful Overview quick action
+	 * (0.85.0), so no badge or widget can keep showing an
+	 * item that has just been dealt with for the rest of
+	 * the one minute transient.
+	 *
+	 * @return void
+	 */
+	public static function clear_action_counts() {
+		delete_transient( self::COUNTS_TRANSIENT );
+		self::$counts = null;
+	}
+
+	/**
+	 * When a sending mail queue item counts as stuck.
+	 *
+	 * Claimed at least 30 minutes ago, in the stored clock.
+	 * The count here and the Overview stuck mail items and
+	 * actions (0.85.0) all read this one threshold, so a
+	 * count and its items cannot disagree about stuck.
+	 *
+	 * @return string MySQL date time.
+	 */
+	public static function stuck_mail_threshold() {
+		return gmdate( 'Y-m-d H:i:s', strtotime( current_time( 'mysql' ) . ' UTC' ) - 30 * MINUTE_IN_SECONDS );
+	}
+
+	/**
 	 * Shared action counts for badges, Overview and the WP widget.
 	 *
 	 * Red means a person needs to act. No profile, normally queued mail,
@@ -543,8 +573,7 @@ class CEAM_Admin_Navigation {
 				$counts['gallery']         += $total;
 			}
 		}
-		$stuck_at       = gmdate( 'Y-m-d H:i:s', strtotime( current_time( 'mysql' ) . ' UTC' ) - 30 * MINUTE_IN_SECONDS );
-		$counts['mail'] = self::safe_count( $wpdb->prepare( "SELECT COUNT(*) FROM {$t['mail_queue']} WHERE status = 'sending' AND claimed_at IS NOT NULL AND claimed_at <= %s", $stuck_at ) );
+		$counts['mail'] = self::safe_count( $wpdb->prepare( "SELECT COUNT(*) FROM {$t['mail_queue']} WHERE status = 'sending' AND claimed_at IS NOT NULL AND claimed_at <= %s", self::stuck_mail_threshold() ) );
 
 		$counts['sections']['events']        = $counts['enquiries'] + $counts['gallery'];
 		$counts['sections']['registrations'] = $counts['registrations'];
@@ -560,32 +589,39 @@ class CEAM_Admin_Navigation {
 	/**
 	 * Non zero action rows in a stable job order.
 	 *
+	 * Each row has count, label, url, action, key and
+	 * event_id (0.85.0). The key is the Needs doing queue
+	 * key and event_id is 0 except for a gallery event
+	 * group, so Overview can expand the same rows the
+	 * badges count and the widget can stay aggregate only.
+	 *
 	 * @param array|null $counts Counts, mainly for tests.
 	 * @return array
 	 */
 	public static function action_rows( $counts = null ) {
 		$counts = null === $counts ? self::action_counts() : array_merge( self::empty_counts(), $counts );
 		$rows   = array();
-		$add    = function ( $count, $label, $url, $action ) use ( &$rows ) {
+		$add    = function ( $key, $count, $label, $url, $action, $event_id = 0 ) use ( &$rows ) {
 			if ( (int) $count > 0 ) {
-				$rows[] = array( 'count' => (int) $count, 'label' => $label, 'url' => $url, 'action' => $action );
+				$rows[] = array( 'count' => (int) $count, 'label' => $label, 'url' => $url, 'action' => $action, 'key' => $key, 'event_id' => absint( $event_id ) );
 			}
 		};
 		$n = (int) $counts['registrations'];
-		$add( $n, _n( 'Registration pending approval', 'Registrations pending approval', $n, 'cosplay-event-attendees-manager' ), admin_url( 'admin.php?page=ceam-registrations&ceam_reg_status=pending_approval' ), __( 'Review registrations', 'cosplay-event-attendees-manager' ) );
+		$add( 'registrations', $n, _n( 'Registration pending approval', 'Registrations pending approval', $n, 'cosplay-event-attendees-manager' ), admin_url( 'admin.php?page=ceam-registrations&ceam_reg_status=pending_approval' ), __( 'Review registrations', 'cosplay-event-attendees-manager' ) );
 		$n = (int) $counts['members'];
-		$add( $n, _n( 'Member awaiting approval', 'Members awaiting approval', $n, 'cosplay-event-attendees-manager' ), admin_url( 'admin.php?page=ceam-onboarding&ceam_tab=pending' ), __( 'Review members', 'cosplay-event-attendees-manager' ) );
+		$add( 'members', $n, _n( 'Member awaiting approval', 'Members awaiting approval', $n, 'cosplay-event-attendees-manager' ), admin_url( 'admin.php?page=ceam-onboarding&ceam_tab=pending' ), __( 'Review members', 'cosplay-event-attendees-manager' ) );
 		$n = (int) $counts['enquiries'];
-		$add( $n, _n( 'Event enquiry new or overdue', 'Event enquiries new or overdue', $n, 'cosplay-event-attendees-manager' ), admin_url( 'admin.php?page=ceam-enquiries' ), __( 'Open enquiries', 'cosplay-event-attendees-manager' ) );
+		$add( 'enquiries', $n, _n( 'Event enquiry new or overdue', 'Event enquiries new or overdue', $n, 'cosplay-event-attendees-manager' ), admin_url( 'admin.php?page=ceam-enquiries' ), __( 'Open enquiries', 'cosplay-event-attendees-manager' ) );
 		$n = (int) $counts['proposals'];
-		$add( $n, _n( 'Character proposal pending', 'Character proposals pending', $n, 'cosplay-event-attendees-manager' ), admin_url( 'admin.php?page=ceam-proposals&ceam_filter=pending' ), __( 'Moderate', 'cosplay-event-attendees-manager' ) );
+		$add( 'proposals', $n, _n( 'Character proposal pending', 'Character proposals pending', $n, 'cosplay-event-attendees-manager' ), admin_url( 'admin.php?page=ceam-proposals&ceam_filter=pending' ), __( 'Moderate', 'cosplay-event-attendees-manager' ) );
 		$n = (int) $counts['groups'];
-		$add( $n, _n( 'Group pending', 'Groups pending', $n, 'cosplay-event-attendees-manager' ), admin_url( 'admin.php?page=ceam-groups&ceam_status=pending' ), __( 'Review groups', 'cosplay-event-attendees-manager' ) );
+		$add( 'groups', $n, _n( 'Group pending', 'Groups pending', $n, 'cosplay-event-attendees-manager' ), admin_url( 'admin.php?page=ceam-groups&ceam_status=pending' ), __( 'Review groups', 'cosplay-event-attendees-manager' ) );
 		$n = (int) $counts['history_queries'];
-		$add( $n, _n( 'History query received', 'History queries received', $n, 'cosplay-event-attendees-manager' ), admin_url( 'admin.php?page=ceam-history-queries' ), __( 'Open history queries', 'cosplay-event-attendees-manager' ) );
+		$add( 'history_queries', $n, _n( 'History query received', 'History queries received', $n, 'cosplay-event-attendees-manager' ), admin_url( 'admin.php?page=ceam-history-queries' ), __( 'Open history queries', 'cosplay-event-attendees-manager' ) );
 		foreach ( (array) $counts['gallery_events'] as $event ) {
 			$n = isset( $event['total'] ) ? (int) $event['total'] : 0;
 			$add(
+				'gallery',
 				$n,
 				sprintf(
 					/* translators: %s: event title. */
@@ -593,11 +629,12 @@ class CEAM_Admin_Navigation {
 					isset( $event['title'] ) ? $event['title'] : ''
 				),
 				add_query_arg( array( 'page' => 'ceam-event-gallery', 'event_id' => isset( $event['event_id'] ) ? absint( $event['event_id'] ) : 0 ), admin_url( 'admin.php' ) ),
-				__( 'Review photos', 'cosplay-event-attendees-manager' )
+				__( 'Review photos', 'cosplay-event-attendees-manager' ),
+				isset( $event['event_id'] ) ? absint( $event['event_id'] ) : 0
 			);
 		}
 		$n = (int) $counts['mail'];
-		$add( $n, _n( 'Mail queue item stuck', 'Mail queue items stuck', $n, 'cosplay-event-attendees-manager' ), admin_url( 'admin.php?page=ceam-mail-queue' ), __( 'Open mail queue', 'cosplay-event-attendees-manager' ) );
+		$add( 'mail', $n, _n( 'Mail queue item stuck', 'Mail queue items stuck', $n, 'cosplay-event-attendees-manager' ), admin_url( 'admin.php?page=ceam-mail-queue' ), __( 'Open mail queue', 'cosplay-event-attendees-manager' ) );
 		return $rows;
 	}
 
@@ -698,7 +735,11 @@ class CEAM_Admin_Navigation {
 	}
 
 	/**
-	 * Print Needs doing rows.
+	 * Print Needs doing rows as counts and links only.
+	 *
+	 * The WordPress Dashboard widget form. Overview itself
+	 * expands these rows in CEAM_Needs_Doing (0.85.0); the
+	 * widget keeps no names and no actions.
 	 *
 	 * @param bool $widget Compact widget form.
 	 * @return void
