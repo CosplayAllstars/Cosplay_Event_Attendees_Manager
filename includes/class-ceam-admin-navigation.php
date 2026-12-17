@@ -38,6 +38,7 @@ class CEAM_Admin_Navigation {
 		add_filter( 'submenu_file', array( __CLASS__, 'submenu_file' ), 10, 2 );
 		add_action( 'wp_dashboard_setup', array( __CLASS__, 'register_dashboard_widget' ) );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_styles' ), 20 );
+		add_action( 'admin_head', array( __CLASS__, 'highlight_hidden_screen' ) );
 	}
 
 	/**
@@ -94,24 +95,22 @@ class CEAM_Admin_Navigation {
 	/**
 	 * Register one CEAM screen, visible or hidden, at registration time.
 	 *
-	 * 0.81.1 registered hidden screens with an empty string parent.
-	 * That restored access, but current core then gives the screen an
-	 * empty parent, so get_admin_page_title() never scans the submenu
-	 * rows and menu-header.php calls get_admin_page_parent() after the
-	 * parent_file filter, overwriting the filtered parent before the
-	 * menu is printed. The live result was a blank browser tab title
-	 * and a collapsed Event Attendees menu.
+	 * Checked against current WordPress core, wp-admin/admin.php,
+	 * includes/menu.php, includes/plugin.php, admin-header.php and
+	 * menu-header.php. The 24 hidden screens register under one CEAM
+	 * only key with no top level menu row and, at registration, no
+	 * real parent map entry. That last point matters: core
+	 * add_submenu_page() replaces a mapped parent slug before storing
+	 * the row, so 0.81.2 stored every hidden row under ceam-dashboard
+	 * and the menu showed all 32 again.
 	 *
-	 * 0.81.2 keeps the hidden rows under one CEAM only key with no
-	 * top level row, and records ceam-dashboard in core's real parent
-	 * map, the same map core uses when a submenu's stored parent is
-	 * not the menu parent to show. get_admin_page_parent() therefore
-	 * resolves every hidden screen to ceam-dashboard itself, before
-	 * access, title and menu output, with no title filter and no
-	 * JavaScript. The rows are never printed because no menu item
-	 * has the hidden key. parent_file and submenu_file still return
-	 * the bare slugs core compares with menu and submenu item slugs,
-	 * never admin.php addresses.
+	 * Unmapped, the hidden parent is not empty. Core therefore finds
+	 * the row for wp_admin_page_exists() and user_can_access_admin_page()
+	 * in includes/menu.php, resolves admin_page_<slug> in admin.php,
+	 * and finds the registered title in admin-header.php. No top level
+	 * item has the hidden key, so _wp_menu_output() can only print the
+	 * eight rows stored under ceam-dashboard. Highlighting is added
+	 * later by highlight_hidden_screen(), after those checks.
 	 *
 	 * @param string        $parent_slug Requested parent, ceam-dashboard.
 	 * @param string        $page_title Page title.
@@ -128,14 +127,44 @@ class CEAM_Admin_Navigation {
 			$visible[] = $section['slug'];
 		}
 		if ( 'ceam-dashboard' === $parent_slug && ! in_array( $menu_slug, $visible, true ) ) {
-			global $_wp_real_parent_file;
-			if ( ! is_array( $_wp_real_parent_file ) ) {
-				$_wp_real_parent_file = array();
-			}
-			$_wp_real_parent_file[ self::HIDDEN_PARENT ] = 'ceam-dashboard';
 			$parent_slug = self::HIDDEN_PARENT;
 		}
 		return add_submenu_page( $parent_slug, $page_title, $menu_title, $capability, $menu_slug, $callback, $position );
+	}
+
+	/**
+	 * Point the current hidden screen at Event Attendees for the menu.
+	 *
+	 * admin_head is the clean late point in core order. Access has
+	 * already passed in includes/menu.php, admin.php has resolved the
+	 * callback hook, and admin-header.php has printed the registered
+	 * title and run admin_enqueue_scripts. menu-header.php has not run
+	 * yet. Recording the real parent only now, and only when a hidden
+	 * CEAM screen is current, cannot move any stored row: registration
+	 * is over. menu-header.php then applies parent_file and
+	 * submenu_file and calls get_admin_page_parent() again; that scan
+	 * resolves the hidden key to ceam-dashboard, so Event Attendees
+	 * stays open and the bare visible section slug is current.
+	 * _wp_menu_output() still prints only submenu rows stored under a
+	 * top level item, which is the eight sections.
+	 *
+	 * @return void
+	 */
+	public static function highlight_hidden_screen() {
+		$page = self::current_page();
+		if ( null === self::section_for_page( $page ) ) {
+			return;
+		}
+		foreach ( self::sections() as $section ) {
+			if ( $page === $section['slug'] ) {
+				return;
+			}
+		}
+		global $_wp_real_parent_file;
+		if ( ! is_array( $_wp_real_parent_file ) ) {
+			$_wp_real_parent_file = array();
+		}
+		$_wp_real_parent_file[ self::HIDDEN_PARENT ] = 'ceam-dashboard';
 	}
 
 	/**
