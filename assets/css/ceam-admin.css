@@ -494,3 +494,91 @@
 	outline-offset: 1px;
 }
 .ceam-settings-save { margin: 16px 0 0; }
+
+/* Award matrix (0.83.0): plain WordPress admin. One scroll
+   box, sticky headings and member names, changed cells in
+   the WordPress warning tint. */
+.ceam-awards-matrix-controls {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 24px;
+	align-items: end;
+	margin: 16px 0 4px;
+}
+.ceam-awards-matrix-controls p { margin: 0; }
+.ceam-awards-matrix-controls input[type="search"] { max-width: 100%; }
+.ceam-awards-matrix-save {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 16px;
+	align-items: center;
+	margin: 16px 0;
+}
+.ceam-awards-matrix-scroll {
+	overflow: auto;
+	max-height: 75vh;
+	border: 1px solid #c3c4c7;
+	background: #fff;
+}
+.ceam-awards-matrix-scroll:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: 1px;
+}
+.ceam-awards-matrix {
+	border: 0;
+	min-width: 720px;
+}
+.ceam-awards-matrix thead th {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	background: #f6f7f7;
+	vertical-align: bottom;
+	text-align: center;
+	min-width: 76px;
+}
+.ceam-awards-matrix thead th:first-child { text-align: left; }
+.ceam-awards-matrix .ceam-awards-matrix-member {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	min-width: 170px;
+	max-width: 230px;
+	background: #fff;
+	box-shadow: 1px 0 0 #c3c4c7;
+	overflow-wrap: anywhere;
+}
+.ceam-awards-matrix thead .ceam-awards-matrix-member {
+	z-index: 3;
+	background: #f6f7f7;
+}
+.ceam-awards-matrix.striped tbody tr:nth-child(odd) .ceam-awards-matrix-member {
+	background: #f6f7f7;
+}
+.ceam-awards-matrix-icon {
+	display: block;
+	width: 32px;
+	height: 32px;
+	object-fit: contain;
+	margin: 0 auto 4px;
+}
+.ceam-awards-matrix-tick,
+.ceam-awards-matrix-warrior { text-align: center; }
+.ceam-awards-matrix input[type="checkbox"] {
+	width: 20px;
+	height: 20px;
+	margin: 0;
+}
+.ceam-awards-matrix input[type="number"] { width: 72px; }
+.ceam-awards-matrix td.ceam-awards-matrix-changed {
+	background: #fcf9e8;
+	box-shadow: inset 0 0 0 2px #dba617;
+}
+@media screen and (max-width: 782px) {
+	.ceam-awards-matrix-scroll { max-height: 70vh; }
+	.ceam-awards-matrix .ceam-awards-matrix-member {
+		min-width: 132px;
+		max-width: 160px;
+	}
+	.ceam-awards-matrix thead th { min-width: 68px; }
+}
