@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.81.3 - 2026-12-17
+
+Administrator menu correction point fix. No database change, the schema stays 1.16.0, installing changes no record, sends no email and does not replace the Member Feature Notice.
+
+- **Eight menu items again.** Live 0.81.2 fixed every title and highlight, but WordPress core replaces a mapped parent while a submenu page is being registered, so the 24 hidden screens were stored under Event Attendees and shown after the eight sections. They now register unmapped under a CEAM only key with no top level row, which keeps direct access, the registered title and admin_page hooks. Only after access, callback hook, title and enqueues, on admin_head, is the current hidden screen pointed at Event Attendees for menu highlighting. The printed menu is the eight stored sections, all 32 slugs, callbacks and manage_options capability are unchanged, and no CSS or JavaScript hides a menu row.
+- **No new setting or fault code.** 310 codes in all. Settings tabs remain a later release.
+
 ## 0.81.2 - 2026-12-17
 
 Administrator navigation polish point fix. No database change, the schema stays 1.16.0, installing changes no record, sends no email and does not replace the Member Feature Notice.
