@@ -1546,11 +1546,16 @@ class CEAM_Public {
 	 * social links, no personal name. Email addresses and
 	 * towns are never read here at all.
 	 *
-	 * The section always renders, with a plain line while
-	 * nobody is confirmed yet.
+	 * Nothing renders at all while nobody is confirmed
+	 * (0.87.2): Simon asked for the empty section to be
+	 * hidden, because a past event whose characters are
+	 * never linked otherwise showed a bare heading and an
+	 * empty state line above its gallery. With one or
+	 * more confirmed characters the section renders
+	 * exactly as before.
 	 *
 	 * @param object $event Event row.
-	 * @return string HTML.
+	 * @return string HTML (possibly empty).
 	 */
 	private function public_event_characters( $event ) {
 		global $wpdb;
@@ -1569,10 +1574,10 @@ class CEAM_Public {
 			(int) $event->id
 		) );
 
-		$html = '<section class="ceam-event-characters-public"><h3 class="ceam-event-characters-title">' . esc_html__( 'Confirmed characters', 'cosplay-event-attendees-manager' ) . '</h3>';
 		if ( empty( $rows ) ) {
-			return $html . '<p class="ceam-event-characters-empty">' . esc_html__( 'No confirmed characters yet.', 'cosplay-event-attendees-manager' ) . '</p></section>';
+			return '';
 		}
+		$html = '<section class="ceam-event-characters-public"><h3 class="ceam-event-characters-title">' . esc_html__( 'Confirmed characters', 'cosplay-event-attendees-manager' ) . '</h3>';
 		$social_labels = CEAM_Member_Portal::get_social_link_definitions();
 		$current_date  = null;
 		foreach ( $rows as $row ) {
