@@ -21,6 +21,9 @@ class CEAM_Admin_Navigation {
 
 	const COUNTS_TRANSIENT = 'ceam_admin_action_counts';
 
+	/** Menu key holding hidden screens. It has no top level menu row. */
+	const HIDDEN_PARENT = 'ceam-hidden';
+
 	/** @var array|null Counts already read in this request. */
 	private static $counts = null;
 
@@ -91,17 +94,24 @@ class CEAM_Admin_Navigation {
 	/**
 	 * Register one CEAM screen, visible or hidden, at registration time.
 	 *
-	 * 0.81.1: 0.81.0 removed hidden rows from the submenu after
-	 * registration, and WordPress user_can_access_admin_page() then
-	 * refused those screens. Hidden screens therefore register with
-	 * an empty string parent from the start. Core stores the row
-	 * under that parent, registers admin_page_<slug>, and finds it
-	 * again on a direct visit, while no menu item is shown. An
-	 * empty string is used rather than null because core passes the
-	 * parent to plugin_basename(), and null there is deprecated on
-	 * current PHP. The parent_file and submenu_file filters run
-	 * later, in menu-header.php, so highlighting the CEAM section
-	 * cannot break the access check.
+	 * 0.81.1 registered hidden screens with an empty string parent.
+	 * That restored access, but current core then gives the screen an
+	 * empty parent, so get_admin_page_title() never scans the submenu
+	 * rows and menu-header.php calls get_admin_page_parent() after the
+	 * parent_file filter, overwriting the filtered parent before the
+	 * menu is printed. The live result was a blank browser tab title
+	 * and a collapsed Event Attendees menu.
+	 *
+	 * 0.81.2 keeps the hidden rows under one CEAM only key with no
+	 * top level row, and records ceam-dashboard in core's real parent
+	 * map, the same map core uses when a submenu's stored parent is
+	 * not the menu parent to show. get_admin_page_parent() therefore
+	 * resolves every hidden screen to ceam-dashboard itself, before
+	 * access, title and menu output, with no title filter and no
+	 * JavaScript. The rows are never printed because no menu item
+	 * has the hidden key. parent_file and submenu_file still return
+	 * the bare slugs core compares with menu and submenu item slugs,
+	 * never admin.php addresses.
 	 *
 	 * @param string        $parent_slug Requested parent, ceam-dashboard.
 	 * @param string        $page_title Page title.
@@ -118,7 +128,12 @@ class CEAM_Admin_Navigation {
 			$visible[] = $section['slug'];
 		}
 		if ( 'ceam-dashboard' === $parent_slug && ! in_array( $menu_slug, $visible, true ) ) {
-			$parent_slug = '';
+			global $_wp_real_parent_file;
+			if ( ! is_array( $_wp_real_parent_file ) ) {
+				$_wp_real_parent_file = array();
+			}
+			$_wp_real_parent_file[ self::HIDDEN_PARENT ] = 'ceam-dashboard';
+			$parent_slug = self::HIDDEN_PARENT;
 		}
 		return add_submenu_page( $parent_slug, $page_title, $menu_title, $capability, $menu_slug, $callback, $position );
 	}
@@ -334,9 +349,16 @@ class CEAM_Admin_Navigation {
 				'ceam-admin-help' => __( 'Admin Help', 'cosplay-event-attendees-manager' ),
 			),
 		);
+		// An event tool opened with no event chosen has no workspace
+		// tab of its own in this short bar, so Events is the active
+		// section tab rather than leaving the bar with nothing lit.
+		$active_page = $page;
+		if ( 'events' === $key && ! isset( $labels[ $key ][ $page ] ) ) {
+			$active_page = 'ceam-events';
+		}
 		$tabs = array();
 		foreach ( $labels[ $key ] as $slug => $label ) {
-			$tabs[] = array( $label, $slug, array(), $slug === $page );
+			$tabs[] = array( $label, $slug, array(), $slug === $active_page );
 		}
 		return self::tab_rows( $tabs );
 	}
