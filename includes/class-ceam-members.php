@@ -537,11 +537,11 @@ class CEAM_Members {
 					<?php endif; ?>
 				</td></tr>
 				<tr><th scope="row"><?php esc_html_e( 'Awards', 'cosplay-event-attendees-manager' ); ?></th><td>
-					<?php $member_award_keys = CEAM_Awards::get_member_award_keys( $member_id ); $member_award_types = CEAM_Awards::get_types(); $carnivals_attended = CEAM_Awards::get_carnivals_attended( $member_id ); ?>
-					<?php if ( $member_award_keys ) : ?>
+					<?php $member_award_items = CEAM_Awards::get_member_award_items( $member_id ); $carnivals_attended = CEAM_Awards::get_carnivals_attended( $member_id ); ?>
+					<?php if ( $member_award_items ) : ?>
 						<ul style="margin: 0;">
-						<?php foreach ( $member_award_keys as $award_key ) : ?>
-							<li><?php if ( ! empty( $member_award_types[ $award_key ]['icon_id'] ) ) : ?><?php echo wp_get_attachment_image( $member_award_types[ $award_key ]['icon_id'], array( 20, 20 ) ); ?> <?php endif; ?><?php echo esc_html( $member_award_types[ $award_key ]['label'] ); ?></li>
+						<?php foreach ( $member_award_items as $award_item ) : ?>
+							<li><?php if ( ! empty( $award_item['icon_id'] ) ) : ?><?php echo wp_get_attachment_image( $award_item['icon_id'], array( 20, 20 ) ); ?> <?php endif; ?><?php echo esc_html( $award_item['label'] ); ?><?php if ( CEAM_Awards::PROFILE_WARRIOR_KEY === $award_item['key'] ) : ?> <small><?php esc_html_e( '(automatic, profile 100% complete)', 'cosplay-event-attendees-manager' ); ?></small><?php endif; ?></li>
 						<?php endforeach; ?>
 						</ul>
 					<?php else : ?>
@@ -678,13 +678,19 @@ class CEAM_Members {
 					<p><small><?php esc_html_e( 'The same choice the member has on My Profile, off unless ticked. Tick it to show this member\'s profile photo on their Our Allstars card instead of their personal cosplay photo, or untick it to return them to the usual photo preference. It changes this member only and does not change their personal character photo, favourite cosplay or the global preference. With no profile photo, CEAM uses the usual photo rather than leaving the card blank. Profile visibility and Show me on Our Allstars always win.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				</td></tr>
 				<tr><th scope="row"><?php esc_html_e( 'Awards', 'cosplay-event-attendees-manager' ); ?></th><td>
-					<?php $award_types = CEAM_Awards::get_types(); $member_award_keys = CEAM_Awards::get_member_award_keys( $member_id ); ?>
-					<?php if ( $award_types ) : ?>
-						<?php foreach ( $award_types as $award_key => $award_type ) : ?><label style="display:block"><input type="checkbox" name="ceam_award_types[]" value="<?php echo esc_attr( $award_key ); ?>" <?php checked( in_array( $award_key, $member_award_keys, true ) ); ?>> <?php echo esc_html( $award_type['label'] ); ?></label><?php endforeach; ?>
-						<p><small><?php esc_html_e( 'Award types are managed on the Awards screen. Awards show on the member\'s profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
+					<?php $award_types = CEAM_Awards::get_types(); $current_award_types = CEAM_Awards::get_currently_awarding_types( $award_types ); $member_award_keys = CEAM_Awards::get_member_award_keys( $member_id ); $profile_warrior = CEAM_Awards::get_profile_warrior(); ?>
+					<input type="hidden" name="ceam_awards_submitted" value="1">
+					<?php if ( $current_award_types ) : ?>
+						<?php foreach ( $current_award_types as $award_key => $award_type ) : ?><input type="hidden" name="ceam_award_shown[]" value="<?php echo esc_attr( $award_key ); ?>"><label style="display:block"><input type="checkbox" name="ceam_award_types[]" value="<?php echo esc_attr( $award_key ); ?>" <?php checked( in_array( $award_key, $member_award_keys, true ) ); ?>> <?php echo esc_html( $award_type['label'] ); ?></label><?php endforeach; ?>
+					<?php elseif ( $award_types ) : ?>
+						<p><?php esc_html_e( 'No manual award type is currently awarding.', 'cosplay-event-attendees-manager' ); ?></p>
 					<?php else : ?>
 						<?php esc_html_e( 'No award types are defined yet. Add them on the Awards screen.', 'cosplay-event-attendees-manager' ); ?>
 					<?php endif; ?>
+					<?php $not_current_labels = array(); foreach ( $award_types as $award_key => $award_type ) { if ( ! isset( $current_award_types[ $award_key ] ) && in_array( $award_key, $member_award_keys, true ) ) { $not_current_labels[] = $award_type['label']; } } ?>
+					<?php if ( $not_current_labels ) : ?><p><small><?php esc_html_e( 'Held, but not currently awarding (kept when this form is saved):', 'cosplay-event-attendees-manager' ); ?> <?php echo esc_html( implode( ', ', $not_current_labels ) ); ?></small></p><?php endif; ?>
+					<p><small><?php echo esc_html( sprintf( /* translators: 1: Profile Warrior, 2: Yes or No. */ __( '%1$s: %2$s. Automatic and read only, shown only while this profile is 100%% complete.', 'cosplay-event-attendees-manager' ), $profile_warrior['label'], CEAM_Awards::has_profile_warrior( $member_id ) ? __( 'Yes', 'cosplay-event-attendees-manager' ) : __( 'No', 'cosplay-event-attendees-manager' ) ) ); ?></small></p>
+					<p><small><?php esc_html_e( 'Award types are managed on the Awards screen. Awards show on the member\'s profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				</td></tr>
 				<tr><th scope="row"><label for="ceam_member_carnivals"><?php esc_html_e( 'Worthing Carnivals Attended', 'cosplay-event-attendees-manager' ); ?></label></th><td><input id="ceam_member_carnivals" name="ceam_carnivals_attended" type="number" min="0" step="1" value="<?php echo esc_attr( CEAM_Awards::get_carnivals_attended( $member_id ) ); ?>" class="small-text"></td></tr>
 			</table>
@@ -783,11 +789,20 @@ class CEAM_Members {
 			CEAM_For_Fun::set_homage_profile_photo_choice( $member_id, isset( $_POST['ceam_homage_use_profile_photo'] ) && is_scalar( $_POST['ceam_homage_use_profile_photo'] ) && '1' === (string) wp_unslash( $_POST['ceam_homage_use_profile_photo'] ) );
 		}
 		// 0.33.0: awards and the carnival count save with the rest
-		// of the admin-edited fields. The ticked keys are validated
-		// against the defined types inside CEAM_Awards.
-		$award_keys = isset( $_POST['ceam_award_types'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['ceam_award_types'] ) ) : array();
-		CEAM_Awards::set_member_awards( $member_id, $award_keys );
-		update_user_meta( $member_id, CEAM_Awards::CARNIVALS_META, isset( $_POST['ceam_carnivals_attended'] ) ? absint( $_POST['ceam_carnivals_attended'] ) : 0 );
+		// of the admin-edited fields. 0.83.0: only tick boxes the
+		// form showed and that are still currently awarding can
+		// change, so a held award that is not currently awarding
+		// is preserved. A form left open over the update has no
+		// submitted marker and leaves awards alone. Profile
+		// Warrior is automatic and is never saved here.
+		if ( isset( $_POST['ceam_awards_submitted'] ) && '1' === (string) wp_unslash( $_POST['ceam_awards_submitted'] ) ) {
+			$shown_keys = isset( $_POST['ceam_award_shown'] ) ? (array) wp_unslash( $_POST['ceam_award_shown'] ) : array();
+			$award_keys = isset( $_POST['ceam_award_types'] ) ? (array) wp_unslash( $_POST['ceam_award_types'] ) : array();
+			CEAM_Awards::save_member_award_ticks( $member_id, $shown_keys, $award_keys );
+		}
+		if ( isset( $_POST['ceam_carnivals_attended'] ) ) {
+			update_user_meta( $member_id, CEAM_Awards::CARNIVALS_META, absint( $_POST['ceam_carnivals_attended'] ) );
+		}
 		if ( isset( $_POST['ceam_remove_profile_image'] ) && '1' === $_POST['ceam_remove_profile_image'] ) {
 			delete_user_meta( $member_id, 'ceam_profile_image_id' );
 		} else {

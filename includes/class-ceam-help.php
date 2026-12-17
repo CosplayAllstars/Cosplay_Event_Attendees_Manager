@@ -177,7 +177,11 @@ class CEAM_Help {
 			),
 			array(
 				'question' => __( 'What are the badges on my profile?', 'cosplay-event-attendees-manager' ),
-				'answer'   => __( 'Badges are awards from the Cosplay Allstars team. They mark things like helping at events or long service. They appear on your profile and under the menu on the left. Administrators award badges, so members cannot add their own.', 'cosplay-event-attendees-manager' ),
+				'answer'   => __( 'Badges are awards from the Cosplay Allstars team. They mark things like helping at events or long service. They appear on your profile and under the menu on the left. Administrators award most badges, so members cannot add their own. Profile Warrior is the exception. It appears by itself while your member profile is 100% complete.', 'cosplay-event-attendees-manager' ),
+			),
+			array(
+				'question' => __( 'What is Profile Warrior?', 'cosplay-event-attendees-manager' ),
+				'answer'   => __( 'Profile Warrior is an automatic Cosplay Allstars badge. It appears on your member profile while your profile is <strong>100% complete</strong>. If your profile drops below 100%, the badge goes away. Complete your profile again and it comes back. My Profile tells you what is still missing.', 'cosplay-event-attendees-manager' ),
 			),
 			array(
 				'question' => __( 'How do I share my profile?', 'cosplay-event-attendees-manager' ),

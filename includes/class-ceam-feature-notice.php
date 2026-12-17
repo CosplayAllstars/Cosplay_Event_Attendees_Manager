@@ -50,32 +50,32 @@ class CEAM_Feature_Notice {
 	}
 
 	/**
-	 * The one bundled current feature notice (0.80.0).
+	 * The one bundled current feature notice (0.83.0).
 	 *
 	 * See the release rule at the top of this file before
-	 * touching anything here. The Gallery arrives, so this
-	 * replaces the birthday shout outs notice with a new
-	 * stable ID and links to the page found by the Gallery
+	 * touching anything here. Profile Warrior arrives, so
+	 * this replaces the Gallery notice with a new stable ID
+	 * and links to the page found by the member profile
 	 * shortcode. {link} in the message is replaced by the
 	 * link label, and stays plain words until that page
-	 * exists. Simon, 15 December 2026: members will not
-	 * know what CEAM stands for, so member wording says
-	 * Cosplay Allstars, the members area or a member
-	 * profile, here and everywhere else a member or
-	 * visitor can read it.
+	 * exists. Where an administrator has switched Profile
+	 * Warrior off, the notice is not available, because it
+	 * would promise a badge nobody can see. Member wording
+	 * says Cosplay Allstars and member profile, never the
+	 * plugin name.
 	 *
 	 * @return array id, feature_version, message, link_label
 	 *               and link_shortcode.
 	 */
 	private static function current_notice() {
 		return array(
-			'id'              => 'gallery-0.80.0',
-			'feature_version' => '0.80.0',
-			'message'         => __( 'New feature added. The Cosplay Allstars {link} is here, with photos from our past events. Each event opens with its cover photo, with more photos under See more, and any photo can be opened larger. Photos you share to an event gallery still wait for an administrator to approve them first. Version: 0.80.0', 'cosplay-event-attendees-manager' ),
-			'link_label'      => __( 'Gallery', 'cosplay-event-attendees-manager' ),
-			'link_shortcode'  => 'ceam_gallery',
+			'id'              => 'profile-warrior-0.83.0',
+			'feature_version' => '0.83.0',
+			'message'         => __( 'New feature added. Profile Warrior is here. This automatic Cosplay Allstars badge appears on your member profile while it is 100% complete. If your profile drops below 100%, the badge goes away until you complete it again. Open {link} to see what is still missing. Version: 0.83.0', 'cosplay-event-attendees-manager' ),
+			'link_label'      => __( 'My Profile', 'cosplay-event-attendees-manager' ),
+			'link_shortcode'  => 'ceam_member_profile',
 			'link_url'        => '',
-			'available'       => true,
+			'available'       => 'yes' === CEAM_Awards::get_profile_warrior()['currently_awarding'],
 		);
 	}
 
@@ -188,7 +188,7 @@ class CEAM_Feature_Notice {
 	/**
 	 * The [ceam_version] shortcode (0.61.0).
 	 *
-	 * A small "Version 0.80.0" for below the awards in the members
+	 * A small "Version 0.83.0" for below the awards in the members
 	 * sidebar, read from CEAM_VERSION so every future release
 	 * updates it by itself. It said CEAM until 0.77.0;
 	 * members do not know the plugin by that name, so it

@@ -576,6 +576,13 @@ class CEAM_For_Fun {
 					$award_labels[] = (string) $types[ $key ]['label'];
 				}
 			}
+			// 0.83.0: Profile Warrior after the manual awards,
+			// in this card's existing text label format. The
+			// visibility, inactive and opt out checks above have
+			// already decided whether this member appears at all.
+			if ( CEAM_Awards::has_profile_warrior( $user_id ) ) {
+				$award_labels[] = CEAM_Awards::get_profile_warrior()['label'];
+			}
 			$groups = array();
 			foreach ( (array) CEAM_Groups::get_member_groups( $user_id ) as $group ) {
 				$groups[] = (string) $group->group_name;
