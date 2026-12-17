@@ -30,7 +30,7 @@ class CEAM_Character_Cards {
 	}
 
 	public function add_menu_page() {
-		add_submenu_page( 'ceam-dashboard', __( 'Character cards', 'cosplay-event-attendees-manager' ), __( 'Character cards', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-character-cards', array( $this, 'render_admin' ) );
+		CEAM_Admin_Navigation::register_page( 'ceam-dashboard', __( 'Character cards', 'cosplay-event-attendees-manager' ), __( 'Character cards', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-character-cards', array( $this, 'render_admin' ) );
 	}
 
 	/**

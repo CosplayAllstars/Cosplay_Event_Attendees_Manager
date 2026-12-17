@@ -22,7 +22,7 @@ class CEAM_Event_Fields_Admin {
 		add_action( 'admin_post_ceam_delete_event_field', array( $this, 'delete_field' ) );
 	}
 	public function menu() {
-		add_submenu_page( 'ceam-dashboard', __( 'Registration questions', 'cosplay-event-attendees-manager' ), __( 'Registration questions', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-event-fields', array( $this, 'page' ) );
+		CEAM_Admin_Navigation::register_page( 'ceam-dashboard', __( 'Registration questions', 'cosplay-event-attendees-manager' ), __( 'Registration questions', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-event-fields', array( $this, 'page' ) );
 	}
 	private function access() {
 		if ( ! current_user_can( 'manage_options' ) ) { wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to manage event questions.', 'cosplay-event-attendees-manager' ) ) ) ); }

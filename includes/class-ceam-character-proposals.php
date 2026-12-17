@@ -106,7 +106,7 @@ class CEAM_Character_Proposals {
 	 * @return void
 	 */
 	public function enqueue_moderation_assets($hook) {
-		if ( 'event-attendees_page_ceam-proposals' !== $hook ) { return; }
+		if ( 'admin_page_ceam-proposals' !== $hook && 'event-attendees_page_ceam-proposals' !== $hook ) { return; }
 		wp_enqueue_media();
 	}
 	/**
@@ -290,7 +290,7 @@ class CEAM_Character_Proposals {
 		foreach(preg_split('/\r\n|\r|\n/',(string)$raw) as $line){$line=trim($line);if(''===$line)continue;if(!self::is_valid_reference_link($line))continue;$links[]=esc_url_raw($line);}
 		return implode("\n",$links);
 	}
-	public function menu(){add_submenu_page('ceam-dashboard',__('Character proposals','cosplay-event-attendees-manager'),__('Character proposals','cosplay-event-attendees-manager'),'manage_options','ceam-proposals',array($this,'page'));}
+	public function menu(){CEAM_Admin_Navigation::register_page('ceam-dashboard',__('Character proposals','cosplay-event-attendees-manager'),__('Character proposals','cosplay-event-attendees-manager'),'manage_options','ceam-proposals',array($this,'page'));}
 	/**
 	 * Proposal IDs hidden from the admin list. Hidden proposals are kept
 	 * in the database, just in case; hiding only removes them from view.

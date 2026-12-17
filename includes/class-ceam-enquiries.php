@@ -65,7 +65,7 @@ class CEAM_Enquiries {
 	 * @return void
 	 */
 	public function add_menu_page() {
-		add_submenu_page(
+		CEAM_Admin_Navigation::register_page(
 			'ceam-dashboard',
 			__( 'Event enquiries', 'cosplay-event-attendees-manager' ),
 			__( 'Event enquiries', 'cosplay-event-attendees-manager' ),
