@@ -39,6 +39,24 @@
  * event's gallery, or repeated in the same selection,
  * is skipped rather than added twice.
  *
+ * 0.80.0: the Gallery. This event gallery stays the one
+ * home for event photos, with the event's cover image
+ * as its hero; there is no second gallery to keep in
+ * step. Photos gain one manual order per event
+ * (sort_order, schema 1.15.0, pending and approved
+ * together, dragged or moved by position in admin),
+ * an administrator adding photos chooses the credit,
+ * no credit or any WordPress user, starting on
+ * themselves, and [ceam_gallery] shows the archived
+ * events that have approved photos: hero whole, the
+ * first few photos, and the rest under See more. A
+ * photo in public, here and on the event's own page,
+ * opens in a larger view where the script is available
+ * and is a plain link to the larger WordPress size
+ * where it is not. Member submissions are unchanged in
+ * kind: credited to the member, and pending until an
+ * administrator approves them.
+ *
  * @package CosplayEventAttendeesManager
  */
 
@@ -57,6 +75,15 @@ class CEAM_Event_Gallery {
 	/** Most new photos a registered member can upload in one submission (0.58.0). */
 	const MEMBER_UPLOAD_LIMIT = 10;
 
+	/** Gallery photos shown before See more (0.80.0). */
+	const PHOTOS_BEFORE_MORE_OPTION = 'ceam_gallery_photos_before_more';
+
+	/** Gallery event order: newest or oldest first (0.80.0). */
+	const ORDER_OPTION = 'ceam_gallery_order';
+
+	/** Nonce action shared by the drag and position controls (0.80.0). */
+	const REORDER_NONCE = 'ceam_reorder_event_gallery';
+
 	/**
 	 * Register hooks: the admin screen and its handlers,
 	 * and the member submission handler.
@@ -69,7 +96,10 @@ class CEAM_Event_Gallery {
 		add_action( 'admin_post_ceam_upload_event_gallery_photo', array( $this, 'upload_photo' ) );
 		add_action( 'admin_post_ceam_approve_event_gallery_photo', array( $this, 'approve_photo' ) );
 		add_action( 'admin_post_ceam_delete_event_gallery_photo', array( $this, 'delete_photo' ) );
+		add_action( 'wp_ajax_ceam_reorder_event_gallery', array( $this, 'reorder_ajax' ) );
+		add_action( 'admin_post_ceam_move_event_gallery_photo', array( $this, 'move_photo' ) );
 		add_action( 'init', array( $this, 'handle_member_submission' ) );
+		add_shortcode( 'ceam_gallery', array( __CLASS__, 'render_gallery_shortcode' ) );
 	}
 
 	/**
@@ -104,12 +134,80 @@ class CEAM_Event_Gallery {
 	}
 
 	// ---------------------------------------------------------------
+	// Settings (0.80.0)
+	// ---------------------------------------------------------------
+
+	/**
+	 * How many gallery photos show before See more.
+	 *
+	 * 4 by default, the hero not counted, clamped to
+	 * 1-24: enough for a generous first look, never so
+	 * many that See more stops meaning anything on a
+	 * long archive page. A blank, negative or otherwise
+	 * unusable stored value reads as the default, as the
+	 * birthday window does.
+	 *
+	 * @return int 1-24.
+	 */
+	public static function photos_before_more() {
+		$count = get_option( self::PHOTOS_BEFORE_MORE_OPTION, 4 );
+		if ( ! is_numeric( $count ) || (int) $count < 1 ) {
+			return 4;
+		}
+		return min( 24, (int) $count );
+	}
+
+	/**
+	 * Sanitise the photos before See more setting.
+	 *
+	 * The same rule photos_before_more() reads by, so a
+	 * typed negative or blank value stores the default
+	 * rather than absint() turning -5 into 5 photos.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return int 1-24.
+	 */
+	public static function sanitize_photos_before_more( $value ) {
+		if ( ! is_numeric( $value ) || (int) $value < 1 ) {
+			return 4;
+		}
+		return min( 24, (int) $value );
+	}
+
+	/**
+	 * The Gallery's event order.
+	 *
+	 * Newest first by default, so the latest event leads
+	 * the page; oldest first tells the story from the
+	 * beginning instead. An archived event with no start
+	 * date sits after the dated events either way, rather
+	 * than being guessed into a year.
+	 *
+	 * @return string 'newest' or 'oldest'.
+	 */
+	public static function gallery_order() {
+		return 'oldest' === get_option( self::ORDER_OPTION, 'newest' ) ? 'oldest' : 'newest';
+	}
+
+	/**
+	 * Sanitise the Gallery order setting.
+	 *
+	 * @param mixed $value Submitted value.
+	 * @return string 'newest' or 'oldest'.
+	 */
+	public static function sanitize_gallery_order( $value ) {
+		return 'oldest' === $value ? 'oldest' : 'newest';
+	}
+
+	// ---------------------------------------------------------------
 	// Records
 	// ---------------------------------------------------------------
 
 	/**
-	 * One event's gallery photos, oldest first (the
-	 * order they joined the gallery). With no status,
+	 * One event's gallery photos in their manual order
+	 * (0.80.0; the 1.15.0 upgrade numbered them in the
+	 * created_at, id order they always showed in). With
+	 * no status,
 	 * every photo is returned; pass 'approved' or
 	 * 'pending' to narrow the list.
 	 *
@@ -127,9 +225,9 @@ class CEAM_Event_Gallery {
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		if ( in_array( $status, array( 'approved', 'pending' ), true ) ) {
-			return $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tables['event_gallery']} WHERE event_id = %d AND status = %s ORDER BY created_at ASC, id ASC", $event_id, $status ) );
+			return $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tables['event_gallery']} WHERE event_id = %d AND status = %s ORDER BY " . self::photo_order_sql(), $event_id, $status ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- the order clause is a fixed string from photo_order_sql(), with no user data in it.
 		}
-		return $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tables['event_gallery']} WHERE event_id = %d ORDER BY created_at ASC, id ASC", $event_id ) );
+		return $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tables['event_gallery']} WHERE event_id = %d ORDER BY " . self::photo_order_sql(), $event_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- the order clause is a fixed string from photo_order_sql(), with no user data in it.
 	}
 
 	/**
@@ -150,6 +248,78 @@ class CEAM_Event_Gallery {
 		}
 		/* translators: %d: user ID of a deleted account. */
 		return sprintf( __( 'User #%d', 'cosplay-event-attendees-manager' ), $user_id );
+	}
+
+	/**
+	 * The one gallery order clause (0.80.0).
+	 *
+	 * The manual number first, with created_at and id
+	 * settling any repeat the same way every time. A row
+	 * with no usable number (0 or less, which the 1.15.0
+	 * backfill and every write since leave behind only if
+	 * something outside the plugin wrote the row) sorts
+	 * after the numbered photos, never in front of a
+	 * manual order. A fixed string with no user data in
+	 * it, shared by every read so the admin list, the
+	 * event page, the Gallery and the reorder checks can
+	 * never disagree about the current order.
+	 *
+	 * @return string SQL order clause, without ORDER BY.
+	 */
+	private static function photo_order_sql() {
+		return '( sort_order <= 0 ) ASC, sort_order ASC, created_at ASC, id ASC';
+	}
+
+	/**
+	 * A photo's credit in public (0.80.0), or '' where
+	 * there is none to show.
+	 *
+	 * submitted_by 0 is no credit, chosen by an
+	 * administrator or simply never recorded, and an
+	 * account that no longer exists has no name a visitor
+	 * should be shown either. Both render no credit line
+	 * at all: member_name() and its Unknown and User #id
+	 * fallbacks are for the admin list, and never reach a
+	 * public or member page through here.
+	 *
+	 * @param int $user_id Credited user ID, 0 for none.
+	 * @return string Plain text, or ''.
+	 */
+	public static function public_credit_text( $user_id ) {
+		$user_id = (int) $user_id;
+		if ( ! $user_id ) {
+			return '';
+		}
+		$user = get_userdata( $user_id );
+		if ( ! $user ) {
+			return '';
+		}
+		$name = $user->display_name ? $user->display_name : $user->user_login;
+		if ( '' === trim( (string) $name ) ) {
+			return '';
+		}
+		/* translators: %s: display name of the person the photo is credited to. */
+		return sprintf( __( 'Photo by %s', 'cosplay-event-attendees-manager' ), $name );
+	}
+
+	/**
+	 * A photo's credit in the admin list (0.80.0).
+	 *
+	 * No credit is said plainly, because since 0.80.0 it
+	 * is a choice an administrator can make and should be
+	 * able to see they made. A deleted account keeps the
+	 * User #id fallback here, where it is a record rather
+	 * than a caption.
+	 *
+	 * @param int $user_id Credited user ID, 0 for none.
+	 * @return string Plain text.
+	 */
+	private static function admin_credit_text( $user_id ) {
+		if ( ! (int) $user_id ) {
+			return __( 'No credit', 'cosplay-event-attendees-manager' );
+		}
+		/* translators: %s: display name of the person the photo is credited to. */
+		return sprintf( __( 'Photo by %s', 'cosplay-event-attendees-manager' ), self::member_name( (int) $user_id ) );
 	}
 
 	// ---------------------------------------------------------------
@@ -182,41 +352,419 @@ class CEAM_Event_Gallery {
 	}
 
 	/**
-	 * The public gallery strip for one event (0.46.0):
-	 * its APPROVED photos as thumbnails, each linking
-	 * to the larger WordPress size and captioned with
-	 * its credit, "Photo by <name>". Pending photos
-	 * never appear here - this strip is the public
-	 * showcase on the public events list, and it
-	 * renders for logged-out visitors too. An event
-	 * with no approved photos renders nothing.
+	 * Load the Gallery style and larger-view script
+	 * (0.80.0), only where a gallery actually renders.
 	 *
-	 * @param int $event_id Event ID.
-	 * @return string HTML (possibly empty).
+	 * The shared public style goes first, because the
+	 * event titles are ceam-title headings and the event
+	 * page strip keeps its existing classes. Each gallery
+	 * asset is enqueued only where its file is there, and
+	 * versioned by modification time as the plugin's other
+	 * assets are, so a rebuilt file is never served from a
+	 * browser cache. With no script the photos stay plain
+	 * links to the larger WordPress size, so nothing here
+	 * depends on the script arriving.
+	 *
+	 * @return void
 	 */
-	public static function render_public_gallery( $event_id ) {
-		$photos = self::get_photos( $event_id, 'approved' );
-		if ( empty( $photos ) ) {
+	private static function enqueue_gallery_assets() {
+		wp_enqueue_style( 'ceam-public' );
+		$css = CEAM_PATH . 'assets/css/ceam-gallery.css';
+		if ( file_exists( $css ) ) {
+			$mtime = @filemtime( $css ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- an unreadable asset falls back to the plugin version.
+			wp_enqueue_style( 'ceam-gallery', CEAM_URL . 'assets/css/ceam-gallery.css', array( 'ceam-public' ), false !== $mtime ? (string) $mtime : CEAM_VERSION );
+		}
+		$js = CEAM_PATH . 'assets/js/ceam-gallery-lightbox.js';
+		if ( file_exists( $js ) ) {
+			$mtime = @filemtime( $js ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- an unreadable asset falls back to the plugin version.
+			wp_enqueue_script( 'ceam-gallery-lightbox', CEAM_URL . 'assets/js/ceam-gallery-lightbox.js', array(), false !== $mtime ? (string) $mtime : CEAM_VERSION, true );
+		}
+	}
+
+	/**
+	 * Attachment words as one plain line (0.80.0): tags
+	 * out, runs of whitespace closed up, nothing else
+	 * rewritten. Escaping stays with the caller, which
+	 * knows whether the words are going into an attribute
+	 * or onto the page.
+	 *
+	 * @param mixed $text Stored alt text or caption.
+	 * @return string Plain text.
+	 */
+	private static function plain_attachment_text( $text ) {
+		return trim( (string) preg_replace( '/\s+/', ' ', wp_strip_all_tags( (string) $text ) ) );
+	}
+
+	/**
+	 * A photo's alt text from the Media Library (0.80.0),
+	 * or '' where nobody has written one. Nothing is
+	 * invented from a file name: an empty alt with a named
+	 * link around it reads better than a camera's idea of
+	 * a name.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 * @return string Plain text.
+	 */
+	private static function attachment_alt_text( $attachment_id ) {
+		return self::plain_attachment_text( get_post_meta( (int) $attachment_id, '_wp_attachment_image_alt', true ) );
+	}
+
+	/**
+	 * The words under a photo in the larger view (0.80.0).
+	 *
+	 * The Media Library caption where there is one, the
+	 * alt text standing in where there is not, never both
+	 * saying the same thing twice, and the public credit
+	 * after them where the photo has one. A photo with no
+	 * words and no credit gets '', and the larger view
+	 * shows the photo alone.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 * @param int $credit_user_id Credited user ID, 0 for none.
+	 * @return string Plain text.
+	 */
+	private static function lightbox_caption_text( $attachment_id, $credit_user_id ) {
+		$caption = self::plain_attachment_text( wp_get_attachment_caption( (int) $attachment_id ) );
+		$words   = '' !== $caption ? $caption : self::attachment_alt_text( $attachment_id );
+		$parts   = array_filter( array( $words, self::public_credit_text( $credit_user_id ) ) );
+		return implode( ' · ', $parts );
+	}
+
+	/**
+	 * The addresses a gallery photo can open (0.80.0), or
+	 * null where there is no photo to show.
+	 *
+	 * A row whose attachment has been deleted from the
+	 * Media Library, or was never an image, renders
+	 * nothing anywhere rather than an empty frame, and an
+	 * event left with no showable approved photo leaves
+	 * the Gallery with it. The plain link is the larger
+	 * WordPress size, as the event page always linked; the
+	 * full address is carried for the larger view alone,
+	 * so the page itself still only ever displays resized
+	 * sizes.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 * @return array|null href and full addresses.
+	 */
+	private static function gallery_image_urls( $attachment_id ) {
+		$attachment_id = (int) $attachment_id;
+		if ( ! $attachment_id || 'attachment' !== get_post_type( $attachment_id ) || ! wp_attachment_is_image( $attachment_id ) ) {
+			return null;
+		}
+		$full  = wp_get_attachment_image_url( $attachment_id, 'full' );
+		$large = wp_get_attachment_image_url( $attachment_id, 'large' );
+		if ( ! $full && ! $large ) {
+			return null;
+		}
+		return array(
+			'href' => $large ? $large : $full,
+			'full' => $full ? $full : $large,
+		);
+	}
+
+	/**
+	 * One photo as a larger-view link (0.80.0), the one
+	 * markup contract the script reads.
+	 *
+	 * The group is the event, so the larger view steps
+	 * through that event's photos and no other event's,
+	 * on the Gallery and on the event's own page alike.
+	 * Without the script this is still a plain link to
+	 * the larger WordPress size. The link is named for a
+	 * screen reader from the caption or alt text where
+	 * there is one, and from the event where there is
+	 * not, because a page of links all called the same
+	 * thing helps nobody.
+	 *
+	 * @param int    $event_id       Event ID.
+	 * @param int    $attachment_id  Attachment ID.
+	 * @param int    $credit_user_id Credited user ID, 0 for none.
+	 * @param string $image_html     The image inside the link.
+	 * @param array  $urls           Addresses from gallery_image_urls().
+	 * @param string $event_title    Event title, where the caller has it.
+	 * @return string HTML.
+	 */
+	private static function lightbox_link( $event_id, $attachment_id, $credit_user_id, $image_html, $urls, $event_title = '' ) {
+		$caption = self::plain_attachment_text( wp_get_attachment_caption( (int) $attachment_id ) );
+		$words   = '' !== $caption ? $caption : self::attachment_alt_text( $attachment_id );
+		if ( '' !== $words ) {
+			/* translators: %s: the photo's caption or alt text. */
+			$label = sprintf( __( 'View larger photo: %s', 'cosplay-event-attendees-manager' ), $words );
+		} elseif ( '' !== trim( (string) $event_title ) ) {
+			/* translators: %s: the event's title. */
+			$label = sprintf( __( 'View larger photo from %s', 'cosplay-event-attendees-manager' ), $event_title );
+		} else {
+			$label = __( 'View larger photo', 'cosplay-event-attendees-manager' );
+		}
+		return '<a class="ceam-gallery-lightbox" href="' . esc_url( $urls['href'] ) . '"'
+			. ' data-ceam-gallery-group="event-' . absint( $event_id ) . '"'
+			. ' data-ceam-gallery-caption="' . esc_attr( self::lightbox_caption_text( $attachment_id, $credit_user_id ) ) . '"'
+			. ' data-ceam-gallery-full="' . esc_url( $urls['full'] ) . '"'
+			. ' aria-label="' . esc_attr( $label ) . '">' . $image_html . '</a>';
+	}
+
+	/**
+	 * One approved gallery photo as a figure (0.80.0),
+	 * shared by the Gallery and the event's own page so
+	 * the link, the alt text and the credit rule are
+	 * written once; only the size and the classes differ.
+	 * No credit, or an account that no longer exists,
+	 * renders no caption line at all.
+	 *
+	 * @param int    $event_id     Event ID.
+	 * @param object $photo        Approved gallery row.
+	 * @param string $size         WordPress image size.
+	 * @param string $item_class   Figure class.
+	 * @param string $credit_class Caption class.
+	 * @param string $event_title  Event title, where the caller has it.
+	 * @return string HTML, or '' where the photo cannot show.
+	 */
+	private static function photo_figure_html( $event_id, $photo, $size, $item_class, $credit_class, $event_title = '' ) {
+		$attachment_id = (int) $photo->attachment_id;
+		$urls          = self::gallery_image_urls( $attachment_id );
+		if ( ! $urls ) {
 			return '';
 		}
-		$out = '<div class="ceam-event-gallery"><h4 class="ceam-event-gallery-title">' . esc_html__( 'Event gallery', 'cosplay-event-attendees-manager' ) . '</h4><div class="ceam-event-gallery-list">';
-		foreach ( $photos as $photo ) {
-			$attachment_id = (int) $photo->attachment_id;
-			$thumb         = wp_get_attachment_image( $attachment_id, 'thumbnail', false, array( 'alt' => '' ) );
-			if ( ! $thumb ) {
+		$image = wp_get_attachment_image(
+			$attachment_id,
+			$size,
+			false,
+			array(
+				'alt'     => self::attachment_alt_text( $attachment_id ),
+				'loading' => 'lazy',
+			)
+		);
+		if ( ! $image ) {
+			return '';
+		}
+		$html   = '<figure class="' . esc_attr( $item_class ) . '">';
+		$html  .= self::lightbox_link( $event_id, $attachment_id, (int) $photo->submitted_by, $image, $urls, $event_title );
+		$credit = self::public_credit_text( (int) $photo->submitted_by );
+		if ( '' !== $credit ) {
+			$html .= '<figcaption class="' . esc_attr( $credit_class ) . '">' . esc_html( $credit ) . '</figcaption>';
+		}
+		$html .= '</figure>';
+		return $html;
+	}
+
+	/**
+	 * The public gallery strip for one event (0.46.0):
+	 * its APPROVED photos as thumbnails in their manual
+	 * order, each captioned with its credit where it has
+	 * one. Pending photos never appear here - this strip
+	 * is the public showcase on the event's own page, and
+	 * it renders for logged-out visitors too. An event
+	 * with no showable approved photos renders nothing,
+	 * and loads no gallery assets either.
+	 *
+	 * 0.80.0: each photo opens in the Gallery's larger
+	 * view, grouped by this event, with the larger
+	 * WordPress size as the plain link underneath. The
+	 * strip keeps its existing classes and its place on
+	 * the page, and the cover above it is untouched: the
+	 * cover is the Gallery's hero, while this page already
+	 * shows it as the event's heading image. A photo with
+	 * no credit no longer reads Photo by Unknown.
+	 *
+	 * @param int    $event_id    Event ID.
+	 * @param string $event_title Event title, for the links' names.
+	 * @return string HTML (possibly empty).
+	 */
+	public static function render_public_gallery( $event_id, $event_title = '' ) {
+		$items = array();
+		foreach ( self::get_photos( $event_id, 'approved' ) as $photo ) {
+			$item = self::photo_figure_html( $event_id, $photo, 'thumbnail', 'ceam-event-gallery-item', 'ceam-event-gallery-credit', $event_title );
+			if ( '' !== $item ) {
+				$items[] = $item;
+			}
+		}
+		if ( empty( $items ) ) {
+			return '';
+		}
+		self::enqueue_gallery_assets();
+		return '<div class="ceam-event-gallery"><h4 class="ceam-event-gallery-title">' . esc_html__( 'Event gallery', 'cosplay-event-attendees-manager' ) . '</h4><div class="ceam-event-gallery-list">'
+			. implode( '', $items ) . '</div></div>';
+	}
+
+	/**
+	 * One event's hero on the Gallery (0.80.0): the whole
+	 * photo, never the 16:9 centre crop the event lists
+	 * line their covers up with, so this carries the
+	 * gallery hero class and not the event cover classes.
+	 * The page displays the larger WordPress size and the
+	 * larger view carries the full address, as every
+	 * other photo here does.
+	 *
+	 * @param object $event          Event row.
+	 * @param int    $attachment_id  Hero attachment ID.
+	 * @param int    $credit_user_id Credited user ID, 0 for none.
+	 * @return string HTML, or '' where the photo cannot show.
+	 */
+	private static function gallery_hero_html( $event, $attachment_id, $credit_user_id ) {
+		$urls = self::gallery_image_urls( $attachment_id );
+		if ( ! $urls ) {
+			return '';
+		}
+		$image = wp_get_attachment_image( (int) $attachment_id, 'large', false, array( 'alt' => self::attachment_alt_text( $attachment_id ) ) );
+		if ( ! $image ) {
+			return '';
+		}
+		$html   = '<figure class="ceam-gallery-hero">';
+		$html  .= self::lightbox_link( (int) $event->id, $attachment_id, $credit_user_id, $image, $urls, $event->title );
+		$credit = self::public_credit_text( $credit_user_id );
+		if ( '' !== $credit ) {
+			$html .= '<figcaption class="ceam-gallery-credit">' . esc_html( $credit ) . '</figcaption>';
+		}
+		$html .= '</figure>';
+		return $html;
+	}
+
+	/**
+	 * The [ceam_gallery] shortcode (0.80.0): the Gallery.
+	 *
+	 * Archived events only, and only an archived event
+	 * with at least one approved gallery photo that can
+	 * still show. A cover on its own is not a gallery, so
+	 * a hero alone never appears, and drafts, planned,
+	 * open and closed events are excluded whatever photos
+	 * they hold. Pending photos are never read here at
+	 * all. Newest first by default, oldest first where
+	 * Settings says so, an undated archived event after
+	 * the dated ones either way, with jump links to each
+	 * event at the top.
+	 *
+	 * Each event reads as its title, dates, location and
+	 * description, its hero whole, then the Settings
+	 * number of photos and the rest under See more, with
+	 * the count worked out from the photos actually
+	 * hidden there. The hero is the cover image where one
+	 * is set and can show, and the first approved photo in
+	 * the manual order where there is none. Where the
+	 * cover attachment is also a gallery photo, that
+	 * photo is left out of the displayed list under the
+	 * hero: it is already on the page whole, and listing
+	 * it again would show the same photo twice and step
+	 * through it twice in the larger view. Only the
+	 * display changes. The row, its manual place and its
+	 * credit are untouched, the credit is carried onto
+	 * the hero, and the event's own page still shows the
+	 * photo in its strip. The fallback hero is left out
+	 * of the list in the same way, repeats of the same
+	 * attachment included.
+	 *
+	 * @return string HTML.
+	 */
+	public static function render_gallery_shortcode() {
+		self::enqueue_gallery_assets();
+		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
+			return '<div class="ceam-gallery-archive"><p class="ceam-gallery-empty">' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The Gallery is temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
+		}
+
+		global $wpdb;
+		$tables    = CEAM_Database::get_table_names();
+		$direction = 'oldest' === self::gallery_order() ? 'ASC' : 'DESC';
+		// The direction is one of two fixed words chosen
+		// above, never anything that arrived in a request.
+		$events = $wpdb->get_results(
+			"SELECT e.* FROM {$tables['events']} e
+			WHERE e.status = 'archived'
+			AND EXISTS ( SELECT 1 FROM {$tables['event_gallery']} g WHERE g.event_id = e.id AND g.status = 'approved' )
+			ORDER BY ( e.start_date IS NULL OR e.start_date = '0000-00-00' ) ASC, e.start_date {$direction}, e.end_date {$direction}, e.id {$direction}" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names from CEAM_Database and a fixed ASC or DESC chosen above.
+		);
+
+		$limit    = self::photos_before_more();
+		$sections = array();
+		foreach ( (array) $events as $event ) {
+			$photos = array();
+			foreach ( self::get_photos( (int) $event->id, 'approved' ) as $photo ) {
+				if ( self::gallery_image_urls( (int) $photo->attachment_id ) ) {
+					$photos[] = $photo;
+				}
+			}
+			if ( empty( $photos ) ) {
 				continue;
 			}
-			$large_url = wp_get_attachment_image_url( $attachment_id, 'large' );
-			$credit    = sprintf( /* translators: %s: display name of the member who submitted the photo. */ __( 'Photo by %s', 'cosplay-event-attendees-manager' ), self::member_name( (int) $photo->submitted_by ) );
-			$out      .= '<figure class="ceam-event-gallery-item">';
-			if ( $large_url ) {
-				$out .= '<a href="' . esc_url( $large_url ) . '">' . $thumb . '</a>';
+
+			$cover_id = isset( $event->cover_image_id ) ? (int) $event->cover_image_id : 0;
+			if ( $cover_id && self::gallery_image_urls( $cover_id ) ) {
+				$hero_id     = $cover_id;
+				$hero_credit = 0;
+				foreach ( $photos as $photo ) {
+					if ( (int) $photo->attachment_id === $cover_id ) {
+						$hero_credit = (int) $photo->submitted_by;
+						break;
+					}
+				}
 			} else {
-				$out .= $thumb;
+				$hero_id     = (int) $photos[0]->attachment_id;
+				$hero_credit = (int) $photos[0]->submitted_by;
 			}
-			$out .= '<figcaption class="ceam-event-gallery-credit">' . esc_html( $credit ) . '</figcaption></figure>';
+			$hero = self::gallery_hero_html( $event, $hero_id, $hero_credit );
+			if ( '' === $hero ) {
+				continue;
+			}
+
+			$items = array();
+			foreach ( $photos as $photo ) {
+				if ( (int) $photo->attachment_id === $hero_id ) {
+					continue;
+				}
+				$item = self::photo_figure_html( (int) $event->id, $photo, 'medium_large', 'ceam-gallery-item', 'ceam-gallery-credit', $event->title );
+				if ( '' !== $item ) {
+					$items[] = $item;
+				}
+			}
+
+			$event_id = (int) $event->id;
+			$html     = '<section class="ceam-gallery-event" id="ceam-gallery-event-' . $event_id . '" aria-labelledby="ceam-gallery-event-title-' . $event_id . '">';
+			$html    .= '<h2 class="ceam-title" id="ceam-gallery-event-title-' . $event_id . '">' . esc_html( $event->title ) . '</h2>';
+			$dates    = CEAM_Public::event_dates_text( $event );
+			if ( '' !== $dates ) {
+				$html .= '<p class="ceam-gallery-event-dates">' . esc_html( $dates ) . '</p>';
+			}
+			$location = isset( $event->location ) ? trim( (string) $event->location ) : '';
+			$postcode = isset( $event->postcode ) ? trim( (string) $event->postcode ) : '';
+			$venue    = implode( ', ', array_filter( array( $location, $postcode ) ) );
+			if ( '' !== $venue ) {
+				$html .= '<p class="ceam-gallery-event-location">' . esc_html( $venue ) . '</p>';
+			}
+			if ( isset( $event->description ) && '' !== trim( (string) $event->description ) ) {
+				$html .= '<div class="ceam-gallery-event-description">' . wp_kses_post( wpautop( $event->description ) ) . '</div>';
+			}
+			$html .= $hero;
+			$first = array_slice( $items, 0, $limit );
+			$rest  = array_slice( $items, $limit );
+			if ( $first ) {
+				$html .= '<div class="ceam-gallery-grid">' . implode( '', $first ) . '</div>';
+			}
+			if ( $rest ) {
+				$html .= '<details class="ceam-gallery-more"><summary>'
+					. esc_html( sprintf( /* translators: %d: photos hidden under See more. */ _n( 'See more (%d more photo)', 'See more (%d more photos)', count( $rest ), 'cosplay-event-attendees-manager' ), count( $rest ) ) )
+					. '</summary><div class="ceam-gallery-grid">' . implode( '', $rest ) . '</div></details>';
+			}
+			$html      .= '</section>';
+			$sections[] = array(
+				'id'    => $event_id,
+				'title' => $event->title,
+				'html'  => $html,
+			);
 		}
-		$out .= '</div></div>';
+
+		if ( empty( $sections ) ) {
+			return '<div class="ceam-gallery-archive"><p class="ceam-gallery-empty">' . esc_html__( 'There are no event photos to show yet.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+		}
+
+		$out = '<div class="ceam-gallery-archive">';
+		$out .= '<nav class="ceam-gallery-jump" aria-label="' . esc_attr__( 'Jump to an event', 'cosplay-event-attendees-manager' ) . '"><ul>';
+		foreach ( $sections as $section ) {
+			$out .= '<li><a href="#ceam-gallery-event-' . absint( $section['id'] ) . '">' . esc_html( $section['title'] ) . '</a></li>';
+		}
+		$out .= '</ul></nav>';
+		foreach ( $sections as $section ) {
+			$out .= $section['html'];
+		}
+		$out .= '</div>';
 		return $out;
 	}
 
@@ -271,6 +819,16 @@ class CEAM_Event_Gallery {
 		if ( is_array( $msg ) && isset( $msg['event_id'] ) && (int) $msg['event_id'] === $event_id ) {
 			delete_transient( 'ceam_event_gallery_result_' . $user_id );
 			$out .= self::result_notice_markup( $msg );
+		}
+
+		// 0.80.0: a frozen archived event's gallery is
+		// closed to members as it already was to
+		// administrators, so no form is offered for one.
+		// A result left by a submission sent before the
+		// event froze still shows above; the handler
+		// refuses a frozen event either way.
+		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
+			return '<div class="ceam-event-gallery-form">' === $out ? '' : $out . '</div>';
 		}
 
 		// The URL of the page being rendered, carried in
@@ -408,6 +966,14 @@ class CEAM_Event_Gallery {
 		}
 		if ( ! CEAM_Event_Files::user_is_registered( $event_id, $user_id ) ) {
 			$this->leave_submission_result( $user_id, $event_id, 'error', CEAM_Faults::tag( 'CEAM-FILE-008', __( 'Only members registered for this event can add photos to its gallery.', 'cosplay-event-attendees-manager' ) ) );
+			$this->redirect_back_from_submission();
+		}
+		// 0.80.0: the archive freeze reaches this handler
+		// too. Nothing is uploaded or stored, and the
+		// member is told plainly rather than shown the
+		// administrators' un-archive instructions.
+		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
+			$this->leave_submission_result( $user_id, $event_id, 'error', CEAM_Faults::tag( 'CEAM-FILE-006', __( 'This event gallery is closed, so your photo was not added.', 'cosplay-event-attendees-manager' ) ) );
 			$this->redirect_back_from_submission();
 		}
 
@@ -604,19 +1170,101 @@ class CEAM_Event_Gallery {
 	}
 
 	/**
+	 * One event's photo IDs and numbers in their actual
+	 * current order (0.80.0), pending and approved
+	 * together, by the one order clause every read uses.
+	 *
+	 * @param int  $event_id   Event ID.
+	 * @param bool $for_update Lock the rows inside a transaction.
+	 * @return array Rows with id and sort_order.
+	 */
+	private static function ordered_gallery_photos( $event_id, $for_update = false ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$sql    = $wpdb->prepare( "SELECT id, sort_order FROM {$tables['event_gallery']} WHERE event_id = %d ORDER BY " . self::photo_order_sql(), $event_id ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- the order clause is a fixed string from photo_order_sql(), with no user data in it.
+		if ( $for_update ) {
+			$sql .= ' FOR UPDATE';
+		}
+		return (array) $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared above; only a fixed FOR UPDATE may be appended.
+	}
+
+	/**
+	 * One event's photo IDs in their actual current order
+	 * (0.80.0).
+	 *
+	 * @param int  $event_id   Event ID.
+	 * @param bool $for_update Lock the rows inside a transaction.
+	 * @return int[] Photo IDs.
+	 */
+	private static function ordered_gallery_photo_ids( $event_id, $for_update = false ) {
+		$ids = array();
+		foreach ( self::ordered_gallery_photos( $event_id, $for_update ) as $row ) {
+			$ids[] = (int) $row->id;
+		}
+		return $ids;
+	}
+
+	/**
+	 * Renumber one event's photos 1..N in the order given
+	 * (0.80.0).
+	 *
+	 * The gallery's own renumber rather than
+	 * CEAM_Reorder::renumber_database(), which also writes
+	 * an updated_at this table has never had; the shape is
+	 * the shared one all the same, and the event stays in
+	 * every update's scope as a second guard beside the
+	 * caller's exact-set check. The caller owns the
+	 * transaction.
+	 *
+	 * @param int   $event_id Event ID.
+	 * @param array $ids      Photo IDs in final order.
+	 * @return bool Whether every update succeeded.
+	 */
+	private static function renumber_gallery_photos( $event_id, $ids ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		foreach ( array_values( $ids ) as $index => $id ) {
+			$result = $wpdb->update(
+				$tables['event_gallery'],
+				array( 'sort_order' => $index + 1 ),
+				array(
+					'id'       => (int) $id,
+					'event_id' => (int) $event_id,
+				),
+				array( '%d' ),
+				array( '%d', '%d' )
+			);
+			if ( false === $result ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
 	 * Add one gallery row unless the event already holds
 	 * that attachment (0.58.0).
 	 *
-	 * The table has no unique key on the pair and this
-	 * release changes no schema, so the check and the
-	 * insert run in one short transaction with the event
-	 * row locked: two submissions for the same event at
-	 * the same moment take turns here, and the second
-	 * sees the first one's row. One photo at a time, so
-	 * a batch keeps the photos that worked whatever
-	 * happens to the rest. Rows a gallery already held
-	 * twice before this release are left exactly as they
-	 * are; this only stops a new second row.
+	 * The table has no unique key on the pair, so the
+	 * check and the insert run in one short transaction
+	 * with the event row locked: two submissions for the
+	 * same event at the same moment take turns here, and
+	 * the second sees the first one's row. One photo at a
+	 * time, so a batch keeps the photos that worked
+	 * whatever happens to the rest. Rows a gallery
+	 * already held twice before 0.58.0 are left exactly
+	 * as they are; this only stops a new second row.
+	 *
+	 * 0.80.0: a new photo joins the end of the manual
+	 * order, so a batch lands in the order it was chosen
+	 * and nothing an administrator has arranged moves.
+	 * The event lock above is what serialises this with a
+	 * reorder or a delete of the same event, which lock
+	 * the event first in the same way. Numbers that are
+	 * not already 1..N, a gap or a repeat left by anything
+	 * outside the plugin, are closed in the order everyone
+	 * saw before the new photo is numbered; a clean list
+	 * is not rewritten photo by photo just to add one.
 	 *
 	 * @param int    $event_id      Event ID.
 	 * @param int    $attachment_id Attachment ID.
@@ -639,6 +1287,24 @@ class CEAM_Event_Gallery {
 			$wpdb->query( 'ROLLBACK' );
 			return 'duplicate';
 		}
+		$current = self::ordered_gallery_photos( $event_id, true );
+		$clean   = true;
+		foreach ( $current as $index => $row ) {
+			if ( (int) $row->sort_order !== $index + 1 ) {
+				$clean = false;
+				break;
+			}
+		}
+		if ( ! $clean ) {
+			$ids = array();
+			foreach ( $current as $row ) {
+				$ids[] = (int) $row->id;
+			}
+			if ( ! self::renumber_gallery_photos( $event_id, $ids ) ) {
+				$wpdb->query( 'ROLLBACK' );
+				return 'failed';
+			}
+		}
 		$result = $wpdb->insert(
 			$tables['event_gallery'],
 			array(
@@ -646,9 +1312,10 @@ class CEAM_Event_Gallery {
 				'attachment_id' => $attachment_id,
 				'submitted_by'  => $user_id,
 				'status'        => $status,
+				'sort_order'    => count( $current ) + 1,
 				'created_at'    => $created_at,
 			),
-			array( '%d', '%d', '%d', '%s', '%s' )
+			array( '%d', '%d', '%d', '%s', '%d', '%s' )
 		);
 		if ( false === $result || false === $wpdb->query( 'COMMIT' ) ) {
 			$wpdb->query( 'ROLLBACK' );
@@ -768,20 +1435,28 @@ class CEAM_Event_Gallery {
 	 * as a pure success never does. Counts and reasons
 	 * only: no file name and no path is ever in it.
 	 *
-	 * @param array $result Batch tally.
-	 * @param bool  $admin  Administrator batch, approved at
-	 *                      once, rather than a member's.
+	 * @param array    $result         Batch tally.
+	 * @param bool     $admin          Administrator batch, approved at
+	 *                                  once, rather than a member's.
+	 * @param int|null $credit_user_id Credit an administrator chose,
+	 *                                  0 for none, null where no
+	 *                                  choice was in play.
 	 * @return string Plain text.
 	 */
-	private static function batch_result_message( $result, $admin ) {
+	private static function batch_result_message( $result, $admin, $credit_user_id = null ) {
 		$added   = (int) $result['added'];
 		$skipped = (int) $result['skipped'];
 		$refused = array_sum( $result['refusals'] );
 		if ( $admin ) {
 			/* translators: 1: photos added, 2: photos skipped, 3: photos refused. */
 			$message = sprintf( __( '%1$d photo(s) added. %2$d skipped. %3$d refused.', 'cosplay-event-attendees-manager' ), $added, $skipped, $refused );
-			if ( $added ) {
-				$message .= ' ' . __( 'Added photos are approved straight away and credited to you.', 'cosplay-event-attendees-manager' );
+			if ( $added && 0 === $credit_user_id ) {
+				$message .= ' ' . __( 'Added photos are approved straight away, with no credit.', 'cosplay-event-attendees-manager' );
+			} elseif ( $added && null !== $credit_user_id ) {
+				/* translators: %s: display name of the person the photos are credited to. */
+				$message .= ' ' . sprintf( __( 'Added photos are approved straight away and credited to %s.', 'cosplay-event-attendees-manager' ), self::member_name( (int) $credit_user_id ) );
+			} elseif ( $added ) {
+				$message .= ' ' . __( 'Added photos are approved straight away.', 'cosplay-event-attendees-manager' );
 			}
 		} else {
 			/* translators: 1: photos sent, 2: photos skipped, 3: photos refused. */
@@ -819,6 +1494,101 @@ class CEAM_Event_Gallery {
 	// ---------------------------------------------------------------
 
 	/**
+	 * The credit choice on an administrator's add form
+	 * (0.80.0): no credit, or any WordPress user, starting
+	 * on the administrator themselves, which is what every
+	 * administrator addition was credited as before this
+	 * release. A member gets no such choice: their own
+	 * submission is always credited to them. The email
+	 * beside each name is the reserved character picker's
+	 * pattern, there to tell two people with one name
+	 * apart, and it stays on this administrators-only
+	 * screen.
+	 *
+	 * @param string $field_id Element ID, one per form.
+	 * @return string HTML table row.
+	 */
+	private function credit_field_html( $field_id ) {
+		$current = get_current_user_id();
+		$html    = '<tr><th scope="row"><label for="' . esc_attr( $field_id ) . '">' . esc_html__( 'Credit', 'cosplay-event-attendees-manager' ) . '</label></th><td>';
+		$html   .= '<select id="' . esc_attr( $field_id ) . '" name="ceam_gallery_credit_user_id">';
+		$html   .= '<option value="0">' . esc_html__( 'No credit', 'cosplay-event-attendees-manager' ) . '</option>';
+		foreach ( get_users( array( 'orderby' => 'display_name', 'fields' => array( 'ID', 'display_name', 'user_login', 'user_email' ) ) ) as $credit_user ) {
+			$name  = $credit_user->display_name ? $credit_user->display_name : $credit_user->user_login;
+			$html .= '<option value="' . absint( $credit_user->ID ) . '" ' . selected( $current, (int) $credit_user->ID, false ) . '>' . esc_html( $name . ' (' . $credit_user->user_email . ')' ) . '</option>';
+		}
+		$html .= '</select>';
+		$html .= '<p class="description">' . esc_html__( 'Starts on you. Choose another person where the photos are theirs, or No credit where no name should show. The choice applies to every photo in this submission.', 'cosplay-event-attendees-manager' ) . '</p>';
+		$html .= '</td></tr>';
+		return $html;
+	}
+
+	/**
+	 * The credit an administrator posted (0.80.0), checked
+	 * before a file is stored or a row is written.
+	 *
+	 * No field at all is a form left open over the update,
+	 * and keeps the old behaviour, the administrator
+	 * themselves. A field that is there must be 0, no
+	 * credit, or the ID of a user who exists: anything
+	 * else, a negative number absint() would quietly turn
+	 * into somebody else included, is refused whole rather
+	 * than guessed at, so a batch is never credited to a
+	 * person nobody chose.
+	 *
+	 * @return int|null User ID, 0 for no credit, null where invalid.
+	 */
+	private function posted_credit_user_id() {
+		if ( ! isset( $_POST['ceam_gallery_credit_user_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the caller has already checked its own form nonce.
+			return get_current_user_id();
+		}
+		if ( ! is_scalar( $_POST['ceam_gallery_credit_user_id'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the caller has already checked its own form nonce.
+			return null;
+		}
+		$raw = sanitize_text_field( wp_unslash( $_POST['ceam_gallery_credit_user_id'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the caller has already checked its own form nonce.
+		if ( 1 !== preg_match( '/^(0|[1-9][0-9]*)$/', $raw ) ) {
+			return null;
+		}
+		$user_id = (int) $raw;
+		if ( ! $user_id ) {
+			return 0;
+		}
+		return get_userdata( $user_id ) ? $user_id : null;
+	}
+
+	/**
+	 * Refuse an invalid credit before anything is stored
+	 * (0.80.0), through the same per-administrator result
+	 * a batch report uses.
+	 *
+	 * @param int $event_id Event ID.
+	 * @return void
+	 */
+	private function refuse_invalid_credit( $event_id ) {
+		$this->leave_admin_result( $event_id, 'error', CEAM_Faults::tag( 'CEAM-FILE-014', __( 'The credit chosen is not a user on this site. Nothing was added. Choose No credit or a person and try again.', 'cosplay-event-attendees-manager' ) ) );
+		$this->redirect( $event_id, 'gallery_batch' );
+	}
+
+	/**
+	 * The plain message for a reorder error key (0.80.0).
+	 * The order codes are the shared ones the other
+	 * reorder screens already use, so this screen adds no
+	 * fault code of its own.
+	 *
+	 * @param string $error Error key.
+	 * @return string
+	 */
+	private function reorder_error_message( $error ) {
+		if ( 'frozen' === $error ) {
+			return CEAM_Archive::frozen_message();
+		}
+		if ( 'reorder_stale' === $error ) {
+			return CEAM_Faults::tag( 'CEAM-GEN-007', __( 'The photo order was not changed because this gallery has changed since the page was loaded. Reload the page and try again.', 'cosplay-event-attendees-manager' ) );
+		}
+		return CEAM_Faults::tag( 'CEAM-GEN-007', __( 'The photo order was not changed because the event or photo list could not be verified, or because of a database error.', 'cosplay-event-attendees-manager' ) );
+	}
+
+	/**
 	 * Render the Event gallery screen: an event picker,
 	 * then that event's two add forms and its photo
 	 * list. The shape follows the Event files screen -
@@ -828,16 +1598,20 @@ class CEAM_Event_Gallery {
 	 * photos either by choosing up to 100 already in
 	 * the Media Library or by uploading up to 20 new
 	 * ones (through the same guardrail the member form
-	 * uses, file by file); their own additions are
-	 * approved at once. A member's
-	 * submissions sit in the list as Pending until they
-	 * are approved here.
+	 * uses, file by file); their additions are approved
+	 * at once, credited as chosen on the form since
+	 * 0.80.0. A member's submissions sit in the list as
+	 * Pending until they are approved here. The list is
+	 * the manual order, pending and approved together,
+	 * dragged or moved by typed position through the
+	 * shared CEAM_Reorder controls.
 	 *
 	 * A frozen archived event's gallery is read-only:
 	 * the screen shows the archive's frozen message,
-	 * the forms and the Approve/Delete actions are
-	 * withheld, and the handlers refuse - the same rule
-	 * the event's files live under.
+	 * the forms, the reorder controls and the
+	 * Approve/Delete actions are withheld, the positions
+	 * read as plain numbers, and every handler refuses -
+	 * the same rule the event's files live under.
 	 *
 	 * @return void
 	 */
@@ -875,7 +1649,20 @@ class CEAM_Event_Gallery {
 			}
 		}
 
-		wp_enqueue_style( 'ceam-admin' );
+		$photo_ids = array();
+		foreach ( (array) $photos as $listed_photo ) {
+			$photo_ids[] = (int) $listed_photo->id;
+		}
+		$reorder_enabled = $event_id && ! $frozen && ! empty( $photo_ids );
+		$reorder_context = array(
+			'event_id'    => $event_id,
+			'fingerprint' => CEAM_Reorder::fingerprint( $photo_ids ),
+		);
+		if ( $reorder_enabled ) {
+			CEAM_Reorder::enqueue();
+		} else {
+			wp_enqueue_style( 'ceam-admin' );
+		}
 		wp_enqueue_media();
 		?>
 		<div class="wrap">
@@ -892,6 +1679,10 @@ class CEAM_Event_Gallery {
 				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Photo removed from the gallery. The photo itself stays in the Media Library.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( 'photo_error' === $message ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-FILE-014', __( 'The photo could not be added. Choose a photo and try again.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
+			<?php elseif ( 'reorder_saved' === $message ) : ?>
+				<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'Order saved.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( in_array( $message, array( 'reorder_stale', 'reorder_error', 'frozen' ), true ) ) : ?>
+				<div class="notice notice-error"><p><?php echo esc_html( $this->reorder_error_message( $message ) ); ?></p></div>
 			<?php endif; ?>
 
 			<?php if ( ! $events ) : ?>
@@ -926,10 +1717,11 @@ class CEAM_Event_Gallery {
 										<span class="ceam-event-gallery-attachment-ids"></span>
 										<button type="button" class="button ceam-event-gallery-select"><?php esc_html_e( 'Select photos', 'cosplay-event-attendees-manager' ); ?></button>
 										<div class="ceam-event-gallery-preview" aria-live="polite"></div>
-										<p class="description"><?php echo esc_html( sprintf( /* translators: %d: most photos in one submission. */ __( 'Choose up to %d photos from the Media Library. They are added in the order you choose them, credited to you and approved straight away. A photo already in this gallery is skipped.', 'cosplay-event-attendees-manager' ), self::MEDIA_BATCH_LIMIT ) ); ?></p>
+										<p class="description"><?php echo esc_html( sprintf( /* translators: %d: most photos in one submission. */ __( 'Choose up to %d photos from the Media Library. They are added at the end of the gallery, in the order you choose them, and approved straight away. A photo already in this gallery is skipped.', 'cosplay-event-attendees-manager' ), self::MEDIA_BATCH_LIMIT ) ); ?></p>
 									</div>
 								</td>
 							</tr>
+							<?php echo $this->credit_field_html( 'ceam-gallery-media-credit' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built above from escaped parts. ?>
 						</table>
 						<?php submit_button( __( 'Add photos', 'cosplay-event-attendees-manager' ) ); ?>
 					</form>
@@ -947,6 +1739,7 @@ class CEAM_Event_Gallery {
 									<p class="description"><?php echo esc_html( sprintf( /* translators: %d: most photos in one submission. */ __( 'Up to %d photos at a time, each checked on its own.', 'cosplay-event-attendees-manager' ), self::ADMIN_UPLOAD_LIMIT ) . ' ' . self::upload_guidance_text() ); ?></p>
 								</td>
 							</tr>
+							<?php echo $this->credit_field_html( 'ceam-gallery-upload-credit' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built above from escaped parts. ?>
 						</table>
 						<?php submit_button( __( 'Upload photos', 'cosplay-event-attendees-manager' ) ); ?>
 					</form>
@@ -954,27 +1747,52 @@ class CEAM_Event_Gallery {
 
 				<hr>
 				<h2><?php esc_html_e( 'Photos in this gallery', 'cosplay-event-attendees-manager' ); ?></h2>
+				<?php if ( $reorder_enabled ) : ?>
+					<p class="description"><?php esc_html_e( 'This is the order the photos show in. Drag a photo by its handle, or type its position and choose Move. Pending photos keep their place in the same list, so approving one never moves it, and a new photo joins the end.', 'cosplay-event-attendees-manager' ); ?></p>
+					<?php echo CEAM_Reorder::status( 'ceam-event-gallery-reorder-status' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- status line HTML built with escaped values in CEAM_Reorder. ?>
+				<?php endif; ?>
 				<table class="widefat striped">
 					<thead>
 						<tr>
 							<th><?php esc_html_e( 'Photo', 'cosplay-event-attendees-manager' ); ?></th>
+							<th><?php esc_html_e( 'Position', 'cosplay-event-attendees-manager' ); ?></th>
 							<th><?php esc_html_e( 'Credit', 'cosplay-event-attendees-manager' ); ?></th>
 							<th><?php esc_html_e( 'Status', 'cosplay-event-attendees-manager' ); ?></th>
 							<th><?php esc_html_e( 'Added', 'cosplay-event-attendees-manager' ); ?></th>
 							<th><?php esc_html_e( 'Actions', 'cosplay-event-attendees-manager' ); ?></th>
 						</tr>
 					</thead>
+					<?php if ( $reorder_enabled ) : ?>
+					<tbody class="ceam-reorder-list"<?php echo CEAM_Reorder::list_attributes( 'ceam_reorder_event_gallery', self::REORDER_NONCE, $reorder_context, 'ceam-event-gallery-reorder-status' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- attributes escaped in CEAM_Reorder. ?>>
+					<?php else : ?>
 					<tbody>
+					<?php endif; ?>
 						<?php if ( empty( $photos ) ) : ?>
-							<tr><td colspan="5"><?php esc_html_e( 'No photos have been added to this event\'s gallery yet.', 'cosplay-event-attendees-manager' ); ?></td></tr>
+							<tr><td colspan="6"><?php esc_html_e( 'No photos have been added to this event\'s gallery yet.', 'cosplay-event-attendees-manager' ); ?></td></tr>
 						<?php else : ?>
-							<?php foreach ( $photos as $photo ) : ?>
-								<tr>
+							<?php foreach ( $photos as $photo_index => $photo ) : ?>
+								<tr class="ceam-reorder-item" data-ceam-reorder-id="<?php echo esc_attr( (int) $photo->id ); ?>">
 									<td>
 										<?php echo wp_get_attachment_image( (int) $photo->attachment_id, 'thumbnail', false, array( 'alt' => '' ) ); ?>
 										<br><small><?php echo esc_html( $this->attachment_label( (int) $photo->attachment_id ) ); ?></small>
 									</td>
-									<td><?php echo esc_html( sprintf( /* translators: %s: display name of the member who submitted the photo. */ __( 'Photo by %s', 'cosplay-event-attendees-manager' ), self::member_name( (int) $photo->submitted_by ) ) ); ?></td>
+									<td>
+										<?php
+										echo CEAM_Reorder::controls( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- controls HTML built with escaped values in CEAM_Reorder.
+											array(
+												'post_action'  => 'ceam_move_event_gallery_photo',
+												'nonce_action' => self::REORDER_NONCE,
+												'item'         => (int) $photo->id,
+												'position'     => $photo_index + 1,
+												'count'        => count( $photos ),
+												'label'        => $this->attachment_label( (int) $photo->attachment_id ),
+												'context'      => $reorder_context,
+												'enabled'      => $reorder_enabled,
+											)
+										);
+										?>
+									</td>
+									<td><?php echo esc_html( self::admin_credit_text( (int) $photo->submitted_by ) ); ?></td>
 									<td><?php echo 'pending' === $photo->status ? esc_html__( 'Pending approval', 'cosplay-event-attendees-manager' ) : esc_html__( 'Approved', 'cosplay-event-attendees-manager' ); ?></td>
 									<td><?php echo esc_html( date_i18n( get_option( 'date_format' ), strtotime( $photo->created_at ) ) ); ?></td>
 									<td>
@@ -1001,8 +1819,10 @@ class CEAM_Event_Gallery {
 	/**
 	 * Add Media Library photos to an event's gallery
 	 * (the picker form), up to 100 in selection order
-	 * since 0.58.0. An administrator's own additions
-	 * are approved at once and credited to them; a photo
+	 * since 0.58.0. An administrator's additions are
+	 * approved at once and credited as chosen on the
+	 * form, no credit or any WordPress user, starting on
+	 * themselves (0.80.0); a photo
 	 * already in the gallery, or repeated in the
 	 * selection, is skipped, and the usable rest are
 	 * kept whatever is refused.
@@ -1023,6 +1843,11 @@ class CEAM_Event_Gallery {
 		}
 		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
 			wp_die( esc_html( CEAM_Archive::frozen_message() ) );
+		}
+
+		$credit_user_id = $this->posted_credit_user_id();
+		if ( null === $credit_user_id ) {
+			$this->refuse_invalid_credit( $event_id );
 		}
 
 		// 0.58.0: the picker sends one hidden field per
@@ -1071,7 +1896,7 @@ class CEAM_Event_Gallery {
 				$result['refusals']['not_image'] = isset( $result['refusals']['not_image'] ) ? $result['refusals']['not_image'] + 1 : 1;
 				continue;
 			}
-			$written = self::insert_gallery_photo( $event_id, $attachment_id, get_current_user_id(), 'approved', $created_at );
+			$written = self::insert_gallery_photo( $event_id, $attachment_id, $credit_user_id, 'approved', $created_at );
 			if ( 'added' === $written ) {
 				$result['added']++;
 			} elseif ( 'duplicate' === $written ) {
@@ -1080,7 +1905,7 @@ class CEAM_Event_Gallery {
 				$result['refusals']['save_failed'] = isset( $result['refusals']['save_failed'] ) ? $result['refusals']['save_failed'] + 1 : 1;
 			}
 		}
-		$this->leave_admin_result( $event_id, self::batch_result_type( $result ), self::batch_result_message( $result, true ) );
+		$this->leave_admin_result( $event_id, self::batch_result_type( $result ), self::batch_result_message( $result, true, $credit_user_id ) );
 		$this->redirect( $event_id, 'gallery_batch' );
 	}
 
@@ -1090,8 +1915,12 @@ class CEAM_Event_Gallery {
 	 * through the same guardrail the member form uses:
 	 * over 8 MB or not a JPG, PNG or WebP is refused and
 	 * counted, nothing of it is stored, and the usable
-	 * rest are kept. An administrator's own uploads are
-	 * approved at once and credited to them.
+	 * rest are kept. An administrator's uploads are
+	 * approved at once and credited as chosen on the
+	 * form, no credit or any WordPress user, starting on
+	 * themselves (0.80.0). The credit is checked before
+	 * a file is stored, so an invalid one uploads
+	 * nothing.
 	 *
 	 * @return void
 	 */
@@ -1111,6 +1940,11 @@ class CEAM_Event_Gallery {
 			wp_die( esc_html( CEAM_Archive::frozen_message() ) );
 		}
 
+		$credit_user_id = $this->posted_credit_user_id();
+		if ( null === $credit_user_id ) {
+			$this->refuse_invalid_credit( $event_id );
+		}
+
 		$files = self::normalised_uploads( 'ceam_gallery_upload' );
 		if ( empty( $files ) ) {
 			$this->leave_admin_result( $event_id, 'error', CEAM_Faults::tag( 'CEAM-FILE-009', __( 'Choose a photo to upload first.', 'cosplay-event-attendees-manager' ) ) );
@@ -1120,14 +1954,16 @@ class CEAM_Event_Gallery {
 			$this->leave_admin_result( $event_id, 'error', self::batch_limit_message( self::ADMIN_UPLOAD_LIMIT ) );
 			$this->redirect( $event_id, 'gallery_batch' );
 		}
-		$result = self::add_uploaded_photos( 'ceam_gallery_upload', $files, $event_id, get_current_user_id(), 'approved' );
-		$this->leave_admin_result( $event_id, self::batch_result_type( $result ), self::batch_result_message( $result, true ) );
+		$result = self::add_uploaded_photos( 'ceam_gallery_upload', $files, $event_id, $credit_user_id, 'approved' );
+		$this->leave_admin_result( $event_id, self::batch_result_type( $result ), self::batch_result_message( $result, true, $credit_user_id ) );
 		$this->redirect( $event_id, 'gallery_batch' );
 	}
 
 	/**
 	 * Approve one pending photo: it joins the public
-	 * gallery strip on the public events list.
+	 * gallery in the place it already holds in the manual
+	 * order (0.80.0). Only the status is written, so
+	 * approving a photo can never move it or any other.
 	 *
 	 * @return void
 	 */
@@ -1148,7 +1984,7 @@ class CEAM_Event_Gallery {
 			wp_die( esc_html( CEAM_Archive::frozen_message() ) );
 		}
 
-		$result = $wpdb->update( $tables['event_gallery'], array( 'status' => 'approved' ), array( 'id' => $photo_id ), array( '%s' ), array( '%d' ) );
+		$result = $wpdb->update( $tables['event_gallery'], array( 'status' => 'approved' ), array( 'id' => $photo_id, 'event_id' => $event_id ), array( '%s' ), array( '%d', '%d' ) );
 		$this->redirect( $event_id, false === $result ? 'photo_error' : 'photo_approved' );
 	}
 
@@ -1157,6 +1993,15 @@ class CEAM_Event_Gallery {
 	 * attachment itself stays in the Media Library - the
 	 * plugin's standing convention for anything that
 	 * points at an attachment.
+	 *
+	 * 0.80.0: one transaction, the event locked first as
+	 * an insert or a reorder locks it, so the three take
+	 * turns rather than numbering over each other. The
+	 * photo is rechecked under the lock, then the
+	 * remaining photos are renumbered 1..N in the order
+	 * they already showed, so a delete closes its own gap
+	 * and moves nothing else. A failure rolls the lot
+	 * back, the photo included.
 	 *
 	 * @return void
 	 */
@@ -1177,8 +2022,174 @@ class CEAM_Event_Gallery {
 			wp_die( esc_html( CEAM_Archive::frozen_message() ) );
 		}
 
-		$result = $wpdb->delete( $tables['event_gallery'], array( 'id' => $photo_id ), array( '%d' ) );
-		$this->redirect( $event_id, false === $result ? 'photo_error' : 'photo_deleted' );
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+			$this->redirect( $event_id, 'photo_error' );
+		}
+		$wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['events']} WHERE id = %d FOR UPDATE", $event_id ) );
+		$current = self::ordered_gallery_photo_ids( $event_id, true );
+		if ( ! in_array( $photo_id, $current, true ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			$this->redirect( $event_id, 'photo_error' );
+		}
+		$deleted   = $wpdb->delete( $tables['event_gallery'], array( 'id' => $photo_id, 'event_id' => $event_id ), array( '%d', '%d' ) );
+		$remaining = array_values( array_diff( $current, array( $photo_id ) ) );
+		if ( 1 !== $deleted || ! self::renumber_gallery_photos( $event_id, $remaining ) || false === $wpdb->query( 'COMMIT' ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			$this->redirect( $event_id, 'photo_error' );
+		}
+		$this->redirect( $event_id, 'photo_deleted' );
+	}
+
+	/**
+	 * Save a dragged photo order for one event (0.80.0).
+	 *
+	 * The shared reorder shape: the posted order must be
+	 * exactly this event's current photos, pending
+	 * included, and the fingerprint must still match the
+	 * list the page was loaded with. Anything else is
+	 * refused plainly rather than guessed at.
+	 *
+	 * @return void
+	 */
+	public function reorder_ajax() {
+		CEAM_Reorder::ajax_access( self::REORDER_NONCE );
+		$scope = $this->begin_gallery_reorder();
+		if ( isset( $scope['error'] ) ) {
+			CEAM_Reorder::ajax_error( $this->reorder_error_message( $scope['error'] ), $scope['status'] );
+		}
+		$ordered = CEAM_Reorder::valid_order( CEAM_Reorder::posted_order(), $scope['ids'] );
+		if ( null === $ordered ) {
+			global $wpdb;
+			$wpdb->query( 'ROLLBACK' );
+			CEAM_Reorder::ajax_error( $this->reorder_error_message( 'reorder_error' ) );
+		}
+		if ( ! $this->finish_gallery_reorder( $scope, $ordered ) ) {
+			CEAM_Reorder::ajax_error( $this->reorder_error_message( 'reorder_error' ), 500 );
+		}
+		CEAM_Reorder::ajax_success( CEAM_Reorder::fingerprint( array_map( 'intval', $ordered ) ) );
+	}
+
+	/**
+	 * Move one photo to a typed position (0.80.0).
+	 *
+	 * The no-JavaScript, keyboard and phone route, with
+	 * exactly the same scope validation as dragging.
+	 * Everything between the old and new places shifts;
+	 * this is never a swap.
+	 *
+	 * @return void
+	 */
+	public function move_photo() {
+		$this->access();
+		CEAM_Faults::check_admin_referer( self::REORDER_NONCE );
+		$scope = $this->begin_gallery_reorder();
+		if ( isset( $scope['error'] ) ) {
+			$this->redirect( $scope['event_id'], $scope['error'] );
+		}
+		$ordered = CEAM_Reorder::move( $scope['ids'], CEAM_Reorder::posted_item(), CEAM_Reorder::posted_position() );
+		if ( null === $ordered ) {
+			global $wpdb;
+			$wpdb->query( 'ROLLBACK' );
+			$this->redirect( $scope['event_id'], 'reorder_error' );
+		}
+		if ( ! $this->finish_gallery_reorder( $scope, $ordered ) ) {
+			$this->redirect( $scope['event_id'], 'reorder_error' );
+		}
+		$this->redirect( $scope['event_id'], 'reorder_saved' );
+	}
+
+	/**
+	 * Validate one reorder request and leave its
+	 * transaction open on success (0.80.0).
+	 *
+	 * The event row and its photo rows are locked, the
+	 * event first as an insert or a delete locks it, then
+	 * the event, the archive freeze and the fingerprint
+	 * of the ordered IDs are all checked against current
+	 * records. Nothing outside the posted event is read
+	 * into the list, so neither endpoint can move a photo
+	 * into another event, and a frozen archived event is
+	 * refused here as every other gallery handler refuses
+	 * it. On error the transaction has already been
+	 * rolled back.
+	 *
+	 * @return array Scope with event_id and ids, or error,
+	 *               status and event_id.
+	 */
+	private function begin_gallery_reorder() {
+		$context  = CEAM_Reorder::context();
+		$event_id = isset( $context['event_id'] ) ? absint( $context['event_id'] ) : 0;
+		if ( ! $event_id || empty( $context['fingerprint'] ) ) {
+			return array(
+				'error'    => 'reorder_error',
+				'status'   => 400,
+				'event_id' => $event_id,
+			);
+		}
+
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+			return array(
+				'error'    => 'reorder_error',
+				'status'   => 500,
+				'event_id' => $event_id,
+			);
+		}
+		if ( ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['events']} WHERE id = %d FOR UPDATE", $event_id ) ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return array(
+				'error'    => 'reorder_error',
+				'status'   => 404,
+				'event_id' => $event_id,
+			);
+		}
+		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return array(
+				'error'    => 'frozen',
+				'status'   => 403,
+				'event_id' => $event_id,
+			);
+		}
+		$ids = self::ordered_gallery_photo_ids( $event_id, true );
+		if ( ! $ids ) {
+			$wpdb->query( 'ROLLBACK' );
+			return array(
+				'error'    => 'reorder_error',
+				'status'   => 400,
+				'event_id' => $event_id,
+			);
+		}
+		if ( ! hash_equals( CEAM_Reorder::fingerprint( $ids ), (string) $context['fingerprint'] ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return array(
+				'error'    => 'reorder_stale',
+				'status'   => 409,
+				'event_id' => $event_id,
+			);
+		}
+		return array(
+			'event_id' => $event_id,
+			'ids'      => $ids,
+		);
+	}
+
+	/**
+	 * Renumber a validated gallery 1..N and commit it
+	 * (0.80.0).
+	 *
+	 * @param array $scope   Scope from begin_gallery_reorder().
+	 * @param array $ordered Exact photo IDs in final order.
+	 * @return bool
+	 */
+	private function finish_gallery_reorder( $scope, $ordered ) {
+		global $wpdb;
+		if ( ! self::renumber_gallery_photos( $scope['event_id'], array_map( 'intval', $ordered ) ) || false === $wpdb->query( 'COMMIT' ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return false;
+		}
+		return true;
 	}
 
 	/**
