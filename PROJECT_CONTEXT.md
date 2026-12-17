@@ -315,6 +315,8 @@ The initial registration submission and daily allocation foundation are now impl
 
 - **Built 0.80.0 - Event Gallery:** Simon approved on 2026-12-17. Cover image is hero, event gallery is the one photo home, manual drag and position order in Database 1.15.0, administrator credit choice including no credit. `[ceam_gallery]` shows archived events only where approved gallery photos exist, hero alone excluded, newest first and four before See more by default in Settings, hero whole, modal within each event on Gallery and event detail. Frozen archived events remain read only. No new fault code. Page rename to Gallery and photo seeding are separate live steps.
 
+- **Built 0.80.1 - Event Gallery credits:** Simon reported on 2026-12-17 that existing gallery credits had no save route and approved Photographer credited in image, then added Update All and Save. Database 1.16.0 adds `credit_in_image` at 0, a separate generic credit flag and never a fake user, preserving every existing row. Administrator add, upload, per-photo and whole-event dropdowns all start No credit, Photographer credited in image, then WordPress users. Save credits and the warned, two-step confirmed Update all and save are capability and nonce checked, event scoped, frozen read only, fingerprint and exact-set checked, all-or-nothing, honest about rows changed, and leave order and status untouched. Public Gallery, event detail, hero and popup show the generic words exactly, a person as Photo by Name, and no credit as no line. Point fix only: feature notice unchanged and no new fault code.
+
 Do not silently invent answers to the OPEN items above. Record agreed decisions here and in the relevant technical specification.
 
 ## 11. Current project state

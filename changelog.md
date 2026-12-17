@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.80.1 - 2026-12-17
+
+Event Gallery credit point fix. Database 1.16.0 adds a generic photo credit flag at 0, so every existing photo keeps its credit, status, order and created time. Installing changes no photo, sends no email and does not replace the Member Feature Notice.
+
+- **Photographer credited in image.** Every administrator credit dropdown now starts No credit, Photographer credited in image, then the WordPress users. The generic choice is its own flag, never a fake user, for watermarked photos and photographers who are not members. Public Gallery, event detail, hero and photo popup show it exactly as Photographer credited in image; a chosen person still reads Photo by Name and no credit shows no line.
+- **Existing credits can be saved.** Each pending or approved photo has a credit dropdown, with Save credits at the top and bottom of the list. At the top of the gallery, a warned and confirmed **Update all and save** applies one chosen credit to every photo in that event only. Both routes check capability, nonce, freeze, the exact current gallery and every credit before writing, change all or nothing, report how many rows really changed, and leave photo order and status untouched. A photo may keep its own deleted account, but a deleted or unknown account cannot be chosen anywhere new.
+- **No new fault code.** Migration failure keeps CEAM-GEN-003 and invalid, stale, empty or failed gallery credit saves keep CEAM-FILE-014; 310 codes in all. Admin Help updated.
+
 ## 0.80.0 - 2026-12-17
 
 Event Gallery. Database 1.15.0 adds a manual sort order to event gallery photos, preserving the order already seen. Installing adds no photo, sends no email and renames no page.
