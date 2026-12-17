@@ -1260,11 +1260,14 @@ class CEAM_Mail {
 	 * @param int    $user_id    Member's user ID.
 	 * @param int    $event_id   Event ID.
 	 * @param string $new_status New registration status.
-	 * @return void
+	 * @return bool|null Null where the type is switched off
+	 *                   (0.85.0), otherwise whether the mail
+	 *                   system accepted the message. Callers
+	 *                   that ignore the result are unchanged.
 	 */
 	public static function notify_registration_status( $user_id, $event_id, $new_status ) {
 		if ( ! self::type_enabled( 'registration_status' ) ) {
-			return;
+			return null;
 		}
 		$event        = self::get_event( $event_id );
 		$placeholders = self::common_placeholders( get_userdata( $user_id ) ) + array(
@@ -1274,7 +1277,7 @@ class CEAM_Mail {
 			'{my_registrations_link}' => self::page_link( 'ceam_my_registrations' ),
 		);
 		list( $subject, $body ) = self::render_template( 'registration_status', $placeholders );
-		self::send_to_user( 'registration_status', $user_id, $subject, $body );
+		return self::send_to_user( 'registration_status', $user_id, $subject, $body );
 	}
 
 	/**
@@ -1329,11 +1332,14 @@ class CEAM_Mail {
 	 *
 	 * @param int    $user_id  New member's user ID.
 	 * @param string $decision approved or declined.
-	 * @return void
+	 * @return bool|null Null where the type is switched off
+	 *                   (0.85.0), otherwise whether the mail
+	 *                   system accepted the message. Callers
+	 *                   that ignore the result are unchanged.
 	 */
 	public static function notify_membership_decision( $user_id, $decision ) {
 		if ( ! self::type_enabled( 'membership_decision' ) ) {
-			return;
+			return null;
 		}
 		$key          = 'approved' === $decision ? 'membership_approved' : 'membership_declined';
 		$placeholders = self::common_placeholders( get_userdata( $user_id ) ) + array(
@@ -1341,7 +1347,7 @@ class CEAM_Mail {
 			'{profile_link}' => self::page_link( 'ceam_member_profile' ),
 		);
 		list( $subject, $body ) = self::render_template( $key, $placeholders );
-		self::send_to_user( $key, $user_id, $subject, $body );
+		return self::send_to_user( $key, $user_id, $subject, $body );
 	}
 
 	/**
@@ -1354,11 +1360,14 @@ class CEAM_Mail {
 	 * @param string $character_name Character the decision is about.
 	 * @param string $outcome       Outcome wording for {proposal_outcome}.
 	 * @param string $admin_notes   The moderation notes (may be '').
-	 * @return void
+	 * @return bool|null Null where the type is switched off
+	 *                   (0.85.0), otherwise whether the mail
+	 *                   system accepted the message. Callers
+	 *                   that ignore the result are unchanged.
 	 */
 	public static function notify_proposal_outcome( $user_id, $character_name, $outcome, $admin_notes ) {
 		if ( ! self::type_enabled( 'proposal_outcome' ) ) {
-			return;
+			return null;
 		}
 		$placeholders = self::common_placeholders( get_userdata( $user_id ) ) + array(
 			'{character_name}'  => $character_name,
@@ -1366,7 +1375,7 @@ class CEAM_Mail {
 			'{admin_notes}'     => '' !== trim( (string) $admin_notes ) ? (string) $admin_notes : __( 'No notes were added.', 'cosplay-event-attendees-manager' ),
 		);
 		list( $subject, $body ) = self::render_template( 'proposal_outcome', $placeholders );
-		self::send_to_user( 'proposal_outcome', $user_id, $subject, $body );
+		return self::send_to_user( 'proposal_outcome', $user_id, $subject, $body );
 	}
 
 	/**
@@ -2596,6 +2605,114 @@ class CEAM_Mail {
 
 
 	/**
+	 * Stuck queue rows for Overview Needs doing (0.85.0),
+	 * oldest claim first.
+	 *
+	 * The badge condition exactly, through the one threshold
+	 * CEAM_Admin_Navigation::stuck_mail_threshold() holds, so
+	 * the count and the items cannot disagree. The campaign
+	 * is left joined, because the badge counts an orphan row
+	 * the Mail queue screen hides and Overview must label it
+	 * campaign missing rather than lose it. The body is never
+	 * selected: a decision needs the claim, campaign, type,
+	 * recipient, subject and queued time, and nothing in the
+	 * message text.
+	 *
+	 * @param int $limit Most rows to return.
+	 * @return array Queue rows with their campaign, where there is one.
+	 */
+	public static function needs_doing_stuck( $limit = 10 ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		return (array) $wpdb->get_results( $wpdb->prepare(
+			"SELECT q.id, q.campaign_id, q.recipient_email, q.subject, q.status, q.claimed_at, q.created_at, c.id AS campaign_found, c.email_type, c.label AS campaign_label, c.status AS campaign_status FROM {$tables['mail_queue']} q LEFT JOIN {$tables['mail_campaigns']} c ON c.id = q.campaign_id WHERE q.status = 'sending' AND q.claimed_at IS NOT NULL AND q.claimed_at <= %s ORDER BY q.claimed_at ASC, q.id ASC LIMIT %d",
+			CEAM_Admin_Navigation::stuck_mail_threshold(),
+			max( 1, (int) $limit )
+		) );
+	}
+
+	/**
+	 * Decide one stuck row, the 0.78.0 conditional updates
+	 * in one place (0.85.0).
+	 *
+	 * Mark failed clears the stored body whatever the
+	 * campaign, including a campaign that is missing or
+	 * finished, because the row itself is what is stuck.
+	 * Requeue joins the campaign and takes an active or
+	 * paused one only; nothing sends here, a later batch does
+	 * that, and a paused campaign waits until it is resumed.
+	 * Both require the row to still be sending and still past
+	 * the one stuck threshold, and Overview adds the exact
+	 * claimed time its form was loaded with, so a row claimed
+	 * again since then is never decided unseen. The Mail
+	 * queue screen passes no claimed time and behaves exactly
+	 * as it did.
+	 *
+	 * @param int         $id         Queue row ID.
+	 * @param string      $action     failed or requeue.
+	 * @param string|null $claimed_at Claimed time from a form, or null.
+	 * @return int|false Rows changed, or false on a database error.
+	 */
+	private static function decide_stuck_row( $id, $action, $claimed_at = null ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$stuck  = CEAM_Admin_Navigation::stuck_mail_threshold();
+		if ( 'failed' === $action ) {
+			$sql  = "UPDATE {$tables['mail_queue']} SET status = 'failed', body = '', finished_at = %s, details = %s WHERE id = %d AND status = 'sending' AND claimed_at <= %s";
+			$args = array( current_time( 'mysql' ), __( 'Marked failed by an administrator after the send was interrupted. It may or may not have been handed to the mail system.', 'cosplay-event-attendees-manager' ), (int) $id, $stuck );
+			if ( null !== $claimed_at ) {
+				$sql   .= ' AND claimed_at = %s';
+				$args[] = $claimed_at;
+			}
+		} else {
+			$sql  = "UPDATE {$tables['mail_queue']} q INNER JOIN {$tables['mail_campaigns']} c ON c.id = q.campaign_id SET q.status = 'queued', q.claimed_at = NULL WHERE q.id = %d AND q.status = 'sending' AND q.claimed_at <= %s AND c.status IN ('active', 'paused')";
+			$args = array( (int) $id, $stuck );
+			if ( null !== $claimed_at ) {
+				$sql   .= ' AND q.claimed_at = %s';
+				$args[] = $claimed_at;
+			}
+		}
+		return $wpdb->query( $wpdb->prepare( $sql, $args ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared above; only a fixed claimed time condition varies.
+	}
+
+	/**
+	 * Mark one stuck row failed or requeue it from Overview
+	 * (0.85.0), and nothing else.
+	 *
+	 * Exactly one row must change. A row finished, decided,
+	 * claimed again or, for a requeue, under a campaign no
+	 * longer active or paused changes none and is refused as
+	 * stale, never reported as a success. CEAM cannot know
+	 * whether the original was handed to the mail system, so
+	 * the caller says that before either button; a requeue
+	 * may duplicate and sends nothing at once. Process a
+	 * batch, pause, resume, cancel, delete a campaign and
+	 * the rejected address route stay on the Mail queue
+	 * screen. The caller has checked the administrator, the
+	 * nonce and the quick action setting.
+	 *
+	 * @param int    $id         Queue row ID.
+	 * @param string $action     failed or requeue.
+	 * @param string $claimed_at Claimed time from the form.
+	 * @return string done, stale, invalid or error.
+	 */
+	public static function needs_doing_stuck_decision( $id, $action, $claimed_at ) {
+		$id = (int) $id;
+		if ( ! $id || ! in_array( $action, array( 'failed', 'requeue' ), true ) ) {
+			return 'invalid';
+		}
+		$parsed = DateTime::createFromFormat( '!Y-m-d H:i:s', (string) $claimed_at );
+		if ( ! $parsed || $parsed->format( 'Y-m-d H:i:s' ) !== (string) $claimed_at ) {
+			return 'stale';
+		}
+		$changed = self::decide_stuck_row( $id, $action, (string) $claimed_at );
+		if ( false === $changed ) {
+			return 'error';
+		}
+		return 1 === (int) $changed ? 'done' : 'stale';
+	}
+
+	/**
 	 * Mail queue actions (0.78.0): process a due batch now,
 	 * pause, resume or cancel a campaign, delete a finished
 	 * one, and decide a stuck row. Every change is a
@@ -2647,12 +2764,9 @@ class CEAM_Mail {
 				$done = 1 === (int) $wpdb->delete( $tables['mail_campaigns'], array( 'id' => $id ), array( '%d' ) );
 			}
 		} elseif ( 'stuck_failed' === $op || 'stuck_requeue' === $op ) {
-			$stuck = gmdate( 'Y-m-d H:i:s', strtotime( $now . ' UTC' ) - 30 * MINUTE_IN_SECONDS );
-			if ( 'stuck_failed' === $op ) {
-				$done = 1 === (int) $wpdb->query( $wpdb->prepare( "UPDATE {$tables['mail_queue']} SET status = 'failed', body = '', finished_at = %s, details = %s WHERE id = %d AND status = 'sending' AND claimed_at <= %s", $now, __( 'Marked failed by an administrator after the send was interrupted. It may or may not have been handed to the mail system.', 'cosplay-event-attendees-manager' ), $id, $stuck ) );
-			} else {
-				$done = 1 === (int) $wpdb->query( $wpdb->prepare( "UPDATE {$tables['mail_queue']} q INNER JOIN {$tables['mail_campaigns']} c ON c.id = q.campaign_id SET q.status = 'queued', q.claimed_at = NULL WHERE q.id = %d AND q.status = 'sending' AND q.claimed_at <= %s AND c.status IN ('active', 'paused')", $id, $stuck ) );
-			}
+			// 0.85.0: the same conditional updates Overview
+			// uses, with no claimed time from this screen.
+			$done = 1 === (int) self::decide_stuck_row( $id, 'stuck_failed' === $op ? 'failed' : 'requeue' );
 		}
 		wp_safe_redirect( add_query_arg( 'ceam_queue_notice', $done ? 'done' : 'error', $back ) );
 		exit;
@@ -2830,7 +2944,7 @@ class CEAM_Mail {
 				<p class="description"><?php esc_html_e( 'Pausing stops later batches and keeps the queue. Cancelling cancels everybody still queued and clears their message text; a message already sending cannot be called back. A finished campaign record can be deleted here, which removes its queue rows and addresses; the Mail log is separate and stays until it is purged there. Message text is cleared as each row finishes either way.', 'cosplay-event-attendees-manager' ); ?></p>
 			<?php endif; ?>
 			<?php
-			$stuck_at = gmdate( 'Y-m-d H:i:s', strtotime( current_time( 'mysql' ) . ' UTC' ) - 30 * MINUTE_IN_SECONDS );
+			$stuck_at = CEAM_Admin_Navigation::stuck_mail_threshold();
 			$stuck    = $wpdb->get_results( $wpdb->prepare( "SELECT q.*, c.label, c.status AS campaign_status FROM {$tables['mail_queue']} q INNER JOIN {$tables['mail_campaigns']} c ON c.id = q.campaign_id WHERE q.status = 'sending' AND q.claimed_at <= %s ORDER BY q.id ASC", $stuck_at ) );
 			if ( $stuck ) :
 				?>

@@ -349,6 +349,219 @@ class CEAM_Registration_Admin {
 		wp_safe_redirect(admin_url('admin.php?page=ceam-registrations&registration_id='.$id.'&updated=1'));exit;
 	}
 	/**
+	 * Narrow quick approve for a pending registration (0.85.0).
+	 *
+	 * The Overview Needs doing queue must never call the full
+	 * save handler, whose omitted fields would default the
+	 * status, blank admin notes and rebuild attendance from
+	 * nothing. This method changes only the decision. The
+	 * registration, event, attended activities and allocations
+	 * are locked and re-read in one transaction, the
+	 * registration must still be pending, the event must exist
+	 * and not be frozen, there must be at least one attending
+	 * activity, and every attended activity must belong to
+	 * the event and be active. Character registrations then
+	 * pass the same active character, hidden rule and capacity
+	 * checks as the full screens. Staff allocations, if any
+	 * stray rows exist, are left in place and inactive, never
+	 * activated and never deleted here. The conditional
+	 * registration update must change exactly one row and
+	 * every allocation write is checked, or the whole decision
+	 * rolls back. Mail is sent only after the commit.
+	 *
+	 * The caller is responsible for capability, database
+	 * readiness, nonce and any queue toggle. This method is
+	 * deliberately not hooked to a request by itself.
+	 *
+	 * @param int $id Registration ID.
+	 * @return array ok, reason (done, stale, frozen,
+	 *               no_activities, no_character, capacity or
+	 *               error), mail (null where mail is off or
+	 *               not attempted, true handed to the mail
+	 *               system, false failed), event_id, user_id
+	 *               and stray_allocations.
+	 */
+	public static function quick_approve_pending_registration( $id ) {
+		global $wpdb;
+		$t      = CEAM_Database::get_table_names();
+		$id     = absint( $id );
+		$result = function( $ok, $reason, $mail = null, $event_id = 0, $user_id = 0, $stray = 0 ) {
+			return array(
+				'ok'                => (bool) $ok,
+				'reason'            => $reason,
+				'mail'              => $mail,
+				'event_id'          => (int) $event_id,
+				'user_id'           => (int) $user_id,
+				'stray_allocations' => (int) $stray,
+			);
+		};
+		if ( ! $id ) {
+			return $result( false, 'stale' );
+		}
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+			return $result( false, 'error' );
+		}
+		$rollback = function( $reason, $event_id = 0, $user_id = 0 ) use ( $wpdb, $result ) {
+			$wpdb->query( 'ROLLBACK' );
+			return $result( false, $reason, null, $event_id, $user_id );
+		};
+		$r = $wpdb->get_row( $wpdb->prepare( "SELECT id, event_id, user_id, status, attendee_role FROM {$t['registrations']} WHERE id = %d FOR UPDATE", $id ) );
+		if ( ! $r || 'pending_approval' !== $r->status ) {
+			return $rollback( 'stale', $r ? $r->event_id : 0, $r ? $r->user_id : 0 );
+		}
+		$event = $wpdb->get_row( $wpdb->prepare( "SELECT id, status FROM {$t['events']} WHERE id = %d FOR UPDATE", $r->event_id ) );
+		if ( ! $event ) {
+			return $rollback( 'stale', $r->event_id, $r->user_id );
+		}
+		if ( 'archived' === $event->status && CEAM_Archive::freeze_enabled() ) {
+			return $rollback( 'frozen', $r->event_id, $r->user_id );
+		}
+		$slots = (array) $wpdb->get_results( $wpdb->prepare( "SELECT rs.slot_id AS attended_slot_id, s.id AS id, s.event_id, s.slot_name, s.slot_date, s.activity, s.start_time, s.end_time, s.sort_order, s.status FROM {$t['registration_slots']} rs LEFT JOIN {$t['slots']} s ON s.id = rs.slot_id WHERE rs.registration_id = %d AND rs.status = 'attending' ORDER BY s.slot_date ASC, s.sort_order ASC, rs.slot_id ASC FOR UPDATE", $id ) );
+		if ( ! $slots ) {
+			return $rollback( 'no_activities', $r->event_id, $r->user_id );
+		}
+		$bydate = array();
+		foreach ( $slots as $s ) {
+			if ( empty( $s->id ) || (int) $s->event_id !== (int) $r->event_id || 'active' !== $s->status ) {
+				return $rollback( 'no_activities', $r->event_id, $r->user_id );
+			}
+			$bydate[ $s->slot_date ][] = $s;
+		}
+		$allocations = (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, registration_id, event_id, allocation_date, character_id, user_id, status FROM {$t['daily_allocations']} WHERE registration_id = %d ORDER BY allocation_date ASC, id ASC FOR UPDATE", $id ) );
+		$is_staff    = isset( $r->attendee_role ) && 'staff' === $r->attendee_role;
+		if ( ! $is_staff ) {
+			$chars = array();
+			foreach ( $allocations as $a ) {
+				if ( ! isset( $bydate[ $a->allocation_date ] ) ) {
+					continue;
+				}
+				if ( (int) $a->event_id !== (int) $r->event_id || (int) $a->user_id !== (int) $r->user_id ) {
+					return $rollback( 'no_character', $r->event_id, $r->user_id );
+				}
+				$chars[ $a->allocation_date ] = (int) $a->character_id;
+			}
+			$admin = new self();
+			$error = $admin->check_character_allocations( (int) $r->event_id, $bydate, $chars, $id );
+			if ( '' !== $error ) {
+				return $rollback( false !== strpos( $error, '[CEAM-REG-046]' ) ? 'capacity' : 'no_character', $r->event_id, $r->user_id );
+			}
+		}
+		$now     = current_time( 'mysql' );
+		$updated = $wpdb->query( $wpdb->prepare( "UPDATE {$t['registrations']} SET status = 'confirmed', updated_at = %s WHERE id = %d AND status = 'pending_approval'", $now, $id ) );
+		if ( false === $updated ) {
+			return $rollback( 'error', $r->event_id, $r->user_id );
+		}
+		if ( 1 !== (int) $updated ) {
+			return $rollback( 'stale', $r->event_id, $r->user_id );
+		}
+		if ( $is_staff ) {
+			// Leave any stray rows as an inactive record. A
+			// quick approval is not the place to delete data
+			// the administrator has not been shown, but staff
+			// must hold no active allocation either.
+			if ( $allocations && false === $wpdb->query( $wpdb->prepare( "UPDATE {$t['daily_allocations']} SET status = 'inactive', updated_at = %s WHERE registration_id = %d", $now, $id ) ) ) {
+				return $rollback( 'error', $r->event_id, $r->user_id );
+			}
+		} else {
+			foreach ( $allocations as $a ) {
+				if ( isset( $bydate[ $a->allocation_date ] ) ) {
+					$changed = $wpdb->query( $wpdb->prepare( "UPDATE {$t['daily_allocations']} SET status = 'active', updated_at = %s WHERE id = %d AND registration_id = %d", $now, $a->id, $id ) );
+				} else {
+					// As the existing quick approve: an allocation
+					// for a date no longer attended does not
+					// survive approval.
+					$changed = $wpdb->query( $wpdb->prepare( "DELETE FROM {$t['daily_allocations']} WHERE id = %d AND registration_id = %d", $a->id, $id ) );
+				}
+				if ( false === $changed ) {
+					return $rollback( 'error', $r->event_id, $r->user_id );
+				}
+				if ( 1 !== (int) $changed ) {
+					return $rollback( 'stale', $r->event_id, $r->user_id );
+				}
+			}
+		}
+		if ( false === $wpdb->query( 'COMMIT' ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return $result( false, 'error', null, $r->event_id, $r->user_id );
+		}
+		$mail = CEAM_Mail::notify_registration_status( (int) $r->user_id, (int) $r->event_id, 'confirmed' );
+		return $result( true, 'done', $mail, $r->event_id, $r->user_id, $is_staff ? count( $allocations ) : 0 );
+	}
+
+	/**
+	 * Narrow quick withdraw for a pending registration (0.85.0).
+	 *
+	 * Only a registration still pending under lock can be
+	 * withdrawn here, so a stale Overview tab can never
+	 * withdraw one just approved, and a repeat cannot email
+	 * again. Attendance rows are retained as withdrawn and
+	 * allocations are retained inactive. A missing event is
+	 * stale and a frozen event is refused, as on the full
+	 * screen. Mail is sent only after the commit.
+	 *
+	 * The caller is responsible for capability, database
+	 * readiness, nonce and any queue toggle.
+	 *
+	 * @param int $id Registration ID.
+	 * @return array ok, reason (done, stale, frozen or error),
+	 *               mail, event_id and user_id.
+	 */
+	public static function quick_withdraw_pending_registration( $id ) {
+		global $wpdb;
+		$t      = CEAM_Database::get_table_names();
+		$id     = absint( $id );
+		$result = function( $ok, $reason, $mail = null, $event_id = 0, $user_id = 0 ) {
+			return array(
+				'ok'       => (bool) $ok,
+				'reason'   => $reason,
+				'mail'     => $mail,
+				'event_id' => (int) $event_id,
+				'user_id'  => (int) $user_id,
+			);
+		};
+		if ( ! $id ) {
+			return $result( false, 'stale' );
+		}
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+			return $result( false, 'error' );
+		}
+		$rollback = function( $reason, $event_id = 0, $user_id = 0 ) use ( $wpdb, $result ) {
+			$wpdb->query( 'ROLLBACK' );
+			return $result( false, $reason, null, $event_id, $user_id );
+		};
+		$r = $wpdb->get_row( $wpdb->prepare( "SELECT id, event_id, user_id, status FROM {$t['registrations']} WHERE id = %d FOR UPDATE", $id ) );
+		if ( ! $r || 'pending_approval' !== $r->status ) {
+			return $rollback( 'stale', $r ? $r->event_id : 0, $r ? $r->user_id : 0 );
+		}
+		$event = $wpdb->get_row( $wpdb->prepare( "SELECT id, status FROM {$t['events']} WHERE id = %d FOR UPDATE", $r->event_id ) );
+		if ( ! $event ) {
+			return $rollback( 'stale', $r->event_id, $r->user_id );
+		}
+		if ( 'archived' === $event->status && CEAM_Archive::freeze_enabled() ) {
+			return $rollback( 'frozen', $r->event_id, $r->user_id );
+		}
+		$now     = current_time( 'mysql' );
+		$updated = $wpdb->query( $wpdb->prepare( "UPDATE {$t['registrations']} SET status = 'withdrawn', updated_at = %s WHERE id = %d AND status = 'pending_approval'", $now, $id ) );
+		if ( false === $updated ) {
+			return $rollback( 'error', $r->event_id, $r->user_id );
+		}
+		if ( 1 !== (int) $updated ) {
+			return $rollback( 'stale', $r->event_id, $r->user_id );
+		}
+		$slots       = $wpdb->query( $wpdb->prepare( "UPDATE {$t['registration_slots']} SET status = 'withdrawn', updated_at = %s WHERE registration_id = %d AND status = 'attending'", $now, $id ) );
+		$allocations = false === $slots ? false : $wpdb->query( $wpdb->prepare( "UPDATE {$t['daily_allocations']} SET status = 'inactive', updated_at = %s WHERE registration_id = %d AND status <> 'inactive'", $now, $id ) );
+		if ( false === $slots || false === $allocations ) {
+			return $rollback( 'error', $r->event_id, $r->user_id );
+		}
+		if ( false === $wpdb->query( 'COMMIT' ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return $result( false, 'error', null, $r->event_id, $r->user_id );
+		}
+		$mail = CEAM_Mail::notify_registration_status( (int) $r->user_id, (int) $r->event_id, 'withdrawn' );
+		return $result( true, 'done', $mail, $r->event_id, $r->user_id );
+	}
+
+	/**
 	 * Quick approve from the Registrations list (0.20.0, Stage 3).
 	 *
 	 * A pending registration is only approved when it has at least

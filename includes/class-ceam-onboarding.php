@@ -137,6 +137,86 @@ class CEAM_Onboarding {
 	}
 
 	/**
+	 * Narrow quick decision for a pending member (0.85.0).
+	 *
+	 * The pending approval meta itself is the claim: one
+	 * conditional update moves every duplicate pending row
+	 * for this user to the decision, zero rows means somebody
+	 * has already dealt with them, and no role or mail work
+	 * happens for a stale tab. A target who can now
+	 * manage_options is refused before the claim, so somebody
+	 * promoted since registering cannot be declined and
+	 * emailed from an old queue. Only the CA Member role is
+	 * added or removed. Every other role, the account, any
+	 * profile and any character claims stay as they are, and
+	 * approval creates no profile or claims. Mail follows the
+	 * recorded decision.
+	 *
+	 * The caller is responsible for capability, database
+	 * readiness, nonce and any queue toggle. This method is
+	 * deliberately not hooked to a request by itself.
+	 *
+	 * @param int    $user_id  User ID.
+	 * @param string $decision approve or decline.
+	 * @return array ok, reason (done, stale, invalid or
+	 *               error), mail (null where mail is off or
+	 *               not attempted, true handed to the mail
+	 *               system, false failed) and claimed_rows.
+	 */
+	public static function quick_decide_pending_member( $user_id, $decision ) {
+		global $wpdb;
+		$user_id  = absint( $user_id );
+		$decision = sanitize_key( (string) $decision );
+		$result   = function( $ok, $reason, $mail = null, $claimed = 0 ) {
+			return array(
+				'ok'           => (bool) $ok,
+				'reason'       => $reason,
+				'mail'         => $mail,
+				'claimed_rows' => (int) $claimed,
+			);
+		};
+		if ( ! in_array( $decision, array( 'approve', 'decline' ), true ) ) {
+			return $result( false, 'invalid' );
+		}
+		if ( ! $user_id || ! get_userdata( $user_id ) ) {
+			return $result( false, 'stale' );
+		}
+		if ( user_can( $user_id, 'manage_options' ) ) {
+			// Changed since the queue was loaded, in the core
+			// notice wording, not an unrecognised action.
+			return $result( false, 'stale' );
+		}
+		$status  = 'approve' === $decision ? 'approved' : 'declined';
+		$claimed = $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->usermeta} SET meta_value = %s WHERE user_id = %d AND meta_key = 'ceam_approval_status' AND meta_value = 'pending'", $status, $user_id ) );
+		if ( false === $claimed ) {
+			return $result( false, 'error' );
+		}
+		if ( (int) $claimed < 1 ) {
+			return $result( false, 'stale' );
+		}
+		// The claim was a direct meta update, so drop the
+		// cached user and meta before touching roles or
+		// reading anything back. Duplicate pending rows were
+		// all claimed together above.
+		wp_cache_delete( $user_id, 'user_meta' );
+		clean_user_cache( $user_id );
+		$user = new WP_User( $user_id );
+		if ( 'approve' === $decision ) {
+			if ( ! in_array( self::MEMBER_ROLE, (array) $user->roles, true ) ) {
+				$user->add_role( self::MEMBER_ROLE );
+			}
+			update_user_meta( $user_id, 'ceam_approved_by', get_current_user_id() );
+			update_user_meta( $user_id, 'ceam_approved_at', current_time( 'mysql' ) );
+		} elseif ( in_array( self::MEMBER_ROLE, (array) $user->roles, true ) ) {
+			$user->remove_role( self::MEMBER_ROLE );
+		}
+		wp_cache_delete( $user_id, 'user_meta' );
+		clean_user_cache( $user_id );
+		$mail = CEAM_Mail::notify_membership_decision( $user_id, $status );
+		return $result( true, 'done', $mail, $claimed );
+	}
+
+	/**
 	 * Users waiting for a decision, oldest first.
 	 *
 	 * @param string $status Approval status: pending or declined.

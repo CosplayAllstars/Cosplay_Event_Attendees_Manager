@@ -1115,6 +1115,197 @@ class CEAM_History_Queries {
 		return 1 === count( $matches ) ? array( (int) $matches[0]->id, (string) $matches[0]->franchise ) : array( 0, '' );
 	}
 
+	/**
+	 * A fingerprint for one query log (0.85.0): the log row
+	 * IDs in order. The log is append only, so a member reply
+	 * or another decision since a page loaded always changes
+	 * the set, even inside the same second as updated_at.
+	 *
+	 * @param int[] $log_ids Log row IDs, oldest first.
+	 * @return string SHA-256 fingerprint.
+	 */
+	private static function log_fingerprint( $log_ids ) {
+		return CEAM_Reorder::fingerprint( array_map( 'intval', (array) $log_ids ) );
+	}
+
+	/**
+	 * Received queries for Overview Needs doing (0.85.0), with
+	 * the context a decision needs and no more.
+	 *
+	 * Only received, the badge condition exactly, oldest
+	 * update first so the longest waiting query leads. Each
+	 * item carries the account name and login or that the
+	 * account is inactive or gone, the type, year, event,
+	 * character, full message and full log, and the linked
+	 * history, finished confirmed registrations and possible
+	 * text-only matches as labels the caller can count and
+	 * shorten. The log is essential: a member reply returns a
+	 * query to received and the reply lives only there. No
+	 * email address is returned at all, not the account's and
+	 * not a text-only entry's, although a match reason may say
+	 * an entry was shown by email. The text-only matches are
+	 * the full screen's own suggestions, with their existing
+	 * cap, and are never a link.
+	 *
+	 * @param int $limit Most queries to return.
+	 * @return array Items with query, account and context.
+	 */
+	public static function needs_doing_items( $limit = 10 ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$rows   = (array) $wpdb->get_results( $wpdb->prepare(
+			"SELECT q.*, e.title AS event_title FROM {$tables['history_queries']} q LEFT JOIN {$tables['events']} e ON e.id = q.event_id WHERE q.status = 'received' ORDER BY q.updated_at ASC, q.id ASC LIMIT %d",
+			max( 1, (int) $limit )
+		) );
+		if ( ! $rows ) {
+			return array();
+		}
+		$logs  = self::logs_for( wp_list_pluck( $rows, 'id' ), true );
+		$items = array();
+		foreach ( $rows as $query ) {
+			$user    = get_userdata( (int) $query->user_id );
+			$linked  = $wpdb->get_results( $wpdb->prepare( "SELECT h.id, h.event_id, h.entry_year, h.person_name, h.character_name, h.character_franchise, e.title AS event_title FROM {$tables['history']} h LEFT JOIN {$tables['events']} e ON e.id = h.event_id WHERE h.user_id = %d ORDER BY h.entry_year DESC, h.id DESC", (int) $query->user_id ) );
+			$past    = $wpdb->get_results( $wpdb->prepare( "SELECT e.id, e.title, e.start_date, e.end_date, e.status FROM {$tables['registrations']} r JOIN {$tables['events']} e ON e.id = r.event_id WHERE r.user_id = %d AND r.status = 'confirmed' ORDER BY e.start_date DESC", (int) $query->user_id ) );
+			$past    = array_values( array_filter( (array) $past, array( __CLASS__, 'event_is_ended' ) ) );
+			$matches = $user ? self::text_only_matches( $user ) : array();
+			$log     = isset( $logs[ (int) $query->id ] ) ? $logs[ (int) $query->id ] : array();
+			$lines   = array();
+			foreach ( $log as $entry ) {
+				$actor   = get_userdata( (int) $entry->actor_user_id );
+				$lines[] = array(
+					'action'           => self::action_label( $entry->action ),
+					'actor'            => $actor ? $actor->display_name : __( 'Account gone', 'cosplay-event-attendees-manager' ),
+					'actor_type'       => (string) $entry->actor_type,
+					'time'             => self::format_time( $entry->created_at ),
+					'note'             => (string) $entry->note,
+					'history_entry_id' => (int) $entry->history_entry_id,
+					'event_id'         => (int) $entry->event_id,
+				);
+			}
+			$items[] = array(
+				'query'           => $query,
+				'account'         => $user ? array(
+					'id'           => (int) $user->ID,
+					'display_name' => (string) $user->display_name,
+					'login'        => (string) $user->user_login,
+					'inactive'     => CEAM_Members::is_member_inactive( $user->ID ),
+				) : null,
+				'type_label'      => self::type_label( $query->query_type ),
+				'created'         => self::format_time( $query->created_at ),
+				'updated'         => self::format_time( $query->updated_at ),
+				'logs'            => $lines,
+				'log_fingerprint' => self::log_fingerprint( wp_list_pluck( $log, 'id' ) ),
+				'linked'          => array_map( array( __CLASS__, 'entry_label' ), (array) $linked ),
+				'finished'        => array_map( function( $event ) {
+					return substr( (string) $event->start_date, 0, 4 ) . ' - ' . $event->title;
+				}, $past ),
+				'matches'         => array_map( function( $match ) {
+					return self::entry_label( $match ) . ' (' . $match->match_reason . ')';
+				}, (array) $matches ),
+			);
+		}
+		return $items;
+	}
+
+	/**
+	 * Ask, mark sorted or close one received query from
+	 * Overview (0.85.0), changing no history at all.
+	 *
+	 * The three decisions that need no picker, narrowed from
+	 * handle_admin() and guarded further for a page that may
+	 * have been open a while. The query is locked and must
+	 * still be received, with the updated time and the log
+	 * fingerprint the form was loaded with, so an old tab can
+	 * never act after a member reply it never saw. The note
+	 * rules are the full screen's: required to ask for more
+	 * information or to close as not changed, optional to
+	 * mark sorted, and the raw note may not pass the message
+	 * limit before it is cleaned. Where the account is gone
+	 * only closing remains, as on the full screen. The status
+	 * and the log row commit together, the member email goes
+	 * after the commit where it is switched on, and a failed
+	 * email is reported without rolling the decision back.
+	 * Link, add, correct and move stay on the full screen,
+	 * where their pickers and duplicate rules live. The
+	 * caller has checked the administrator, the nonce and the
+	 * quick action setting.
+	 *
+	 * @param int    $query_id        Query ID.
+	 * @param string $decision        needs_info, sorted or declined.
+	 * @param string $raw_note        Note exactly as posted.
+	 * @param string $updated_at      Updated time from the form.
+	 * @param string $log_fingerprint Log fingerprint from the form.
+	 * @return string done, done_mail_failed, stale, invalid,
+	 *                note_required or error.
+	 */
+	public static function needs_doing_decision( $query_id, $decision, $raw_note, $updated_at, $log_fingerprint ) {
+		$query_id = (int) $query_id;
+		$raw_note = (string) $raw_note;
+		if ( ! $query_id || ! in_array( $decision, array( 'needs_info', 'sorted', 'declined' ), true ) || self::text_length( $raw_note ) > self::MESSAGE_LIMIT ) {
+			return 'invalid';
+		}
+		$note = sanitize_textarea_field( $raw_note );
+		if ( in_array( $decision, array( 'needs_info', 'declined' ), true ) && '' === trim( $note ) ) {
+			return 'note_required';
+		}
+		if ( ! is_string( $log_fingerprint ) || 1 !== preg_match( '/^[a-f0-9]{64}$/', $log_fingerprint ) || '' === (string) $updated_at ) {
+			return 'stale';
+		}
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- transaction control.
+			return 'error';
+		}
+		$query = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['history_queries']} WHERE id = %d FOR UPDATE", $query_id ) );
+		if ( ! $query || 'received' !== $query->status || (string) $query->updated_at !== (string) $updated_at ) {
+			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- transaction control.
+			return 'stale';
+		}
+		$log_ids = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$tables['history_query_log']} WHERE query_id = %d ORDER BY id ASC FOR UPDATE", $query_id ) );
+		if ( ! hash_equals( self::log_fingerprint( (array) $log_ids ), $log_fingerprint ) ) {
+			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- transaction control.
+			return 'stale';
+		}
+		$user = get_userdata( (int) $query->user_id );
+		if ( $user && ! $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->users} WHERE ID = %d FOR UPDATE", $user->ID ) ) ) {
+			// Cached account, row gone: only closing remains.
+			$user = false;
+		}
+		if ( ! $user && 'needs_info' === $decision ) {
+			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- transaction control.
+			return 'invalid';
+		}
+		$now  = current_time( 'mysql' );
+		$data = array( 'status' => $decision, 'updated_at' => $now );
+		if ( 'needs_info' !== $decision ) {
+			$data['open_key']  = null;
+			$data['closed_at'] = $now;
+		}
+		$updated = $wpdb->update(
+			$tables['history_queries'],
+			$data,
+			array(
+				'id'         => $query_id,
+				'status'     => 'received',
+				'updated_at' => (string) $updated_at,
+			)
+		);
+		if ( false === $updated ) {
+			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- transaction control.
+			return 'error';
+		}
+		if ( 1 !== $updated ) {
+			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- transaction control.
+			return 'stale';
+		}
+		if ( ! self::write_log( $query_id, $decision, 'admin', get_current_user_id(), 'received', $decision, $note ) || false === $wpdb->query( 'COMMIT' ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- transaction control.
+			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- transaction control.
+			return 'error';
+		}
+		$sent = self::notify_member( $query_id, $note );
+		return false === $sent ? 'done_mail_failed' : 'done';
+	}
+
 	/** Redirect an administrator decision. */
 	private static function redirect_admin( $query_id, $message ) {
 		$url = admin_url( 'admin.php?page=ceam-history-queries' . ( $query_id ? '&query_id=' . (int) $query_id : '' ) );
