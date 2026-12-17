@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.83.0 - 2026-12-17
+
+Awards matrix, Profile Warrior and Currently awarding. No database change, the schema stays 1.16.0: manual types and member awards keep their option and user meta, and Profile Warrior stores only its icon and on or off state in one option. Installing awards nobody by hand, rewrites no member, sends no email and bundles no badge image. The Member Feature Notice is replaced.
+
+- **Award matrix first.** Awards opens on every CA Member on one page in display name order, inactive included, with Award types and CSV import as plain WordPress tabs on the same slug. Search by name or username and All members, With awards or No awards only hide rows already on the page, so unsaved ticks are kept. With awards means a manual award, including one not currently awarding, or Profile Warrior at page load. A Worthing Carnivals Attended count alone is No awards. Sticky headings and member names, a focusable scroll box, icons with readable names, Profile Warrior read only, Worthing Carnivals Attended, changed highlighting, an unsaved count and Save all at the top and bottom.
+- **Save only what changed, all or nothing.** Explicit unchecked fields, a signed baseline and an expected complete row count. With script only changed rows are submitted. Types changed since load, or a changed member whose role, stored manual awards or count changed, refuse the whole save. Incomplete, truncated or invalid rows write nothing. An unchanged member is neither written nor allowed to block a save. Awards not currently awarding are preserved.
+- **Profile Warrior.** Automatic, fixed name, after the manual awards, only while a CA Member profile is exactly 100% complete by the My Profile calculation. Below 100% it disappears. It is never stored in manual awards and cannot be ticked, renamed or deleted. Award types lets an administrator select, change or remove its Media Library icon and switch it on or off. It shows on profiles, the awards sidebar, the profile awards count, Our Allstars where the member already appears, the matrix and the member record, with text where there is no usable icon.
+- **Currently awarding.** Each manual type can be kept with its icon, order and holders but removed from matrix and member tick boxes. Types stored before this release default on except Fundraiser, which starts off. A saved on state persists and new types start on. The deliberate CSV import still sets Founding Member or Long Service where either is off, and says so.
+- **Help and faults.** Admin Help and the default Member Help updated. A stored Member Help list is not rewritten. CEAM-AWARD-015 and CEAM-AWARD-016 take the register to 312 codes.
+
 ## 0.82.0 - 2026-12-17
 
 Administrator Settings tabs. No database change, the schema stays 1.16.0, installing migrates and rewrites no setting, sends no email and does not replace the Member Feature Notice.
