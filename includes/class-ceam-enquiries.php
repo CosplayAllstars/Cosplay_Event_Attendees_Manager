@@ -350,13 +350,15 @@ class CEAM_Enquiries {
 	 * @param string $to         New status, or ''.
 	 * @param int    $event_id   Linked event ID, or 0.
 	 * @param string $details    Small plain-text detail.
-	 * @return void
+	 * @return bool Whether both writes succeeded. Existing
+	 *              callers may ignore it; the 0.85.0 quick
+	 *              actions check it inside their transaction.
 	 */
 	private static function activity( $enquiry_id, $type, $actor_type = 'admin', $from = '', $to = '', $event_id = 0, $details = '' ) {
 		global $wpdb;
 		$t   = self::tables();
 		$now = current_time( 'mysql' );
-		$wpdb->insert( $t['enquiry_activity'], array(
+		$inserted = $wpdb->insert( $t['enquiry_activity'], array(
 			'enquiry_id'    => (int) $enquiry_id,
 			'activity_type' => $type,
 			'actor_type'    => $actor_type,
@@ -367,7 +369,108 @@ class CEAM_Enquiries {
 			'details'       => self::limit( $details, 500 ),
 			'created_at'    => $now,
 		) );
-		$wpdb->update( $t['enquiries'], array( 'last_activity_at' => $now, 'updated_at' => $now ), array( 'id' => (int) $enquiry_id ) );
+		$updated = $wpdb->update( $t['enquiries'], array( 'last_activity_at' => $now, 'updated_at' => $now ), array( 'id' => (int) $enquiry_id ) );
+		return false !== $inserted && false !== $updated;
+	}
+
+	/**
+	 * The Needs doing enquiry predicate (0.85.0), exactly as
+	 * the navigation badge counts it: New, or reply by before
+	 * today and not Unverified, Declined, Withdrawn, Spam,
+	 * Duplicate, Archived or Confirmed. Due today is not
+	 * overdue. The one placeholder is today's Y-m-d date and
+	 * the caller must prepare it. Outer brackets keep the OR
+	 * safe beside other conditions.
+	 *
+	 * @return string SQL condition with one %s placeholder.
+	 */
+	public static function needs_doing_predicate() {
+		return "(status = 'new' OR (reply_by IS NOT NULL AND reply_by < %s AND status NOT IN ('unverified','declined','withdrawn','spam','duplicate','archived','confirmed')))";
+	}
+
+	/**
+	 * Plain enquiry date text for the Needs doing queue
+	 * (0.85.0). The inbox wording itself, not a second copy.
+	 *
+	 * @param object $enquiry Row with the date fields.
+	 * @return string
+	 */
+	public static function enquiry_date_text( $enquiry ) {
+		return self::date_text( $enquiry );
+	}
+
+	/**
+	 * Narrow quick enquiry action (0.85.0).
+	 *
+	 * Never the full review save, which would wipe every
+	 * review field not posted. Mark reviewing changes only a
+	 * row still New, so an overdue approved or provisionally
+	 * accepted enquiry can never be regressed. Assign to me
+	 * changes only a row still unassigned and still in the
+	 * Needs doing predicate. Either way the conditional
+	 * update must change exactly one row and the checked
+	 * activity row must save in the same transaction, or
+	 * nothing changes. Reply by, next action, notes, tokens
+	 * and every other field stay as they are, and no mail is
+	 * sent.
+	 *
+	 * The caller is responsible for capability, database
+	 * readiness, nonce and any queue toggle. This method is
+	 * deliberately not hooked to a request by itself.
+	 *
+	 * @param int    $id     Enquiry ID.
+	 * @param string $action reviewing or assign.
+	 * @return array ok and reason (done, stale, invalid or
+	 *               error).
+	 */
+	public static function quick_needs_doing_action( $id, $action ) {
+		global $wpdb;
+		$t      = self::tables();
+		$id     = absint( $id );
+		$action = sanitize_key( (string) $action );
+		$result = function( $ok, $reason ) {
+			return array( 'ok' => (bool) $ok, 'reason' => $reason );
+		};
+		if ( ! in_array( $action, array( 'reviewing', 'assign' ), true ) ) {
+			return $result( false, 'invalid' );
+		}
+		if ( ! $id ) {
+			return $result( false, 'stale' );
+		}
+		$user_id = get_current_user_id();
+		if ( 'assign' === $action && ! $user_id ) {
+			return $result( false, 'invalid' );
+		}
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+			return $result( false, 'error' );
+		}
+		$rollback = function( $reason ) use ( $wpdb, $result ) {
+			$wpdb->query( 'ROLLBACK' );
+			return $result( false, $reason );
+		};
+		if ( 'reviewing' === $action ) {
+			$updated = $wpdb->query( $wpdb->prepare( "UPDATE {$t['enquiries']} SET status = 'reviewing' WHERE id = %d AND status = 'new'", $id ) );
+		} else {
+			$predicate = self::needs_doing_predicate();
+			$updated   = $wpdb->query( $wpdb->prepare( "UPDATE {$t['enquiries']} SET assigned_user_id = %d WHERE id = %d AND assigned_user_id = 0 AND {$predicate}", $user_id, $id, current_time( 'Y-m-d' ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed predicate above, its date is prepared.
+		}
+		if ( false === $updated ) {
+			return $rollback( 'error' );
+		}
+		if ( 1 !== (int) $updated ) {
+			return $rollback( 'stale' );
+		}
+		$activity = 'reviewing' === $action
+			? self::activity( $id, 'status_changed', 'admin', 'new', 'reviewing' )
+			: self::activity( $id, 'assigned', 'admin' );
+		if ( ! $activity ) {
+			return $rollback( 'error' );
+		}
+		if ( false === $wpdb->query( 'COMMIT' ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return $result( false, 'error' );
+		}
+		return $result( true, 'done' );
 	}
 
 	/**

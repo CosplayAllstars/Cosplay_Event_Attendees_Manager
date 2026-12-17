@@ -444,6 +444,187 @@ class CEAM_Event_Gallery {
 		return sprintf( __( 'Photo by %s', 'cosplay-event-attendees-manager' ), self::member_name( $credit['user_id'] ) );
 	}
 
+	/**
+	 * One event gallery for Overview Needs doing (0.85.0).
+	 *
+	 * The event, its frozen state, pending, approved and
+	 * total counts, the oldest pending time and up to ten
+	 * pending photos in the one manual order, each with its
+	 * position across every row in that gallery, filename,
+	 * credit in words, the credit value a form carries back
+	 * and a larger size where the attachment is still a
+	 * usable image. Credit is labelled credit by the caller,
+	 * never proven submitter, because there is no separate
+	 * submitter column. A frozen archived event still counts
+	 * and still shows here; the caller shows no buttons for
+	 * it. Positions are places in the actual order, not the
+	 * stored numbers, so a gap left outside the plugin can
+	 * never print a position nobody can see.
+	 *
+	 * @param int $event_id Event ID.
+	 * @param int $limit    Most pending photos to return.
+	 * @return array|null Context, or null where the event is gone.
+	 */
+	public static function needs_doing_context( $event_id, $limit = 10 ) {
+		$event_id = (int) $event_id;
+		if ( ! $event_id ) {
+			return null;
+		}
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$event  = $wpdb->get_row( $wpdb->prepare( "SELECT id, title, status, start_date, end_date, planned_month FROM {$tables['events']} WHERE id = %d", $event_id ) );
+		if ( ! $event ) {
+			return null;
+		}
+		$photos   = (array) self::get_photos( $event_id );
+		$pending  = array();
+		$approved = 0;
+		$oldest   = '';
+		foreach ( $photos as $index => $photo ) {
+			if ( 'approved' === $photo->status ) {
+				++$approved;
+			}
+			if ( 'pending' !== $photo->status ) {
+				continue;
+			}
+			if ( '' === $oldest || (string) $photo->created_at < $oldest ) {
+				$oldest = (string) $photo->created_at;
+			}
+			$pending[] = array( $index + 1, $photo );
+		}
+		$shown = array();
+		foreach ( array_slice( $pending, 0, max( 1, (int) $limit ) ) as $place ) {
+			$photo  = $place[1];
+			$urls   = self::gallery_image_urls( (int) $photo->attachment_id );
+			$path   = $photo->attachment_id ? get_attached_file( (int) $photo->attachment_id ) : false;
+			$title  = $photo->attachment_id ? get_the_title( (int) $photo->attachment_id ) : '';
+			$shown[] = array(
+				'photo'       => $photo,
+				'position'    => (int) $place[0],
+				'credit_text' => self::admin_credit_text( self::credit_from_row( $photo ) ),
+				'credit'      => self::credit_value( self::credit_from_row( $photo ) ),
+				'filename'    => $path ? wp_basename( $path ) : ( $title ? $title : __( 'Unknown file', 'cosplay-event-attendees-manager' ) ),
+				'usable'      => null !== $urls,
+				'large_url'   => $urls ? $urls['href'] : '',
+			);
+		}
+		return array(
+			'event'          => $event,
+			'frozen'         => CEAM_Archive::event_is_frozen( $event_id ),
+			'pending_count'  => count( $pending ),
+			'approved_count' => $approved,
+			'total_count'    => count( $photos ),
+			'oldest_pending' => $oldest,
+			'photos'         => $shown,
+		);
+	}
+
+	/**
+	 * Approve or remove one pending photo from Overview
+	 * (0.85.0), and nothing else.
+	 *
+	 * One transaction, the event locked first as an insert,
+	 * delete, credit save or reorder locks it, then the
+	 * photo. A frozen event is refused, and the photo must
+	 * still be in that event, still pending and still carry
+	 * the attachment and credit the form was loaded with, so
+	 * Overview can never publish a credit nobody saw or
+	 * delete a photo approved since the page loaded. Approve
+	 * also needs the attachment to still be a usable image
+	 * and writes only the status, in one conditional update
+	 * that must change exactly one row; there is no
+	 * unapprove, here or on the full screen. Remove deletes
+	 * the pending gallery row only, renumbers what remains in
+	 * the order it already showed and leaves the Media
+	 * Library file where it is, so a missing attachment can
+	 * still be removed. No mail is sent either way. Credits,
+	 * Update all, reorder and adding photos stay on the full
+	 * screen. The caller has checked the administrator, the
+	 * nonce and the quick action setting.
+	 *
+	 * @param int    $photo_id      Gallery row ID.
+	 * @param string $action        approve or remove.
+	 * @param int    $event_id      Event from the form, or 0.
+	 * @param int    $attachment_id Attachment from the form.
+	 * @param string $credit        Credit value from the form.
+	 * @return array Notice key and the event ID to return to.
+	 */
+	public static function needs_doing_photo_decision( $photo_id, $action, $event_id, $attachment_id, $credit ) {
+		$photo_id = (int) $photo_id;
+		$event_id = (int) $event_id;
+		if ( ! $photo_id || ! in_array( $action, array( 'approve', 'remove' ), true ) ) {
+			return array( 'notice' => 'invalid', 'event_id' => $event_id );
+		}
+		if ( ! (int) $attachment_id || ! is_string( $credit ) || 1 !== preg_match( '/^(image|[0-9]+)$/', $credit ) ) {
+			return array( 'notice' => 'stale', 'event_id' => $event_id );
+		}
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$found  = $wpdb->get_row( $wpdb->prepare( "SELECT id, event_id FROM {$tables['event_gallery']} WHERE id = %d", $photo_id ) );
+		if ( ! $found ) {
+			return array( 'notice' => 'stale', 'event_id' => $event_id );
+		}
+		if ( $event_id && $event_id !== (int) $found->event_id ) {
+			return array( 'notice' => 'stale', 'event_id' => (int) $found->event_id );
+		}
+		$event_id = (int) $found->event_id;
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- transaction control.
+			return array( 'notice' => 'error', 'event_id' => $event_id );
+		}
+		$refuse = function( $notice ) use ( $wpdb, $event_id ) {
+			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- transaction control.
+			return array( 'notice' => $notice, 'event_id' => $event_id );
+		};
+		if ( ! $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['events']} WHERE id = %d FOR UPDATE", $event_id ) ) ) {
+			return $refuse( 'stale' );
+		}
+		if ( CEAM_Archive::event_is_frozen( $event_id ) ) {
+			return $refuse( 'frozen' );
+		}
+		$photo = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['event_gallery']} WHERE id = %d FOR UPDATE", $photo_id ) );
+		if ( ! $photo || (int) $photo->event_id !== $event_id || 'pending' !== $photo->status || (int) $photo->attachment_id !== (int) $attachment_id || self::credit_value( self::credit_from_row( $photo ) ) !== $credit ) {
+			return $refuse( 'stale' );
+		}
+		$where = array(
+			'id'              => $photo_id,
+			'event_id'        => $event_id,
+			'status'          => 'pending',
+			'attachment_id'   => (int) $photo->attachment_id,
+			'submitted_by'    => (int) $photo->submitted_by,
+			'credit_in_image' => (int) $photo->credit_in_image,
+		);
+		$formats = array( '%d', '%d', '%s', '%d', '%d', '%d' );
+		if ( 'approve' === $action ) {
+			if ( null === self::gallery_image_urls( (int) $photo->attachment_id ) ) {
+				return $refuse( 'invalid' );
+			}
+			$updated = $wpdb->update( $tables['event_gallery'], array( 'status' => 'approved' ), $where, array( '%s' ), $formats );
+			if ( false === $updated ) {
+				return $refuse( 'error' );
+			}
+			if ( 1 !== $updated ) {
+				return $refuse( 'stale' );
+			}
+		} else {
+			$current   = self::ordered_gallery_photo_ids( $event_id, true );
+			$deleted   = $wpdb->delete( $tables['event_gallery'], $where, $formats );
+			$remaining = array_values( array_diff( $current, array( $photo_id ) ) );
+			if ( false === $deleted ) {
+				return $refuse( 'error' );
+			}
+			if ( 1 !== $deleted ) {
+				return $refuse( 'stale' );
+			}
+			if ( ! self::renumber_gallery_photos( $event_id, $remaining ) ) {
+				return $refuse( 'error' );
+			}
+		}
+		if ( false === $wpdb->query( 'COMMIT' ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- transaction control.
+			return $refuse( 'error' );
+		}
+		return array( 'notice' => 'done', 'event_id' => $event_id );
+	}
+
 	// ---------------------------------------------------------------
 	// Displays shared by the event lists
 	// ---------------------------------------------------------------
