@@ -1,0 +1,540 @@
+/*
+ * Cosplay Allstars event gallery and photo popup (0.80.0).
+ *
+ * The gallery archive, one panel per event with jump links,
+ * a whole uncropped hero, square thumbnails and a See more
+ * section, the event detail gallery in the same grid, and
+ * the native dialog popup adapted from the Breakfast
+ * Review Club and Worthing Carnival History versions.
+ * Cosplay Allstars pink and blue, square corners, and the
+ * lit buttons the site already uses, pink forward and blue
+ * back. Front end only: nothing here styles wp-admin, and
+ * no selector reaches outside a gallery root or the dialog.
+ *
+ * Colours and button lighting are borrowed from the public
+ * stylesheet tokens where that file is loaded, with the
+ * same values written out as fallbacks, so this file also
+ * stands on its own. Load it after ceam-public.css.
+ *
+ * One naming trap, handled by scoping rather than renaming:
+ * ceam-gallery-grid and ceam-gallery-item already style the
+ * member profile gallery in ceam-public.css, as an
+ * auto-fill grid of square frames. Every grid and item rule
+ * below is scoped under the archive, an event panel or the
+ * event gallery, and outranks the profile rules there, so
+ * member profiles are untouched. The square frame here is
+ * the picture link, not the item, because an item also
+ * carries its Photo by credit underneath.
+ */
+
+.ceam-gallery-archive,
+.ceam-gallery-jump,
+.ceam-gallery-event,
+.ceam-gallery-more,
+.ceam-gallery-empty,
+.ceam-event-gallery,
+dialog.ceam-gallery-dialog {
+	--ceam-gallery-blue: var(--ceam-blue, #0685e3);
+	--ceam-gallery-blue-deep: var(--ceam-blue-deep, #0b6ec2);
+	--ceam-gallery-blue-tint: var(--ceam-blue-tint, #eaf5fe);
+	--ceam-gallery-pink: var(--ceam-pink, #ea4fb1);
+	--ceam-gallery-pink-deep: var(--ceam-pink-deep, #c2187a);
+	--ceam-gallery-yellow: var(--ceam-yellow, #fbe006);
+	--ceam-gallery-cream-light: var(--ceam-cream-light, #f7f5ef);
+	--ceam-gallery-ink: var(--ceam-ink, #141414);
+	--ceam-gallery-body: var(--ceam-body, #1f1f1f);
+	--ceam-gallery-button-pink: var(--ceam-button-pink, linear-gradient(180deg, #d12a8a, #b81470));
+	--ceam-gallery-button-pink-hover: var(--ceam-button-pink-hover, linear-gradient(180deg, #c2187a, #9e1464));
+	--ceam-gallery-button-blue: var(--ceam-button-blue, linear-gradient(180deg, #1278cc, #0a65b3));
+	--ceam-gallery-button-blue-hover: var(--ceam-button-blue-hover, linear-gradient(180deg, #0b6ec2, #095a9e));
+	--ceam-gallery-button-pink-light: var(--ceam-button-pink-light, inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 0 rgba(0,0,0,.20), 0 1px 2px rgba(0,0,0,.35), 0 8px 20px -6px rgba(184,20,112,.55));
+	--ceam-gallery-button-blue-light: var(--ceam-button-blue-light, inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 0 rgba(0,0,0,.20), 0 1px 2px rgba(0,0,0,.35), 0 8px 18px -6px rgba(10,101,179,.48));
+	--ceam-gallery-button-pressed: var(--ceam-button-pressed, inset 0 2px 4px rgba(0,0,0,.28));
+}
+
+.ceam-gallery-archive,
+.ceam-gallery-archive *,
+.ceam-gallery-event,
+.ceam-gallery-event *,
+.ceam-event-gallery,
+.ceam-event-gallery *,
+dialog.ceam-gallery-dialog,
+dialog.ceam-gallery-dialog * {
+	box-sizing: border-box;
+}
+
+.ceam-gallery-archive {
+	color: var(--ceam-gallery-body);
+}
+
+/* Visible keyboard focus on every gallery control. */
+.ceam-gallery-archive :focus-visible,
+.ceam-gallery-event :focus-visible,
+.ceam-event-gallery :focus-visible {
+	outline: 3px solid var(--ceam-gallery-pink-deep);
+	outline-offset: 2px;
+}
+
+/* Lit like the site buttons, square, real targets. Jump
+   links are blue, See more and the popup forward actions
+   are pink, Previous is blue. */
+.ceam-gallery-jump a,
+.ceam-gallery-more > summary,
+.ceam-gallery-dialog-button {
+	align-items: center;
+	background: var(--ceam-gallery-button-pink);
+	border: 2px solid var(--ceam-gallery-ink);
+	border-radius: 0;
+	box-shadow: var(--ceam-gallery-button-pink-light);
+	color: #ffffff;
+	cursor: pointer;
+	display: inline-flex;
+	font: inherit;
+	font-weight: 800;
+	letter-spacing: 0.04em;
+	min-height: 48px;
+	padding: 0.55rem 1.1rem;
+	text-decoration: none;
+	text-transform: uppercase;
+	transition: box-shadow .15s ease, transform .15s ease;
+}
+
+.ceam-gallery-more > summary:hover,
+.ceam-gallery-dialog-button:hover {
+	background: var(--ceam-gallery-button-pink-hover);
+	color: #ffffff;
+}
+
+.ceam-gallery-jump a,
+.ceam-gallery-dialog-previous {
+	background: var(--ceam-gallery-button-blue);
+	box-shadow: var(--ceam-gallery-button-blue-light);
+}
+
+.ceam-gallery-jump a:hover,
+.ceam-gallery-dialog-previous:hover {
+	background: var(--ceam-gallery-button-blue-hover);
+	color: #ffffff;
+}
+
+.ceam-gallery-jump a:active,
+.ceam-gallery-more > summary:active,
+.ceam-gallery-dialog-button:active {
+	box-shadow: var(--ceam-gallery-button-pressed);
+	transform: translateY(1px);
+}
+
+/* Jump links: one wrapping row of events, whether the
+   server prints a list or plain links. */
+.ceam-gallery-jump {
+	margin: 0 0 1.5rem;
+}
+
+.ceam-gallery-jump ul {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.ceam-gallery-jump li {
+	margin: 0;
+}
+
+.ceam-gallery-jump a {
+	min-height: 44px;
+	padding: 0.45rem 0.9rem;
+}
+
+.ceam-gallery-jump > a {
+	margin: 0 0.5rem 0.5rem 0;
+}
+
+/* One panel per event, blue and pink top bars taking turns
+   as the event cards do. The scroll margin keeps a jumped
+   to heading clear of a sticky site header. */
+.ceam-gallery-event {
+	background: var(--ceam-gallery-cream-light);
+	border: 2px solid var(--ceam-gallery-ink);
+	border-radius: 0;
+	border-top: 6px solid var(--ceam-gallery-blue);
+	color: var(--ceam-gallery-body);
+	margin: 0 0 2rem;
+	overflow-wrap: anywhere;
+	padding: clamp(1rem, 3vw, 1.75rem);
+	scroll-margin-top: 6rem;
+}
+
+.ceam-gallery-archive .ceam-gallery-event:nth-of-type(even) {
+	border-top-color: var(--ceam-gallery-pink);
+}
+
+.ceam-gallery-event h2,
+.ceam-gallery-event h3 {
+	color: var(--ceam-gallery-ink);
+	font-weight: 800;
+	letter-spacing: 0.02em;
+	margin-top: 0;
+	text-transform: uppercase;
+}
+
+.ceam-gallery-event h2 {
+	border-bottom: 4px solid var(--ceam-gallery-yellow);
+	margin-bottom: 0.75rem;
+	padding-bottom: 0.35em;
+}
+
+/* Dates as the yellow chip the site uses for event titles,
+   black text only, then the place in plain bold. */
+.ceam-gallery-event-dates {
+	background: var(--ceam-gallery-yellow);
+	border: 2px solid var(--ceam-gallery-ink);
+	color: var(--ceam-gallery-ink);
+	display: inline-block;
+	font-weight: 800;
+	letter-spacing: 0.03em;
+	margin: 0 0 0.6rem;
+	padding: 0.15em 0.5em;
+	text-transform: uppercase;
+}
+
+.ceam-gallery-event-location {
+	color: var(--ceam-gallery-blue-deep);
+	font-weight: 700;
+	margin: 0 0 0.6rem;
+}
+
+.ceam-gallery-event-description {
+	line-height: 1.6;
+	margin: 0 0 1rem;
+	max-width: 75ch;
+}
+
+.ceam-gallery-event-description > :last-child {
+	margin-bottom: 0;
+}
+
+/* The hero whole, never cropped: full panel width, height
+   held to a sensible screenful, the picture contained and
+   centred on its dark frame where its shape leaves room.
+   A portrait hero is shown complete, not beheaded. */
+.ceam-gallery-hero {
+	margin: 1rem 0;
+}
+
+a.ceam-gallery-hero,
+.ceam-gallery-hero a.ceam-gallery-lightbox {
+	display: block;
+}
+
+.ceam-gallery-hero img {
+	background: var(--ceam-gallery-ink);
+	border: 3px solid var(--ceam-gallery-ink);
+	border-radius: 0;
+	display: block;
+	height: auto;
+	margin-inline: auto;
+	max-height: min(72vh, 720px);
+	max-width: 100%;
+	object-fit: contain;
+	padding: 6px;
+	width: 100%;
+}
+
+/* Four across on a desktop, two on a phone. The event
+   detail list joins the same grid, replacing its old
+   wrapping row of fixed width figures. */
+.ceam-gallery-archive .ceam-gallery-grid,
+.ceam-gallery-event .ceam-gallery-grid,
+.ceam-event-gallery .ceam-gallery-grid,
+.ceam-event-gallery .ceam-event-gallery-list {
+	display: grid;
+	gap: 1rem;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	margin: 1rem 0;
+}
+
+/* The item is the figure, credit and all, so the profile
+   gallery square frame is taken off it here. */
+.ceam-gallery-archive .ceam-gallery-item,
+.ceam-gallery-event .ceam-gallery-item,
+.ceam-event-gallery .ceam-gallery-item,
+.ceam-event-gallery .ceam-event-gallery-item {
+	aspect-ratio: auto;
+	background: transparent;
+	border: 0;
+	margin: 0;
+	min-width: 0;
+	overflow: visible;
+	width: auto;
+}
+
+/* Square thumbnails, cropped in the grid only. The popup
+   and the full size file always show the whole photo. */
+.ceam-gallery-archive .ceam-gallery-grid a.ceam-gallery-lightbox,
+.ceam-gallery-event .ceam-gallery-grid a.ceam-gallery-lightbox,
+.ceam-event-gallery .ceam-gallery-grid a.ceam-gallery-lightbox,
+.ceam-event-gallery .ceam-event-gallery-list a.ceam-gallery-lightbox,
+.ceam-event-gallery .ceam-event-gallery-item > a {
+	aspect-ratio: 1 / 1;
+	background: var(--ceam-gallery-cream-light);
+	border: 2px solid var(--ceam-gallery-ink);
+	border-radius: 0;
+	display: block;
+	overflow: hidden;
+}
+
+.ceam-gallery-archive .ceam-gallery-grid a.ceam-gallery-lightbox img,
+.ceam-gallery-event .ceam-gallery-grid a.ceam-gallery-lightbox img,
+.ceam-event-gallery .ceam-gallery-grid a.ceam-gallery-lightbox img,
+.ceam-event-gallery .ceam-event-gallery-list a.ceam-gallery-lightbox img,
+.ceam-event-gallery .ceam-event-gallery-item > a img,
+.ceam-gallery-archive .ceam-gallery-item > img,
+.ceam-gallery-event .ceam-gallery-item > img,
+.ceam-event-gallery .ceam-event-gallery-item > img {
+	display: block;
+	height: 100%;
+	object-fit: cover;
+	transition: transform .2s ease;
+	width: 100%;
+}
+
+/* A photo with no link at all still sits square in the grid. */
+.ceam-gallery-archive .ceam-gallery-item > img,
+.ceam-gallery-event .ceam-gallery-item > img,
+.ceam-event-gallery .ceam-event-gallery-item > img {
+	aspect-ratio: 1 / 1;
+	border: 2px solid var(--ceam-gallery-ink);
+	height: auto;
+}
+
+.ceam-gallery-archive .ceam-gallery-grid a.ceam-gallery-lightbox:hover img,
+.ceam-gallery-event .ceam-gallery-grid a.ceam-gallery-lightbox:hover img,
+.ceam-event-gallery .ceam-gallery-grid a.ceam-gallery-lightbox:hover img,
+.ceam-event-gallery .ceam-event-gallery-list a.ceam-gallery-lightbox:hover img {
+	transform: scale(1.04);
+}
+
+.ceam-gallery-credit,
+.ceam-event-gallery .ceam-event-gallery-credit {
+	color: #5a5a5a;
+	font-size: 0.85em;
+	line-height: 1.4;
+	margin-top: 0.35em;
+	overflow-wrap: anywhere;
+}
+
+/* See more: a real details section, so it opens with no
+   script at all, its summary lit as a site button. The
+   marker is replaced by a plus that turns to a minus,
+   because a button shaped summary loses its marker. */
+.ceam-gallery-more {
+	margin: 1rem 0 0;
+}
+
+.ceam-gallery-more > summary {
+	gap: 0.5em;
+	list-style: none;
+}
+
+.ceam-gallery-more > summary::-webkit-details-marker {
+	display: none;
+}
+
+.ceam-gallery-more > summary::after {
+	content: "+";
+	font-weight: 800;
+}
+
+.ceam-gallery-more[open] > summary::after {
+	content: "\2212";
+}
+
+.ceam-gallery-more[open] > summary {
+	margin-bottom: 0.25rem;
+}
+
+/* Nothing to show yet, said plainly in a panel. */
+.ceam-gallery-empty {
+	background: var(--ceam-gallery-blue-tint);
+	border: 2px solid var(--ceam-gallery-ink);
+	border-left: 6px solid var(--ceam-gallery-blue-deep);
+	border-radius: 0;
+	color: var(--ceam-gallery-ink);
+	margin: 1rem 0;
+	padding: 1rem 1.25rem;
+}
+
+/* The popup. A native dialog, so Escape, focus and the
+   backdrop are the browser's own. Without the script a
+   picture is still a plain link, so nothing below is
+   needed to see a photo. */
+dialog.ceam-gallery-dialog {
+	background: transparent;
+	border: 0;
+	height: 100dvh;
+	inset: 0;
+	margin: 0;
+	max-height: none;
+	max-width: none;
+	padding: 0;
+	width: 100%;
+}
+
+dialog.ceam-gallery-dialog::backdrop {
+	background: rgba(12, 10, 24, 0.92);
+}
+
+.ceam-gallery-dialog-inner {
+	color: #ffffff;
+	display: grid;
+	gap: 0.6rem;
+	grid-template-rows: auto minmax(0, 1fr) auto;
+	height: 100%;
+	margin-inline: auto;
+	max-width: 1280px;
+	padding: clamp(0.6rem, 2vw, 1.25rem);
+}
+
+.ceam-gallery-dialog-top,
+.ceam-gallery-dialog-bottom {
+	align-items: center;
+	display: flex;
+	gap: 0.75rem;
+}
+
+.ceam-gallery-dialog-top {
+	justify-content: space-between;
+}
+
+.ceam-gallery-dialog-counter {
+	background: var(--ceam-gallery-yellow);
+	border: 2px solid var(--ceam-gallery-ink);
+	color: var(--ceam-gallery-ink);
+	font-weight: 800;
+	padding: 0.3rem 0.7rem;
+}
+
+.ceam-gallery-dialog-stage {
+	align-items: center;
+	display: flex;
+	justify-content: center;
+	min-height: 0;
+}
+
+.ceam-gallery-dialog-image {
+	background: #ffffff;
+	border: 3px solid var(--ceam-gallery-ink);
+	border-radius: 0;
+	box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.45);
+	display: block;
+	max-height: 100%;
+	max-width: 100%;
+	object-fit: contain;
+	padding: 6px;
+}
+
+.ceam-gallery-dialog-problem {
+	background: #ffffff;
+	border: 2px solid var(--ceam-gallery-ink);
+	color: var(--ceam-gallery-body);
+	margin: 0;
+	max-width: 34rem;
+	padding: 1rem;
+	text-align: center;
+}
+
+.ceam-gallery-dialog-caption {
+	flex: 1 1 auto;
+	font-weight: 700;
+	line-height: 1.4;
+	margin: 0;
+	min-width: 0;
+	overflow-wrap: anywhere;
+	text-align: center;
+}
+
+.ceam-gallery-dialog-button {
+	flex: 0 0 auto;
+	justify-content: center;
+}
+
+/* Yellow focus in the popup, where pink on pink would vanish. */
+.ceam-gallery-dialog-button:focus-visible,
+.ceam-gallery-dialog-original:focus-visible {
+	outline: 3px solid var(--ceam-gallery-yellow);
+	outline-offset: 2px;
+}
+
+.ceam-gallery-dialog-original {
+	align-items: center;
+	color: #ffffff;
+	display: inline-flex;
+	flex: 0 0 auto;
+	font-weight: 700;
+	min-height: 48px;
+	padding-block: 0.7rem;
+	text-underline-offset: 0.15em;
+}
+
+.ceam-gallery-dialog-original:hover {
+	color: var(--ceam-gallery-yellow);
+}
+
+@media (max-width: 640px) {
+	.ceam-gallery-archive .ceam-gallery-grid,
+	.ceam-gallery-event .ceam-gallery-grid,
+	.ceam-event-gallery .ceam-gallery-grid,
+	.ceam-event-gallery .ceam-event-gallery-list {
+		gap: 0.75rem;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.ceam-gallery-event {
+		margin-bottom: 1.25rem;
+		padding: 1rem;
+	}
+
+	.ceam-gallery-hero img {
+		max-height: 64vh;
+	}
+
+	/* Caption over the controls, big targets, nothing squeezed. */
+	.ceam-gallery-dialog-bottom {
+		flex-wrap: wrap;
+		justify-content: space-between;
+	}
+
+	.ceam-gallery-dialog-caption {
+		flex-basis: 100%;
+		order: -1;
+	}
+
+	.ceam-gallery-dialog-button {
+		padding-inline: 0.8rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ceam-gallery-jump a,
+	.ceam-gallery-more > summary,
+	.ceam-gallery-dialog-button,
+	.ceam-gallery-archive .ceam-gallery-grid a.ceam-gallery-lightbox img,
+	.ceam-gallery-event .ceam-gallery-grid a.ceam-gallery-lightbox img,
+	.ceam-event-gallery .ceam-gallery-grid a.ceam-gallery-lightbox img,
+	.ceam-event-gallery .ceam-event-gallery-list a.ceam-gallery-lightbox img {
+		transition: none;
+	}
+
+	.ceam-gallery-jump a:active,
+	.ceam-gallery-more > summary:active,
+	.ceam-gallery-dialog-button:active,
+	.ceam-gallery-archive .ceam-gallery-grid a.ceam-gallery-lightbox:hover img,
+	.ceam-gallery-event .ceam-gallery-grid a.ceam-gallery-lightbox:hover img,
+	.ceam-event-gallery .ceam-gallery-grid a.ceam-gallery-lightbox:hover img,
+	.ceam-event-gallery .ceam-event-gallery-list a.ceam-gallery-lightbox:hover img {
+		transform: none;
+	}
+}
