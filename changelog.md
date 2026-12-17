@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.82.0 - 2026-12-17
+
+Administrator Settings tabs. No database change, the schema stays 1.16.0, installing migrates and rewrites no setting, sends no email and does not replace the Member Feature Notice.
+
+- **Seven tabs.** Members, Events, Email, Enquiries, Dashboards, For Fun and Advanced replace the one long screen, in plain WordPress panels, two columns on wide screens and one below 1201px. Parade growth, Our Allstars wording, shortcodes and reset stay full width. The old Settings address opens Members, an unknown tab does the same, and Help for this screen stays above the tabs.
+- **One settings group per tab.** WordPress options.php updates every option in the submitted group, with null for an absent field, so each tab form contains its own registered options only: 22, 7, 13, 17, 27, 19 and 1, the same 106 option names, sanitisers and defaults. Saving a tab cannot clear another tab. Long tabs save at the top and bottom of the same form, Events at the bottom, and Advanced plugin updates has its own small form.
+- **Separate actions stay separate.** Test email is on Email, and the dashboard feed, shortcodes, hidden proposals, Admin Help and safeguarded Reset event data are on Advanced, with their handlers, nonces and safeguards unchanged. Their answers come back to the right tab. An unsaved changes warning covers the settings form only.
+- **No new setting or fault code.** 310 codes in all. Admin Help updated.
+
 ## 0.81.3 - 2026-12-17
 
 Administrator menu correction point fix. No database change, the schema stays 1.16.0, installing changes no record, sends no email and does not replace the Member Feature Notice.
