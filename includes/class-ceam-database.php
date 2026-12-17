@@ -369,17 +369,30 @@ class CEAM_Database {
 		// Media Library, as every attachment in this plugin
 		// does. A new table, so there is no data to migrate
 		// (schema 1.5.0).
+		// 0.80.0: the gallery gains sort_order, the one manual
+		// order for an event's photos, pending and approved
+		// together, so approving a photo never moves it and
+		// the approved photos keep their relative places in
+		// public. dbDelta adds the column at 0, then
+		// backfill_event_gallery_sort_order() below numbers
+		// every event 1..N in the created_at, id order the
+		// gallery always showed, before the new schema is
+		// stamped (schema 1.15.0). submitted_by 0 now also
+		// means an administrator chose no credit; in public
+		// 0 shows no credit line either way.
 		$sql[] = "CREATE TABLE {$tables['event_gallery']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			event_id bigint(20) unsigned NOT NULL,
 			attachment_id bigint(20) unsigned NOT NULL,
 			submitted_by bigint(20) unsigned NOT NULL DEFAULT 0,
 			status varchar(20) NOT NULL DEFAULT 'approved',
+			sort_order int(11) NOT NULL DEFAULT 0,
 			created_at datetime NOT NULL,
 			PRIMARY KEY  (id),
 			KEY event_id (event_id),
 			KEY attachment_id (attachment_id),
-			KEY status (status)
+			KEY status (status),
+			KEY event_gallery_order (event_id,sort_order)
 		) $charset_collate;";
 
 		// 0.50.0: custom event information. The fields table
@@ -919,6 +932,20 @@ class CEAM_Database {
 			return;
 		}
 
+		// 0.80.0: number the event gallery's new manual
+		// order (schema 1.15.0), once the tables above are
+		// verified and before the new schema version is
+		// stamped. A failure leaves the old version stamped,
+		// so the next load tries the upgrade again rather
+		// than running on half of it, as with the slugs above.
+		if ( ! self::backfill_event_gallery_sort_order( $tables['event_gallery'] ) ) {
+			update_option(
+				'ceam_db_error',
+				CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The event gallery photo order could not be set up, so the database upgrade was not finished. Check the error log and reload.', 'cosplay-event-attendees-manager' ) )
+			);
+			return;
+		}
+
 		delete_option( 'ceam_db_error' );
 		update_option( 'ceam_db_version', CEAM_DB_VERSION );
 		update_option( 'ceam_version', CEAM_VERSION );
@@ -974,6 +1001,83 @@ class CEAM_Database {
 			if ( $updated ) {
 				$taken[ strtolower( $slug ) ] = true;
 			}
+		}
+		return true;
+	}
+
+	/**
+	 * Number every event's gallery photos 1..N (0.80.0).
+	 *
+	 * On the 1.15.0 upgrade dbDelta has just added
+	 * sort_order at 0 to every existing row, so ordering
+	 * by sort_order, then created_at, then id is exactly
+	 * the order the gallery always showed, and the numbers
+	 * written here preserve it event by event, pending and
+	 * approved together. Rows with no usable number yet
+	 * (0 or less) sort after numbered rows, never in front
+	 * of them: that is what makes this safe to run again.
+	 * install() also runs on reactivation, and a manual
+	 * order an administrator has since set must survive
+	 * that untouched, so an event already numbered 1..N
+	 * in its current order is not rewritten at all, gaps
+	 * or repeats are closed without changing the order
+	 * anyone saw, and an unnumbered row joins the end of
+	 * its event in created_at, id order.
+	 *
+	 * The column is checked for first, because dbDelta
+	 * reporting no error is not proof the ALTER landed,
+	 * and the writes run in one transaction: any failure
+	 * rolls the lot back and the caller leaves the old
+	 * schema version stamped, so the upgrade retries
+	 * whole rather than half numbered.
+	 *
+	 * @param string $gallery_table Event gallery table name.
+	 * @return bool Whether every event is numbered 1..N.
+	 */
+	private static function backfill_event_gallery_sort_order( $gallery_table ) {
+		global $wpdb;
+
+		$column = $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$gallery_table} LIKE %s", 'sort_order' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table name comes from CEAM_Database itself.
+		if ( 'sort_order' !== $column ) {
+			return false;
+		}
+		$rows = $wpdb->get_results( "SELECT id, event_id, sort_order FROM {$gallery_table} ORDER BY event_id ASC, ( sort_order <= 0 ) ASC, sort_order ASC, created_at ASC, id ASC" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table name comes from CEAM_Database itself.
+		if ( ! $rows ) {
+			return true;
+		}
+
+		$by_event = array();
+		foreach ( $rows as $row ) {
+			$by_event[ (int) $row->event_id ][] = $row;
+		}
+		$writes = array();
+		foreach ( $by_event as $event_id => $event_rows ) {
+			foreach ( $event_rows as $index => $row ) {
+				if ( (int) $row->sort_order !== $index + 1 ) {
+					$writes[] = array( $event_id, (int) $row->id, $index + 1 );
+				}
+			}
+		}
+		if ( ! $writes ) {
+			return true;
+		}
+
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+			return false;
+		}
+		foreach ( $writes as $write ) {
+			// The event is in the WHERE as a second guard, so
+			// a row can only ever be numbered inside the event
+			// it was read from.
+			$updated = $wpdb->update( $gallery_table, array( 'sort_order' => $write[2] ), array( 'id' => $write[1], 'event_id' => $write[0] ), array( '%d' ), array( '%d', '%d' ) );
+			if ( false === $updated ) {
+				$wpdb->query( 'ROLLBACK' );
+				return false;
+			}
+		}
+		if ( false === $wpdb->query( 'COMMIT' ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return false;
 		}
 		return true;
 	}

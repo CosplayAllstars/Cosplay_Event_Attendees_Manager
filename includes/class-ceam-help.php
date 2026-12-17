@@ -188,6 +188,10 @@ class CEAM_Help {
 				'answer'   => __( 'Only if you ask for one. Edit <strong>My Profile</strong>, add your birthdate and tick <strong>Show a birthday shout out for me</strong>. On your birthday, logged in Cosplay Allstars members will see a Happy Birthday card on My Dashboard. Your year and age are never shown. A Private profile never appears, and you can untick the box at any time.', 'cosplay-event-attendees-manager' ),
 			),
 			array(
+				'question' => __( 'Where are event photos?', 'cosplay-event-attendees-manager' ),
+				'answer'   => __( 'Approved photos appear on the event page. Once an event is archived and has approved photos, it also appears in the <strong>Gallery</strong>. Tap a photo to see it larger and move through that event.', 'cosplay-event-attendees-manager' ),
+			),
+			array(
 				'question' => __( 'How do I close my account?', 'cosplay-event-attendees-manager' ),
 				'answer'   => __( 'At the bottom of My Profile there is a close-account option. Closing your account removes your profile and your characters. Records of the events you attended are kept.', 'cosplay-event-attendees-manager' ),
 			),
