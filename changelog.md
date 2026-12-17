@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.87.2 - 2026-12-17
+
+Public event page display fix. No database change, the schema stays 1.16.0, installing changes no record, sends no email and does not replace the Profile Warrior Member Feature Notice.
+
+- **Empty Confirmed characters section hidden.** On an event's own public page, the Confirmed characters section no longer renders at all while the event has no confirmed characters: no heading, no "No confirmed characters yet." line and no empty section above the gallery. Simon asked for this because past events, whose characters are not going to be linked, showed the bare empty block above their gallery photos.
+- **Unchanged where characters exist.** With one or more confirmed characters the section renders exactly as before, grouped by date, with the same privacy behaviour: a public, active member is named and linked with their personal character name and social links where set, and everyone else is the master character and the day alone. Confirmed registrations only, as before.
+- **One place only.** The section is rendered in one place, for the event's own public page. The members only [ceam_event_characters] listing is a different table with its own wording and is unchanged, as are the events list, the dashboards, admin screens, Reports and the registration screens. The event gallery rendering is untouched.
+- **No new setting or fault code.** Hiding an empty section is a normal uncoded state. The register stays at 319 codes, HIST 41. Admin Help updated.
+
 ## 0.87.1 - 2026-12-17
 
 Administrator only History Edit combined action. No database change, the schema stays 1.16.0, installing changes no record and does not replace the Profile Warrior Member Feature Notice.
