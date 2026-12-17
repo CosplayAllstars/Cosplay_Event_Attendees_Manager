@@ -1,10 +1,10 @@
 # Cosplay Event Attendees Manager - Admin How To Guide
 
-**Cosplay Allstars | CEAM 0.82.0 | Database 1.16.0 | 17 December 2026**
+**Cosplay Allstars | CEAM 0.83.0 | Database 1.16.0 | 17 December 2026**
 
-This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.82.0. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0, for Member since dating a member from their earliest linked history year in 0.55.1, for the simple historical attendance CSV added in 0.56.0 and for the upcoming-events shortcode added in 0.57.0, for the 16:9 event cover display in 0.57.1 for adding event gallery photos several at a time in 0.58.0 for the secure read-only dashboard feed in 0.59.0 for the phone header login panel fix in 0.59.1 for the member login redirect guard in 0.59.2 for the member toolbar guard in 0.59.3 for My Favourite Cosplay in 0.60.0 for its no-default headline and administrator control in 0.60.1 for the automatic Member Feature Notice and sidebar version in 0.61.0 for the Jarvis display dashboard in 0.62.0 for its prototype fonts and Sir Reginald image fix in 0.62.1 for the Star Wars inspired display dashboard in 0.63.0 for its phone header fix in 0.63.1 for the Toy Story inspired display dashboard in 0.64.0 for its double tap claw machine fix in 0.64.1 for the Ghostbusters inspired display dashboard in 0.65.0 for the Back to the Future inspired display dashboard in 0.66.0 for the Doctor Who inspired display dashboard in 0.67.0 for the dashboards index page in 0.68.0 for the two phone clock styling fixes in 0.68.1 for the privacy light dashboard visit counter in 0.69.0 for the For Fun hub in 0.70.0 for the eight For Fun pages, breadcrumbs and Our Allstars in 0.71.0 for the previous and next dashboard links in 0.72.0 and for the branded downloadable cards, countdown event selector, parade growth setting and member Our Allstars photo choice in 0.73.0 and for the past-participant mailshot safety fix in 0.73.1 and for the per-event character choices lock and catalogue master image rule in 0.74.0 and for the Event Enquiries Release B shared conversation in 0.75.0 for private member history queries in 0.76.0 and for members only, opt in Happy Birthday shout outs and the member wording sweep in 0.77.0, for bulk mail throttling and honest delivery state in 0.78.0 and for administrator staff registration adding and the fault count correction in 0.79.0 and for the button lighting styling point fix in 0.79.1 and for the Event Gallery in 0.80.0 for gallery credit editing in 0.80.1 and for administrator navigation and at a glance in 0.81.0 and for the hidden screen fix in 0.81.1 for hidden screen titles and menu highlighting in 0.81.2 and for the eight item menu correction in 0.81.3 and for the Settings tabs in 0.82.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
+This guide is the administrator reference for the Cosplay Event Attendees Manager (CEAM) at version 0.83.0. It was written from the actual 0.52.2 code, updated for the Admin Help screen and fault codes added in 0.53.0, for the event appearance enquiries added in 0.54.0 for the uncoded normal prompts in 0.54.1, for the all-history CSV added in 0.55.0, for Member since dating a member from their earliest linked history year in 0.55.1, for the simple historical attendance CSV added in 0.56.0 and for the upcoming-events shortcode added in 0.57.0, for the 16:9 event cover display in 0.57.1 for adding event gallery photos several at a time in 0.58.0 for the secure read-only dashboard feed in 0.59.0 for the phone header login panel fix in 0.59.1 for the member login redirect guard in 0.59.2 for the member toolbar guard in 0.59.3 for My Favourite Cosplay in 0.60.0 for its no-default headline and administrator control in 0.60.1 for the automatic Member Feature Notice and sidebar version in 0.61.0 for the Jarvis display dashboard in 0.62.0 for its prototype fonts and Sir Reginald image fix in 0.62.1 for the Star Wars inspired display dashboard in 0.63.0 for its phone header fix in 0.63.1 for the Toy Story inspired display dashboard in 0.64.0 for its double tap claw machine fix in 0.64.1 for the Ghostbusters inspired display dashboard in 0.65.0 for the Back to the Future inspired display dashboard in 0.66.0 for the Doctor Who inspired display dashboard in 0.67.0 for the dashboards index page in 0.68.0 for the two phone clock styling fixes in 0.68.1 for the privacy light dashboard visit counter in 0.69.0 for the For Fun hub in 0.70.0 for the eight For Fun pages, breadcrumbs and Our Allstars in 0.71.0 for the previous and next dashboard links in 0.72.0 and for the branded downloadable cards, countdown event selector, parade growth setting and member Our Allstars photo choice in 0.73.0 and for the past-participant mailshot safety fix in 0.73.1 and for the per-event character choices lock and catalogue master image rule in 0.74.0 and for the Event Enquiries Release B shared conversation in 0.75.0 for private member history queries in 0.76.0 and for members only, opt in Happy Birthday shout outs and the member wording sweep in 0.77.0, for bulk mail throttling and honest delivery state in 0.78.0 and for administrator staff registration adding and the fault count correction in 0.79.0 and for the button lighting styling point fix in 0.79.1 and for the Event Gallery in 0.80.0 for gallery credit editing in 0.80.1 and for administrator navigation and at a glance in 0.81.0 and for the hidden screen fix in 0.81.1 for hidden screen titles and menu highlighting in 0.81.2 and for the eight item menu correction in 0.81.3 for the Settings tabs in 0.82.0 and for the award matrix, Profile Warrior and Currently awarding in 0.83.0, so screen names, button labels and messages match the plugin. Chapter 5 is the fault-code register: unique codes such as `[CEAM-EVENT-005]` for failure, warning and refusal messages. **CEAM displays the codes** at the end of those messages; type a code or some words from the message into the Admin Help search to look it up. The same register is bundled with the plugin beside this guide as CSV and JSON, and the JSON is the copy Admin Help reads.
 
-A build being available is not by itself an instruction to put it on live, and installing 0.82.0 opens neither the public enquiry form nor the dashboard feed: both are off by default, and switching either on is a deliberate, separate decision (sections 3.13 and 4.11). The public Jarvis, Star Wars inspired, Toy Story inspired, Ghostbusters inspired, Back to the Future inspired and Doctor Who inspired displays are separate and on by default, each with its own Settings switch, and so are the dashboards index page that lists them and the For Fun hub above it (section 4.12). The privacy light visit counter is on by default too, one count per page per day with no cookies, no IP addresses and no member tracking, and logged in administrators are not counted unless Settings says otherwise (sections 4.6 and 4.12). Report issues with the exact message, the screen you were on, and what you were trying to do.
+A build being available is not by itself an instruction to put it on live, and installing 0.83.0 opens neither the public enquiry form nor the dashboard feed: both are off by default, and switching either on is a deliberate, separate decision (sections 3.13 and 4.11). The public Jarvis, Star Wars inspired, Toy Story inspired, Ghostbusters inspired, Back to the Future inspired and Doctor Who inspired displays are separate and on by default, each with its own Settings switch, and so are the dashboards index page that lists them and the For Fun hub above it (section 4.12). The privacy light visit counter is on by default too, one count per page per day with no cookies, no IP addresses and no member tracking, and logged in administrators are not counted unless Settings says otherwise (sections 4.6 and 4.12). Report issues with the exact message, the screen you were on, and what you were trying to do.
 
 > **Golden rules:** take a backup before imports, deletions or resets; never use the full event-data reset on live; test with clearly labelled TEST data; and if a message blocks you, read it - CEAM usually refuses to protect data, and Chapter 5 explains why and how to fix it.
 
@@ -394,7 +394,7 @@ When setting up pages:
 | `[ceam_groups_public]` | Searchable approved cosplay groups. Public; no member data. |
 | `[ceam_member_help]` | Member Help questions and answers accordion. Public; renders nothing if no usable questions remain. |
 | `[ceam_my_awards]` | Logged-in user's own awards in compact sidebar format. Renders nothing logged out or when there are no awards to show. |
-| `[ceam_version]` | A small "Version 0.82.0" from the plugin's own version, with no CEAM in member wording since 0.77.0, for below the awards in the members sidebar. Active CA Members and administrators only, and every future release updates it with no page edit. |
+| `[ceam_version]` | A small "Version 0.83.0" from the plugin's own version, with no CEAM in member wording since 0.77.0, for below the awards in the members sidebar. Active CA Members and administrators only, and every future release updates it with no page edit. |
 | `[ceam_login]` | Compact login icon and form, or logged-in account menu. Suitable for a header. |
 | `[ceam_stat type="characters"]` | One live number. See below. |
 
@@ -580,30 +580,50 @@ Reject anything that might return. Deleting a duplicate does not move its member
 
 ## 2.7 Awards
 
-Awards are public, in an **Awards** section on the member's profile and in their own awards block where placed on the site. Nothing is awarded automatically, milestones included.
+Awards show in an **Awards** section on the member's profile, in their own awards block where placed on the site, in the profile awards count and on Our Allstars cards where that member already appears. Profile visibility, inactive and Our Allstars opt out rules always win. Manual milestones are never awarded automatically. **Profile Warrior** is the one automatic award.
 
-Starter types, created once, are **Founding Member**, **Long Service**, **Event Team**, **Spotter**, **10 Events**, **25 Events**, **50 Events**, **Fundraiser**, **Maker**, **Photographer**, **Helping Hand** and **Dino Approved**. A deleted type is not seeded back.
+Starter manual types, created once, are **Founding Member**, **Long Service**, **Event Team**, **Spotter**, **10 Events**, **25 Events**, **50 Events**, **Fundraiser**, **Maker**, **Photographer**, **Helping Hand** and **Dino Approved**. A deleted type is not seeded back. Fundraiser starts not currently awarding in 0.83.0, because it is not being awarded at the moment. It is kept, with its holders, and can be switched back on.
 
-### Types, icons and order
+**Event Attendees > Awards** has three tabs: **Award matrix** first, **Award types** and **CSV import**.
 
-Under **Award types** on **Event Attendees > Awards**, each type has its own block. Change **Name**, set **Icon** with **Select image** and **Use this image** or **Remove**, then **Save award type**. Renaming changes only the label: members keep the award, and the CSV import still recognises Founding Member and Long Service.
+### Award matrix
 
-Icons are optional. With one, profiles show the icon alone with the name as its tooltip; without, the name as text. Give every type an icon or none, and keep images simple because they show small.
+Every CA Member is on one page in display name order, inactive members included and labelled. There is no pagination. **Search name or username** and **Show** only hide rows already on the page, so filtering never loses unsaved ticks. **With awards** means a manual award, including one that is not currently awarding, or Profile Warrior, when the page was loaded. **No awards** means none of those. A **Worthing Carnivals Attended** count on its own is not an award, so that member is under **No awards**.
 
-Under **Add an award type**, enter **Name**, set an **Icon** if wanted, and click **Add award type**. It goes last and is immediately a tick box on member records. Names are required and limited to 100 characters.
+Tick the manual awards each member holds and set **Worthing Carnivals Attended**. Changed cells are highlighted and counted. **Save all** is at the top and bottom, and only changed members and changed fields are saved. Leaving with unsaved matrix changes warns first. Putting a field back as it was clears that change. The table scrolls sideways in its own box, with member names and headings kept in sight where the browser can.
 
-Drag a type by its handle, or enter its position and choose **Move**. This is the order on profiles and member records. If types changed since you loaded the page, the reorder is refused; reload and retry.
+A type that is not currently awarding has no column and its holders keep it. **Profile Warrior** is read only. If the types, or a member you changed, changed since the page was loaded, the whole save is refused with CEAM-AWARD-015 and nothing is written. An incomplete or invalid submit is refused with CEAM-AWARD-016. Reload and check the current awards rather than trying to rescue an old page. Search, filtering, highlighting and the warning need JavaScript. Without it every member is shown and Save all still checks every complete row before writing.
 
-**Delete award type** opens **Delete this award type**, stating how many members hold it. **Yes, delete this award type** deletes the type and removes it from all of them; **Cancel** leaves it. There is no undo, and re-adding the name restores nobody. Carnival counts are unaffected. Leaving an unused type in place costs nothing.
+**Worthing Carnivals Attended** is a whole number an administrator sets. It is not calculated from registrations or history and never increases by itself. Zero shows nothing. Decide who updates it after each carnival, or it will go stale.
 
-### Giving awards and the carnival count
+### Profile Warrior
+
+Profile Warrior shows only while a CA Member profile is exactly 100% complete by the same calculation as My Profile: a real display name, a valid email address, town or city, postcode area, biography, at least one character row, a profile image whose attachment still exists and a real birthdate that is not in the future. The actual code allows a birthdate today. Dropping below 100% removes the badge on the next page load. Completing the profile again brings it back. It is never stored in the member's manual awards, cannot be ticked, renamed or deleted, and shows after the manual awards.
+
+On **Award types**, under **Automatic award**, choose **Select image**, pick the Profile Warrior image from the Media Library, choose **Use this image**, then **Save Profile Warrior**. **Remove** and save returns it to its name as text. Untick **Currently awarding** to hide the automatic award everywhere. Switching it back on shows it again for every profile then at 100%.
+
+### Types, icons, Currently awarding and order
+
+Under **Award types**, each manual type has its own block. Change **Name**, set **Icon** with **Select image** and **Use this image** or **Remove**, set **Currently awarding**, then **Save award type**. Renaming changes only the label: members keep the award, and the CSV import still recognises Founding Member and Long Service.
+
+Unticked **Currently awarding** keeps the type, icon, order and holders, and existing holders still show it. It removes only the tick box from the matrix and member records, so it cannot be given or taken away there by accident. Tick it and save to use it again. A saved on state persists, Fundraiser included.
+
+Icons are optional. With one, profiles show the icon alone with the name as its tooltip and accessible label. Without one, or where the attachment has gone, the name shows as text. The matrix always shows the readable name as well as any icon. Keep images simple because they show small.
+
+Under **Add an award type**, enter **Name**, set an **Icon** if wanted, and click **Add award type**. It goes last, starts currently awarding and is immediately in the matrix and on member records. Names are required and limited to 100 characters.
+
+Drag a manual type by its handle, or enter its position and choose **Move**. This is the manual order on profiles, in the matrix and on member records. Profile Warrior always follows the manual awards and is not in the reorder list. If types changed since you loaded the page, the reorder is refused; reload and retry.
+
+**Delete award type** opens **Delete this award type**, stating how many members hold it. **Yes, delete this award type** deletes the type and removes it from all of them; **Cancel** leaves it. There is no undo, and re-adding the name restores nobody. Carnival counts are unaffected. Leaving a type not currently awarding is usually better than deleting it.
+
+### One member record
 
 1. Open the member on **Members** and click **Edit profile**.
-2. Under **Awards**, tick what they hold.
+2. Under **Awards**, tick the currently awarding manual awards they hold.
 3. Set **Worthing Carnivals Attended**.
 4. Click **Save profile**.
 
-Only someone with an editable account can hold awards. **Worthing Carnivals Attended** is a number an administrator sets. It is not calculated from registrations or history and never increases by itself. Zero shows nothing. Decide who updates it after each carnival, or it will go stale.
+A held award that is not currently awarding is named read only and kept. Profile Warrior is shown as Yes or No, automatic and read only.
 
 ### Import awards from a CSV
 
@@ -616,6 +636,8 @@ The import **sets** values, it does not add to them:
 | `Founding` | `Y` or `1` means they hold Founding Member. Anything else, including blank, means they do not. |
 | `Long Service` | The same for Long Service. |
 | `Carnivals` | A number sets the count. Blank or non-numeric leaves it unchanged; non-numeric is reported. |
+
+Currently awarding does not stop this deliberate import. If Founding Member or Long Service is off, it has no tick box, but a matched CSV row still sets it as above. Profile Warrior is automatic and is never imported.
 
 A file listing people to add, with the other award column blank, will take that award from everyone in the file. Complete both columns for every row. Other award types and members absent from the file are untouched. If a type has been deleted, its column does nothing. There is no preview or undo, so check the file first and read the report afterwards.
 
@@ -1697,7 +1719,7 @@ The same register ships in machine-usable form beside this file in the plugin: `
 
 ## The register
 
-Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 46, REG 52, CARD 10, MAIL 14, HIST 38, FILE 16, AWARD 14, GROUP 5, HELP 10, ENQ 26, API 3. Total 310 codes.
+Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 46, REG 52, CARD 10, MAIL 14, HIST 38, FILE 16, AWARD 16, GROUP 5, HELP 10, ENQ 26, API 3. Total 312 codes.
 
 ### GEN: General, security, database and reorder
 
@@ -4120,6 +4142,24 @@ Counts: GEN 15, MEMBER 28, CHAR 33, EVENT 46, REG 52, CARD 10, MAIL 14, HIST 38,
 - **When:** Awards import report summary; detail lines are capped
 - **Why:** Report summary and truncation; coded like the historical import summary because the unmatched and unlisted counts are what admins query
 - **How to fix:** Fix the listed rows first, re-import, and the next batch of problems will list
+- **Source:** includes/class-ceam-awards.php
+
+#### CEAM-AWARD-015 - Blocked - admin
+
+**Message:** The award types, or a member you changed, have changed since this page was loaded, so nothing was saved. Reload the award matrix, check the current awards and try again.
+
+- **When:** Award matrix types fingerprint mismatch, or a changed member no longer holds the CA Member role or the stored manual awards and carnival count they were loaded with
+- **Why:** Types or a changed member changed under you
+- **How to fix:** Reload the award matrix, check the current awards and make the changes again
+- **Source:** includes/class-ceam-awards.php
+
+#### CEAM-AWARD-016 - Blocked - admin
+
+**Message:** The award matrix could not be saved because the submitted rows were incomplete or not valid, so nothing was saved. Reload the award matrix and try again.
+
+- **When:** Award matrix baseline token, expected row count, member, complete marker, exact currently awarding keys, explicit 0 or 1 values or whole carnival count check failed
+- **Why:** Incomplete, truncated, stale or tampered matrix submit
+- **How to fix:** Reload the award matrix and try again; do not edit hidden fields
 - **Source:** includes/class-ceam-awards.php
 
 ### GROUP: Groups
