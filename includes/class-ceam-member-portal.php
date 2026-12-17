@@ -731,6 +731,54 @@ class CEAM_Member_Portal {
 	 *               the components still to fill in.
 	 */
 	public static function get_profile_completeness( $user_id ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$count  = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tables['member_characters']} WHERE user_id = %d", $user_id ) );
+		return self::profile_completeness_from_character_count( $user_id, $count );
+	}
+
+	/**
+	 * Profile completeness for many members (0.83.0).
+	 *
+	 * The award matrix needs every member at once. Character
+	 * counts come from one grouped query, then each member
+	 * goes through exactly the same parts as
+	 * get_profile_completeness(), so the matrix, Profile
+	 * Warrior and My Profile can never disagree. User and
+	 * meta caches are left to WordPress, which primes them
+	 * for a member query.
+	 *
+	 * @param array $user_ids User IDs.
+	 * @return array User ID to completeness.
+	 */
+	public static function get_profile_completeness_for_users( $user_ids ) {
+		$user_ids = array_values( array_unique( array_filter( array_map( 'absint', (array) $user_ids ) ) ) );
+		if ( ! $user_ids ) {
+			return array();
+		}
+		global $wpdb;
+		$tables       = CEAM_Database::get_table_names();
+		$placeholders = implode( ',', array_fill( 0, count( $user_ids ), '%d' ) );
+		$rows         = $wpdb->get_results( $wpdb->prepare( "SELECT user_id, COUNT(*) AS character_count FROM {$tables['member_characters']} WHERE user_id IN ({$placeholders}) GROUP BY user_id", $user_ids ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- placeholders only, values prepared.
+		$counts       = array();
+		foreach ( (array) $rows as $row ) {
+			$counts[ (int) $row->user_id ] = (int) $row->character_count;
+		}
+		$completeness = array();
+		foreach ( $user_ids as $user_id ) {
+			$completeness[ $user_id ] = self::profile_completeness_from_character_count( $user_id, isset( $counts[ $user_id ] ) ? $counts[ $user_id ] : 0 );
+		}
+		return $completeness;
+	}
+
+	/**
+	 * The one completeness calculation, given a character count.
+	 *
+	 * @param int $user_id         User ID.
+	 * @param int $character_count Member character rows.
+	 * @return array
+	 */
+	private static function profile_completeness_from_character_count( $user_id, $character_count ) {
 		$parts   = array();
 		$user    = get_userdata( $user_id );
 		$display = $user ? $user->display_name : '';
@@ -741,9 +789,7 @@ class CEAM_Member_Portal {
 		$parts['town']   = '' !== trim( (string) get_user_meta( $user_id, 'ceam_town_city', true ) ) ? $weight : 0.0;
 		$parts['postcode'] = '' !== trim( (string) get_user_meta( $user_id, 'ceam_postcode_area', true ) ) ? $weight : 0.0;
 		$parts['biography'] = '' !== trim( (string) get_user_meta( $user_id, 'ceam_biography', true ) ) ? $weight : 0.0;
-		global $wpdb;
-		$tables = CEAM_Database::get_table_names();
-		$parts['characters'] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tables['member_characters']} WHERE user_id = %d", $user_id ) ) > 0 ? $weight : 0.0;
+		$parts['characters'] = $character_count > 0 ? $weight : 0.0;
 		$image_id = absint( get_user_meta( $user_id, 'ceam_profile_image_id', true ) );
 		$parts['profile_image'] = ( $image_id > 0 && wp_get_attachment_url( $image_id ) ) ? $weight : 0.0;
 		$birthdate = trim( (string) get_user_meta( $user_id, 'ceam_birthdate', true ) );
@@ -2784,7 +2830,7 @@ class CEAM_Member_Portal {
 		if ( $character_count > 0 ) {
 			$facts[] = array( __( 'Characters', 'cosplay-event-attendees-manager' ), number_format_i18n( $character_count ) );
 		}
-		$award_count = count( CEAM_Awards::get_member_award_keys( $member_id ) );
+		$award_count = CEAM_Awards::get_member_award_count( $member_id );
 		if ( $award_count > 0 ) {
 			$facts[] = array( __( 'Awards', 'cosplay-event-attendees-manager' ), number_format_i18n( $award_count ) );
 		}
