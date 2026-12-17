@@ -40,7 +40,11 @@
  *   that are not already recorded.
  * - History Edit (0.87.0): one existing entry corrected by
  *   an administrator, from History entries or a history
- *   query, without closing a query or sending mail.
+ *   query, without closing a query or sending mail. The
+ *   0.87.1 combined action for a linked entry on an open
+ *   query shares this edit inside the query transaction,
+ *   then closes that query as sorted before its outcome
+ *   email is sent.
  * - The member history block appended to My Registrations
  *   (Q6): the member's own imported entries and their confirmed
  *   registrations on past or archived events, grouped by year,
@@ -616,7 +620,7 @@ class CEAM_Archive {
 		$context = self::history_edit_checked_context( self::history_edit_context( (array) $context ) );
 		if ( ! empty( $context['ceam_history_query'] ) ) {
 			$args = array( 'page' => 'ceam-history-queries', 'query_id' => (int) $context['ceam_history_query'] );
-			if ( in_array( $message, array( 'history_updated', 'history_unchanged', 'history_missing' ), true ) ) {
+			if ( in_array( $message, array( 'history_updated', 'history_unchanged', 'history_missing', 'edit_sorted_sent', 'edit_sorted_off', 'edit_sorted_no_account', 'edit_sorted_mail_failed', 'edit_sorted_refused' ), true ) ) {
 				$args['ceam_history_query_message'] = $message;
 			}
 			return add_query_arg( $args, admin_url( 'admin.php' ) );
@@ -725,6 +729,7 @@ class CEAM_Archive {
 		);
 		$errors      = array();
 		$fingerprint = self::history_edit_fingerprint( $entry );
+		$member_note = '';
 		if ( in_array( $message, array( 'edit_invalid', 'edit_failed' ), true ) ) {
 			$kept = get_transient( self::history_edit_transient_key() );
 			if ( is_array( $kept ) && isset( $kept['entry_id'] ) && (int) $kept['entry_id'] === $entry_id ) {
@@ -735,6 +740,9 @@ class CEAM_Archive {
 					}
 				}
 				$errors = isset( $kept['errors'] ) && is_array( $kept['errors'] ) ? array_filter( array_map( 'strval', $kept['errors'] ) ) : array();
+				if ( isset( $kept['member_note'] ) && is_scalar( $kept['member_note'] ) ) {
+					$member_note = (string) $kept['member_note'];
+				}
 				if ( ! empty( $kept['fingerprint'] ) && is_scalar( $kept['fingerprint'] ) ) {
 					$fingerprint = (string) $kept['fingerprint'];
 				}
@@ -756,10 +764,13 @@ class CEAM_Archive {
 			echo '<div class="notice notice-error"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-HIST-041', __( 'The history entry could not be saved and nothing was changed. Please try again, and check the error log if it happens again.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
 		}
 
-		$account = (int) $entry->user_id > 0 ? get_userdata( (int) $entry->user_id ) : false;
-		echo '<p>' . esc_html__( 'Correct this one existing history entry. The account, stored email and other stored contact details are not changed here; use the controls on History entries for the account and email. This form adds no entry and sends no email.', 'cosplay-event-attendees-manager' ) . '</p>';
-		if ( ! empty( $context['ceam_history_query'] ) ) {
-			echo '<p>' . esc_html__( 'Saving here does not close the history query or log a decision. Return to the query afterwards and use its decision controls, such as Mark sorted, where it is still open.', 'cosplay-event-attendees-manager' ) . '</p>';
+		$account  = (int) $entry->user_id > 0 ? get_userdata( (int) $entry->user_id ) : false;
+		$combined = ! empty( $context['ceam_history_query'] ) ? CEAM_History_Queries::history_edit_combined_context( (int) $context['ceam_history_query'], $entry ) : false;
+		echo '<p>' . esc_html__( 'Correct this one existing history entry. The account, stored email and other stored contact details are not changed here; use the controls on History entries for the account and email. This form adds no entry.', 'cosplay-event-attendees-manager' ) . '</p>';
+		if ( $combined ) {
+			echo '<p>' . esc_html__( 'Save history entry does not close the history query, log a decision or send email. Where this entry is still the right correction, Save, mark sorted and email saves the entry, closes the query as Sorted, logs that combined decision and then sends the member the history query outcome email. The optional note below is included in that email and the log.', 'cosplay-event-attendees-manager' ) . '</p>';
+		} elseif ( ! empty( $context['ceam_history_query'] ) ) {
+			echo '<p>' . esc_html__( 'Saving here does not close the history query, log a decision or send email. A combined Save, mark sorted and email button is offered only for an entry currently linked to the member on an open query. A possible text-only match is not linked yet, so link it first with the query decision, or use another existing decision. Return to the query afterwards and use its decision controls, such as Mark sorted, where it is still open.', 'cosplay-event-attendees-manager' ) . '</p>';
 		}
 		echo '<table class="form-table"><tbody>';
 		echo '<tr><th scope="row">' . esc_html__( 'History entry', 'cosplay-event-attendees-manager' ) . '</th><td>' . esc_html( (string) $entry_id ) . '</td></tr>';
@@ -786,6 +797,9 @@ class CEAM_Archive {
 			echo '<input type="hidden" name="' . esc_attr( $key ) . '" value="' . esc_attr( $value ) . '">';
 		}
 		wp_nonce_field( 'ceam_history_edit_' . $entry_id );
+		if ( $combined ) {
+			echo '<input type="hidden" name="ceam_history_query_fingerprint" value="' . esc_attr( $combined['fingerprint'] ) . '">';
+		}
 		echo '<table class="form-table"><tbody>';
 		echo '<tr><th scope="row"><label for="ceam-history-edit-event">' . esc_html__( 'Event', 'cosplay-event-attendees-manager' ) . '</label></th><td><select id="ceam-history-edit-event" name="ceam_history_event_id" required>';
 		foreach ( $events as $id => $label ) {
@@ -796,8 +810,15 @@ class CEAM_Archive {
 		echo '<tr><th scope="row"><label for="ceam-history-edit-person">' . esc_html__( 'Person name', 'cosplay-event-attendees-manager' ) . '</label></th><td><input id="ceam-history-edit-person" name="ceam_history_person_name" type="text" class="regular-text" maxlength="200" required value="' . esc_attr( $values['person_name'] ) . '"><p class="description">' . esc_html__( 'Required, at most 200 characters.', 'cosplay-event-attendees-manager' ) . '</p></td></tr>';
 		echo '<tr><th scope="row"><label for="ceam-history-edit-character">' . esc_html__( 'Character name', 'cosplay-event-attendees-manager' ) . '</label></th><td><input id="ceam-history-edit-character" name="ceam_history_character_name" type="text" class="regular-text" maxlength="200" value="' . esc_attr( $values['character_name'] ) . '"><p class="description">' . esc_html__( 'May be blank where no character was recorded. At most 200 characters. A changed name is linked to the catalogue only where exactly one catalogue character has that name.', 'cosplay-event-attendees-manager' ) . '</p></td></tr>';
 		echo '<tr><th scope="row"><label for="ceam-history-edit-franchise">' . esc_html__( 'Character franchise', 'cosplay-event-attendees-manager' ) . '</label></th><td><input id="ceam-history-edit-franchise" name="ceam_history_character_franchise" type="text" class="regular-text" maxlength="200" value="' . esc_attr( $values['character_franchise'] ) . '"><p class="description">' . esc_html__( 'May be blank. At most 200 characters. What is typed here is kept, and blank stays blank even where a catalogue character has a franchise.', 'cosplay-event-attendees-manager' ) . '</p></td></tr>';
+		if ( $combined ) {
+			echo '<tr><th scope="row"><label for="ceam-history-edit-member-note">' . esc_html__( 'Note to the member (optional)', 'cosplay-event-attendees-manager' ) . '</label></th><td><textarea id="ceam-history-edit-member-note" name="ceam_history_member_note" rows="3" class="large-text" maxlength="1000">' . esc_textarea( $member_note ) . '</textarea><p class="description">' . esc_html__( 'Included in the outcome email and the query log only where Save, mark sorted and email is used. Up to 1000 characters. There is no internal note here.', 'cosplay-event-attendees-manager' ) . '</p></td></tr>';
+		}
 		echo '</tbody></table>';
-		echo '<p><button type="submit" class="button button-primary">' . esc_html__( 'Save history entry', 'cosplay-event-attendees-manager' ) . '</button> <a class="button" href="' . esc_url( self::history_edit_return_url( $context ) ) . '">' . esc_html__( 'Cancel', 'cosplay-event-attendees-manager' ) . '</a></p></form>';
+		echo '<p><button type="submit" class="button button-primary" name="ceam_history_edit_action" value="save">' . esc_html__( 'Save history entry', 'cosplay-event-attendees-manager' ) . '</button>';
+		if ( $combined ) {
+			echo ' <button type="submit" class="button" name="ceam_history_edit_action" value="save_sorted">' . esc_html__( 'Save, mark sorted and email', 'cosplay-event-attendees-manager' ) . '</button>';
+		}
+		echo ' <a class="button" href="' . esc_url( self::history_edit_return_url( $context ) ) . '">' . esc_html__( 'Cancel', 'cosplay-event-attendees-manager' ) . '</a></p></form>';
 	}
 
 	/**
@@ -823,19 +844,28 @@ class CEAM_Archive {
 	 * Only the editable fields, that link and updated_at can
 	 * change, and updated_at only where something really did.
 	 *
-	 * @param int    $entry_id    History entry ID.
-	 * @param array  $input       Raw scalar field values.
-	 * @param string $fingerprint Signed form fingerprint.
+	 * @param int    $entry_id           History entry ID.
+	 * @param array  $input              Raw scalar field values.
+	 * @param string $fingerprint        Signed form fingerprint.
+	 * @param bool   $manage_transaction Start, commit and roll
+	 *                                   back here. The combined
+	 *                                   history query action
+	 *                                   passes false because it
+	 *                                   owns one transaction for
+	 *                                   the entry and the query.
 	 * @return array Status and validation errors.
 	 */
-	public static function apply_history_entry_edit( $entry_id, $input, $fingerprint ) {
+	public static function apply_history_entry_edit( $entry_id, $input, $fingerprint, $manage_transaction = true ) {
 		global $wpdb;
 		$tables   = CEAM_Database::get_table_names();
 		$entry_id = (int) $entry_id;
-		if ( $entry_id <= 0 || false === $wpdb->query( 'START TRANSACTION' ) ) {
+		if ( $entry_id <= 0 || ( $manage_transaction && false === $wpdb->query( 'START TRANSACTION' ) ) ) {
 			return array( 'status' => $entry_id > 0 ? 'failed' : 'missing', 'errors' => array() );
 		}
-		$finish = function ( $status, $errors = array(), $commit = false ) use ( $wpdb ) {
+		$finish = function ( $status, $errors = array(), $commit = false ) use ( $wpdb, $manage_transaction ) {
+			if ( ! $manage_transaction ) {
+				return array( 'status' => $status, 'errors' => $errors );
+			}
 			if ( $commit ) {
 				if ( false === $wpdb->query( 'COMMIT' ) ) {
 					$wpdb->query( 'ROLLBACK' );
@@ -936,8 +966,11 @@ class CEAM_Archive {
 
 	/**
 	 * Save History Edit (0.87.0). POST only, administrator,
-	 * per-entry nonce and ready database. No query is closed,
-	 * no decision is logged and no email is sent here.
+	 * per-entry nonce and ready database. Ordinary Save closes
+	 * no query, logs no decision and sends no email. The
+	 * combined button delegates to CEAM_History_Queries, which
+	 * owns the query transaction, decision log and outcome
+	 * email, while this class owns the entry edit rules.
 	 *
 	 * @return void
 	 */
@@ -961,7 +994,59 @@ class CEAM_Archive {
 			$input[ $key ] = isset( $_POST[ $field ] ) && is_scalar( $_POST[ $field ] ) ? (string) wp_unslash( $_POST[ $field ] ) : '';
 		}
 		$fingerprint = isset( $_POST['ceam_history_fingerprint'] ) && is_scalar( $_POST['ceam_history_fingerprint'] ) ? (string) wp_unslash( $_POST['ceam_history_fingerprint'] ) : '';
-		$result      = self::apply_history_entry_edit( $entry_id, $input, $fingerprint );
+		$edit_action = isset( $_POST['ceam_history_edit_action'] ) && is_scalar( $_POST['ceam_history_edit_action'] ) ? sanitize_key( wp_unslash( $_POST['ceam_history_edit_action'] ) ) : 'save'; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- permission and nonce were checked by access() above.
+		if ( ! in_array( $edit_action, array( 'save', 'save_sorted' ), true ) ) {
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-HIST-039', __( 'That history entry could not be edited. It may be gone, or the event, year or text may not fit the history limits. Nothing was changed.', 'cosplay-event-attendees-manager' ) ) ) );
+		}
+		if ( 'save_sorted' === $edit_action ) {
+			$member_note = isset( $_POST['ceam_history_member_note'] ) && is_scalar( $_POST['ceam_history_member_note'] ) ? (string) wp_unslash( $_POST['ceam_history_member_note'] ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- permission and nonce were checked by access() above.
+			if ( empty( $context['ceam_history_query'] ) ) {
+				set_transient( self::history_edit_transient_key(), array(
+					'entry_id'    => $entry_id,
+					'values'      => $input,
+					'errors'      => array( __( 'Save, mark sorted and email is only available from an open history query for a linked entry.', 'cosplay-event-attendees-manager' ) ),
+					'fingerprint' => $fingerprint,
+					'member_note' => $member_note,
+				), 5 * MINUTE_IN_SECONDS );
+				wp_safe_redirect( self::history_entry_edit_url( $entry_id, $context, 'edit_invalid' ) );
+				exit;
+			}
+			$query_fingerprint = isset( $_POST['ceam_history_query_fingerprint'] ) && is_scalar( $_POST['ceam_history_query_fingerprint'] ) ? (string) wp_unslash( $_POST['ceam_history_query_fingerprint'] ) : '';
+			$combined          = CEAM_History_Queries::save_history_edit_and_mark_sorted( $entry_id, (int) $context['ceam_history_query'], $input, $fingerprint, $query_fingerprint, $member_note );
+			if ( 'saved' === $combined['status'] ) {
+				$mail_messages = array(
+					'sent'       => 'edit_sorted_sent',
+					'off'        => 'edit_sorted_off',
+					'no_account' => 'edit_sorted_no_account',
+					'failed'     => 'edit_sorted_mail_failed',
+				);
+				$mail          = isset( $combined['mail'] ) && isset( $mail_messages[ $combined['mail'] ] ) ? $combined['mail'] : 'failed';
+				wp_safe_redirect( self::history_edit_return_url( $context, $mail_messages[ $mail ] ) );
+				exit;
+			}
+			if ( 'stale_entry' === $combined['status'] ) {
+				wp_safe_redirect( self::history_entry_edit_url( $entry_id, $context, 'edit_stale' ) );
+				exit;
+			}
+			if ( in_array( $combined['status'], array( 'stale_query', 'not_linked', 'invalid_query' ), true ) ) {
+				wp_safe_redirect( self::history_edit_return_url( $context, 'edit_sorted_refused' ) );
+				exit;
+			}
+			if ( 'missing' === $combined['status'] ) {
+				wp_safe_redirect( self::history_edit_return_url( $context, 'history_missing' ) );
+				exit;
+			}
+			set_transient( self::history_edit_transient_key(), array(
+				'entry_id'    => $entry_id,
+				'values'      => $input,
+				'errors'      => isset( $combined['errors'] ) ? $combined['errors'] : array(),
+				'fingerprint' => $fingerprint,
+				'member_note' => $member_note,
+			), 5 * MINUTE_IN_SECONDS );
+			wp_safe_redirect( self::history_entry_edit_url( $entry_id, $context, 'failed' === $combined['status'] ? 'edit_failed' : 'edit_invalid' ) );
+			exit;
+		}
+		$result = self::apply_history_entry_edit( $entry_id, $input, $fingerprint );
 		$query       = ! empty( $context['ceam_history_query'] );
 		if ( 'updated' === $result['status'] || 'unchanged' === $result['status'] || 'missing' === $result['status'] ) {
 			$messages = $query

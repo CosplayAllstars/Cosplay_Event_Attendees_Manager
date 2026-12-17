@@ -168,6 +168,7 @@ class CEAM_History_Queries {
 			'link_entry'        => __( 'History entry linked', 'cosplay-event-attendees-manager' ),
 			'add_attendance'    => __( 'Attendance added', 'cosplay-event-attendees-manager' ),
 			'correct_character' => __( 'Character corrected', 'cosplay-event-attendees-manager' ),
+			'edit_sorted'       => __( 'History entry edited and marked sorted', 'cosplay-event-attendees-manager' ),
 			'move_entry'        => __( 'History entry moved', 'cosplay-event-attendees-manager' ),
 			'needs_info'        => __( 'More information asked for', 'cosplay-event-attendees-manager' ),
 			'sorted'            => __( 'Marked sorted', 'cosplay-event-attendees-manager' ),
@@ -709,6 +710,176 @@ class CEAM_History_Queries {
 		return CEAM_Mail::send_to_user( 'history_query_outcome', (int) $query->user_id, $subject, $body );
 	}
 
+	/** A signed fingerprint of the open query an edit form showed. */
+	private static function history_edit_query_fingerprint( $query ) {
+		return hash_hmac( 'sha256', wp_json_encode( array(
+			(int) $query->id,
+			(int) $query->user_id,
+			(string) $query->status,
+			isset( $query->open_key ) ? (string) $query->open_key : '',
+			isset( $query->closed_at ) ? (string) $query->closed_at : '',
+			(string) $query->updated_at,
+		) ), wp_salt() );
+	}
+
+	/**
+	 * Whether History Edit may offer its combined action for
+	 * one entry: the query is open and the entry is currently
+	 * linked to the query member, exactly as the query detail
+	 * builds its current linked history, by stored account ID.
+	 * Possible text-only matches have user_id 0, so they never
+	 * qualify. A closed query never qualifies.
+	 *
+	 * @param int    $query_id Query ID.
+	 * @param object $entry    History entry row.
+	 * @return array|false Query ID and signed fingerprint, or false.
+	 */
+	public static function history_edit_combined_context( $query_id, $entry ) {
+		if ( ! $query_id || ! $entry || (int) $entry->user_id <= 0 ) {
+			return false;
+		}
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$query  = $wpdb->get_row( $wpdb->prepare( "SELECT id, user_id, status, open_key, closed_at, updated_at FROM {$tables['history_queries']} WHERE id = %d", (int) $query_id ) );
+		if ( ! $query || ! in_array( (string) $query->status, array( 'received', 'needs_info' ), true ) || (int) $entry->user_id !== (int) $query->user_id ) {
+			return false;
+		}
+		return array(
+			'query_id'    => (int) $query->id,
+			'fingerprint' => self::history_edit_query_fingerprint( $query ),
+		);
+	}
+
+	/**
+	 * Save one linked History Edit, mark its open query sorted
+	 * and send the outcome email (0.87.1).
+	 *
+	 * The caller has checked POST, manage_options, the
+	 * per-entry nonce and database readiness. This method owns
+	 * the transaction: the query and entry are locked and
+	 * re-read, the query fingerprint and entry fingerprint
+	 * must still match the form, and the entry must still be
+	 * linked to the query member. CEAM_Archive applies the
+	 * edit in this same transaction, so its rules cannot
+	 * diverge. The query update is conditional on the status
+	 * and update time first read, and the log uses the
+	 * edit_sorted action with to_status sorted. Email is sent
+	 * only after commit through notify_member(), so a mail
+	 * failure never rolls the saved decision back.
+	 *
+	 * @param int    $entry_id          History entry ID.
+	 * @param int    $query_id          History query ID.
+	 * @param array  $input             Raw History Edit fields.
+	 * @param string $entry_fingerprint Signed entry fingerprint.
+	 * @param string $query_fingerprint Signed query fingerprint.
+	 * @param string $raw_note          Optional member note.
+	 * @return array Status, validation errors and mail state.
+	 */
+	public static function save_history_edit_and_mark_sorted( $entry_id, $query_id, $input, $entry_fingerprint, $query_fingerprint, $raw_note ) {
+		global $wpdb;
+		$tables   = CEAM_Database::get_table_names();
+		$entry_id = (int) $entry_id;
+		$query_id = (int) $query_id;
+		if ( ! $entry_id || ! $query_id ) {
+			return array( 'status' => 'invalid', 'errors' => array( __( 'Save, mark sorted and email is only available from an open history query for a linked entry.', 'cosplay-event-attendees-manager' ) ) );
+		}
+		if ( self::text_length( $raw_note ) > self::MESSAGE_LIMIT ) {
+			return array( 'status' => 'invalid', 'errors' => array( sprintf( /* translators: %d: character limit. */ __( 'The note to the member must be at most %d characters. It has not been cut down.', 'cosplay-event-attendees-manager' ), self::MESSAGE_LIMIT ) ) );
+		}
+		$note = sanitize_textarea_field( $raw_note );
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- transaction control.
+			return array( 'status' => 'failed', 'errors' => array() );
+		}
+		$finish = function ( $status, $errors = array() ) use ( $wpdb ) {
+			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- transaction control.
+			return array( 'status' => $status, 'errors' => $errors );
+		};
+		$query = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['history_queries']} WHERE id = %d FOR UPDATE", $query_id ) );
+		if ( ! $query ) {
+			return $finish( 'invalid_query' );
+		}
+		if ( ! in_array( (string) $query->status, array( 'received', 'needs_info' ), true ) ) {
+			return $finish( 'stale_query' );
+		}
+		if ( ! is_string( $query_fingerprint ) || ! hash_equals( self::history_edit_query_fingerprint( $query ), $query_fingerprint ) ) {
+			return $finish( 'stale_query' );
+		}
+		$from_status = (string) $query->status;
+		$user        = get_userdata( (int) $query->user_id );
+		if ( $user && ! $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->users} WHERE ID = %d FOR UPDATE", $user->ID ) ) ) {
+			// Cached account, row gone: as with an ordinary
+			// sorted decision, the query can still be closed;
+			// the email state below reports no account.
+			$user = false;
+		}
+		$entry = $wpdb->get_row( $wpdb->prepare( "SELECT id, user_id FROM {$tables['history']} WHERE id = %d FOR UPDATE", $entry_id ) );
+		if ( ! $entry ) {
+			return $finish( 'missing' );
+		}
+		if ( (int) $entry->user_id !== (int) $query->user_id ) {
+			return $finish( 'not_linked' );
+		}
+
+		$edit = CEAM_Archive::apply_history_entry_edit( $entry_id, $input, $entry_fingerprint, false );
+		if ( 'stale' === $edit['status'] ) {
+			return $finish( 'stale_entry' );
+		}
+		if ( 'invalid' === $edit['status'] ) {
+			return $finish( 'invalid', $edit['errors'] );
+		}
+		if ( 'missing' === $edit['status'] ) {
+			return $finish( 'missing' );
+		}
+		if ( ! in_array( $edit['status'], array( 'updated', 'unchanged' ), true ) ) {
+			return $finish( 'failed' );
+		}
+
+		$query_now = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['history_queries']} WHERE id = %d FOR UPDATE", $query_id ) );
+		if ( ! $query_now || ! hash_equals( self::history_edit_query_fingerprint( $query ), self::history_edit_query_fingerprint( $query_now ) ) ) {
+			return $finish( 'stale_query' );
+		}
+		$entry_now = $wpdb->get_row( $wpdb->prepare( "SELECT id, event_id, user_id FROM {$tables['history']} WHERE id = %d FOR UPDATE", $entry_id ) );
+		if ( ! $entry_now ) {
+			return $finish( 'missing' );
+		}
+		if ( (int) $entry_now->user_id !== (int) $query->user_id ) {
+			return $finish( 'not_linked' );
+		}
+		$now     = current_time( 'mysql' );
+		$updated = $wpdb->update(
+			$tables['history_queries'],
+			array(
+				'status'    => 'sorted',
+				'open_key'  => null,
+				'closed_at' => $now,
+				'updated_at' => $now,
+			),
+			array(
+				'id'         => $query_id,
+				'status'     => $from_status,
+				'updated_at' => (string) $query->updated_at,
+			)
+		);
+		if ( false === $updated || 1 !== $updated ) {
+			return $finish( false === $updated ? 'failed' : 'stale_query' );
+		}
+		if ( ! self::write_log( $query_id, 'edit_sorted', 'admin', get_current_user_id(), $from_status, 'sorted', $note, $entry_id, (int) $entry_now->event_id ) || false === $wpdb->query( 'COMMIT' ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- transaction control.
+			return $finish( 'failed' );
+		}
+
+		if ( ! CEAM_Mail::type_enabled( 'history_query_outcome' ) ) {
+			return array( 'status' => 'saved', 'mail' => 'off', 'entry_status' => $edit['status'] );
+		}
+		if ( ! get_userdata( (int) $query->user_id ) ) {
+			return array( 'status' => 'saved', 'mail' => 'no_account', 'entry_status' => $edit['status'] );
+		}
+		$sent = self::notify_member( $query_id, $note );
+		if ( false === $sent ) {
+			return array( 'status' => 'saved', 'mail' => 'failed', 'entry_status' => $edit['status'] );
+		}
+		return array( 'status' => 'saved', 'mail' => null === $sent ? 'no_account' : 'sent', 'entry_status' => $edit['status'] );
+	}
+
 	// ---------------------------------------------------------------
 	// Admin inbox
 	// ---------------------------------------------------------------
@@ -762,6 +933,11 @@ class CEAM_History_Queries {
 			'mail_failed' => array( 'warning', CEAM_Faults::tag( 'CEAM-HIST-038', __( 'The history query decision was saved, but the member email could not be sent. Check the Mail log and the site mail setup.', 'cosplay-event-attendees-manager' ) ) ),
 			'history_updated' => array( 'success', __( 'History entry updated. The query is still as it was; use its decision controls when you are ready.', 'cosplay-event-attendees-manager' ) ),
 			'history_unchanged' => array( 'success', __( 'The history entry already had those details, so nothing was changed. The query is still as it was.', 'cosplay-event-attendees-manager' ) ),
+			'edit_sorted_sent' => array( 'success', __( 'History entry saved, the query was marked sorted and logged, and the member outcome email was sent.', 'cosplay-event-attendees-manager' ) ),
+			'edit_sorted_off' => array( 'success', __( 'History entry saved and the query was marked sorted and logged. The history query outcome email is switched off, so no email was sent.', 'cosplay-event-attendees-manager' ) ),
+			'edit_sorted_no_account' => array( 'success', __( 'History entry saved and the query was marked sorted and logged. There is no member account to send the outcome email to.', 'cosplay-event-attendees-manager' ) ),
+			'edit_sorted_mail_failed' => array( 'warning', CEAM_Faults::tag( 'CEAM-HIST-038', __( 'History entry saved and the query was marked sorted and logged, but the member outcome email could not be sent. Check the Mail log and the site mail setup.', 'cosplay-event-attendees-manager' ) ) ),
+			'edit_sorted_refused' => array( 'error', CEAM_Faults::tag( 'CEAM-HIST-034', __( 'That combined history edit was not made. The query may have closed or changed, or the entry may no longer be linked to its member. Nothing was changed.', 'cosplay-event-attendees-manager' ) ) ),
 			'history_missing' => array( 'error', CEAM_Faults::tag( 'CEAM-HIST-039', __( 'That history entry could not be edited. It may be gone, or the event, year or text may not fit the history limits. Nothing was changed.', 'cosplay-event-attendees-manager' ) ) ),
 		);
 		if ( isset( $messages[ $key ] ) ) {
@@ -797,7 +973,7 @@ class CEAM_History_Queries {
 			WHERE {$where} ORDER BY q.updated_at DESC, q.id DESC LIMIT 50 OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed or prepared above.
 			( $page - 1 ) * 50
 		) );
-		echo '<p>' . esc_html__( 'Private queries from active members about their own history. A query changes nothing by itself. Email alone never links anybody, because families share addresses; every decision here is an administrator decision and is logged. History Edit can correct an existing entry from a query, but it is not a decision and does not close the query.', 'cosplay-event-attendees-manager' ) . '</p>';
+		echo '<p>' . esc_html__( 'Private queries from active members about their own history. A query changes nothing by itself. Email alone never links anybody, because families share addresses; every decision here is an administrator decision and is logged. Ordinary History Edit can correct an existing entry from a query without closing it. For an entry linked to the member on an open query, History Edit also offers Save, mark sorted and email as one logged decision.', 'cosplay-event-attendees-manager' ) . '</p>';
 		$due = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tables['history_queries']} WHERE status IN ('sorted','declined') AND closed_at IS NOT NULL AND closed_at < %s", self::retention_cutoff() ) );
 		if ( $due ) {
 			echo '<div class="notice notice-warning inline"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-HIST-037', sprintf( /* translators: %d: closed query count. */ __( '%d closed history queries are past the retention period. Nothing is deleted automatically; review the count and tick the box to delete those queries and their logs.', 'cosplay-event-attendees-manager' ), $due ) ) ) . '</p>';
@@ -928,7 +1104,7 @@ class CEAM_History_Queries {
 			echo '</ul>';
 		}
 		echo '<h2>' . esc_html__( 'Possible text-only matches', 'cosplay-event-attendees-manager' ) . '</h2>';
-		echo '<p class="description">' . esc_html__( 'By exact account name or stored email only, with no phone, socials, bio or notes. A shared family email can match somebody else, so check the person every time. An entry under another spelling is not guessed at here; assign it on History entries, then mark this query sorted.', 'cosplay-event-attendees-manager' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'By exact account name or stored email only, with no phone, socials, bio or notes. A shared family email can match somebody else, so check the person every time. Editing a possible match does not link it or close this query. An entry under another spelling is not guessed at here; assign it on History entries, then mark this query sorted.', 'cosplay-event-attendees-manager' ) . '</p>';
 		if ( $matches ) {
 			echo '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Entry', 'cosplay-event-attendees-manager' ) . '</th><th>' . esc_html__( 'Stored email', 'cosplay-event-attendees-manager' ) . '</th><th>' . esc_html__( 'Why shown', 'cosplay-event-attendees-manager' ) . '</th><th></th></tr></thead><tbody>';
 			foreach ( $matches as $row ) {
@@ -1001,7 +1177,7 @@ class CEAM_History_Queries {
 	 */
 	private static function render_admin_actions( $query, $user, $linked, $matches ) {
 		echo '<h2>' . esc_html__( 'Decision', 'cosplay-event-attendees-manager' ) . '</h2>';
-		echo '<p class="description">' . esc_html__( 'One decision at a time, checked again when it saves. A linked entry, a confirmed registration or a same-name text-only entry at the event refuses a duplicate. Edit beside a linked entry or possible text-only match corrects that existing entry\'s event, year, person, character or franchise, including clearing the character; it does not close this query, log a decision or send email, so return here and mark this sorted where that is right. Edit adds no entry: a genuine second character at one event belongs in the all-history CSV, as do stored contact details and the other stored fields.', 'cosplay-event-attendees-manager' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'One decision at a time, checked again when it saves. A linked entry, a confirmed registration or a same-name text-only entry at the event refuses a duplicate. Ordinary Edit beside a linked entry or possible text-only match corrects that existing entry\'s event, year, person, character or franchise, including clearing the character; it does not close this query, log a decision or send email, so return here and mark this sorted where that is right. Edit for a linked entry on this open query also offers Save, mark sorted and email, which does all three in one checked action. A possible text-only match is not linked yet and has no combined button: link it first with the decision above, or use another existing decision. Edit adds no entry: a genuine second character at one event belongs in the all-history CSV, as do stored contact details and the other stored fields.', 'cosplay-event-attendees-manager' ) . '</p>';
 		if ( $user && $matches ) {
 			echo '<h3>' . esc_html__( 'Link a text-only entry', 'cosplay-event-attendees-manager' ) . '</h3>';
 			self::action_form( $query->id, 'link_entry' );
