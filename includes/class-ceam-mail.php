@@ -133,7 +133,7 @@ class CEAM_Mail {
 	 * @return void
 	 */
 	public function add_menu_pages() {
-		add_submenu_page(
+		CEAM_Admin_Navigation::register_page(
 			'ceam-dashboard',
 			__( 'Announcements', 'cosplay-event-attendees-manager' ),
 			__( 'Announcements', 'cosplay-event-attendees-manager' ),
@@ -141,7 +141,7 @@ class CEAM_Mail {
 			'ceam-announcements',
 			array( $this, 'render_announcements' )
 		);
-		add_submenu_page(
+		CEAM_Admin_Navigation::register_page(
 			'ceam-dashboard',
 			__( 'Mail log', 'cosplay-event-attendees-manager' ),
 			__( 'Mail log', 'cosplay-event-attendees-manager' ),
@@ -149,7 +149,7 @@ class CEAM_Mail {
 			'ceam-mail-log',
 			array( $this, 'render_log' )
 		);
-		add_submenu_page(
+		CEAM_Admin_Navigation::register_page(
 			'ceam-dashboard',
 			__( 'Mail queue', 'cosplay-event-attendees-manager' ),
 			__( 'Mail queue', 'cosplay-event-attendees-manager' ),
@@ -157,7 +157,7 @@ class CEAM_Mail {
 			'ceam-mail-queue',
 			array( $this, 'render_queue' )
 		);
-		add_submenu_page(
+		CEAM_Admin_Navigation::register_page(
 			'ceam-dashboard',
 			__( 'Email templates', 'cosplay-event-attendees-manager' ),
 			__( 'Email templates', 'cosplay-event-attendees-manager' ),

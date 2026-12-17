@@ -2995,7 +2995,7 @@ class CEAM_Member_Portal {
 	}
 
 	public function add_admin_pages() {
-		add_submenu_page( 'ceam-dashboard', __( 'Member character finder', 'cosplay-event-attendees-manager' ), __( 'Member character finder', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-member-finder', array( $this, 'render_finder' ) );
+		CEAM_Admin_Navigation::register_page( 'ceam-dashboard', __( 'Member character finder', 'cosplay-event-attendees-manager' ), __( 'Member character finder', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-member-finder', array( $this, 'render_finder' ) );
 	}
 
 	/**

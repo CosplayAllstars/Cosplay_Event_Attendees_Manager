@@ -56,7 +56,7 @@ class CEAM_Members {
 	 * @return void
 	 */
 	public function add_menu() {
-		add_submenu_page( 'ceam-dashboard', __( 'Members', 'cosplay-event-attendees-manager' ), __( 'Members', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-members', array( $this, 'render' ) );
+		CEAM_Admin_Navigation::register_page( 'ceam-dashboard', __( 'Members', 'cosplay-event-attendees-manager' ), __( 'Members', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-members', array( $this, 'render' ) );
 	}
 
 	/**
