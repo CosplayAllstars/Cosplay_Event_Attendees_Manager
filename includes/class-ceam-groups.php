@@ -159,6 +159,120 @@ class CEAM_Groups {
 	}
 
 	/**
+	 * Pending groups for Overview Needs doing (0.85.0), oldest
+	 * first, with the member link count the decision shows.
+	 * The pending condition is the badge condition exactly.
+	 *
+	 * @param int $limit Most groups to return.
+	 * @return array Group rows with a member_count.
+	 */
+	public static function needs_doing_pending( $limit = 10 ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		return (array) $wpdb->get_results( $wpdb->prepare(
+			"SELECT g.*, (SELECT COUNT(*) FROM {$tables['member_groups']} mg WHERE mg.group_id = g.id) AS member_count FROM {$tables['groups']} g WHERE g.status = 'pending' ORDER BY g.created_at ASC, g.id ASC LIMIT %d",
+			max( 1, (int) $limit )
+		) );
+	}
+
+	/**
+	 * A fingerprint for every stored group field Overview
+	 * shows (0.85.0): name, description, location, the three
+	 * addresses, logo, status, submitter and created time.
+	 * Approval publishes those fields, so a form loaded before
+	 * another administrator changed any of them is stale. The
+	 * member link count is not a stored group field and a
+	 * pending group's links cannot be ticked or unticked.
+	 *
+	 * @param object $group Group row.
+	 * @return string SHA-256 fingerprint.
+	 */
+	public static function needs_doing_fingerprint( $group ) {
+		return CEAM_Reorder::fingerprint( array(
+			'id'                 => (int) $group->id,
+			'group_name'         => (string) $group->group_name,
+			'description'        => (string) $group->description,
+			'location'           => (string) $group->location,
+			'website_url'        => (string) $group->website_url,
+			'facebook_url'       => (string) $group->facebook_url,
+			'instagram_url'      => (string) $group->instagram_url,
+			'logo_attachment_id' => (int) $group->logo_attachment_id,
+			'status'             => (string) $group->status,
+			'submitted_by'       => (int) $group->submitted_by,
+			'created_at'         => (string) $group->created_at,
+		) );
+	}
+
+	/**
+	 * Approve or reject one pending group from Overview
+	 * (0.85.0), and nothing else.
+	 *
+	 * The narrow route the full save could never be: absent
+	 * fields there default the status to approved and blank
+	 * the rest. Here the row is locked, must still be pending
+	 * and must still match the fingerprint of the fields the
+	 * administrator saw, then one conditional update on the
+	 * pending status must change exactly one row. A group
+	 * decided, edited or deleted since Overview loaded is
+	 * refused as stale, never decided unseen and never
+	 * reported as a success for zero rows. No mail is sent,
+	 * the suggester is not linked to the group and every
+	 * member link is left exactly as it is, as on the Groups
+	 * screen. The caller has checked the administrator, the
+	 * nonce and the quick action setting.
+	 *
+	 * @param int    $group_id    Group ID.
+	 * @param string $status      approved or rejected.
+	 * @param string $fingerprint Fingerprint from the form.
+	 * @return string done, stale, invalid or error.
+	 */
+	public static function needs_doing_decision( $group_id, $status, $fingerprint ) {
+		$group_id = (int) $group_id;
+		if ( ! $group_id || ! in_array( $status, array( 'approved', 'rejected' ), true ) ) {
+			return 'invalid';
+		}
+		if ( ! is_string( $fingerprint ) || 1 !== preg_match( '/^[a-f0-9]{64}$/', $fingerprint ) ) {
+			return 'stale';
+		}
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- transaction control.
+			return 'error';
+		}
+		$group = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['groups']} WHERE id = %d FOR UPDATE", $group_id ) );
+		if ( ! $group || 'pending' !== $group->status || ! hash_equals( self::needs_doing_fingerprint( $group ), $fingerprint ) ) {
+			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- transaction control.
+			return 'stale';
+		}
+		$updated = $wpdb->update(
+			$tables['groups'],
+			array(
+				'status'     => $status,
+				'updated_at' => current_time( 'mysql' ),
+			),
+			array(
+				'id'     => $group_id,
+				'status' => 'pending',
+			),
+			array( '%s', '%s' ),
+			array( '%d', '%s' )
+		);
+		if ( false === $updated ) {
+			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- transaction control.
+			return 'error';
+		}
+		if ( 1 !== $updated ) {
+			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- transaction control.
+			return 'stale';
+		}
+		if ( false === $wpdb->query( 'COMMIT' ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- transaction control.
+			$wpdb->query( 'ROLLBACK' ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- transaction control.
+			return 'error';
+		}
+		return 'done';
+	}
+
+	/**
 	 * The group IDs a member is linked to, whatever their
 	 * status (the picker compares its ticked boxes against
 	 * this list).

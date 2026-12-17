@@ -65,6 +65,9 @@ class CEAM_Admin {
 		// 0.81.0: eight visible sections, short section tabs,
 		// native count bubbles and the WordPress Dashboard widget.
 		CEAM_Admin_Navigation::init();
+		// 0.85.0: the expandable Needs doing queues and their
+		// one POST quick action handler.
+		CEAM_Needs_Doing::init();
 		add_action( 'all_admin_notices', array( $this, 'render_admin_tabs' ) );
 		$this->events->init();
 		$this->slots->init();
@@ -161,10 +164,12 @@ class CEAM_Admin {
 	 * contain every option in its own group and no option
 	 * from another tab. Option names, sanitisers and the
 	 * one registered default are unchanged from the single
-	 * group screen. Advanced has one registered option,
-	 * plugin updates, in its own small form; the feed,
-	 * shortcodes, hidden proposals and reset are separate
-	 * actions or reference panels.
+	 * group screen. Advanced has nine registered options
+	 * since 0.85.0, plugin updates and the eight Overview
+	 * Needs doing quick action toggles, in one form that
+	 * contains every one of them; the feed, shortcodes,
+	 * hidden proposals and reset are separate actions or
+	 * reference panels.
 	 *
 	 * @return array Tab key to label, group and save pattern.
 	 */
@@ -229,7 +234,7 @@ class CEAM_Admin {
 	private function settings_save_button( $tab ) {
 		$tabs = $this->settings_tabs();
 		?>
-		<p class="ceam-settings-save"><button type="submit" class="button button-primary"><?php echo esc_html( 'advanced' === $tab ? __( 'Save plugin update setting', 'cosplay-event-attendees-manager' ) : sprintf( /* translators: %s: Settings tab name. */ __( 'Save %s settings', 'cosplay-event-attendees-manager' ), $tabs[ $tab ]['label'] ) ); ?></button></p>
+		<p class="ceam-settings-save"><button type="submit" class="button button-primary"><?php echo esc_html( sprintf( /* translators: %s: Settings tab name. */ __( 'Save %s settings', 'cosplay-event-attendees-manager' ), $tabs[ $tab ]['label'] ) ); ?></button></p>
 		<?php
 	}
 
@@ -445,6 +450,18 @@ class CEAM_Admin {
 		// order per event.
 		register_setting( 'ceam_settings_events', CEAM_Event_Gallery::PHOTOS_BEFORE_MORE_OPTION, array( 'sanitize_callback' => array( 'CEAM_Event_Gallery', 'sanitize_photos_before_more' ) ) );
 		register_setting( 'ceam_settings_events', CEAM_Event_Gallery::ORDER_OPTION, array( 'sanitize_callback' => array( 'CEAM_Event_Gallery', 'sanitize_gallery_order' ) ) );
+		// 0.85.0: Overview Needs doing quick actions, one
+		// toggle per queue, all on by default. No defaults
+		// are registered: CEAM_Needs_Doing applies the
+		// fallback where each switch is read, as with the
+		// settings above. They are in the Advanced group, so
+		// the Advanced form carries all eight beside plugin
+		// updates, the one form for the one group. The item
+		// cap of 10 and the stale guards are structural and
+		// stay baked in.
+		foreach ( array_keys( CEAM_Needs_Doing::queues() ) as $needs_doing_queue ) {
+			register_setting( 'ceam_settings_advanced', CEAM_Needs_Doing::quick_actions_option( $needs_doing_queue ), array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		}
 	}
 
 	/**
@@ -992,12 +1009,23 @@ class CEAM_Admin {
 			</form>
 			<?php elseif ( 'advanced' === $ceam_tab ) : ?>
 			<div class="ceam-settings-grid">
-				<form class="ceam-settings-panel" method="post" action="options.php" data-ceam-settings-form="1">
+				<form class="ceam-settings-panel ceam-settings-panel-wide" method="post" action="options.php" data-ceam-settings-form="1">
 					<?php settings_fields( $ceam_tabs[ $ceam_tab ]['group'] ); ?>
 			<h2><?php esc_html_e( 'Plugin updates', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'Since 0.27.1 the plugin can update itself from its GitHub repository: when a newer version is published on the repository\'s main branch, it is offered on the Plugins screen and under Dashboard → Updates like any other plugin update. Branch builds are never offered - only main.', 'cosplay-event-attendees-manager' ); ?></p>
 			<input type="hidden" name="ceam_github_updates_enabled" value="no">
 			<p><label><input type="checkbox" id="ceam_github_updates_enabled" name="ceam_github_updates_enabled" value="yes"<?php checked( CEAM_Updater::updates_enabled() ); ?>> <?php esc_html_e( 'Check GitHub for plugin updates', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php echo esc_html( sprintf( __( 'On by default. The check reads the version from %s (cached for 12 hours) and never sends any site data. Untick to stop checking; manual ZIP installs keep working either way.', 'cosplay-event-attendees-manager' ), CEAM_Updater::repo_url() ) ); ?></span></p>
+			<h2><?php esc_html_e( 'Overview Needs doing quick actions', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Each Needs doing queue on Overview can be opened to show its items, with quick action buttons for the decisions that can be made safely in place. All eight are on by default, one switch per queue and no master switch. Untick one and its count, expanded items and full Edit links still show, its action buttons do not, and a posted quick action for that queue is refused. A switch never turns off the full screen, the badge or the feature itself.', 'cosplay-event-attendees-manager' ); ?></p>
+			<div class="ceam-settings-quick-actions">
+			<?php foreach ( CEAM_Needs_Doing::queues() as $ceam_quick_queue => $ceam_quick_definition ) : ?>
+				<?php $ceam_quick_option = CEAM_Needs_Doing::quick_actions_option( $ceam_quick_queue ); ?>
+				<div>
+				<input type="hidden" name="<?php echo esc_attr( $ceam_quick_option ); ?>" value="no">
+				<p><label><input type="checkbox" id="<?php echo esc_attr( $ceam_quick_option ); ?>" name="<?php echo esc_attr( $ceam_quick_option ); ?>" value="yes"<?php checked( CEAM_Needs_Doing::quick_actions_enabled( $ceam_quick_queue ) ); ?>> <?php echo esc_html( $ceam_quick_definition['label'] ); ?></label><br><span><?php echo esc_html( $ceam_quick_definition['description'] ); ?></span></p>
+				</div>
+			<?php endforeach; ?>
+			</div>
 					<?php $this->settings_save_button( $ceam_tab ); ?>
 				</form>
 				<section class="ceam-settings-panel">
@@ -1068,7 +1096,7 @@ class CEAM_Admin {
 			<div class="ceam-overview-grid">
 				<section class="ceam-overview-panel">
 					<h2><?php esc_html_e( 'Needs doing', 'cosplay-event-attendees-manager' ); ?></h2>
-					<?php CEAM_Admin_Navigation::render_action_rows(); ?>
+					<?php CEAM_Needs_Doing::render(); ?>
 				</section>
 				<section class="ceam-overview-panel">
 					<h2><?php esc_html_e( 'At a glance', 'cosplay-event-attendees-manager' ); ?></h2>

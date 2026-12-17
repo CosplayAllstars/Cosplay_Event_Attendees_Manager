@@ -583,6 +583,110 @@ class CEAM_Character_Proposals {
 		global $wpdb;$t=CEAM_Database::get_table_names();$ids=$wpdb->get_col("SELECT id FROM {$t['proposals']} WHERE status IN ('approved','rejected')");
 		$this->hide_ids($ids);wp_safe_redirect(admin_url('admin.php?page=ceam-proposals&ceam_cleared=1'));exit;
 	}
+	/**
+	 * Hidden proposal IDs with exactly the navigation badge
+	 * sanitisation (0.85.0), so the Needs doing count, its
+	 * items and its reject guard can never disagree about a
+	 * malformed option.
+	 *
+	 * @return int[]
+	 */
+	public static function needs_doing_hidden_ids() {
+		$hidden = get_option( 'ceam_proposals_hidden', array() );
+		return is_array( $hidden ) ? array_values( array_unique( array_filter( array_map( 'absint', $hidden ) ) ) ) : array();
+	}
+
+	/**
+	 * The proposals screen thumbnail and validated reference
+	 * links for the Needs doing queue (0.85.0). The existing
+	 * helper itself, so a stored non-URL stays rejected.
+	 *
+	 * @param object $p Proposal row.
+	 * @return string Escaped HTML, or ''.
+	 */
+	public static function proposal_attachments_html( $p ) {
+		$proposals = new self();
+		return $proposals->attachments_html( $p );
+	}
+
+	/**
+	 * The proposals screen Reserved flag for the Needs doing
+	 * queue (0.85.0).
+	 *
+	 * @param array $matches Rows from find_catalogue_matches().
+	 * @return string Escaped HTML, or ''.
+	 */
+	public static function proposal_reserved_flag_html( $matches ) {
+		return self::reserved_flag_for_matches( $matches );
+	}
+
+	/**
+	 * Narrow quick reject for a pending proposal (0.85.0).
+	 *
+	 * Reject only. Approve and Merge stay on the full
+	 * moderation card, where the corrected name, match,
+	 * Reserved flag, catalogue image and allocation rule are
+	 * actual choices rather than code defaults. This method
+	 * never calls moderate(): name and franchise are not in
+	 * the update at all, absent notes leave the stored notes
+	 * column untouched, and notes present but blank clear it
+	 * deliberately. A hidden proposal is refused, and the
+	 * conditional update repeats pending and not hidden and
+	 * must change exactly one row. The proposer is then
+	 * usually emailed the effective notes, as on the full
+	 * card.
+	 *
+	 * The caller is responsible for capability, database
+	 * readiness, nonce and any queue toggle. This method is
+	 * deliberately not hooked to a request by itself.
+	 *
+	 * @param int    $id            Proposal ID.
+	 * @param bool   $notes_present Whether notes were posted.
+	 * @param string $notes         Posted notes, where present.
+	 * @return array ok, reason (done, stale or error) and mail
+	 *               (null where mail is off or not attempted,
+	 *               true handed to the mail system, false
+	 *               failed).
+	 */
+	public static function quick_reject_pending_proposal( $id, $notes_present, $notes = '' ) {
+		global $wpdb;
+		$t      = CEAM_Database::get_table_names();
+		$id     = absint( $id );
+		$result = function( $ok, $reason, $mail = null ) {
+			return array( 'ok' => (bool) $ok, 'reason' => $reason, 'mail' => $mail );
+		};
+		$hidden = self::needs_doing_hidden_ids();
+		if ( ! $id || in_array( $id, $hidden, true ) ) {
+			return $result( false, 'stale' );
+		}
+		$p = $wpdb->get_row( $wpdb->prepare( "SELECT id, proposed_by, character_name, admin_notes, status FROM {$t['proposals']} WHERE id = %d", $id ) );
+		if ( ! $p || 'pending' !== $p->status ) {
+			return $result( false, 'stale' );
+		}
+		$set  = array( "status = 'rejected'", 'approved_character_id = 0', 'updated_at = %s' );
+		$args = array( current_time( 'mysql' ) );
+		if ( $notes_present ) {
+			$set[]  = 'admin_notes = %s';
+			$args[] = wp_strip_all_tags( sanitize_textarea_field( (string) $notes ) );
+		}
+		$sql    = "UPDATE {$t['proposals']} SET " . implode( ', ', $set ) . " WHERE id = %d AND status = 'pending'";
+		$args[] = $id;
+		if ( $hidden ) {
+			$sql  .= ' AND id NOT IN (' . implode( ',', array_fill( 0, count( $hidden ), '%d' ) ) . ')';
+			$args  = array_merge( $args, $hidden );
+		}
+		$updated = $wpdb->query( $wpdb->prepare( $sql, $args ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed columns above, every value is prepared.
+		if ( false === $updated ) {
+			return $result( false, 'error' );
+		}
+		if ( 1 !== (int) $updated ) {
+			return $result( false, 'stale' );
+		}
+		$saved = $wpdb->get_row( $wpdb->prepare( "SELECT proposed_by, character_name, admin_notes FROM {$t['proposals']} WHERE id = %d", $id ) );
+		$saved = $saved ? $saved : $p;
+		$mail  = CEAM_Mail::notify_proposal_outcome( (int) $saved->proposed_by, (string) $saved->character_name, 'rejected', (string) $saved->admin_notes );
+		return $result( true, 'done', $mail );
+	}
 	public function moderate(){
 		if(!current_user_can('manage_options'))wp_die(esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __('Permission denied.','cosplay-event-attendees-manager') ) ));$id=isset($_POST['proposal_id'])?absint($_POST['proposal_id']):0;CEAM_Faults::check_admin_referer('ceam_moderate_proposal_'.$id,'ceam_proposal_admin_nonce');global $wpdb;$t=CEAM_Database::get_table_names();$p=$wpdb->get_row($wpdb->prepare("SELECT * FROM {$t['proposals']} WHERE id=%d AND status='pending'",$id));if(!$p)wp_die(esc_html( CEAM_Faults::tag( 'CEAM-CHAR-016', __('Pending proposal not found.','cosplay-event-attendees-manager') ) ));
 		$decision=isset($_POST['decision'])?sanitize_key(wp_unslash($_POST['decision'])):'reject';$name=isset($_POST['character_name'])?wp_strip_all_tags(sanitize_text_field(wp_unslash($_POST['character_name']))):$p->character_name;$fr=isset($_POST['franchise'])?wp_strip_all_tags(sanitize_text_field(wp_unslash($_POST['franchise']))):$p->franchise;$notes=isset($_POST['admin_notes'])?wp_strip_all_tags(sanitize_textarea_field(wp_unslash($_POST['admin_notes']))):'';
