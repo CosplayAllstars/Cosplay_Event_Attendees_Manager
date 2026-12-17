@@ -448,3 +448,49 @@
 @media screen and (max-width: 1100px) {
 	.ceam-overview-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Settings tabs (0.82.0): plain WordPress panels, two
+   columns only where there is room for them. */
+.ceam-settings-tabs { display: flex; flex-wrap: wrap; }
+.ceam-settings-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 20px;
+	align-items: start;
+	margin-top: 16px;
+}
+@media screen and (min-width: 1201px) {
+	.ceam-settings-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+	.ceam-settings-panel-wide { grid-column: 1 / -1; }
+}
+.ceam-settings-panel {
+	background: #fff;
+	border: 1px solid #c3c4c7;
+	box-shadow: 0 1px 1px rgba(0, 0, 0, .04);
+	padding: 4px 20px 16px;
+	min-width: 0;
+}
+.ceam-settings-panel h2 { font-size: 18px; }
+.ceam-settings-panel a,
+.ceam-settings-panel code { overflow-wrap: anywhere; }
+.ceam-settings-panel input,
+.ceam-settings-panel select,
+.ceam-settings-panel textarea {
+	box-sizing: border-box;
+	max-width: 100%;
+}
+.ceam-settings-panel input[type="url"],
+.ceam-settings-panel input[type="email"],
+.ceam-settings-panel .regular-text,
+.ceam-settings-panel textarea { width: 100%; }
+.ceam-settings-panel input[type="number"] { max-width: 8em; }
+.ceam-settings-panel label { overflow-wrap: anywhere; }
+.ceam-settings-panel img { max-width: 100%; height: auto; }
+.ceam-settings-table { overflow-x: auto; }
+.ceam-settings-table table { min-width: 32rem; }
+.ceam-settings-table:focus-visible,
+.ceam-settings-tabs a:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: 1px;
+}
+.ceam-settings-save { margin: 16px 0 0; }

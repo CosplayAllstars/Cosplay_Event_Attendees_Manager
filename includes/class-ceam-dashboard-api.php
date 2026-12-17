@@ -212,7 +212,7 @@ class CEAM_Dashboard_API {
 			<?php endif; ?>
 			<br><span><?php esc_html_e( 'Feed address (GET, with the key sent as an Authorization: Bearer header, never in the address):', 'cosplay-event-attendees-manager' ); ?> <code><?php echo esc_html( $url ); ?></code></span>
 		</p>
-		<form method="post" action="<?php echo esc_url( admin_url( 'admin.php?page=ceam-settings' ) ); ?>" style="display:inline-block;margin-right:1em;">
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin.php?page=ceam-settings&ceam_tab=advanced' ) ); ?>" style="display:inline-block;margin-right:1em;">
 			<?php wp_nonce_field( 'ceam_dashboard_key' ); ?>
 			<input type="hidden" name="ceam_dashboard_action" value="generate">
 			<input type="hidden" name="ceam_dashboard_token" value="<?php echo esc_attr( $token ); ?>">
@@ -223,7 +223,7 @@ class CEAM_Dashboard_API {
 			<?php endif; ?>
 		</form>
 		<?php if ( $stored ) : ?>
-		<form method="post" action="<?php echo esc_url( admin_url( 'admin.php?page=ceam-settings' ) ); ?>" style="display:inline-block;">
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin.php?page=ceam-settings&ceam_tab=advanced' ) ); ?>" style="display:inline-block;">
 			<?php wp_nonce_field( 'ceam_dashboard_key' ); ?>
 			<input type="hidden" name="ceam_dashboard_action" value="disable">
 			<input type="hidden" name="ceam_dashboard_token" value="<?php echo esc_attr( $token ); ?>">

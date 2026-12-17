@@ -340,6 +340,13 @@ class CEAM_Admin_Navigation {
 		if ( 'registrations' === $key ) {
 			return array();
 		}
+		// 0.82.0: Settings has its own seven tabs and the Help
+		// for this screen button, so a Settings and Admin Help
+		// row above them would be a second map. Admin Help
+		// keeps that row, so the way back is still there.
+		if ( 'ceam-settings' === $page ) {
+			return array();
+		}
 		$labels = array(
 			'events'     => array(
 				'ceam-events'          => __( 'Events', 'cosplay-event-attendees-manager' ),
