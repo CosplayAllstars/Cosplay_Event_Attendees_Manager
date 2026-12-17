@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.87.1 - 2026-12-17
+
+Administrator only History Edit combined action. No database change, the schema stays 1.16.0, installing changes no record and does not replace the Profile Warrior Member Feature Notice.
+
+- **Save, mark sorted and email.** History Edit opened from an open history query for an entry currently linked to that query member gains an optional member note and this second button. It does not appear for standalone History entries, closed queries or possible text-only matches, because a text-only entry is not linked yet; the existing Link entry decision remains its route.
+- **One checked action.** The entry edit uses exactly the 0.87.0 rules inside the history query transaction. Entry, query and member are locked and re-read, both signed form fingerprints must match, the entry must still be linked, and the query is then set to Sorted with its close time set and open key cleared. The log action is edit_sorted, in words History entry edited and marked sorted. Unchanged entry values can still close and email the query. Resubmission is refused by the closed, changed query, so there is no duplicate decision or email.
+- **Email after commit.** The existing history query outcome email and its switch are used, with the optional note, only after the database work commits. A failed email does not undo the saved edit or closure, and the notice distinguishes email sent, switched off, no member account and email failed. Ordinary Save history entry and Cancel are unchanged: no closure, no decision log and no email.
+- **No new setting or fault code.** Existing CEAM-HIST-034, 038, 039, 040 and 041 cover the combined refusals and mail failure. The register stays at 319 codes, HIST 41. Admin Help updated.
+
 ## 0.87.0 - 2026-12-17
 
 Administrator only History Edit. No database change, the schema stays 1.16.0, installing changes no record, sends no email and does not replace the Profile Warrior Member Feature Notice.
