@@ -61,8 +61,9 @@ class CEAM_Admin {
 	public function init() {
 		add_action( 'admin_menu', array( $this, 'add_menu_page' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
-		// 0.47.0: the shared hub tab bar, printed above
-		// every CEAM admin screen by render_admin_tabs().
+		// 0.81.0: eight visible sections, short section tabs,
+		// native count bubbles and the WordPress Dashboard widget.
+		CEAM_Admin_Navigation::init();
 		add_action( 'all_admin_notices', array( $this, 'render_admin_tabs' ) );
 		$this->events->init();
 		$this->slots->init();
@@ -97,173 +98,9 @@ class CEAM_Admin {
 	}
 
 	/**
-	 * The hub steps, in the order an admin works through
-	 * them (0.47.0).
-	 *
-	 * One entry per step of the admin tidy-up: the step's
-	 * own screen slug, the label the admin team sees for
-	 * that screen in the menu today, and a one-line
-	 * description of what the admin does there. The list
-	 * drives both the shared tab bar
-	 * (render_admin_tabs()) and the step-by-step overview
-	 * on the dashboard (render_dashboard()).
-	 *
-	 * @return array[] List of steps, each with 'key',
-	 *                 'slug', 'label' and 'description'.
-	 */
-	public static function get_hub_steps() {
-		return array(
-			array(
-				'key'         => 'overview',
-				'slug'        => 'ceam-dashboard',
-				'label'       => __( 'Overview', 'cosplay-event-attendees-manager' ),
-				'description' => __( 'Start here: this page, with the record counts, the event overview and the reset tool.', 'cosplay-event-attendees-manager' ),
-			),
-			array(
-				'key'         => 'settings',
-				'slug'        => 'ceam-settings',
-				'label'       => __( 'Settings', 'cosplay-event-attendees-manager' ),
-				'description' => __( 'Set the plugin-wide choices: mandatory profile fields, member profile defaults, and the catalogue, finder, email and update settings.', 'cosplay-event-attendees-manager' ),
-			),
-			array(
-				'key'         => 'email',
-				'slug'        => 'ceam-email-templates',
-				'label'       => __( 'Email templates', 'cosplay-event-attendees-manager' ),
-				'description' => __( 'Edit the wording of the emails the plugin sends; announcements and the sent-mail log are in the same menu.', 'cosplay-event-attendees-manager' ),
-			),
-			array(
-				'key'         => 'enquiries',
-				'slug'        => 'ceam-enquiries',
-				'label'       => __( 'Event enquiries', 'cosplay-event-attendees-manager' ),
-				'description' => __( 'Private appearance enquiries: review them, add the ones that arrived another way, write a member-safe summary and convert the agreed ones into events. Nothing is public and no member is emailed automatically.', 'cosplay-event-attendees-manager' ),
-			),
-			array(
-				'key'         => 'events',
-				'slug'        => 'ceam-events',
-				'label'       => __( 'Events', 'cosplay-event-attendees-manager' ),
-				'description' => __( 'Create and manage events. Each event\'s Activities, Registration questions, Event files, Event gallery and Activity character rules are reached from the Events list.', 'cosplay-event-attendees-manager' ),
-			),
-			array(
-				'key'         => 'registrations',
-				'slug'        => 'ceam-registrations',
-				'label'       => __( 'Registrations', 'cosplay-event-attendees-manager' ),
-				'description' => __( 'Review, approve and manage members\' event registrations.', 'cosplay-event-attendees-manager' ),
-			),
-			array(
-				'key'         => 'members',
-				'slug'        => 'ceam-members',
-				'label'       => __( 'Members', 'cosplay-event-attendees-manager' ),
-				'description' => __( 'Look after the members: profiles and statuses here, with Member onboarding, the Member character finder and Birthdays in the same menu.', 'cosplay-event-attendees-manager' ),
-			),
-			array(
-				'key'         => 'characters',
-				'slug'        => 'ceam-characters',
-				'label'       => __( 'Characters', 'cosplay-event-attendees-manager' ),
-				'description' => __( 'The character catalogue: add and edit the characters members can claim; the catalogue import and export tools are in the same menu.', 'cosplay-event-attendees-manager' ),
-			),
-			array(
-				'key'         => 'proposals',
-				'slug'        => 'ceam-proposals',
-				'label'       => __( 'Character proposals', 'cosplay-event-attendees-manager' ),
-				'description' => __( 'Moderate the new characters members propose for the catalogue.', 'cosplay-event-attendees-manager' ),
-			),
-			array(
-				'key'         => 'groups',
-				'slug'        => 'ceam-groups',
-				'label'       => __( 'Groups', 'cosplay-event-attendees-manager' ),
-				'description' => __( 'The cosplay groups directory: approve the groups members suggest and manage the groups they can join.', 'cosplay-event-attendees-manager' ),
-			),
-			array(
-				'key'         => 'awards',
-				'slug'        => 'ceam-awards',
-				'label'       => __( 'Awards', 'cosplay-event-attendees-manager' ),
-				'description' => __( 'Define the award badges and import the awards members have earned.', 'cosplay-event-attendees-manager' ),
-			),
-			array(
-				'key'         => 'help',
-				'slug'        => 'ceam-member-help',
-				'label'       => __( 'Member Help', 'cosplay-event-attendees-manager' ),
-				'description' => __( 'Edit the questions and answers shown on the members\' help page.', 'cosplay-event-attendees-manager' ),
-			),
-			array(
-				'key'         => 'history',
-				'slug'        => 'ceam-history',
-				'label'       => __( 'History entries', 'cosplay-event-attendees-manager' ),
-				'description' => __( 'The imported participation history; previous (archived) events, the historical import and private member history queries are in the same menu.', 'cosplay-event-attendees-manager' ),
-			),
-			array(
-				'key'         => 'reports',
-				'slug'        => 'ceam-reports',
-				'label'       => __( 'Reports', 'cosplay-event-attendees-manager' ),
-				'description' => __( 'Planning summaries, event comparisons and the CSV exports.', 'cosplay-event-attendees-manager' ),
-			),
-			array(
-				'key'         => 'admin-help',
-				'slug'        => 'ceam-admin-help',
-				'label'       => __( 'Admin Help', 'cosplay-event-attendees-manager' ),
-				'description' => __( 'The administrator guide and the fault-code register bundled with the plugin, searchable by words or by a code from the end of a message.', 'cosplay-event-attendees-manager' ),
-			),
-		);
-	}
-
-	/**
-	 * Which hub step a CEAM admin screen belongs to
-	 * (0.47.0).
-	 *
-	 * Every screen registered under the Event Attendees
-	 * menu maps to exactly one step: a screen that is not
-	 * itself a step (an event's Activities, for example)
-	 * belongs to its parent step, so its tab is the one
-	 * shown active. Returns null for anything that is not
-	 * a CEAM screen, which is how the tab bar keeps itself
-	 * off the rest of the WordPress admin.
-	 *
-	 * @param string $page The admin page slug (the "page"
-	 *                     query argument).
-	 * @return string|null The step key, or null.
-	 */
-	private static function hub_step_key_for_page( $page ) {
-		$map = array(
-			'ceam-dashboard'            => 'overview',
-			'ceam-settings'             => 'settings',
-			'ceam-email-templates'      => 'email',
-			'ceam-announcements'        => 'email',
-			'ceam-mail-log'             => 'email',
-			'ceam-mail-queue'           => 'email',
-			'ceam-enquiries'            => 'enquiries',
-			'ceam-events'               => 'events',
-			'ceam-slots'                => 'events',
-			'ceam-event-fields'         => 'events',
-			'ceam-event-files'          => 'events',
-			'ceam-event-gallery'        => 'events',
-			'ceam-event-info'           => 'events',
-			'ceam-slot-character-rules' => 'events',
-			'ceam-character-cards'      => 'events',
-			'ceam-registrations'        => 'registrations',
-			'ceam-members'              => 'members',
-			'ceam-onboarding'           => 'members',
-			'ceam-member-finder'        => 'members',
-			'ceam-birthdays'            => 'members',
-			'ceam-characters'           => 'characters',
-			'ceam-catalogue-tools'      => 'characters',
-			'ceam-proposals'            => 'proposals',
-			'ceam-groups'               => 'groups',
-			'ceam-awards'               => 'awards',
-			'ceam-member-help'          => 'help',
-			'ceam-history'              => 'history',
-			'ceam-history-import'       => 'history',
-			'ceam-previous-events'      => 'history',
-			'ceam-history-queries'      => 'history',
-			'ceam-reports'              => 'reports',
-			'ceam-admin-help'           => 'admin-help',
-		);
-		return isset( $map[ $page ] ) ? $map[ $page ] : null;
-	}
-
-	/**
 	 * Whether a page slug is a CEAM admin screen (0.53.0).
 	 *
-	 * The same map the tab bar uses, so anything that must
+	 * The same registry the navigation uses, so anything that must
 	 * keep itself to CEAM screens - the fault-code link
 	 * script in CEAM_Admin_Help - agrees with the tab bar
 	 * about which screens those are, and a new screen is
@@ -273,11 +110,11 @@ class CEAM_Admin {
 	 * @return bool
 	 */
 	public static function is_ceam_admin_page( $page ) {
-		return null !== self::hub_step_key_for_page( $page );
+		return null !== CEAM_Admin_Navigation::section_for_page( $page );
 	}
 
 	/**
-	 * Print the shared hub tab bar above a CEAM admin
+	 * Print the short section tabs above a CEAM admin
 	 * screen (0.47.0).
 	 *
 	 * Hooked to all_admin_notices, which fires at the top
@@ -298,22 +135,12 @@ class CEAM_Admin {
 			return;
 		}
 		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only: which screen is showing.
-		$active_key = self::hub_step_key_for_page( $page );
-		if ( null === $active_key ) {
+		if ( null === CEAM_Admin_Navigation::section_for_page( $page ) ) {
 			return;
 		}
-		?>
-		<h2 class="nav-tab-wrapper">
-			<?php foreach ( self::get_hub_steps() as $step ) : ?>
-				<a class="nav-tab<?php echo $step['key'] === $active_key ? ' nav-tab-active' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=' . $step['slug'] ) ); ?>"><?php echo esc_html( $step['label'] ); ?></a>
-			<?php endforeach; ?>
-		</h2>
-		<?php
-		// 0.53.0: every CEAM screen links to the Admin Help
-		// section about that screen. The mapping lives in
-		// CEAM_Admin_Help, beside the guide it points into;
-		// on Admin Help itself the button goes to the section
-		// that describes Admin Help, and says so.
+		CEAM_Admin_Navigation::render_tabs( $page );
+		// Every CEAM screen links to the Admin Help section about
+		// that screen. The mapping lives in CEAM_Admin_Help.
 		$help_section = CEAM_Admin_Help::section_for_page( $page );
 		if ( null !== $help_section ) :
 			?>
@@ -993,12 +820,13 @@ class CEAM_Admin {
 			</p>
 			<h2><?php esc_html_e( 'Other settings', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'Name and email are always required, because they belong to the WordPress account. Which other profile fields are mandatory is chosen above.', 'cosplay-event-attendees-manager' ); ?></p>
+			<?php $this->render_reset_event_data(); ?>
 		</div>
 		<?php
 	}
 
 	/**
-	 * Render the dashboard.
+	 * Render the Overview: what needs doing first, then the numbers.
 	 *
 	 * @return void
 	 */
@@ -1006,151 +834,90 @@ class CEAM_Admin {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
-
-		global $wpdb;
-		$tables      = CEAM_Database::get_table_names();
-		$db_ready    = CEAM_DB_VERSION === get_option( 'ceam_db_version' );
-		$event_count = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['events']}" ) : 0;
-		// Item 13 (live inspection): the dashboard only counted events.
-		$activity_count     = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['slots']}" ) : 0;
-		$character_count    = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['characters']}" ) : 0;
-		// 0.25.0 (Stage 9, regardless-fix): the dashboard used to
-		// show one lumped Registrations total - confirmed,
-		// pending-approval and withdrawn registrations added
-		// together and presented as a single thing. It now counts
-		// each status separately, as the reports do (Q5).
-		$registration_counts = array( 'confirmed' => 0, 'pending_approval' => 0, 'withdrawn' => 0 );
-		if ( $db_ready ) {
-			foreach ( $wpdb->get_results( "SELECT status, COUNT(*) AS total FROM {$tables['registrations']} GROUP BY status" ) as $registration_status_row ) {
-				if ( isset( $registration_counts[ $registration_status_row->status ] ) ) {
-					$registration_counts[ $registration_status_row->status ] = (int) $registration_status_row->total;
-				}
-			}
-		}
-		$proposal_count     = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['proposals']}" ) : 0;
-		$pending_proposals  = $db_ready ? (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tables['proposals']} WHERE status = 'pending'" ) : 0;
-		// 0.19.0: members waiting for an approval decision. The list
-		// itself lives on the Member onboarding screen.
-		$pending_approvals = count( get_users( array( 'meta_key' => 'ceam_approval_status', 'meta_value' => 'pending', 'fields' => 'ID' ) ) );
-		// 0.21.0 (regardless-fix): the dashboard counted everything
-		// except members. Total CA Members, how many have a CEAM
-		// profile, and how many are inactive.
-		$member_counts = CEAM_Members::get_member_counts();
-		$dashboard_events = $db_ready ? $wpdb->get_results( "SELECT e.id, e.title, e.status, COUNT(DISTINCT da.character_id) AS character_count, COUNT(DISTINCT da.id) AS allocation_count FROM {$tables['events']} e LEFT JOIN {$tables['daily_allocations']} da ON da.event_id = e.id AND da.status = 'active' GROUP BY e.id ORDER BY e.start_date ASC, e.id ASC" ) : array();
-		$db_error    = get_option( 'ceam_db_error' );
-
+		$summary  = CEAM_Admin_Navigation::summary();
+		$db_error = get_option( 'ceam_db_error' );
 		wp_enqueue_style( 'ceam-admin' );
 		?>
-		<div class="wrap">
-			<h1><?php esc_html_e( 'Cosplay Event Attendees Manager', 'cosplay-event-attendees-manager' ); ?></h1>
-			<p><?php esc_html_e( 'Manage Cosplay Allstars events and, as the system develops, member registrations and character allocations.', 'cosplay-event-attendees-manager' ); ?></p>
-
+		<div class="wrap ceam-overview">
+			<h1><?php esc_html_e( 'Event Attendees', 'cosplay-event-attendees-manager' ); ?></h1>
+			<p><?php esc_html_e( 'What needs doing first, then the numbers.', 'cosplay-event-attendees-manager' ); ?></p>
 			<?php if ( $db_error ) : ?>
 				<div class="notice notice-error inline"><p><?php echo esc_html( $db_error ); ?></p></div>
+			<?php elseif ( ! $summary['ready'] ) : ?>
+				<div class="notice notice-error inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The plugin database is not ready, so the counts below cannot be trusted yet.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php endif; ?>
-
-			<h2><?php esc_html_e( 'Set up and run, step by step', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'The admin screens in the order you work through them, from first setup to day-to-day running. The same steps are the tabs at the top of every Event Attendees screen, and every screen is still in the menu on the left as well.', 'cosplay-event-attendees-manager' ); ?></p>
-			<table class="widefat striped" style="max-width: 900px;">
-				<thead><tr><th><?php esc_html_e( 'Step', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Screen', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'What you do there', 'cosplay-event-attendees-manager' ); ?></th><th></th></tr></thead>
-				<tbody>
-					<?php foreach ( self::get_hub_steps() as $step_number => $step ) : ?>
-						<tr><td><?php echo esc_html( number_format_i18n( $step_number + 1 ) ); ?></td><td><strong><?php echo esc_html( $step['label'] ); ?></strong></td><td><?php echo esc_html( $step['description'] ); ?></td><td><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=' . $step['slug'] ) ); ?>"><?php esc_html_e( 'Open', 'cosplay-event-attendees-manager' ); ?></a></td></tr>
-					<?php endforeach; ?>
-				</tbody>
-			</table>
-
-			<div class="notice notice-info inline">
-				<p>
-					<strong><?php echo esc_html( sprintf( __( 'Plugin version %s', 'cosplay-event-attendees-manager' ), CEAM_VERSION ) ); ?></strong>
-					<?php esc_html_e( 'Event, activity, character catalogue, activity-specific rules, initial member registration, catalogue import/export and demo dataset tools are available. Administrator registration management and character proposal submission/moderation are available. The member character directory and member finder are available. Member onboarding (new-member approval and the Peepso member port) is available. Member management (Members screen, with profile editing, status indicators, the inactive status and account closure) is available. Email notifications, announcements and a sent-mail log are available. Reporting - per-event planning summaries, event comparisons, member, character and proposal reports - and CSV exports are available on the Reports screen. The historical archive is available: previous events, the MERGED-format historical import, automatic archiving of finished events, and members\' own participation history.', 'cosplay-event-attendees-manager' ); ?>
-				</p>
+			<div class="ceam-overview-grid">
+				<section class="ceam-overview-panel">
+					<h2><?php esc_html_e( 'Needs doing', 'cosplay-event-attendees-manager' ); ?></h2>
+					<?php CEAM_Admin_Navigation::render_action_rows(); ?>
+				</section>
+				<section class="ceam-overview-panel">
+					<h2><?php esc_html_e( 'At a glance', 'cosplay-event-attendees-manager' ); ?></h2>
+					<table class="ceam-overview-counts">
+						<tbody>
+							<tr><th scope="row"><?php esc_html_e( 'CA Members', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( number_format_i18n( $summary['members'] ) ); ?></td></tr>
+							<tr><th scope="row"><?php esc_html_e( 'With a profile', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( number_format_i18n( $summary['with_profile'] ) ); ?></td></tr>
+							<tr><th scope="row"><a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-members&ceam_filter_profile=without' ) ); ?>"><?php esc_html_e( 'No profile yet', 'cosplay-event-attendees-manager' ); ?></a></th><td><?php echo esc_html( number_format_i18n( $summary['no_profile'] ) ); ?></td></tr>
+							<tr><th scope="row"><?php esc_html_e( 'Upcoming events', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( number_format_i18n( $summary['upcoming'] ) ); ?></td></tr>
+							<tr><th scope="row"><?php esc_html_e( 'Confirmed registrations', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( number_format_i18n( $summary['confirmed'] ) ); ?></td></tr>
+							<tr><th scope="row"><?php esc_html_e( 'Catalogue characters', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( number_format_i18n( $summary['characters'] ) ); ?></td></tr>
+						</tbody>
+					</table>
+				</section>
+				<section class="ceam-overview-panel">
+					<h2><?php esc_html_e( 'Next events', 'cosplay-event-attendees-manager' ); ?></h2>
+					<?php if ( empty( $summary['next_events'] ) ) : ?>
+						<p><?php esc_html_e( 'No upcoming events.', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-events' ) ); ?>"><?php esc_html_e( 'Create an event', 'cosplay-event-attendees-manager' ); ?></a></p>
+					<?php else : ?>
+						<ul class="ceam-next-events">
+							<?php foreach ( $summary['next_events'] as $event ) : ?>
+								<li>
+									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-events', 'event_id' => (int) $event->id ), admin_url( 'admin.php' ) ) ); ?>"><strong><?php echo esc_html( $event->title ); ?></strong></a><br>
+									<span><?php echo esc_html( CEAM_Admin_Navigation::event_date_text( $event ) ); ?> &middot; <?php echo esc_html( CEAM_Admin_Navigation::event_state_text( $event ) ); ?> &middot; <?php echo esc_html( sprintf( _n( '%d confirmed', '%d confirmed', (int) $event->confirmed, 'cosplay-event-attendees-manager' ), (int) $event->confirmed ) ); ?></span>
+								</li>
+							<?php endforeach; ?>
+						</ul>
+					<?php endif; ?>
+				</section>
+				<section class="ceam-overview-panel">
+					<h2><?php esc_html_e( 'New here?', 'cosplay-event-attendees-manager' ); ?></h2>
+					<ol>
+						<li><?php esc_html_e( 'Check Needs doing', 'cosplay-event-attendees-manager' ); ?></li>
+						<li><?php esc_html_e( 'Open an event', 'cosplay-event-attendees-manager' ); ?></li>
+						<li><?php esc_html_e( 'Review registrations', 'cosplay-event-attendees-manager' ); ?></li>
+						<li><?php esc_html_e( 'Use Help for this screen', 'cosplay-event-attendees-manager' ); ?></li>
+					</ol>
+					<p><a class="button" href="<?php echo esc_url( CEAM_Admin_Help::section_url( '12-navigation-and-the-tab-bar' ) ); ?>"><?php esc_html_e( 'Getting started', 'cosplay-event-attendees-manager' ); ?></a> <a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-admin-help' ) ); ?>"><?php esc_html_e( 'Admin Help', 'cosplay-event-attendees-manager' ); ?></a></p>
+				</section>
 			</div>
-
-			<h2><?php esc_html_e( 'Current records', 'cosplay-event-attendees-manager' ); ?></h2>
-			<table class="widefat striped" style="max-width: 700px;">
-				<tbody>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Events', 'cosplay-event-attendees-manager' ); ?></th>
-						<td><?php echo esc_html( number_format_i18n( $event_count ) ); ?></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Activities', 'cosplay-event-attendees-manager' ); ?></th>
-						<td><?php echo esc_html( number_format_i18n( $activity_count ) ); ?></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Catalogue characters', 'cosplay-event-attendees-manager' ); ?></th>
-						<td><?php echo esc_html( number_format_i18n( $character_count ) ); ?></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Registrations (confirmed)', 'cosplay-event-attendees-manager' ); ?></th>
-						<td><?php echo esc_html( number_format_i18n( $registration_counts['confirmed'] ) ); ?></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Registrations (pending approval)', 'cosplay-event-attendees-manager' ); ?></th>
-						<td><?php echo esc_html( number_format_i18n( $registration_counts['pending_approval'] ) ); ?></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Registrations (withdrawn)', 'cosplay-event-attendees-manager' ); ?></th>
-						<td><?php echo esc_html( number_format_i18n( $registration_counts['withdrawn'] ) ); ?></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Character proposals', 'cosplay-event-attendees-manager' ); ?></th>
-						<td><?php echo esc_html( number_format_i18n( $proposal_count ) ); ?><?php if ( $pending_proposals ) : ?> (<?php
-						// translators: %d: number of pending character proposals.
-						echo esc_html( sprintf( _n( '%d pending', '%d pending', $pending_proposals, 'cosplay-event-attendees-manager' ), $pending_proposals ) ); ?>)<?php endif; ?></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Members awaiting approval', 'cosplay-event-attendees-manager' ); ?></th>
-						<td><?php echo esc_html( number_format_i18n( $pending_approvals ) ); ?><?php if ( $pending_approvals ) : ?> (<a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-onboarding' ) ); ?>"><?php esc_html_e( 'Review', 'cosplay-event-attendees-manager' ); ?></a>)<?php endif; ?></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'CA Members', 'cosplay-event-attendees-manager' ); ?></th>
-						<td><?php echo esc_html( number_format_i18n( $member_counts['total'] ) ); ?> (<a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-members' ) ); ?>"><?php esc_html_e( 'View members', 'cosplay-event-attendees-manager' ); ?></a>)</td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Members with a CEAM profile', 'cosplay-event-attendees-manager' ); ?></th>
-						<td><?php echo esc_html( number_format_i18n( $member_counts['with_profile'] ) ); ?></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Inactive members', 'cosplay-event-attendees-manager' ); ?></th>
-						<td><?php echo esc_html( number_format_i18n( $member_counts['inactive'] ) ); ?></td>
-					</tr>
-					<tr>
-						<th scope="row"><?php esc_html_e( 'Database version', 'cosplay-event-attendees-manager' ); ?></th>
-						<td><?php echo esc_html( $db_ready ? get_option( 'ceam_db_version' ) : CEAM_Faults::tag( 'CEAM-GEN-003', __( 'Not ready', 'cosplay-event-attendees-manager' ) ) ); ?></td>
-					</tr>
-				</tbody>
-			</table>
-
-			<h2><?php esc_html_e( 'Event overview', 'cosplay-event-attendees-manager' ); ?></h2>
-			<?php if ( empty( $dashboard_events ) ) : ?>
-				<p><?php esc_html_e( 'No events have been created yet.', 'cosplay-event-attendees-manager' ); ?></p>
-			<?php else : ?>
-				<table class="widefat striped" style="max-width: 900px;">
-					<thead><tr><th><?php esc_html_e( 'Event', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Status', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Unique characters', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Character allocations', 'cosplay-event-attendees-manager' ); ?></th></tr></thead><tbody>
-					<?php foreach ( $dashboard_events as $dashboard_event ) : ?>
-						<tr><td><a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-events' ) ); ?>"><strong><?php echo esc_html( $dashboard_event->title ); ?></strong></a><br><small><?php echo esc_html( sprintf( __( 'Event ID: %d', 'cosplay-event-attendees-manager' ), $dashboard_event->id ) ); ?></small></td><td><?php echo esc_html( ucfirst( $dashboard_event->status ) ); ?></td><td><?php echo esc_html( number_format_i18n( $dashboard_event->character_count ) ); ?></td><td><?php echo esc_html( number_format_i18n( $dashboard_event->allocation_count ) ); ?></td></tr>
-					<?php endforeach; ?>
-					</tbody>
-				</table>
-			<?php endif; ?>
-
-			<p><a class="button button-primary" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-events' ) ); ?>"><?php esc_html_e( 'Manage events', 'cosplay-event-attendees-manager' ); ?></a> <a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-reports' ) ); ?>"><?php esc_html_e( 'View reports', 'cosplay-event-attendees-manager' ); ?></a></p>
-
-			<?php if ( isset( $_GET['ceam_reset'] ) && 'done' === sanitize_key( wp_unslash( $_GET['ceam_reset'] ) ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- status flag only. ?>
-				<div class="notice notice-success inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-GEN-014', sprintf( __( 'Event data reset complete: %1$d event(s) deleted. %2$d protected event(s) were skipped - events with imported history entries, and frozen archived events, are never touched by the reset.', 'cosplay-event-attendees-manager' ), isset( $_GET['ceam_reset_deleted'] ) ? absint( $_GET['ceam_reset_deleted'] ) : 0, isset( $_GET['ceam_reset_skipped'] ) ? absint( $_GET['ceam_reset_skipped'] ) : 0 ) ) ); ?></p></div>
-			<?php endif; ?>
-
-			<h2><?php esc_html_e( 'Reset event data', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-GEN-015', __( 'Delete ALL event data - every event, activity, registration and question - and start from new, for example after testing. The character catalogue, character proposals, members and their claimed characters, settings and the sent-mail log are NOT cleared. Event enquiries, organisers and venues are NOT deleted either: a converted enquiry is unlinked and kept, so enquiry personal data remains after a reset. Events with imported history entries, and frozen archived events, are protected and skipped: the imported history is never deleted.', 'cosplay-event-attendees-manager' ) ) ); ?></p>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-				<input type="hidden" name="action" value="ceam_reset_event_data">
-				<?php wp_nonce_field( 'ceam_reset_event_data' ); ?>
-				<button type="submit" class="button ceam-confirm-submit" data-confirm-label="<?php esc_attr_e( 'Click again to reset ALL event data', 'cosplay-event-attendees-manager' ); ?>"><?php esc_html_e( 'Reset all event data', 'cosplay-event-attendees-manager' ); ?></button>
-			</form>
-			<?php echo CEAM_Mail::confirm_submit_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed script, no user data. ?>
+			<p class="description"><?php echo esc_html( sprintf( __( 'Plugin version %1$s. Database version %2$s.', 'cosplay-event-attendees-manager' ), CEAM_VERSION, $summary['ready'] ? get_option( 'ceam_db_version' ) : __( 'not ready', 'cosplay-event-attendees-manager' ) ) ); ?></p>
 		</div>
+		<?php
+	}
+
+	/**
+	 * The existing safeguarded reset form, below the Settings form.
+	 *
+	 * This is a separate admin-post form. It does not touch the Settings
+	 * API form, its option group or any option. Handler, capability,
+	 * nonce, two step confirmation and protected events are unchanged.
+	 *
+	 * @return void
+	 */
+	private function render_reset_event_data() {
+		?>
+		<h2><?php esc_html_e( 'Advanced', 'cosplay-event-attendees-manager' ); ?></h2>
+		<?php if ( isset( $_GET['ceam_reset'] ) && 'done' === sanitize_key( wp_unslash( $_GET['ceam_reset'] ) ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- status flag only. ?>
+			<div class="notice notice-success inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-GEN-014', sprintf( __( 'Event data reset complete: %1$d event(s) deleted. %2$d protected event(s) were skipped - events with imported history entries, and frozen archived events, are never touched by the reset.', 'cosplay-event-attendees-manager' ), isset( $_GET['ceam_reset_deleted'] ) ? absint( $_GET['ceam_reset_deleted'] ) : 0, isset( $_GET['ceam_reset_skipped'] ) ? absint( $_GET['ceam_reset_skipped'] ) : 0 ) ) ); ?></p></div>
+		<?php endif; ?>
+		<h3><?php esc_html_e( 'Reset event data', 'cosplay-event-attendees-manager' ); ?></h3>
+		<p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-GEN-015', __( 'Delete ALL event data - every event, activity, registration and question - and start from new, for example after testing. The character catalogue, character proposals, members and their claimed characters, settings and the sent-mail log are NOT cleared. Event enquiries, organisers and venues are NOT deleted either: a converted enquiry is unlinked and kept, so enquiry personal data remains after a reset. Events with imported history entries, and frozen archived events, are protected and skipped: the imported history is never deleted.', 'cosplay-event-attendees-manager' ) ) ); ?></p>
+		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+			<input type="hidden" name="action" value="ceam_reset_event_data">
+			<?php wp_nonce_field( 'ceam_reset_event_data' ); ?>
+			<button type="submit" class="button ceam-confirm-submit" data-confirm-label="<?php esc_attr_e( 'Click again to reset ALL event data', 'cosplay-event-attendees-manager' ); ?>"><?php esc_html_e( 'Reset all event data', 'cosplay-event-attendees-manager' ); ?></button>
+		</form>
+		<?php echo CEAM_Mail::confirm_submit_script(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- fixed script, no user data. ?>
 		<?php
 	}
 }
