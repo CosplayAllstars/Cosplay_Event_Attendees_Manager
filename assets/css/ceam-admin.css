@@ -404,7 +404,7 @@
 /* Overview and dashboard widget (0.81.0): plain WordPress panels. */
 .ceam-overview-grid {
 	display: grid;
-	grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+	grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
 	gap: 20px;
 	align-items: start;
 	margin-top: 16px;
@@ -439,9 +439,9 @@
 	text-align: center;
 	padding: 0 5px;
 }
-.ceam-overview-counts { width: 100%; border-collapse: collapse; }
+.ceam-overview-counts { width: 100%; border-collapse: collapse; line-height: 1.3; }
 .ceam-overview-counts th,
-.ceam-overview-counts td { padding: 9px 0; text-align: left; font-weight: 400; }
+.ceam-overview-counts td { padding: 5px 0; text-align: left; font-weight: 400; }
 .ceam-overview-counts td { text-align: right; font-weight: 600; font-size: 16px; }
 .ceam-next-events li { margin: 0 0 16px; }
 .ceam-next-events span { color: #646970; }

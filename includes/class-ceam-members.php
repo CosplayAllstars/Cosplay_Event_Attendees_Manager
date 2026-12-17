@@ -415,6 +415,29 @@ class CEAM_Members {
 	}
 
 	/**
+	 * A stored birthdate in words for the read only record (0.84.0).
+	 *
+	 * Display only: the stored year-month-day value and the date
+	 * picker are unchanged. Blank stays blank. A value that is not
+	 * a real stored date is shown as stored, escaped by the caller,
+	 * so an administrator can see and fix it rather than the code
+	 * inventing a date.
+	 *
+	 * @param mixed $value Stored birthdate.
+	 * @return string
+	 */
+	private static function birthdate_display( $value ) {
+		$value = trim( (string) $value );
+		if ( '' === $value ) {
+			return '';
+		}
+		if ( ! preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/', $value, $matches ) || ! checkdate( (int) $matches[2], (int) $matches[3], (int) $matches[1] ) ) {
+			return $value;
+		}
+		return date_i18n( 'j F Y', strtotime( $value . ' 12:00:00' ) );
+	}
+
+	/**
 	 * Render one member's record (Q2, Q6, Q7, Q8, Q9).
 	 *
 	 * Full profile (email, town, postcode, birthdate, visibility,
@@ -508,7 +531,7 @@ class CEAM_Members {
 				<tr><th scope="row"><?php esc_html_e( 'Town / city', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( get_user_meta( $member_id, 'ceam_town_city', true ) ); ?></td></tr>
 				<tr><th scope="row"><?php esc_html_e( 'Postcode area', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( get_user_meta( $member_id, 'ceam_postcode_area', true ) ); ?></td></tr>
 				<tr><th scope="row"><?php esc_html_e( 'Biography', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo nl2br( esc_html( get_user_meta( $member_id, 'ceam_biography', true ) ) ); ?></td></tr>
-				<tr><th scope="row"><?php esc_html_e( 'Birthdate', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( get_user_meta( $member_id, 'ceam_birthdate', true ) ); ?></td></tr>
+				<tr><th scope="row"><?php esc_html_e( 'Birthdate', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( self::birthdate_display( get_user_meta( $member_id, 'ceam_birthdate', true ) ) ); ?></td></tr>
 				<tr><th scope="row"><?php esc_html_e( 'Profile visibility', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo $visibility && isset( $visibility_labels[ $visibility ] ) ? esc_html( $visibility_labels[ $visibility ] ) : '&mdash;'; ?></td></tr>
 				<tr><th scope="row"><?php esc_html_e( 'Characters', 'cosplay-event-attendees-manager' ); ?></th><td>
 					<?php if ( $characters ) : ?>

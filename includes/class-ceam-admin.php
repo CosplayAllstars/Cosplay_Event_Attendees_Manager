@@ -1092,7 +1092,7 @@ class CEAM_Admin {
 							<?php foreach ( $summary['next_events'] as $event ) : ?>
 								<li>
 									<a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-events', 'event_id' => (int) $event->id ), admin_url( 'admin.php' ) ) ); ?>"><strong><?php echo esc_html( $event->title ); ?></strong></a><br>
-									<span><?php echo esc_html( CEAM_Admin_Navigation::event_date_text( $event ) ); ?> &middot; <?php echo esc_html( CEAM_Admin_Navigation::event_state_text( $event ) ); ?> &middot; <?php echo esc_html( sprintf( _n( '%d confirmed', '%d confirmed', (int) $event->confirmed, 'cosplay-event-attendees-manager' ), (int) $event->confirmed ) ); ?></span>
+									<span><?php echo esc_html( CEAM_Admin_Navigation::event_date_text( $event ) ); ?> &middot; <?php echo esc_html( CEAM_Admin_Navigation::event_state_text( $event ) ); ?> &middot; <?php echo esc_html( sprintf( _n( '%d confirmed', '%d confirmed', (int) $event->confirmed, 'cosplay-event-attendees-manager' ), (int) $event->confirmed ) ); ?> &middot; <a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-events', 'event_id' => (int) $event->id ), admin_url( 'admin.php' ) ) ); ?>" aria-label="<?php echo esc_attr( sprintf( __( 'Edit %s', 'cosplay-event-attendees-manager' ), $event->title ) ); ?>"><?php esc_html_e( 'Edit', 'cosplay-event-attendees-manager' ); ?></a></span>
 								</li>
 							<?php endforeach; ?>
 						</ul>
