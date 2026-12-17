@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.81.2 - 2026-12-17
+
+Administrator navigation polish point fix. No database change, the schema stays 1.16.0, installing changes no record, sends no email and does not replace the Member Feature Notice.
+
+- **Hidden screens keep their title and place.** Live 0.81.1 opened every screen, but the 24 screens outside the eight menu items had a blank browser tab title and left Event Attendees collapsed. They now resolve through WordPress core's real parent map to Event Attendees, so the registered page title is found and the parent and section stay highlighted. All 32 slugs, callbacks and manage_options capability are unchanged, and no hidden screen joins the visible menu.
+- **Event tools with no event chosen.** Activities, Registration questions, Activity character rules, Event information, Files and Gallery opened directly now light the Events tab instead of leaving the short tab bar with nothing active. Choosing an event still shows the full event workspace.
+- **No new setting or fault code.** 310 codes in all. Settings tabs remain a later release.
+
 ## 0.81.1 - 2026-12-17
 
 Hidden administrator screen point fix. No database change, the schema stays 1.16.0, installing changes no record, sends no email and does not replace the Member Feature Notice.
