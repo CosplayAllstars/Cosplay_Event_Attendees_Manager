@@ -760,6 +760,9 @@ class CEAM_History_Queries {
 			'failed'      => array( 'error', CEAM_Faults::tag( 'CEAM-HIST-036', __( 'The history query change could not be saved and nothing was changed. Please try again, and check the error log if it happens again.', 'cosplay-event-attendees-manager' ) ) ),
 			'purge_tick'  => array( 'error', CEAM_Faults::tag( 'CEAM-HIST-037', __( 'Closed history queries are past the retention period. Nothing is deleted automatically; review the count and tick the box to delete those queries and their logs.', 'cosplay-event-attendees-manager' ) ) ),
 			'mail_failed' => array( 'warning', CEAM_Faults::tag( 'CEAM-HIST-038', __( 'The history query decision was saved, but the member email could not be sent. Check the Mail log and the site mail setup.', 'cosplay-event-attendees-manager' ) ) ),
+			'history_updated' => array( 'success', __( 'History entry updated. The query is still as it was; use its decision controls when you are ready.', 'cosplay-event-attendees-manager' ) ),
+			'history_unchanged' => array( 'success', __( 'The history entry already had those details, so nothing was changed. The query is still as it was.', 'cosplay-event-attendees-manager' ) ),
+			'history_missing' => array( 'error', CEAM_Faults::tag( 'CEAM-HIST-039', __( 'That history entry could not be edited. It may be gone, or the event, year or text may not fit the history limits. Nothing was changed.', 'cosplay-event-attendees-manager' ) ) ),
 		);
 		if ( isset( $messages[ $key ] ) ) {
 			echo '<div class="notice notice-' . esc_attr( $messages[ $key ][0] ) . ' is-dismissible"><p>' . esc_html( $messages[ $key ][1] ) . '</p></div>';
@@ -794,7 +797,7 @@ class CEAM_History_Queries {
 			WHERE {$where} ORDER BY q.updated_at DESC, q.id DESC LIMIT 50 OFFSET %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed or prepared above.
 			( $page - 1 ) * 50
 		) );
-		echo '<p>' . esc_html__( 'Private queries from active members about their own history. A query changes nothing by itself. Email alone never links anybody, because families share addresses; every change here is an administrator decision and is logged.', 'cosplay-event-attendees-manager' ) . '</p>';
+		echo '<p>' . esc_html__( 'Private queries from active members about their own history. A query changes nothing by itself. Email alone never links anybody, because families share addresses; every decision here is an administrator decision and is logged. History Edit can correct an existing entry from a query, but it is not a decision and does not close the query.', 'cosplay-event-attendees-manager' ) . '</p>';
 		$due = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$tables['history_queries']} WHERE status IN ('sorted','declined') AND closed_at IS NOT NULL AND closed_at < %s", self::retention_cutoff() ) );
 		if ( $due ) {
 			echo '<div class="notice notice-warning inline"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-HIST-037', sprintf( /* translators: %d: closed query count. */ __( '%d closed history queries are past the retention period. Nothing is deleted automatically; review the count and tick the box to delete those queries and their logs.', 'cosplay-event-attendees-manager' ), $due ) ) ) . '</p>';
@@ -911,7 +914,7 @@ class CEAM_History_Queries {
 		if ( $linked ) {
 			echo '<ul>';
 			foreach ( $linked as $row ) {
-				echo '<li>' . esc_html( self::entry_label( $row ) ) . '</li>';
+				echo '<li>' . esc_html( self::entry_label( $row ) ) . ' <a class="button" href="' . esc_url( CEAM_Archive::history_entry_edit_url( (int) $row->id, array( 'ceam_history_query' => (int) $query->id ) ) ) . '">' . esc_html__( 'Edit', 'cosplay-event-attendees-manager' ) . '</a></li>';
 			}
 			echo '</ul>';
 		} else {
@@ -927,9 +930,9 @@ class CEAM_History_Queries {
 		echo '<h2>' . esc_html__( 'Possible text-only matches', 'cosplay-event-attendees-manager' ) . '</h2>';
 		echo '<p class="description">' . esc_html__( 'By exact account name or stored email only, with no phone, socials, bio or notes. A shared family email can match somebody else, so check the person every time. An entry under another spelling is not guessed at here; assign it on History entries, then mark this query sorted.', 'cosplay-event-attendees-manager' ) . '</p>';
 		if ( $matches ) {
-			echo '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Entry', 'cosplay-event-attendees-manager' ) . '</th><th>' . esc_html__( 'Stored email', 'cosplay-event-attendees-manager' ) . '</th><th>' . esc_html__( 'Why shown', 'cosplay-event-attendees-manager' ) . '</th></tr></thead><tbody>';
+			echo '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Entry', 'cosplay-event-attendees-manager' ) . '</th><th>' . esc_html__( 'Stored email', 'cosplay-event-attendees-manager' ) . '</th><th>' . esc_html__( 'Why shown', 'cosplay-event-attendees-manager' ) . '</th><th></th></tr></thead><tbody>';
 			foreach ( $matches as $row ) {
-				echo '<tr><td>' . esc_html( self::entry_label( $row ) ) . '</td><td>' . esc_html( $row->email ) . '</td><td>' . esc_html( $row->match_reason ) . '</td></tr>';
+				echo '<tr><td>' . esc_html( self::entry_label( $row ) ) . '</td><td>' . esc_html( $row->email ) . '</td><td>' . esc_html( $row->match_reason ) . '</td><td><a class="button" href="' . esc_url( CEAM_Archive::history_entry_edit_url( (int) $row->id, array( 'ceam_history_query' => (int) $query->id ) ) ) . '">' . esc_html__( 'Edit', 'cosplay-event-attendees-manager' ) . '</a></td></tr>';
 			}
 			echo '</tbody></table>';
 		} else {
@@ -998,7 +1001,7 @@ class CEAM_History_Queries {
 	 */
 	private static function render_admin_actions( $query, $user, $linked, $matches ) {
 		echo '<h2>' . esc_html__( 'Decision', 'cosplay-event-attendees-manager' ) . '</h2>';
-		echo '<p class="description">' . esc_html__( 'One decision at a time, checked again when it saves. A linked entry, a confirmed registration or a same-name text-only entry at the event refuses a duplicate. A genuine second character at one event, clearing a character and every other field belong in the all-history CSV; correct it there, then mark this sorted.', 'cosplay-event-attendees-manager' ) . '</p>';
+		echo '<p class="description">' . esc_html__( 'One decision at a time, checked again when it saves. A linked entry, a confirmed registration or a same-name text-only entry at the event refuses a duplicate. Edit beside a linked entry or possible text-only match corrects that existing entry\'s event, year, person, character or franchise, including clearing the character; it does not close this query, log a decision or send email, so return here and mark this sorted where that is right. Edit adds no entry: a genuine second character at one event belongs in the all-history CSV, as do stored contact details and the other stored fields.', 'cosplay-event-attendees-manager' ) . '</p>';
 		if ( $user && $matches ) {
 			echo '<h3>' . esc_html__( 'Link a text-only entry', 'cosplay-event-attendees-manager' ) . '</h3>';
 			self::action_form( $query->id, 'link_entry' );

@@ -38,6 +38,9 @@
  *   character_name, for adding who was at a past event
  *   without the whole archive. It only ever adds entries
  *   that are not already recorded.
+ * - History Edit (0.87.0): one existing entry corrected by
+ *   an administrator, from History entries or a history
+ *   query, without closing a query or sending mail.
  * - The member history block appended to My Registrations
  *   (Q6): the member's own imported entries and their confirmed
  *   registrations on past or archived events, grouped by year,
@@ -100,6 +103,7 @@ class CEAM_Archive {
 		add_action( 'admin_post_ceam_history_delete', array( $this, 'handle_history_delete' ) );
 		add_action( 'admin_post_ceam_history_clear_email', array( $this, 'handle_history_clear_email' ) );
 		add_action( 'admin_post_ceam_history_set_email', array( $this, 'handle_history_set_email' ) );
+		add_action( 'admin_post_ceam_history_edit', array( $this, 'handle_history_edit' ) );
 		add_action( 'admin_post_ceam_history_sample', array( $this, 'download_sample' ) );
 		add_action( 'admin_post_ceam_history_export_all', array( $this, 'export_all_history' ) );
 		add_action( 'admin_post_ceam_history_update_csv', array( $this, 'update_history_csv' ) );
@@ -361,9 +365,15 @@ class CEAM_Archive {
 		}
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
-		echo '<div class="wrap"><h1>' . esc_html__( 'History entries', 'cosplay-event-attendees-manager' ) . '</h1>';
+		$editing = array_key_exists( 'ceam_history_edit', $_GET ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only administrator screen.
+		echo '<div class="wrap"><h1>' . esc_html( $editing ? __( 'Edit history entry', 'cosplay-event-attendees-manager' ) : __( 'History entries', 'cosplay-event-attendees-manager' ) ) . '</h1>';
 		if ( CEAM_DB_VERSION !== get_option( 'ceam_db_version' ) ) {
 			echo '<div class="notice notice-error"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The database is not ready.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div></div>';
+			return;
+		}
+		if ( $editing ) {
+			$this->render_history_edit();
+			echo '</div>';
 			return;
 		}
 
@@ -378,13 +388,16 @@ class CEAM_Archive {
 			'email_cleared' => array( 'success', __( 'History entry email cleared.', 'cosplay-event-attendees-manager' ) ),
 			'email_set'     => array( 'success', __( 'History entry email updated.', 'cosplay-event-attendees-manager' ) ),
 			'email_invalid' => array( 'error', CEAM_Faults::tag( 'CEAM-HIST-004', __( 'That is not a valid email address, so the entry is unchanged.', 'cosplay-event-attendees-manager' ) ) ),
+			'edit_updated'  => array( 'success', __( 'History entry updated.', 'cosplay-event-attendees-manager' ) ),
+			'edit_unchanged' => array( 'success', __( 'The history entry already had those details, so nothing was changed.', 'cosplay-event-attendees-manager' ) ),
+			'edit_missing'  => array( 'error', CEAM_Faults::tag( 'CEAM-HIST-039', __( 'That history entry could not be edited. It may be gone, or the event, year or text may not fit the history limits. Nothing was changed.', 'cosplay-event-attendees-manager' ) ) ),
 		);
 		$message_key = isset( $_GET['ceam_history_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_history_message'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- status flag only.
 		if ( isset( $messages[ $message_key ] ) ) {
 			echo '<div class="notice notice-' . esc_attr( $messages[ $message_key ][0] ) . ' is-dismissible"><p>' . esc_html( $messages[ $message_key ][1] ) . '</p></div>';
 		}
 
-		echo '<p>' . esc_html__( 'Every imported participation entry, one row each. An entry is matched to a member account by its email address; entries with no matching account are text-only archive entries. Use the controls on a row to assign it to a different account, unassign it, create an account for it, set or clear its stored email, or delete just that entry. Clearing an entry\'s stored email keeps the entry in the archive, but it will no longer appear in any member\'s history through email matching.', 'cosplay-event-attendees-manager' ) . '</p>';
+		echo '<p>' . esc_html__( 'Every imported participation entry, one row each. An entry is matched to a member account by its email address; entries with no matching account are text-only archive entries. Use Edit on a row to correct its event, year, person, character or franchise. Use the other controls to assign it to a different account, unassign it, create an account for it, set or clear its stored email, or delete just that entry. Clearing an entry\'s stored email keeps the entry in the archive, but it will no longer appear in any member\'s history through email matching.', 'cosplay-event-attendees-manager' ) . '</p>';
 
 		$filter_year = isset( $_GET['ceam_history_year'] ) ? absint( $_GET['ceam_history_year'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter.
 		$filter_link = isset( $_GET['ceam_history_link'] ) ? sanitize_key( wp_unslash( $_GET['ceam_history_link'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only filter.
@@ -448,8 +461,8 @@ class CEAM_Archive {
 			if ( '' !== trim( (string) $entry->phone ) ) {
 				$details[] = __( 'Phone', 'cosplay-event-attendees-manager' ) . ': ' . $entry->phone;
 			}
-			if ( '' !== trim( (string) $entry->picture_url ) ) {
-				$details[] = __( 'Picture', 'cosplay-event-attendees-manager' ) . ': <a href="' . esc_url( $entry->picture_url ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $entry->picture_url ) . '</a>';
+			if ( '' !== trim( (string) $entry->character_picture ) ) {
+				$details[] = __( 'Picture', 'cosplay-event-attendees-manager' ) . ': <a href="' . esc_url( $entry->character_picture ) . '" target="_blank" rel="noopener noreferrer">' . esc_html( $entry->character_picture ) . '</a>';
 			}
 			if ( '' !== trim( (string) $entry->facebook ) ) {
 				$details[] = __( 'Facebook', 'cosplay-event-attendees-manager' ) . ': ' . $entry->facebook;
@@ -463,8 +476,8 @@ class CEAM_Archive {
 			if ( '' !== trim( (string) $entry->character_bio ) ) {
 				$details[] = __( 'Bio', 'cosplay-event-attendees-manager' ) . ': ' . $entry->character_bio;
 			}
-			if ( '' !== trim( (string) $entry->notes ) ) {
-				$details[] = __( 'Notes', 'cosplay-event-attendees-manager' ) . ': ' . $entry->notes;
+			if ( '' !== trim( (string) $entry->registration_notes ) ) {
+				$details[] = __( 'Notes', 'cosplay-event-attendees-manager' ) . ': ' . $entry->registration_notes;
 			}
 			$details_html = array();
 			foreach ( $details as $detail ) {
@@ -477,10 +490,11 @@ class CEAM_Archive {
 			echo '<td>' . absint( $entry->entry_year ) . '</td>';
 			echo '<td>' . esc_html( $entry->event_title ? $entry->event_title : '-' ) . '</td>';
 			echo '<td><strong>' . esc_html( $entry->person_name ) . '</strong></td>';
-			echo '<td>' . esc_html( $entry->character_name ) . ( '' !== trim( (string) $entry->franchise ) ? '<br><span class="description">' . esc_html( $entry->franchise ) . '</span>' : '' ) . '</td>';
+			echo '<td>' . esc_html( $entry->character_name ) . ( '' !== trim( (string) $entry->character_franchise ) ? '<br><span class="description">' . esc_html( $entry->character_franchise ) . '</span>' : '' ) . '</td>';
 			echo '<td>' . ( (int) $entry->user_id > 0 ? esc_html( $entry->account_name ? $entry->account_name : sprintf( __( 'User %d', 'cosplay-event-attendees-manager' ), (int) $entry->user_id ) ) : '<em>' . esc_html__( 'Text only', 'cosplay-event-attendees-manager' ) . '</em>' ) . '</td>';
 			echo '<td>' . ( $details_html ? implode( '<br>', $details_html ) : '-' ) . '</td>';
 			echo '<td>';
+			echo '<p style="margin:0 0 6px"><a class="button" href="' . esc_url( self::history_entry_edit_url( (int) $entry->id, array( 'ceam_history_year' => $filter_year, 'ceam_history_link' => $filter_link, 'ceam_history_page' => $paged ) ) ) . '">' . esc_html__( 'Edit', 'cosplay-event-attendees-manager' ) . '</a></p>';
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="ceam_history_assign"><input type="hidden" name="entry_id" value="' . absint( $entry->id ) . '">';
 			wp_nonce_field( 'ceam_history_assign_' . (int) $entry->id );
 			echo '<label class="screen-reader-text" for="ceam-history-user-' . absint( $entry->id ) . '">' . esc_html__( 'Assign to account', 'cosplay-event-attendees-manager' ) . '</label><select id="ceam-history-user-' . absint( $entry->id ) . '" name="user_id"><option value="0">' . esc_html__( '- Text only (no account) -', 'cosplay-event-attendees-manager' ) . '</option>';
@@ -529,6 +543,445 @@ class CEAM_Archive {
 		}
 		echo '<script>document.addEventListener("click",function(e){var link=e.target.closest(".ceam-confirm-link");if(!link){return;}if(link.getAttribute("data-ceam-armed")==="1"){return;}e.preventDefault();link.setAttribute("data-ceam-armed","1");link.textContent=link.getAttribute("data-ceam-confirm-label")||"Confirm?";});</script>';
 		echo '</div>';
+	}
+
+	// ---------------------------------------------------------------
+	// History Edit (0.87.0)
+	// ---------------------------------------------------------------
+
+	/**
+	 * The only return context History Edit carries. A valid
+	 * query ID stands alone. Otherwise the History entries
+	 * year, account filter and page may travel. Search text
+	 * deliberately does not, because it can be a name or an
+	 * email address and no personal detail belongs in these
+	 * addresses. No return address is ever accepted.
+	 *
+	 * @param array $source GET, POST or a caller-built array.
+	 * @return array Whitelisted query arguments.
+	 */
+	private static function history_edit_context( $source ) {
+		$value = function ( $key ) use ( $source ) {
+			return isset( $source[ $key ] ) && is_scalar( $source[ $key ] ) ? trim( (string) $source[ $key ] ) : '';
+		};
+		$query = $value( 'ceam_history_query' );
+		if ( self::history_csv_digits( $query ) && (int) $query > 0 ) {
+			return array( 'ceam_history_query' => (int) $query );
+		}
+		$context = array();
+		$year    = $value( 'ceam_history_year' );
+		if ( self::history_csv_digits( $year ) && (int) $year > 0 && (int) $year <= 9999 ) {
+			$context['ceam_history_year'] = (int) $year;
+		}
+		$link = $value( 'ceam_history_link' );
+		if ( in_array( $link, array( 'matched', 'text' ), true ) ) {
+			$context['ceam_history_link'] = $link;
+		}
+		$page = $value( 'ceam_history_page' );
+		if ( self::history_csv_digits( $page ) && (int) $page > 1 && (int) $page <= 100000 ) {
+			$context['ceam_history_page'] = (int) $page;
+		}
+		return $context;
+	}
+
+	/** Drop a query return where that query no longer exists. */
+	private static function history_edit_checked_context( $context ) {
+		if ( empty( $context['ceam_history_query'] ) ) {
+			return $context;
+		}
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$found  = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tables['history_queries']} WHERE id = %d", (int) $context['ceam_history_query'] ) );
+		return $found ? $context : array();
+	}
+
+	/**
+	 * Edit address for one entry, shared with history queries.
+	 *
+	 * @param int   $entry_id History entry ID.
+	 * @param array $context  Return context, whitelisted here.
+	 * @param string $message Fixed notice key, where one is needed.
+	 * @return string Administrator address.
+	 */
+	public static function history_entry_edit_url( $entry_id, $context = array(), $message = '' ) {
+		$args = array_merge( array( 'page' => 'ceam-history', 'ceam_history_edit' => (int) $entry_id ), self::history_edit_context( (array) $context ) );
+		if ( in_array( $message, array( 'edit_invalid', 'edit_stale', 'edit_failed' ), true ) ) {
+			$args['ceam_history_message'] = $message;
+		}
+		return add_query_arg( $args, admin_url( 'admin.php' ) );
+	}
+
+	/** The whitelisted place Save or Cancel returns to. */
+	private static function history_edit_return_url( $context, $message = '' ) {
+		$context = self::history_edit_checked_context( self::history_edit_context( (array) $context ) );
+		if ( ! empty( $context['ceam_history_query'] ) ) {
+			$args = array( 'page' => 'ceam-history-queries', 'query_id' => (int) $context['ceam_history_query'] );
+			if ( in_array( $message, array( 'history_updated', 'history_unchanged', 'history_missing' ), true ) ) {
+				$args['ceam_history_query_message'] = $message;
+			}
+			return add_query_arg( $args, admin_url( 'admin.php' ) );
+		}
+		$args = array_merge( array( 'page' => 'ceam-history' ), $context );
+		if ( in_array( $message, array( 'edit_updated', 'edit_unchanged', 'edit_missing' ), true ) ) {
+			$args['ceam_history_message'] = $message;
+		}
+		return add_query_arg( $args, admin_url( 'admin.php' ) );
+	}
+
+	/**
+	 * A signed fingerprint of the entry an edit form showed:
+	 * the editable fields, catalogue link and account. Contact
+	 * details are not in it, because this form neither shows
+	 * nor changes them. The site salt keeps the values from
+	 * being guessed from the fingerprint.
+	 *
+	 * @param object $entry History entry row.
+	 * @return string HMAC fingerprint.
+	 */
+	private static function history_edit_fingerprint( $entry ) {
+		return hash_hmac( 'sha256', wp_json_encode( array(
+			(int) $entry->id,
+			(int) $entry->event_id,
+			(int) $entry->entry_year,
+			(int) $entry->user_id,
+			(string) $entry->person_name,
+			(int) $entry->character_id,
+			(string) $entry->character_name,
+			(string) $entry->character_franchise,
+		) ), wp_salt() );
+	}
+
+	/**
+	 * Whether an event may be chosen as a different history
+	 * event. This is the history query finished-event rule:
+	 * open, closed or archived, a real start date from 1900 to
+	 * 2100, no unusable or backwards end date, and ended
+	 * before today. Draft, planned, undated, current and
+	 * future events are not offered.
+	 *
+	 * @param object|null $event Event row.
+	 * @return bool
+	 */
+	private static function history_edit_event_is_ended( $event ) {
+		if ( ! $event || ! in_array( (string) $event->status, array( 'open', 'closed', 'archived' ), true ) ) {
+			return false;
+		}
+		$start = self::attendance_csv_date( $event->start_date );
+		$end   = self::attendance_csv_date( $event->end_date );
+		if ( '' === $start || false === $start || false === $end || ( '' !== $end && $end < $start ) ) {
+			return false;
+		}
+		$year = (int) substr( $start, 0, 4 );
+		return $year >= 1900 && $year <= 2100 && ( '' !== $end ? $end : $start ) < current_time( 'Y-m-d' );
+	}
+
+	/** Finished events for the picker, newest first. */
+	private static function history_edit_ended_events() {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$rows   = $wpdb->get_results( "SELECT id, title, status, start_date, end_date FROM {$tables['events']} WHERE status IN ('open','closed','archived') AND start_date IS NOT NULL AND start_date <> '0000-00-00' ORDER BY start_date DESC, title ASC" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from CEAM_Database, no input.
+		return array_values( array_filter( (array) $rows, array( __CLASS__, 'history_edit_event_is_ended' ) ) );
+	}
+
+	/** One event in words for the picker. */
+	private static function history_edit_event_label( $event ) {
+		$start = self::attendance_csv_date( $event->start_date );
+		return ( is_string( $start ) && '' !== $start ? substr( $start, 0, 4 ) . ' - ' : '' ) . (string) $event->title;
+	}
+
+	/** The short per-administrator store for a refused form. */
+	private static function history_edit_transient_key() {
+		return 'ceam_history_edit_' . get_current_user_id();
+	}
+
+	/**
+	 * Render History Edit for one existing entry. Only event,
+	 * year, person, character and franchise are editable. The
+	 * account is named as read-only context, as History
+	 * entries names it, and no stored contact detail is shown.
+	 *
+	 * @return void
+	 */
+	private function render_history_edit() {
+		global $wpdb;
+		$tables   = CEAM_Database::get_table_names();
+		$raw_id   = isset( $_GET['ceam_history_edit'] ) && is_scalar( $_GET['ceam_history_edit'] ) ? trim( (string) wp_unslash( $_GET['ceam_history_edit'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only administrator screen.
+		$entry_id = self::history_csv_digits( $raw_id ) ? (int) $raw_id : 0;
+		$context  = self::history_edit_checked_context( self::history_edit_context( wp_unslash( $_GET ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- whitelisted return context only.
+		$entry    = $entry_id ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['history']} WHERE id = %d", $entry_id ) ) : null;
+		echo '<p><a href="' . esc_url( self::history_edit_return_url( $context ) ) . '">' . esc_html( ! empty( $context['ceam_history_query'] ) ? __( 'Back to the history query', 'cosplay-event-attendees-manager' ) : __( 'Back to history entries', 'cosplay-event-attendees-manager' ) ) . '</a></p>';
+		if ( ! $entry ) {
+			echo '<div class="notice notice-error"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-HIST-039', __( 'That history entry could not be edited. It may be gone, or the event, year or text may not fit the history limits. Nothing was changed.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
+			return;
+		}
+
+		$message = isset( $_GET['ceam_history_message'] ) && is_scalar( $_GET['ceam_history_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_history_message'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- fixed notice key only.
+		$values  = array(
+			'event_id'            => (string) (int) $entry->event_id,
+			'entry_year'          => (string) (int) $entry->entry_year,
+			'person_name'         => (string) $entry->person_name,
+			'character_name'      => (string) $entry->character_name,
+			'character_franchise' => (string) $entry->character_franchise,
+		);
+		$errors      = array();
+		$fingerprint = self::history_edit_fingerprint( $entry );
+		if ( in_array( $message, array( 'edit_invalid', 'edit_failed' ), true ) ) {
+			$kept = get_transient( self::history_edit_transient_key() );
+			if ( is_array( $kept ) && isset( $kept['entry_id'] ) && (int) $kept['entry_id'] === $entry_id ) {
+				delete_transient( self::history_edit_transient_key() );
+				foreach ( array_keys( $values ) as $key ) {
+					if ( isset( $kept['values'][ $key ] ) && is_scalar( $kept['values'][ $key ] ) ) {
+						$values[ $key ] = (string) $kept['values'][ $key ];
+					}
+				}
+				$errors = isset( $kept['errors'] ) && is_array( $kept['errors'] ) ? array_filter( array_map( 'strval', $kept['errors'] ) ) : array();
+				if ( ! empty( $kept['fingerprint'] ) && is_scalar( $kept['fingerprint'] ) ) {
+					$fingerprint = (string) $kept['fingerprint'];
+				}
+			}
+		}
+		if ( 'edit_invalid' === $message ) {
+			echo '<div class="notice notice-error"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-HIST-039', __( 'That history entry could not be edited. It may be gone, or the event, year or text may not fit the history limits. Nothing was changed.', 'cosplay-event-attendees-manager' ) ) ) . '</p>';
+			if ( $errors ) {
+				echo '<ul>';
+				foreach ( $errors as $error ) {
+					echo '<li>' . esc_html( $error ) . '</li>';
+				}
+				echo '</ul>';
+			}
+			echo '</div>';
+		} elseif ( 'edit_stale' === $message ) {
+			echo '<div class="notice notice-error"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-HIST-040', __( 'That history entry changed since the edit form was loaded, so nothing was changed. Check the current entry below and make the correction again if it is still needed.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
+		} elseif ( 'edit_failed' === $message ) {
+			echo '<div class="notice notice-error"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-HIST-041', __( 'The history entry could not be saved and nothing was changed. Please try again, and check the error log if it happens again.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
+		}
+
+		$account = (int) $entry->user_id > 0 ? get_userdata( (int) $entry->user_id ) : false;
+		echo '<p>' . esc_html__( 'Correct this one existing history entry. The account, stored email and other stored contact details are not changed here; use the controls on History entries for the account and email. This form adds no entry and sends no email.', 'cosplay-event-attendees-manager' ) . '</p>';
+		if ( ! empty( $context['ceam_history_query'] ) ) {
+			echo '<p>' . esc_html__( 'Saving here does not close the history query or log a decision. Return to the query afterwards and use its decision controls, such as Mark sorted, where it is still open.', 'cosplay-event-attendees-manager' ) . '</p>';
+		}
+		echo '<table class="form-table"><tbody>';
+		echo '<tr><th scope="row">' . esc_html__( 'History entry', 'cosplay-event-attendees-manager' ) . '</th><td>' . esc_html( (string) $entry_id ) . '</td></tr>';
+		echo '<tr><th scope="row">' . esc_html__( 'Account', 'cosplay-event-attendees-manager' ) . '</th><td>' . esc_html( (int) $entry->user_id > 0 ? ( $account ? $account->display_name : sprintf( /* translators: %d: WordPress user ID. */ __( 'User %d', 'cosplay-event-attendees-manager' ), (int) $entry->user_id ) ) : __( 'Text only', 'cosplay-event-attendees-manager' ) ) . '</td></tr>';
+		echo '</tbody></table>';
+
+		$events = array();
+		foreach ( self::history_edit_ended_events() as $event ) {
+			$events[ (int) $event->id ] = self::history_edit_event_label( $event );
+		}
+		$current_id = (int) $entry->event_id;
+		if ( ! isset( $events[ $current_id ] ) ) {
+			$current = $wpdb->get_row( $wpdb->prepare( "SELECT id, title, status, start_date, end_date FROM {$tables['events']} WHERE id = %d", $current_id ) );
+			$events  = array( $current_id => ( $current ? self::history_edit_event_label( $current ) : __( 'Event gone', 'cosplay-event-attendees-manager' ) ) . ' ' . __( '(current entry event)', 'cosplay-event-attendees-manager' ) ) + $events;
+		}
+		$chosen_id = self::history_csv_digits( trim( $values['event_id'] ) ) ? (int) $values['event_id'] : 0;
+		if ( $chosen_id && ! isset( $events[ $chosen_id ] ) ) {
+			$chosen = $wpdb->get_row( $wpdb->prepare( "SELECT id, title, status, start_date, end_date FROM {$tables['events']} WHERE id = %d", $chosen_id ) );
+			$events = array( $chosen_id => ( $chosen ? self::history_edit_event_label( $chosen ) : __( 'Event gone', 'cosplay-event-attendees-manager' ) ) . ' ' . __( '(not available for a different history event)', 'cosplay-event-attendees-manager' ) ) + $events;
+		}
+
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="ceam_history_edit"><input type="hidden" name="entry_id" value="' . esc_attr( $entry_id ) . '"><input type="hidden" name="ceam_history_fingerprint" value="' . esc_attr( $fingerprint ) . '">';
+		foreach ( $context as $key => $value ) {
+			echo '<input type="hidden" name="' . esc_attr( $key ) . '" value="' . esc_attr( $value ) . '">';
+		}
+		wp_nonce_field( 'ceam_history_edit_' . $entry_id );
+		echo '<table class="form-table"><tbody>';
+		echo '<tr><th scope="row"><label for="ceam-history-edit-event">' . esc_html__( 'Event', 'cosplay-event-attendees-manager' ) . '</label></th><td><select id="ceam-history-edit-event" name="ceam_history_event_id" required>';
+		foreach ( $events as $id => $label ) {
+			echo '<option value="' . esc_attr( $id ) . '"' . selected( $chosen_id, (int) $id, false ) . '>' . esc_html( $label ) . '</option>';
+		}
+		echo '</select><p class="description">' . esc_html__( 'Finished events only, plus the event already stored on this entry where it has gone or no longer fits that rule. Keeping the stored event is allowed.', 'cosplay-event-attendees-manager' ) . '</p></td></tr>';
+		echo '<tr><th scope="row"><label for="ceam-history-edit-year">' . esc_html__( 'Entry year', 'cosplay-event-attendees-manager' ) . '</label></th><td><input id="ceam-history-edit-year" name="ceam_history_entry_year" type="number" min="1900" max="2100" step="1" required value="' . esc_attr( $values['entry_year'] ) . '"><p class="description">' . esc_html__( '1900 to 2100. This is the year stored on the entry and is not changed for you when the event changes, so check both.', 'cosplay-event-attendees-manager' ) . '</p></td></tr>';
+		echo '<tr><th scope="row"><label for="ceam-history-edit-person">' . esc_html__( 'Person name', 'cosplay-event-attendees-manager' ) . '</label></th><td><input id="ceam-history-edit-person" name="ceam_history_person_name" type="text" class="regular-text" maxlength="200" required value="' . esc_attr( $values['person_name'] ) . '"><p class="description">' . esc_html__( 'Required, at most 200 characters.', 'cosplay-event-attendees-manager' ) . '</p></td></tr>';
+		echo '<tr><th scope="row"><label for="ceam-history-edit-character">' . esc_html__( 'Character name', 'cosplay-event-attendees-manager' ) . '</label></th><td><input id="ceam-history-edit-character" name="ceam_history_character_name" type="text" class="regular-text" maxlength="200" value="' . esc_attr( $values['character_name'] ) . '"><p class="description">' . esc_html__( 'May be blank where no character was recorded. At most 200 characters. A changed name is linked to the catalogue only where exactly one catalogue character has that name.', 'cosplay-event-attendees-manager' ) . '</p></td></tr>';
+		echo '<tr><th scope="row"><label for="ceam-history-edit-franchise">' . esc_html__( 'Character franchise', 'cosplay-event-attendees-manager' ) . '</label></th><td><input id="ceam-history-edit-franchise" name="ceam_history_character_franchise" type="text" class="regular-text" maxlength="200" value="' . esc_attr( $values['character_franchise'] ) . '"><p class="description">' . esc_html__( 'May be blank. At most 200 characters. What is typed here is kept, and blank stays blank even where a catalogue character has a franchise.', 'cosplay-event-attendees-manager' ) . '</p></td></tr>';
+		echo '</tbody></table>';
+		echo '<p><button type="submit" class="button button-primary">' . esc_html__( 'Save history entry', 'cosplay-event-attendees-manager' ) . '</button> <a class="button" href="' . esc_url( self::history_edit_return_url( $context ) ) . '">' . esc_html__( 'Cancel', 'cosplay-event-attendees-manager' ) . '</a></p></form>';
+	}
+
+	/**
+	 * Apply one History Edit. The caller has already checked
+	 * POST, manage_options, the per-entry nonce and database
+	 * readiness. The exact entry is re-read under lock and its
+	 * signed fingerprint must still match, so a correction
+	 * made from a stale form changes nothing.
+	 *
+	 * Limits are the all-history CSV limits and overlong text
+	 * is refused, never cut down. The stored event may always
+	 * be kept, even where it has gone. A different event must
+	 * exist and pass the finished-event rule. No duplicate
+	 * check is made: an administrator may be correcting one of
+	 * a genuine pair of characters at one event.
+	 *
+	 * A blank character always clears the catalogue link, so
+	 * member history cannot fall back to a catalogue name. An
+	 * unchanged character keeps its link. A changed character
+	 * relinks only where exactly one catalogue character,
+	 * active or archived, has the same normalised name, and
+	 * otherwise has no link. The typed franchise always wins.
+	 * Only the editable fields, that link and updated_at can
+	 * change, and updated_at only where something really did.
+	 *
+	 * @param int    $entry_id    History entry ID.
+	 * @param array  $input       Raw scalar field values.
+	 * @param string $fingerprint Signed form fingerprint.
+	 * @return array Status and validation errors.
+	 */
+	public static function apply_history_entry_edit( $entry_id, $input, $fingerprint ) {
+		global $wpdb;
+		$tables   = CEAM_Database::get_table_names();
+		$entry_id = (int) $entry_id;
+		if ( $entry_id <= 0 || false === $wpdb->query( 'START TRANSACTION' ) ) {
+			return array( 'status' => $entry_id > 0 ? 'failed' : 'missing', 'errors' => array() );
+		}
+		$finish = function ( $status, $errors = array(), $commit = false ) use ( $wpdb ) {
+			if ( $commit ) {
+				if ( false === $wpdb->query( 'COMMIT' ) ) {
+					$wpdb->query( 'ROLLBACK' );
+					return array( 'status' => 'failed', 'errors' => array() );
+				}
+			} else {
+				$wpdb->query( 'ROLLBACK' );
+			}
+			return array( 'status' => $status, 'errors' => $errors );
+		};
+		$entry = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['history']} WHERE id = %d FOR UPDATE", $entry_id ) );
+		if ( ! $entry ) {
+			return $finish( 'missing' );
+		}
+		if ( ! is_string( $fingerprint ) || ! hash_equals( self::history_edit_fingerprint( $entry ), $fingerprint ) ) {
+			return $finish( 'stale' );
+		}
+
+		$raw = array();
+		foreach ( array( 'event_id', 'entry_year', 'person_name', 'character_name', 'character_franchise' ) as $key ) {
+			$raw[ $key ] = isset( $input[ $key ] ) && is_scalar( $input[ $key ] ) ? trim( (string) $input[ $key ] ) : '';
+		}
+		$errors = array();
+		$event_id = self::history_csv_digits( $raw['event_id'] ) ? (int) $raw['event_id'] : 0;
+		if ( $event_id <= 0 ) {
+			$errors[] = __( 'Choose the event for this history entry.', 'cosplay-event-attendees-manager' );
+		} elseif ( $event_id !== (int) $entry->event_id ) {
+			$event = $wpdb->get_row( $wpdb->prepare( "SELECT id, title, status, start_date, end_date FROM {$tables['events']} WHERE id = %d FOR UPDATE", $event_id ) );
+			if ( ! self::history_edit_event_is_ended( $event ) ) {
+				$errors[] = __( 'A different event must be a finished event that still exists. The event already stored on this entry may be kept.', 'cosplay-event-attendees-manager' );
+			}
+		}
+		$year = self::history_csv_digits( $raw['entry_year'] ) ? (int) $raw['entry_year'] : 0;
+		if ( $year < 1900 || $year > 2100 ) {
+			$errors[] = __( 'The entry year must be a whole number from 1900 to 2100.', 'cosplay-event-attendees-manager' );
+		}
+		$text = array();
+		$labels = array(
+			'person_name'         => __( 'Person name', 'cosplay-event-attendees-manager' ),
+			'character_name'      => __( 'Character name', 'cosplay-event-attendees-manager' ),
+			'character_franchise' => __( 'Character franchise', 'cosplay-event-attendees-manager' ),
+		);
+		foreach ( $labels as $key => $label ) {
+			if ( self::history_csv_length( $raw[ $key ] ) > 200 ) {
+				$errors[] = sprintf( /* translators: %s: history field label. */ __( '%s must be at most 200 characters. It has not been cut down.', 'cosplay-event-attendees-manager' ), $label );
+			}
+			$text[ $key ] = sanitize_text_field( $raw[ $key ] );
+		}
+		if ( '' === $text['person_name'] ) {
+			$errors[] = __( 'The person name is required.', 'cosplay-event-attendees-manager' );
+		}
+		if ( $errors ) {
+			return $finish( 'invalid', $errors );
+		}
+
+		if ( '' === $text['character_name'] ) {
+			$character_id = 0;
+		} elseif ( $text['character_name'] === (string) $entry->character_name ) {
+			$character_id = (int) $entry->character_id;
+		} else {
+			$character_id = 0;
+			$wanted       = self::normalise_name( $text['character_name'] );
+			if ( '' !== $wanted ) {
+				$matches = array();
+				foreach ( (array) $wpdb->get_results( "SELECT id, character_name FROM {$tables['characters']}" ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from CEAM_Database, no input.
+					if ( self::normalise_name( $row->character_name ) === $wanted ) {
+						$matches[] = (int) $row->id;
+					}
+				}
+				$character_id = 1 === count( $matches ) ? $matches[0] : 0;
+			}
+		}
+		$data = array(
+			'event_id'            => $event_id,
+			'entry_year'          => $year,
+			'person_name'         => $text['person_name'],
+			'character_id'        => $character_id,
+			'character_name'      => $text['character_name'],
+			'character_franchise' => $text['character_franchise'],
+		);
+		$changed = false;
+		foreach ( $data as $key => $value ) {
+			if ( ( is_int( $value ) ? (int) $entry->$key : (string) $entry->$key ) !== $value ) {
+				$changed = true;
+				break;
+			}
+		}
+		if ( ! $changed ) {
+			return $finish( 'unchanged' );
+		}
+		$data['updated_at'] = current_time( 'mysql' );
+		$updated = $wpdb->update( $tables['history'], $data, array( 'id' => $entry_id ), array( '%d', '%d', '%s', '%d', '%s', '%s', '%s' ), array( '%d' ) );
+		if ( 1 !== $updated ) {
+			return $finish( 'failed' );
+		}
+		return $finish( 'updated', array(), true );
+	}
+
+	/**
+	 * Save History Edit (0.87.0). POST only, administrator,
+	 * per-entry nonce and ready database. No query is closed,
+	 * no decision is logged and no email is sent here.
+	 *
+	 * @return void
+	 */
+	public function handle_history_edit() {
+		if ( ! isset( $_SERVER['REQUEST_METHOD'] ) || 'POST' !== $_SERVER['REQUEST_METHOD'] ) {
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-HIST-039', __( 'That history entry could not be edited. It may be gone, or the event, year or text may not fit the history limits. Nothing was changed.', 'cosplay-event-attendees-manager' ) ) ) );
+		}
+		$raw_id   = isset( $_POST['entry_id'] ) && is_scalar( $_POST['entry_id'] ) ? trim( (string) wp_unslash( $_POST['entry_id'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- read only to name the per-entry nonce checked next.
+		$entry_id = self::history_csv_digits( $raw_id ) ? (int) $raw_id : 0;
+		$this->access( 'ceam_history_edit_' . $entry_id );
+		$context = self::history_edit_checked_context( self::history_edit_context( wp_unslash( $_POST ) ) );
+		$fields  = array(
+			'event_id'            => 'ceam_history_event_id',
+			'entry_year'          => 'ceam_history_entry_year',
+			'person_name'         => 'ceam_history_person_name',
+			'character_name'      => 'ceam_history_character_name',
+			'character_franchise' => 'ceam_history_character_franchise',
+		);
+		$input = array();
+		foreach ( $fields as $key => $field ) {
+			$input[ $key ] = isset( $_POST[ $field ] ) && is_scalar( $_POST[ $field ] ) ? (string) wp_unslash( $_POST[ $field ] ) : '';
+		}
+		$fingerprint = isset( $_POST['ceam_history_fingerprint'] ) && is_scalar( $_POST['ceam_history_fingerprint'] ) ? (string) wp_unslash( $_POST['ceam_history_fingerprint'] ) : '';
+		$result      = self::apply_history_entry_edit( $entry_id, $input, $fingerprint );
+		$query       = ! empty( $context['ceam_history_query'] );
+		if ( 'updated' === $result['status'] || 'unchanged' === $result['status'] || 'missing' === $result['status'] ) {
+			$messages = $query
+				? array( 'updated' => 'history_updated', 'unchanged' => 'history_unchanged', 'missing' => 'history_missing' )
+				: array( 'updated' => 'edit_updated', 'unchanged' => 'edit_unchanged', 'missing' => 'edit_missing' );
+			wp_safe_redirect( self::history_edit_return_url( $context, $messages[ $result['status'] ] ) );
+			exit;
+		}
+		if ( 'stale' === $result['status'] ) {
+			wp_safe_redirect( self::history_entry_edit_url( $entry_id, $context, 'edit_stale' ) );
+			exit;
+		}
+		set_transient( self::history_edit_transient_key(), array(
+			'entry_id'    => $entry_id,
+			'values'      => $input,
+			'errors'      => $result['errors'],
+			'fingerprint' => $fingerprint,
+		), 5 * MINUTE_IN_SECONDS );
+		wp_safe_redirect( self::history_entry_edit_url( $entry_id, $context, 'failed' === $result['status'] ? 'edit_failed' : 'edit_invalid' ) );
+		exit;
 	}
 
 	/**
