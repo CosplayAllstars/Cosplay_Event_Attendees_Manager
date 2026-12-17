@@ -826,7 +826,7 @@ class CEAM_Event_Admin {
 			}
 		}
 
-		wp_safe_redirect( add_query_arg( array( 'ceam_reset' => 'done', 'ceam_reset_deleted' => $deleted, 'ceam_reset_skipped' => $skipped ), admin_url( 'admin.php?page=ceam-settings' ) ) );
+		wp_safe_redirect( add_query_arg( array( 'ceam_tab' => 'advanced', 'ceam_reset' => 'done', 'ceam_reset_deleted' => $deleted, 'ceam_reset_skipped' => $skipped ), admin_url( 'admin.php?page=ceam-settings' ) ) );
 		exit;
 	}
 
