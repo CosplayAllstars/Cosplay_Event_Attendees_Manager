@@ -136,7 +136,7 @@ class CEAM_Event_Gallery {
 	 * @return void
 	 */
 	public function add_menu_page() {
-		add_submenu_page(
+		CEAM_Admin_Navigation::register_page(
 			'ceam-dashboard',
 			__( 'Event gallery', 'cosplay-event-attendees-manager' ),
 			__( 'Event gallery', 'cosplay-event-attendees-manager' ),

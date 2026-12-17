@@ -84,7 +84,7 @@ class CEAM_Groups {
 	 * @return void
 	 */
 	public function add_menu() {
-		add_submenu_page( 'ceam-dashboard', __( 'Groups', 'cosplay-event-attendees-manager' ), __( 'Groups', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-groups', array( $this, 'render_page' ) );
+		CEAM_Admin_Navigation::register_page( 'ceam-dashboard', __( 'Groups', 'cosplay-event-attendees-manager' ), __( 'Groups', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-groups', array( $this, 'render_page' ) );
 	}
 
 	/**
@@ -95,7 +95,7 @@ class CEAM_Groups {
 	 * @return void
 	 */
 	public function enqueue_assets( $hook ) {
-		if ( 'event-attendees_page_ceam-groups' !== $hook ) {
+		if ( 'admin_page_ceam-groups' !== $hook && 'event-attendees_page_ceam-groups' !== $hook ) {
 			return;
 		}
 		wp_enqueue_media();

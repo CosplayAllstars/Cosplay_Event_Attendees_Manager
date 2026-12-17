@@ -51,7 +51,7 @@ class CEAM_Event_Info {
 	 * @return void
 	 */
 	public function menu() {
-		add_submenu_page(
+		CEAM_Admin_Navigation::register_page(
 			'ceam-dashboard',
 			__( 'Event information', 'cosplay-event-attendees-manager' ),
 			__( 'Event information', 'cosplay-event-attendees-manager' ),

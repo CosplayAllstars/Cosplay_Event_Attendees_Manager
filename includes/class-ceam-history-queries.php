@@ -73,7 +73,7 @@ class CEAM_History_Queries {
 	 * @return void
 	 */
 	public static function add_menu() {
-		add_submenu_page( 'ceam-dashboard', __( 'History queries', 'cosplay-event-attendees-manager' ), __( 'History queries', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-history-queries', array( __CLASS__, 'render_admin' ) );
+		CEAM_Admin_Navigation::register_page( 'ceam-dashboard', __( 'History queries', 'cosplay-event-attendees-manager' ), __( 'History queries', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-history-queries', array( __CLASS__, 'render_admin' ) );
 	}
 
 	// ---------------------------------------------------------------
