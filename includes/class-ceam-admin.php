@@ -525,6 +525,15 @@ class CEAM_Admin {
 		register_setting( 'ceam_settings', CEAM_Birthdays::ENABLED_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		register_setting( 'ceam_settings', CEAM_Birthdays::UPCOMING_DAYS_OPTION, array( 'sanitize_callback' => array( 'CEAM_Birthdays', 'sanitize_upcoming_days' ) ) );
 		register_setting( 'ceam_settings', CEAM_Birthdays::LEAP_DAY_OPTION, array( 'sanitize_callback' => array( 'CEAM_Birthdays', 'sanitize_leap_day' ) ) );
+		// 0.80.0: the Gallery. No defaults are registered:
+		// CEAM_Event_Gallery applies the photos before See
+		// more and the event order where they are read, as
+		// with the settings above. The structural choices
+		// stay baked in: archived events with approved
+		// photos only, the cover as hero, and one manual
+		// order per event.
+		register_setting( 'ceam_settings', CEAM_Event_Gallery::PHOTOS_BEFORE_MORE_OPTION, array( 'sanitize_callback' => array( 'CEAM_Event_Gallery', 'sanitize_photos_before_more' ) ) );
+		register_setting( 'ceam_settings', CEAM_Event_Gallery::ORDER_OPTION, array( 'sanitize_callback' => array( 'CEAM_Event_Gallery', 'sanitize_gallery_order' ) ) );
 	}
 
 	/**
@@ -727,6 +736,7 @@ class CEAM_Admin {
 			'[ceam_member_directory]'    => __( 'Member directory (public; logged-out visitors see public profiles only).', 'cosplay-event-attendees-manager' ),
 			'[ceam_member_help]'         => __( 'Member Help: the frequently asked questions accordion (public). Put its page address in the Member Help page URL setting above.', 'cosplay-event-attendees-manager' ),
 			'[ceam_appearance_enquiry]'  => __( 'Event appearance enquiry form (public, but off by default in the Event appearance enquiries settings above). A CEAM custom form in the registration form style; the page Heading block is its title.', 'cosplay-event-attendees-manager' ),
+			'[ceam_gallery]'                   => __( 'The Gallery (public): archived events with approved photos only, the cover image whole as the hero, then the Gallery settings number of photos and the rest under See more. A cover on its own never appears, pending photos never show, and each photo opens in a larger view where the script is available.', 'cosplay-event-attendees-manager' ),
 			'[ceam_events_upcoming limit="3"]' => __( 'The next few public events, for the home page (public). Soonest first, 3 by default and 1 to 12; no heading of its own, and drafts, planned, archived and past events never appear.', 'cosplay-event-attendees-manager' ),
 			'[ceam_login]'              => __( 'Member login page. Logged-out visitors see the login form; logged-in members see "logged in as …" with the member menu.', 'cosplay-event-attendees-manager' ),
 		);
@@ -775,6 +785,11 @@ class CEAM_Admin {
 			<p><?php esc_html_e( 'Stage 8 behaviour. Events are archived automatically the day after they end, and appear on the Previous events list. The hidden field before the checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
 				<input type="hidden" name="ceam_archive_freeze" value="no">
 				<p><label><input type="checkbox" name="ceam_archive_freeze" value="yes"<?php checked( CEAM_Archive::freeze_enabled() ); ?>> <?php esc_html_e( 'Freeze archived events', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, as agreed: while an event is archived, the event, its activities and its registrations cannot be changed. To change one, un-archive it first - saving it on the Events screen with a different status. Untick to let archived events stay editable, as they were before Stage 8.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<h2><?php esc_html_e( 'Gallery', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'The public Gallery, the [ceam_gallery] shortcode in the reference below. The Event gallery screen stays the one home for event photos: an archived event with at least one approved photo appears, its cover image whole as the hero, or its first approved photo where there is no cover, and a cover on its own never appears. Pending photos never show. Photos are ordered by hand on the Event gallery screen, pending and approved together, and an administrator adding photos chooses the credit there, no credit or any user. A frozen archived event cannot be changed until it is un-archived or the freeze above is turned off, its gallery included.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><label><?php esc_html_e( 'Photos before See more', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_gallery_photos_before_more" value="<?php echo esc_attr( CEAM_Event_Gallery::photos_before_more() ); ?>" min="1" max="24" step="1" style="width: 5em;"></label>
+			<label for="ceam_gallery_order"><?php esc_html_e( 'Gallery order', 'cosplay-event-attendees-manager' ); ?></label> <select id="ceam_gallery_order" name="ceam_gallery_order"><option value="newest" <?php selected( CEAM_Event_Gallery::gallery_order(), 'newest' ); ?>><?php esc_html_e( 'Newest first', 'cosplay-event-attendees-manager' ); ?></option><option value="oldest" <?php selected( CEAM_Event_Gallery::gallery_order(), 'oldest' ); ?>><?php esc_html_e( 'Oldest first', 'cosplay-event-attendees-manager' ); ?></option></select><br>
+			<small><?php esc_html_e( '4 photos by default, the hero not counted, clamped to 1-24, with the rest under See more and its count worked out from the photos actually there. Newest first by default; an archived event with no start date sits after the dated events either way.', 'cosplay-event-attendees-manager' ); ?></small></p>
 			<h2><?php esc_html_e( 'Member history queries', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'The private Something missing or wrong route under Your History on My Profile, for active CEAM members only. A member never edits history and a query changes no profile by itself; an administrator decides in History queries, and every decision is logged. Email alone never links anybody, because families share addresses. The two email switches are under Notifications below, and the wording is on Email templates.', 'cosplay-event-attendees-manager' ); ?></p>
 				<input type="hidden" name="ceam_history_queries_enabled" value="no">
