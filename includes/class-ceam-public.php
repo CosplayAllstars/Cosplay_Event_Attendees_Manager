@@ -603,7 +603,7 @@ class CEAM_Public {
 	 */
 	private function event_row_meta( $event ) {
 		$parts = array();
-		$dates = $this->event_dates_text( $event );
+		$dates = self::event_dates_text( $event );
 		if ( '' !== $dates ) {
 			$parts[] = $dates;
 		}
@@ -620,15 +620,21 @@ class CEAM_Public {
 	 * 2027 to 30 August 2027", one date for a one-day
 	 * event, and '' for an undated one.
 	 *
+	 * 0.80.0: public and static, so the Gallery
+	 * (CEAM_Event_Gallery) reads an event's dates in
+	 * exactly these words rather than keeping a second
+	 * copy of the rule, and the zero date counts as no
+	 * date here as it does everywhere else.
+	 *
 	 * @param object $event Event row.
 	 * @return string Plain text (escaped by the caller).
 	 */
-	private function event_dates_text( $event ) {
-		if ( empty( $event->start_date ) ) {
+	public static function event_dates_text( $event ) {
+		if ( ! $event || self::event_date_is_empty( isset( $event->start_date ) ? $event->start_date : null ) ) {
 			return '';
 		}
 		$dates = date_i18n( get_option( 'date_format' ), strtotime( $event->start_date . ' 12:00:00' ) );
-		if ( ! empty( $event->end_date ) && $event->end_date !== $event->start_date ) {
+		if ( ! self::event_date_is_empty( isset( $event->end_date ) ? $event->end_date : null ) && $event->end_date !== $event->start_date ) {
 			$dates .= ' ' . __( 'to', 'cosplay-event-attendees-manager' ) . ' ' . date_i18n( get_option( 'date_format' ), strtotime( $event->end_date . ' 12:00:00' ) );
 		}
 		return $dates;
@@ -1428,7 +1434,7 @@ class CEAM_Public {
 		if ( $is_past ) {
 			$html .= '<p class="ceam-event-row-status"><span class="ceam-event-past-label">' . esc_html__( 'Past event', 'cosplay-event-attendees-manager' ) . '</span></p>';
 		}
-		$dates = $this->event_dates_text( $event );
+		$dates = self::event_dates_text( $event );
 		if ( '' !== $dates ) {
 			$html .= '<p class="ceam-event-detail-dates">' . esc_html( $dates ) . '</p>';
 		}
@@ -1450,10 +1456,11 @@ class CEAM_Public {
 			$html .= $this->public_event_activities( $event );
 		}
 		$html .= $this->public_event_characters( $event );
-		// The approved gallery strip, each photo credited -
-		// the same helper the public list used before
-		// 0.50.0. Nothing renders with no approved photos.
-		$html .= CEAM_Event_Gallery::render_public_gallery( (int) $event->id );
+		// The approved gallery strip, each photo credited
+		// where it has a credit, and since 0.80.0 each
+		// photo opening in the same larger view as the
+		// Gallery. Nothing renders with no approved photos.
+		$html .= CEAM_Event_Gallery::render_public_gallery( (int) $event->id, $event->title );
 		if ( ! $is_past && 'open' === $event->status ) {
 			$registration_url = CEAM_Login_Box::page_url_for_shortcode( 'ceam_event_registration' );
 			if ( $registration_url ) {
