@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.87.0 - 2026-12-17
+
+Administrator only History Edit. No database change, the schema stays 1.16.0, installing changes no record, sends no email and does not replace the Profile Warrior Member Feature Notice.
+
+- **One existing entry.** Edit on History entries corrects event, entry year, person name, character name and character franchise in plain WordPress admin. The account is read only context, stored contact details are not shown or changed, and assign, set email, clear email, create account and delete remain where they were. Character and franchise may be blank, the typed franchise wins and blank stays blank even where the catalogue has one.
+- **History queries.** The same Edit sits beside current linked entries and possible text-only matches, with a checked return to that query after Save or Cancel. Editing does not close the query, log a member decision or send email; the administrator then uses Mark sorted or another existing decision. Existing link, add, correct, move, needs information, sorted and not changed decisions are unchanged. Edit adds no entry, so a genuine second character still belongs in the all-history CSV.
+- **Guards and record.** Administrators only, ready database, POST only, per-entry nonce, exact entry re-read under lock and a signed stale fingerprint. All-history CSV limits, no silent truncation, finished events plus the stored event where it has gone or no longer fits, and no duplicate block. Blank character clears the catalogue link, an unchanged character keeps it, and a changed name relinks only on one exact normalised catalogue match. Stored key, source, creation time, account, contact details, picture, bio and notes are untouched, and updated time changes only on a real change. Search text is not carried in Edit addresses.
+- **List display fix.** History entries now reads the real character franchise, character picture and registration notes columns instead of three column names that do not exist.
+- **No new setting.** CEAM-HIST-039 to CEAM-HIST-041 take the register to 319 codes, HIST 41. Admin Help updated.
+
 ## 0.86.0 - 2026-12-17
 
 Administrator only Enquiries list actions. No database change, the schema stays 1.16.0, installing changes no record, sends no email and does not replace the Profile Warrior Member Feature Notice.
