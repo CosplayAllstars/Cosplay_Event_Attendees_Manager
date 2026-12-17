@@ -401,6 +401,26 @@
 	max-width: 900px;
 }
 
+/* Enquiry list actions (0.86.0): plain WordPress row
+   actions, always visible so keyboard and touch users get
+   the same Edit and Delete as a mouse hover would. */
+.ceam-enquiries-admin .row-actions {
+	visibility: visible;
+}
+
+.ceam-enquiries-admin .ceam-enquiry-delete-link {
+	color: #b32d2e;
+}
+
+.ceam-enquiries-admin .ceam-enquiry-delete-link:hover,
+.ceam-enquiries-admin .ceam-enquiry-delete-link:focus {
+	color: #8a2424;
+}
+
+.ceam-enquiries-admin .ceam-enquiry-bulk-actions > * {
+	vertical-align: middle;
+}
+
 /* Overview and dashboard widget (0.81.0): plain WordPress panels. */
 .ceam-overview-grid {
 	display: grid;

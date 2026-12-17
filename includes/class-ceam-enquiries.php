@@ -24,6 +24,15 @@
  * directory, record merging, Release C insights, and
  * silent retention deletion.
  *
+ * 0.86.0 adds administrator list actions only: Edit,
+ * single Delete, bulk status and bulk delete, each
+ * delete or bulk change previewed first with a signed
+ * fingerprint per row. Converted enquiries are blocked
+ * from deletion, mail log and queue entries are kept,
+ * orphan organiser and venue records are left, and no
+ * deletion tombstone or automatic retention deletion
+ * exists.
+ *
  * Access is manage_options, like every CEAM admin screen.
  * A small named enquiry capability was considered and
  * deferred: it would need role setup, a user picker and
@@ -1102,14 +1111,29 @@ class CEAM_Enquiries {
 		return (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, message_type, author_name, body, created_at FROM {$t['enquiry_messages']} WHERE enquiry_id = %d AND visibility = 'thread' ORDER BY created_at ASC, id ASC LIMIT 1000", $enquiry_id ) );
 	}
 
-	/** Revoke live tokens of the named purposes, optionally sparing one. */
+	/**
+	 * Revoke live tokens of the named purposes, optionally
+	 * sparing one.
+	 *
+	 * @param int   $enquiry_id Enquiry ID.
+	 * @param array $purposes   Token purposes.
+	 * @param int   $except_id  Token to spare, or 0.
+	 * @return bool Whether every update succeeded. Existing
+	 *              callers may ignore it; the 0.86.0 bulk
+	 *              status action checks it in its
+	 *              transaction.
+	 */
 	private static function revoke_tokens( $enquiry_id, $purposes, $except_id = 0 ) {
 		global $wpdb;
 		$t   = self::tables();
 		$now = current_time( 'mysql' );
+		$ok = true;
 		foreach ( $purposes as $purpose ) {
-			$wpdb->query( $wpdb->prepare( "UPDATE {$t['enquiry_tokens']} SET revoked_at = %s WHERE enquiry_id = %d AND purpose = %s AND used_at IS NULL AND revoked_at IS NULL AND id <> %d", $now, $enquiry_id, $purpose, $except_id ) );
+			if ( false === $wpdb->query( $wpdb->prepare( "UPDATE {$t['enquiry_tokens']} SET revoked_at = %s WHERE enquiry_id = %d AND purpose = %s AND used_at IS NULL AND revoked_at IS NULL AND id <> %d", $now, $enquiry_id, $purpose, $except_id ) ) ) {
+				$ok = false;
+			}
 		}
+		return $ok;
 	}
 
 	/**
@@ -1588,6 +1612,16 @@ class CEAM_Enquiries {
 			echo '<h1>' . esc_html__( 'Event enquiries', 'cosplay-event-attendees-manager' ) . '</h1><div class="notice notice-error"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The plugin database is not ready. Check the Event Attendees dashboard for installation details.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div></div>';
 			return;
 		}
+		if ( isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === $_SERVER['REQUEST_METHOD'] && isset( $_POST['ceam_enquiry_list_step'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- render_enquiry_list_post() checks the step nonce before reading the action.
+			// 0.86.0: list preview and confirm post back to
+			// this screen, so the exact preview or result is
+			// rendered in admin with nothing personal in an
+			// address. Capability and database readiness are
+			// already checked above; a GET never reaches it.
+			$this->render_enquiry_list_post();
+			echo '</div>';
+			return;
+		}
 		$notice = get_transient( 'ceam_enquiry_notice_' . get_current_user_id() );
 		if ( $notice ) {
 			delete_transient( 'ceam_enquiry_notice_' . get_current_user_id() );
@@ -1611,9 +1645,10 @@ class CEAM_Enquiries {
 	}
 
 	/**
-	 * Retention review counts. Release A deletes nothing by
-	 * itself: the inbox says what is past the agreed periods
-	 * so a person decides.
+	 * Retention review counts. Nothing deletes itself:
+	 * the inbox says what is past the agreed periods so a
+	 * person decides, and 0.86.0 Delete on the list is
+	 * that person's tool, converted rows blocked.
 	 *
 	 * @return array Label => count, only where due.
 	 */
@@ -1699,7 +1734,7 @@ class CEAM_Enquiries {
 		</p>
 		<?php $retention = self::retention_counts(); ?>
 		<?php if ( $retention ) : ?>
-			<div class="notice notice-warning inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-ENQ-021', sprintf( /* translators: %s: retention counts. */ __( 'Retention review due: %s. Nothing is deleted automatically - review these enquiries and decide what to delete or anonymise.', 'cosplay-event-attendees-manager' ), implode( '; ', $retention ) ) ) ); ?></p></div>
+			<div class="notice notice-warning inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-ENQ-021', sprintf( /* translators: %s: retention counts. */ __( 'Retention review due: %s. Nothing is deleted automatically - review these enquiries and use Delete on this list only where deletion is the decision. Converted enquiries are blocked.', 'cosplay-event-attendees-manager' ), implode( '; ', $retention ) ) ) ); ?></p></div>
 		<?php endif; ?>
 		<form method="get">
 			<input type="hidden" name="page" value="<?php echo esc_attr( self::PAGE_SLUG ); ?>">
@@ -1711,8 +1746,17 @@ class CEAM_Enquiries {
 			<label><?php esc_html_e( 'Month', 'cosplay-event-attendees-manager' ); ?> <input type="month" name="month" value="<?php echo esc_attr( $month ); ?>"></label>
 			<button type="submit" class="button"><?php esc_html_e( 'Filter', 'cosplay-event-attendees-manager' ); ?></button>
 		</form>
+		<?php // 0.86.0: one list form, never a form inside a form. Row Delete is a submit button in it, so single delete previews by POST too. Select all can only ever tick these visible rows. ?>
+		<form method="post" action="<?php echo esc_url( self::admin_url_for() ); ?>">
+			<input type="hidden" name="ceam_enquiry_list_step" value="preview">
+			<?php wp_nonce_field( 'ceam_enquiry_list_preview', 'ceam_enquiry_list_nonce' ); ?>
+			<?php $visible_ids = array(); foreach ( (array) $rows as $visible_row ) { $visible_ids[] = (int) $visible_row->id; } ?>
+			<?php foreach ( $visible_ids as $visible_id ) : ?><input type="hidden" name="ceam_enquiry_visible_ids[]" value="<?php echo (int) $visible_id; ?>"><?php endforeach; ?>
+			<input type="hidden" name="ceam_enquiry_visible_token" value="<?php echo esc_attr( self::enquiry_list_visible_token( $visible_ids ) ); ?>">
+			<?php if ( $rows ) : ?><?php $this->render_enquiry_bulk_bar( 'top' ); ?><?php endif; ?>
 		<table class="widefat striped">
 			<thead><tr>
+				<td class="check-column"><input type="checkbox" id="ceam-enquiry-select-all" aria-label="<?php esc_attr_e( 'Select all visible enquiries', 'cosplay-event-attendees-manager' ); ?>"></td>
 				<th><?php esc_html_e( 'Event', 'cosplay-event-attendees-manager' ); ?></th>
 				<th><?php esc_html_e( 'Status', 'cosplay-event-attendees-manager' ); ?></th>
 				<th><?php esc_html_e( 'When', 'cosplay-event-attendees-manager' ); ?></th>
@@ -1723,12 +1767,15 @@ class CEAM_Enquiries {
 			</tr></thead>
 			<tbody>
 			<?php if ( ! $rows ) : ?>
-				<tr><td colspan="7"><?php esc_html_e( 'No enquiries match.', 'cosplay-event-attendees-manager' ); ?></td></tr>
+				<tr><td colspan="8"><?php esc_html_e( 'No enquiries match.', 'cosplay-event-attendees-manager' ); ?></td></tr>
 			<?php endif; ?>
 			<?php foreach ( (array) $rows as $row ) : ?>
 				<?php $overdue = $row->reply_by && $row->reply_by < current_time( 'Y-m-d' ) && ! in_array( $row->status, array( 'declined', 'withdrawn', 'spam', 'duplicate', 'archived', 'confirmed' ), true ); ?>
 				<tr<?php echo $overdue ? ' class="ceam-enquiry-overdue"' : ''; ?>>
-					<td><a href="<?php echo esc_url( self::admin_url_for( array( 'enquiry_id' => $row->id ) ) ); ?>"><strong><?php echo esc_html( $row->event_title ? $row->event_title : $row->reference ); ?></strong></a><br><small><?php echo esc_html( $row->reference . ' - ' . ( $row->organisation_name ? $row->organisation_name : $row->contact_name ) ); ?><?php echo $row->is_possible_duplicate ? ' - ' . esc_html__( 'possible duplicate', 'cosplay-event-attendees-manager' ) : ''; ?><?php echo $row->converted_event_id ? ' - ' . esc_html__( 'converted', 'cosplay-event-attendees-manager' ) : ''; ?></small></td>
+					<th scope="row" class="check-column"><input type="checkbox" name="ceam_enquiry_ids[]" value="<?php echo (int) $row->id; ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: enquiry reference. */ __( 'Select enquiry %s', 'cosplay-event-attendees-manager' ), $row->reference ) ); ?>"></th>
+					<td><a href="<?php echo esc_url( self::admin_url_for( array( 'enquiry_id' => $row->id ) ) ); ?>"><strong><?php echo esc_html( $row->event_title ? $row->event_title : $row->reference ); ?></strong></a><br><small><?php echo esc_html( $row->reference . ' - ' . ( $row->organisation_name ? $row->organisation_name : $row->contact_name ) ); ?><?php echo $row->is_possible_duplicate ? ' - ' . esc_html__( 'possible duplicate', 'cosplay-event-attendees-manager' ) : ''; ?><?php echo $row->converted_event_id ? ' - ' . esc_html__( 'converted', 'cosplay-event-attendees-manager' ) : ''; ?></small>
+						<div class="row-actions"><span class="edit"><a href="<?php echo esc_url( self::admin_url_for( array( 'enquiry_id' => $row->id ) ) ); ?>"><?php esc_html_e( 'Edit', 'cosplay-event-attendees-manager' ); ?></a> | </span><?php if ( (int) $row->converted_event_id ) : ?><span><?php echo esc_html( CEAM_Faults::tag( 'CEAM-ENQ-027', __( 'Delete blocked: an event is linked.', 'cosplay-event-attendees-manager' ) ) ); ?></span><?php else : ?><span class="delete"><button type="submit" class="button-link ceam-enquiry-delete-link" name="ceam_enquiry_single_delete" value="<?php echo (int) $row->id; ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: %s: enquiry reference. */ __( 'Delete enquiry %s', 'cosplay-event-attendees-manager' ), $row->reference ) ); ?>"><?php esc_html_e( 'Delete', 'cosplay-event-attendees-manager' ); ?></button></span><?php endif; ?></div>
+					</td>
 					<td><?php echo esc_html( self::label_of( self::statuses(), $row->status ) ); ?></td>
 					<td><?php echo esc_html( self::date_text( $row ) ); ?></td>
 					<td><?php echo esc_html( $row->venue_town ); ?></td>
@@ -1739,6 +1786,9 @@ class CEAM_Enquiries {
 			<?php endforeach; ?>
 			</tbody>
 		</table>
+			<?php if ( $rows ) : ?><?php $this->render_enquiry_bulk_bar( 'bottom' ); ?><?php endif; ?>
+		</form>
+		<script>document.addEventListener("DOMContentLoaded",function(){var all=document.getElementById("ceam-enquiry-select-all");if(!all){return;}var boxes=Array.prototype.slice.call(document.querySelectorAll("input[name=\"ceam_enquiry_ids[]\"]"));all.addEventListener("change",function(){boxes.forEach(function(box){box.checked=all.checked;});all.indeterminate=false;});boxes.forEach(function(box){box.addEventListener("change",function(){var ticked=boxes.filter(function(item){return item.checked;}).length;all.checked=ticked===boxes.length&&boxes.length>0;all.indeterminate=ticked>0&&ticked<boxes.length;});});});</script>
 		<?php
 	}
 
@@ -1785,6 +1835,769 @@ class CEAM_Enquiries {
 			return array_values( array_unique( array( $status, 'reviewing', 'archived' ) ) );
 		}
 		return array_values( array_diff( array_keys( self::statuses() ), array( 'unverified' ) ) );
+	}
+
+	/**
+	 * Clean a posted enquiry ID list (0.86.0).
+	 *
+	 * Positive whole numbers only, in posted order, with
+	 * duplicates removed. A negative, decimal or text value
+	 * is dropped rather than turned into a different enquiry
+	 * by absint(). The 100 row cap is checked by the caller
+	 * after de-duplication, so a hand made list over the cap
+	 * is refused whole instead of quietly truncated.
+	 *
+	 * @param mixed $raw Posted IDs.
+	 * @return int[] Unique positive IDs.
+	 */
+	private static function enquiry_list_ids( $raw ) {
+		$ids = array();
+		if ( ! is_array( $raw ) ) {
+			return $ids;
+		}
+		foreach ( $raw as $value ) {
+			if ( is_int( $value ) ) {
+				$id = $value;
+			} elseif ( is_string( $value ) && 1 === preg_match( '/^[0-9]+$/', $value ) ) {
+				$id = (int) $value;
+			} else {
+				continue;
+			}
+			if ( $id > 0 && ! in_array( $id, $ids, true ) ) {
+				$ids[] = $id;
+			}
+		}
+		return $ids;
+	}
+
+	/**
+	 * Sign the exact rows rendered in one list (0.86.0).
+	 *
+	 * The preview POST must return this ordered visible set
+	 * and token, and every selected or row Delete ID must be
+	 * in it. Select all therefore cannot expand to everything
+	 * matching a filter, and a hand made POST cannot add an
+	 * enquiry that was not rendered in that list. The later
+	 * confirmation needs no second visible set: its per row
+	 * fingerprints can only have come from that preview.
+	 *
+	 * @param int[] $ids Rendered enquiry IDs, in list order.
+	 * @return string SHA-256 token.
+	 */
+	private static function enquiry_list_visible_token( $ids ) {
+		$state = array(
+			'purpose' => 'ceam_enquiry_visible_ids',
+			'user_id' => get_current_user_id(),
+			'ids'     => array_values( array_map( 'intval', (array) $ids ) ),
+		);
+		return hash_hmac( 'sha256', (string) wp_json_encode( $state ), wp_salt() );
+	}
+
+	/**
+	 * Whether selected IDs are inside the signed visible set.
+	 *
+	 * @param array $post     Unslashed preview POST.
+	 * @param mixed $selected Selected IDs, or one row ID in
+	 *                        an array.
+	 * @return bool
+	 */
+	private static function enquiry_list_selection_is_visible( $post, $selected ) {
+		$visible = isset( $post['ceam_enquiry_visible_ids'] ) ? self::enquiry_list_ids( $post['ceam_enquiry_visible_ids'] ) : array();
+		$token   = isset( $post['ceam_enquiry_visible_token'] ) && is_string( $post['ceam_enquiry_visible_token'] ) ? $post['ceam_enquiry_visible_token'] : '';
+		if ( count( $visible ) > 100 || ! hash_equals( self::enquiry_list_visible_token( $visible ), $token ) ) {
+			return false;
+		}
+		foreach ( self::enquiry_list_ids( $selected ) as $id ) {
+			if ( ! in_array( $id, $visible, true ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * One row fingerprint for a list action (0.86.0).
+	 *
+	 * Signed with the site salt and bound to the action, the
+	 * target status where there is one, the enquiry ID, its
+	 * stored status and its converted event ID. One
+	 * fingerprint per row, never one for the whole list, so
+	 * a row changed between preview and confirm is skipped
+	 * while unchanged rows still proceed. A missing row has
+	 * its own missing state, so a row appearing under that
+	 * ID later is changed, not acted on blind. Titles and
+	 * other fields are deliberately outside it: status and
+	 * the event link are what these actions decide on.
+	 *
+	 * @param object|null $enquiry Row, or null where gone.
+	 * @param int         $id      Enquiry ID.
+	 * @param string      $action  status, delete or
+	 *                             single_delete.
+	 * @param string      $target  Target status, or ''.
+	 * @return string SHA-256 fingerprint.
+	 */
+	private static function enquiry_list_fingerprint( $enquiry, $id, $action, $target ) {
+		$state = array(
+			'action'             => (string) $action,
+			'target_status'      => (string) $target,
+			'id'                 => (int) $id,
+			'status'             => $enquiry ? (string) $enquiry->status : null,
+			'converted_event_id' => $enquiry ? (int) $enquiry->converted_event_id : 0,
+		);
+		return hash_hmac( 'sha256', (string) wp_json_encode( $state ), wp_salt() );
+	}
+
+	/**
+	 * Validate one list action request (0.86.0).
+	 *
+	 * The list shows at most 100 visible rows and has no
+	 * pagination, so 100 unique IDs is the whole safe
+	 * scope. Nothing may go back to Unverified, and a
+	 * single delete is exactly one enquiry.
+	 *
+	 * @param mixed  $ids    Posted IDs.
+	 * @param string $action status, delete or single_delete.
+	 * @param string $target Target status, or ''.
+	 * @return array ok, reason, ids, action and target.
+	 */
+	private static function enquiry_list_request( $ids, $action, $target ) {
+		$action = is_scalar( $action ) ? sanitize_key( (string) $action ) : '';
+		$target = 'status' === $action && is_scalar( $target ) ? sanitize_key( (string) $target ) : '';
+		$ids    = self::enquiry_list_ids( $ids );
+		$reason = '';
+		if ( ! in_array( $action, array( 'status', 'delete', 'single_delete' ), true ) ) {
+			$reason = 'invalid_action';
+		} elseif ( ! $ids ) {
+			$reason = 'no_selection';
+		} elseif ( count( $ids ) > 100 || ( 'single_delete' === $action && 1 !== count( $ids ) ) ) {
+			$reason = 'too_many';
+		} elseif ( 'status' === $action && ( ! isset( self::statuses()[ $target ] ) || 'unverified' === $target ) ) {
+			$reason = 'invalid_status';
+		}
+		return array(
+			'ok'     => '' === $reason,
+			'reason' => $reason,
+			'ids'    => $ids,
+			'action' => $action,
+			'target' => $target,
+		);
+	}
+
+	/**
+	 * What one re-read row would do (0.86.0).
+	 *
+	 * Client supplied status and converted flags are never
+	 * read. A non zero converted event ID blocks delete
+	 * even where that event row has gone by some other
+	 * route: the link is still present, and only the event
+	 * cascade, which unlinks and keeps the enquiry, may
+	 * clear it safely.
+	 *
+	 * @param object|null $enquiry Row, or null where gone.
+	 * @param string      $action  status, delete or
+	 *                             single_delete.
+	 * @param string      $target  Target status, or ''.
+	 * @return array Outcome and reason keys.
+	 */
+	private static function enquiry_list_outcome( $enquiry, $action, $target ) {
+		if ( ! $enquiry ) {
+			return array( 'outcome' => 'skipped', 'reason' => 'gone' );
+		}
+		if ( 'status' !== $action ) {
+			return (int) $enquiry->converted_event_id
+				? array( 'outcome' => 'blocked', 'reason' => 'converted' )
+				: array( 'outcome' => 'ready', 'reason' => 'ready' );
+		}
+		if ( $target === $enquiry->status ) {
+			return array( 'outcome' => 'skipped', 'reason' => 'same_status' );
+		}
+		if ( ! in_array( $target, self::allowed_transitions( $enquiry->status ), true ) ) {
+			return array( 'outcome' => 'skipped', 'reason' => 'not_allowed' );
+		}
+		return array( 'outcome' => 'ready', 'reason' => 'ready' );
+	}
+
+	/**
+	 * Preview an enquiry list action (0.86.0).
+	 *
+	 * Changes nothing. Every ID is re-read server side and
+	 * judged by the existing transition rules or the
+	 * converted delete block, and each row carries its own
+	 * signed fingerprint for the confirmation step. The
+	 * caller is responsible for capability, database
+	 * readiness, POST, nonce and the signed visible set.
+	 * This method is deliberately
+	 * not hooked to a request by itself.
+	 *
+	 * @param mixed  $ids    Posted IDs, at most 100 unique.
+	 * @param string $action status, delete or single_delete.
+	 * @param string $target Target status for status, or ''.
+	 * @return array ok, reason, action, target and rows.
+	 *               Each row has id, enquiry or null,
+	 *               outcome, reason and fingerprint.
+	 */
+	public static function preview_enquiry_list_action( $ids, $action, $target = '' ) {
+		$request = self::enquiry_list_request( $ids, $action, $target );
+		$rows    = array();
+		if ( $request['ok'] ) {
+			foreach ( $request['ids'] as $id ) {
+				$enquiry = self::get_enquiry( $id );
+				$rows[]  = array(
+					'id'          => $id,
+					'enquiry'     => $enquiry,
+					'fingerprint' => self::enquiry_list_fingerprint( $enquiry, $id, $request['action'], $request['target'] ),
+				) + self::enquiry_list_outcome( $enquiry, $request['action'], $request['target'] );
+			}
+		}
+		return array(
+			'ok'     => $request['ok'],
+			'reason' => $request['reason'],
+			'action' => $request['action'],
+			'target' => $request['target'],
+			'rows'   => $rows,
+		);
+	}
+
+	/**
+	 * Apply one confirmed status row (0.86.0).
+	 *
+	 * A narrow method, never the full review handler, which
+	 * would wipe assignee, next action, reply by, notes,
+	 * summary and location. One transaction per enquiry:
+	 * the row is locked and re-read, its fingerprint must
+	 * still match, and only an allowed, different status is
+	 * written, with the same side effects as single review.
+	 * Declined, Confirmed, Provisionally accepted and
+	 * Approved for member interest overwrite decision who
+	 * and when. Duplicate, Spam and Archived clear a
+	 * pending email change and revoke live thread and email
+	 * change tokens. A checked activity row bumps updated
+	 * and last activity times. Same status writes no
+	 * activity and revokes nothing, unlike a same status
+	 * single review save. No email is sent.
+	 *
+	 * @param int    $id          Enquiry ID.
+	 * @param string $fingerprint Preview fingerprint.
+	 * @param string $target      Target status.
+	 * @return array Row result.
+	 */
+	private static function apply_enquiry_list_status( $id, $fingerprint, $target ) {
+		global $wpdb;
+		$t      = self::tables();
+		$result = function ( $enquiry, $outcome, $reason ) use ( $id ) {
+			return array( 'id' => (int) $id, 'enquiry' => $enquiry, 'outcome' => $outcome, 'reason' => $reason );
+		};
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+			return $result( self::get_enquiry( $id ), 'failed', 'failed' );
+		}
+		$enquiry = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t['enquiries']} WHERE id = %d FOR UPDATE", $id ) );
+		$finish  = function ( $outcome, $reason ) use ( $wpdb, $result, $enquiry ) {
+			$wpdb->query( 'ROLLBACK' );
+			return $result( $enquiry, $outcome, $reason );
+		};
+		if ( ! $enquiry ) {
+			return $finish( 'skipped', 'gone' );
+		}
+		if ( ! is_string( $fingerprint ) || ! hash_equals( self::enquiry_list_fingerprint( $enquiry, $id, 'status', $target ), $fingerprint ) ) {
+			return $finish( 'skipped', 'changed' );
+		}
+		$judged = self::enquiry_list_outcome( $enquiry, 'status', $target );
+		if ( 'ready' !== $judged['outcome'] ) {
+			return $finish( $judged['outcome'], $judged['reason'] );
+		}
+		$data = array( 'status' => $target );
+		if ( in_array( $target, array( 'declined', 'confirmed', 'provisionally_accepted', 'approved_for_interest' ), true ) ) {
+			$data['decision_by'] = get_current_user_id();
+			$data['decision_at'] = current_time( 'mysql' );
+		}
+		if ( in_array( $target, array( 'duplicate', 'spam', 'archived' ), true ) ) {
+			$data['pending_contact_email'] = '';
+		}
+		if ( 1 !== $wpdb->update( $t['enquiries'], $data, array( 'id' => (int) $id ) ) ) {
+			return $finish( 'failed', 'failed' );
+		}
+		if ( in_array( $target, array( 'duplicate', 'spam', 'archived' ), true ) && ! self::revoke_tokens( $id, array( 'thread', 'email_change' ) ) ) {
+			return $finish( 'failed', 'failed' );
+		}
+		if ( ! self::activity( $id, 'status_changed', 'admin', $enquiry->status, $target ) ) {
+			return $finish( 'failed', 'failed' );
+		}
+		if ( false === $wpdb->query( 'COMMIT' ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return $result( $enquiry, 'failed', 'failed' );
+		}
+		return $result( $enquiry, 'changed', 'changed' );
+	}
+
+	/**
+	 * Delete one confirmed enquiry row (0.86.0).
+	 *
+	 * One transaction per enquiry, row locked and re-read
+	 * first, so one failure never rolls back honest
+	 * successes. The cascade is exact: internal notes and
+	 * the shared conversation, every token of every purpose
+	 * and state, activity, inbound duplicate references
+	 * cleared with their possible duplicate flag, then the
+	 * enquiry. A non zero converted event link blocks it.
+	 * No event, organiser record, venue record, member,
+	 * WordPress user, mail queue row or mail log row is
+	 * touched, and no tombstone is kept, so the activity
+	 * proof goes with the enquiry and its reference could
+	 * in theory be generated again.
+	 *
+	 * @param int    $id          Enquiry ID.
+	 * @param string $fingerprint Preview fingerprint.
+	 * @param string $action      delete or single_delete.
+	 * @return array Row result, with the row as locked.
+	 */
+	private static function apply_enquiry_list_delete( $id, $fingerprint, $action ) {
+		global $wpdb;
+		$t      = self::tables();
+		$result = function ( $enquiry, $outcome, $reason ) use ( $id ) {
+			return array( 'id' => (int) $id, 'enquiry' => $enquiry, 'outcome' => $outcome, 'reason' => $reason );
+		};
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+			return $result( self::get_enquiry( $id ), 'failed', 'failed' );
+		}
+		$enquiry = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t['enquiries']} WHERE id = %d FOR UPDATE", $id ) );
+		$finish  = function ( $outcome, $reason ) use ( $wpdb, $result, $enquiry ) {
+			$wpdb->query( 'ROLLBACK' );
+			return $result( $enquiry, $outcome, $reason );
+		};
+		if ( ! $enquiry ) {
+			return $finish( 'skipped', 'gone' );
+		}
+		if ( ! is_string( $fingerprint ) || ! hash_equals( self::enquiry_list_fingerprint( $enquiry, $id, $action, '' ), $fingerprint ) ) {
+			return $finish( 'skipped', 'changed' );
+		}
+		if ( (int) $enquiry->converted_event_id ) {
+			return $finish( 'blocked', 'converted' );
+		}
+		foreach ( array( 'enquiry_messages', 'enquiry_tokens', 'enquiry_activity' ) as $table ) {
+			if ( false === $wpdb->delete( $t[ $table ], array( 'enquiry_id' => (int) $id ) ) ) {
+				return $finish( 'failed', 'failed' );
+			}
+		}
+		if ( false === $wpdb->query( $wpdb->prepare( "UPDATE {$t['enquiries']} SET duplicate_of_id = 0, is_possible_duplicate = 0 WHERE duplicate_of_id = %d", $id ) ) ) {
+			return $finish( 'failed', 'failed' );
+		}
+		if ( 1 !== $wpdb->delete( $t['enquiries'], array( 'id' => (int) $id ) ) ) {
+			return $finish( 'failed', 'failed' );
+		}
+		if ( false === $wpdb->query( 'COMMIT' ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return $result( $enquiry, 'failed', 'failed' );
+		}
+		return $result( $enquiry, 'deleted', 'deleted' );
+	}
+
+	/**
+	 * Apply a confirmed enquiry list action (0.86.0).
+	 *
+	 * Mixed selections never fail whole and never coerce:
+	 * each row is locked, re-read and checked against its
+	 * own preview fingerprint, then changed, deleted,
+	 * blocked, skipped or failed on its own. Repeating a
+	 * confirmation is safe for the same reason: changed
+	 * rows no longer match and deleted rows have gone. The
+	 * action counts transient is cleared after any
+	 * successful change. The caller is responsible for
+	 * capability, database readiness, POST and nonce.
+	 *
+	 * @param mixed  $ids          Posted IDs, at most 100.
+	 * @param mixed  $fingerprints Enquiry ID => fingerprint.
+	 * @param string $action       status, delete or
+	 *                             single_delete.
+	 * @param string $target       Target status, or ''.
+	 * @return array ok, reason, action, target, rows and
+	 *               exact counts.
+	 */
+	public static function apply_enquiry_list_action( $ids, $fingerprints, $action, $target = '' ) {
+		$request = self::enquiry_list_request( $ids, $action, $target );
+		$rows    = array();
+		$counts  = array( 'changed' => 0, 'deleted' => 0, 'blocked' => 0, 'skipped' => 0, 'failed' => 0 );
+		if ( $request['ok'] ) {
+			$fingerprints = is_array( $fingerprints ) ? $fingerprints : array();
+			foreach ( $request['ids'] as $id ) {
+				$fingerprint = isset( $fingerprints[ $id ] ) && is_string( $fingerprints[ $id ] ) ? $fingerprints[ $id ] : '';
+				$row         = 'status' === $request['action']
+					? self::apply_enquiry_list_status( $id, $fingerprint, $request['target'] )
+					: self::apply_enquiry_list_delete( $id, $fingerprint, $request['action'] );
+				$rows[] = $row;
+				$counts[ $row['outcome'] ]++;
+			}
+			if ( ( $counts['changed'] || $counts['deleted'] ) && class_exists( 'CEAM_Admin_Navigation' ) ) {
+				CEAM_Admin_Navigation::clear_action_counts();
+			}
+		}
+		return array(
+			'ok'     => $request['ok'],
+			'reason' => $request['reason'],
+			'action' => $request['action'],
+			'target' => $request['target'],
+			'rows'   => $rows,
+			'counts' => $counts,
+		);
+	}
+
+	/**
+	 * One bulk bar, top or bottom (0.86.0).
+	 *
+	 * The two status dropdowns have their own names and
+	 * buttons, so the bottom bar can never quietly replace
+	 * a choice made at the top. Every status except
+	 * Unverified is offered, with no status chosen until a
+	 * person chooses one. Both buttons only preview.
+	 *
+	 * @param string $position top or bottom.
+	 * @return void
+	 */
+	private function render_enquiry_bulk_bar( $position ) {
+		$position = 'bottom' === $position ? 'bottom' : 'top';
+		?>
+		<div class="tablenav <?php echo esc_attr( $position ); ?>">
+			<div class="alignleft actions ceam-enquiry-bulk-actions">
+				<label for="ceam-enquiry-bulk-status-<?php echo esc_attr( $position ); ?>"><?php esc_html_e( 'Set status to', 'cosplay-event-attendees-manager' ); ?></label>
+				<select id="ceam-enquiry-bulk-status-<?php echo esc_attr( $position ); ?>" name="ceam_enquiry_bulk_status_<?php echo esc_attr( $position ); ?>">
+					<option value=""><?php esc_html_e( 'Choose a status', 'cosplay-event-attendees-manager' ); ?></option>
+					<?php foreach ( self::statuses() as $key => $label ) : ?>
+						<?php if ( 'unverified' !== $key ) : ?><option value="<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></option><?php endif; ?>
+					<?php endforeach; ?>
+				</select>
+				<button type="submit" class="button" name="ceam_enquiry_preview_action" value="status_<?php echo esc_attr( $position ); ?>"><?php esc_html_e( 'Preview status change', 'cosplay-event-attendees-manager' ); ?></button>
+				<button type="submit" class="button" name="ceam_enquiry_preview_action" value="delete_<?php echo esc_attr( $position ); ?>"><?php esc_html_e( 'Delete selected', 'cosplay-event-attendees-manager' ); ?></button>
+			</div>
+			<br class="clear">
+		</div>
+		<?php
+	}
+
+	/**
+	 * Plain words for one preview or result row (0.86.0).
+	 *
+	 * @param array  $row     Row from preview or apply.
+	 * @param string $action  status, delete or single_delete.
+	 * @param string $target  Target status, or ''.
+	 * @param bool   $preview Whether this is the preview.
+	 * @return string
+	 */
+	private static function enquiry_list_row_words( $row, $action, $target, $preview ) {
+		$enquiry = $row['enquiry'];
+		$current = $enquiry ? self::label_of( self::statuses(), $enquiry->status ) : '';
+		$wanted  = self::label_of( self::statuses(), $target );
+		if ( 'ready' === $row['outcome'] ) {
+			return 'status' === $action
+				? sprintf( /* translators: 1: current status, 2: target status. */ __( 'Will change from %1$s to %2$s.', 'cosplay-event-attendees-manager' ), $current, $wanted )
+				: __( 'Will be permanently deleted.', 'cosplay-event-attendees-manager' );
+		}
+		if ( 'changed' === $row['outcome'] ) {
+			return sprintf( /* translators: 1: previous status, 2: new status. */ __( 'Changed from %1$s to %2$s.', 'cosplay-event-attendees-manager' ), $current, $wanted );
+		}
+		if ( 'deleted' === $row['outcome'] ) {
+			return __( 'Deleted permanently.', 'cosplay-event-attendees-manager' );
+		}
+		if ( 'blocked' === $row['outcome'] ) {
+			return CEAM_Faults::tag( 'CEAM-ENQ-027', __( 'Delete blocked: an event is linked. A converted enquiry cannot be deleted while its converted event link is present, so it will be kept.', 'cosplay-event-attendees-manager' ) );
+		}
+		if ( 'failed' === $row['outcome'] ) {
+			return 'status' === $action
+				? CEAM_Faults::tag( 'CEAM-ENQ-004', __( 'A status change could not be saved for an enquiry, so that enquiry was left unchanged. Check the error log and try again.', 'cosplay-event-attendees-manager' ) )
+				: CEAM_Faults::tag( 'CEAM-ENQ-029', __( 'An enquiry could not be deleted, so that enquiry was left unchanged. Check the error log and try again.', 'cosplay-event-attendees-manager' ) );
+		}
+		if ( 'same_status' === $row['reason'] ) {
+			return sprintf( /* translators: %s: status. */ __( 'Skipped: already %s, so no activity is written and no link is revoked.', 'cosplay-event-attendees-manager' ), $current );
+		}
+		if ( 'not_allowed' === $row['reason'] ) {
+			return sprintf( /* translators: 1: current status, 2: target status. */ __( 'Skipped: %1$s cannot move to %2$s.', 'cosplay-event-attendees-manager' ), $current, $wanted );
+		}
+		if ( 'gone' === $row['reason'] ) {
+			return $preview
+				? __( 'Skipped: this enquiry has gone.', 'cosplay-event-attendees-manager' )
+				: __( 'Skipped: this enquiry has gone, so nothing was done to it.', 'cosplay-event-attendees-manager' );
+		}
+		return __( 'Skipped: its status or converted event link changed since the preview, so it was not acted on blind.', 'cosplay-event-attendees-manager' );
+	}
+
+	/**
+	 * The shared preview and result table (0.86.0).
+	 *
+	 * References, titles, current or locked statuses,
+	 * converted flags and what will happen, was skipped or
+	 * did happen. No contact detail, note or conversation
+	 * text is shown, and nothing here is put in an address:
+	 * preview and result are both answers to a POST.
+	 *
+	 * @param array  $rows    Preview or result rows.
+	 * @param string $action  status, delete or single_delete.
+	 * @param string $target  Target status, or ''.
+	 * @param bool   $preview Whether this is the preview.
+	 * @return void
+	 */
+	private function render_enquiry_list_rows( $rows, $action, $target, $preview ) {
+		?>
+		<table class="widefat striped">
+			<thead><tr>
+				<th><?php esc_html_e( 'Reference', 'cosplay-event-attendees-manager' ); ?></th>
+				<th><?php esc_html_e( 'Event', 'cosplay-event-attendees-manager' ); ?></th>
+				<th><?php echo esc_html( $preview ? __( 'Current status', 'cosplay-event-attendees-manager' ) : __( 'Status when checked', 'cosplay-event-attendees-manager' ) ); ?></th>
+				<th><?php esc_html_e( 'Converted', 'cosplay-event-attendees-manager' ); ?></th>
+				<th><?php echo esc_html( $preview ? __( 'What will happen', 'cosplay-event-attendees-manager' ) : __( 'Result', 'cosplay-event-attendees-manager' ) ); ?></th>
+			</tr></thead>
+			<tbody>
+			<?php foreach ( $rows as $row ) : ?>
+				<?php $enquiry = $row['enquiry']; ?>
+				<tr>
+					<td><?php echo esc_html( $enquiry ? $enquiry->reference : sprintf( /* translators: %d: enquiry ID. */ __( 'Enquiry %d', 'cosplay-event-attendees-manager' ), $row['id'] ) ); ?></td>
+					<td><?php echo esc_html( $enquiry && $enquiry->event_title ? $enquiry->event_title : ( $enquiry ? __( '(No event title)', 'cosplay-event-attendees-manager' ) : '' ) ); ?></td>
+					<td><?php echo esc_html( $enquiry ? self::label_of( self::statuses(), $enquiry->status ) : '' ); ?></td>
+					<td><?php echo esc_html( $enquiry && (int) $enquiry->converted_event_id ? sprintf( /* translators: %d: event ID. */ __( 'Yes, event %d', 'cosplay-event-attendees-manager' ), (int) $enquiry->converted_event_id ) : ( $enquiry ? __( 'No', 'cosplay-event-attendees-manager' ) : '' ) ); ?></td>
+					<td><?php echo esc_html( self::enquiry_list_row_words( $row, $action, $target, $preview ) ); ?></td>
+				</tr>
+			<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php
+	}
+
+	/**
+	 * A refused list action, with nothing changed (0.86.0).
+	 *
+	 * @return void
+	 */
+	private function render_enquiry_list_error() {
+		?>
+		<h1><?php esc_html_e( 'Event enquiries', 'cosplay-event-attendees-manager' ); ?></h1>
+		<div class="notice notice-error inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-ENQ-028', __( 'That enquiry list action could not be previewed or confirmed as posted. Choose at least one visible enquiry, no more than 100, and a status other than Unverified where one is needed. Nothing was changed.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
+		<p><a class="button" href="<?php echo esc_url( self::admin_url_for() ); ?>"><?php esc_html_e( 'Back to event enquiries', 'cosplay-event-attendees-manager' ); ?></a></p>
+		<?php
+	}
+
+	/**
+	 * The confirmation screen for a list action (0.86.0).
+	 *
+	 * The preview POST changed nothing. Confirm posts every
+	 * ID again with its own signed fingerprint, blocked and
+	 * skipped rows included, so the result can give exact
+	 * counts and reasons and a row changed in between is
+	 * skipped rather than failing the whole list. Where
+	 * nothing is ready there is no confirm button at all.
+	 *
+	 * @param array $preview Preview from
+	 *                       preview_enquiry_list_action().
+	 * @return void
+	 */
+	private function render_enquiry_list_preview( $preview ) {
+		$action  = $preview['action'];
+		$target  = $preview['target'];
+		$rows    = $preview['rows'];
+		$ready   = 0;
+		$blocked = 0;
+		$skipped = 0;
+		foreach ( $rows as $row ) {
+			if ( 'ready' === $row['outcome'] ) {
+				$ready++;
+			} elseif ( 'blocked' === $row['outcome'] ) {
+				$blocked++;
+			} else {
+				$skipped++;
+			}
+		}
+		$single = 'single_delete' === $action && $rows ? $rows[0]['enquiry'] : null;
+		if ( 'status' === $action ) {
+			echo '<h1>' . esc_html__( 'Preview status change', 'cosplay-event-attendees-manager' ) . '</h1>';
+			echo '<p>' . esc_html( sprintf(
+				/* translators: 1: number ready, 2: target status, 3: number skipped. */
+				__( 'This preview has changed nothing. %1$d enquiries will change to %2$s and %3$d will be skipped, for the reasons listed. No emails are sent by a status change.', 'cosplay-event-attendees-manager' ),
+				$ready,
+				self::label_of( self::statuses(), $target ),
+				$skipped
+			) ) . '</p>';
+		} elseif ( 'single_delete' === $action ) {
+			echo '<h1>' . esc_html__( 'Delete enquiry', 'cosplay-event-attendees-manager' ) . '</h1>';
+			if ( $single ) {
+				echo '<p>' . esc_html( sprintf(
+					/* translators: 1: enquiry reference, 2: event title. */
+					__( 'Delete enquiry %1$s, "%2$s"?', 'cosplay-event-attendees-manager' ),
+					$single->reference,
+					$single->event_title ? $single->event_title : __( '(No event title)', 'cosplay-event-attendees-manager' )
+				) ) . '</p>';
+			}
+			echo '<p>' . esc_html__( 'This preview has changed nothing. This permanently deletes the enquiry, its internal notes, shared conversation, secure links and activity. Secure links stop working at once. It does not delete any event, organiser record, venue record or member, and mail queue and mail log entries are kept. There is no undo and no deletion record is kept.', 'cosplay-event-attendees-manager' ) . '</p>';
+		} else {
+			echo '<h1>' . esc_html__( 'Delete enquiries', 'cosplay-event-attendees-manager' ) . '</h1>';
+			echo '<p>' . esc_html( sprintf(
+				/* translators: 1: number ready, 2: number blocked, 3: number skipped. */
+				__( 'This preview has changed nothing. Delete %1$d enquiries? This permanently deletes each enquiry with its internal notes, shared conversation, secure links and activity, and secure links stop working at once. %2$d converted enquiries are blocked and will be kept, and %3$d will be skipped. No event, organiser record, venue record or member is deleted, and mail queue and mail log entries are kept. There is no undo and no deletion record is kept.', 'cosplay-event-attendees-manager' ),
+				$ready,
+				$blocked,
+				$skipped
+			) ) . '</p>';
+		}
+		$this->render_enquiry_list_rows( $rows, $action, $target, true );
+		$warnings = array();
+		if ( 'status' === $action ) {
+			$warnings[] = __( 'Assignee, next action, reply by, decline reason, notes, member summary, location and every other review field stay exactly as they are. Reply by dates stay too, so an overdue enquiry moved to Reviewing is still overdue.', 'cosplay-event-attendees-manager' );
+			if ( 'declined' === $target ) {
+				$warnings[] = __( 'Declined organisers are not told by this change. The declined email is still sent by hand from the enquiry itself, where that is wanted.', 'cosplay-event-attendees-manager' );
+			}
+			if ( in_array( $target, array( 'duplicate', 'spam', 'archived' ), true ) ) {
+				$warnings[] = __( 'For each enquiry that changes, a pending email change is cleared and thread and email change links stop working.', 'cosplay-event-attendees-manager' );
+			}
+			if ( in_array( $target, array( 'declined', 'confirmed', 'provisionally_accepted', 'approved_for_interest' ), true ) ) {
+				$warnings[] = __( 'For each enquiry that changes, decision who and when are overwritten with you and now, exactly as a single review save does.', 'cosplay-event-attendees-manager' );
+			}
+			foreach ( $rows as $row ) {
+				if ( $row['enquiry'] && (int) $row['enquiry']->converted_event_id ) {
+					$warnings[] = __( 'Converted enquiries keep their event, and any queued vote mail is unaffected.', 'cosplay-event-attendees-manager' );
+					break;
+				}
+			}
+		} else {
+			$warnings[] = __( 'Deleting recent spam can free public form rate limit room and removes that submission replay protection. With no deletion record, a deleted reference could in theory be generated again.', 'cosplay-event-attendees-manager' );
+		}
+		foreach ( $warnings as $warning ) {
+			echo '<p>' . esc_html( $warning ) . '</p>';
+		}
+		if ( ! $ready ) {
+			echo '<div class="notice notice-warning inline"><p>' . esc_html( CEAM_Faults::tag( $blocked ? 'CEAM-ENQ-027' : 'CEAM-ENQ-028', __( 'Nothing in this preview can be confirmed, so nothing was changed. Go back to the list and check the enquiries as they are now.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
+			echo '<p><a class="button" href="' . esc_url( self::admin_url_for() ) . '">' . esc_html__( 'Back to event enquiries', 'cosplay-event-attendees-manager' ) . '</a></p>';
+			return;
+		}
+		$button = 'status' === $action
+			? sprintf( /* translators: 1: number ready, 2: target status. */ _n( 'Change %1$d enquiry to %2$s', 'Change %1$d enquiries to %2$s', $ready, 'cosplay-event-attendees-manager' ), $ready, self::label_of( self::statuses(), $target ) )
+			: ( 'single_delete' === $action
+				? __( 'Delete this enquiry', 'cosplay-event-attendees-manager' )
+				: sprintf( /* translators: %d: number ready. */ _n( 'Delete %d enquiry', 'Delete %d enquiries', $ready, 'cosplay-event-attendees-manager' ), $ready ) );
+		?>
+		<form method="post" action="<?php echo esc_url( self::admin_url_for() ); ?>">
+			<input type="hidden" name="ceam_enquiry_list_step" value="confirm">
+			<input type="hidden" name="ceam_enquiry_list_action" value="<?php echo esc_attr( $action ); ?>">
+			<input type="hidden" name="ceam_enquiry_list_target" value="<?php echo esc_attr( $target ); ?>">
+			<?php wp_nonce_field( 'ceam_enquiry_list_confirm', 'ceam_enquiry_list_nonce' ); ?>
+			<?php foreach ( $rows as $row ) : ?>
+				<input type="hidden" name="ceam_enquiry_ids[]" value="<?php echo (int) $row['id']; ?>">
+				<input type="hidden" name="ceam_enquiry_fingerprints[<?php echo (int) $row['id']; ?>]" value="<?php echo esc_attr( $row['fingerprint'] ); ?>">
+			<?php endforeach; ?>
+			<p>
+				<button type="submit" class="button button-primary"><?php echo esc_html( $button ); ?></button>
+				<a class="button" href="<?php echo esc_url( self::admin_url_for() ); ?>"><?php esc_html_e( 'Cancel', 'cosplay-event-attendees-manager' ); ?></a>
+			</p>
+		</form>
+		<?php
+	}
+
+	/**
+	 * The exact result of a confirmed list action (0.86.0).
+	 *
+	 * Rendered straight from the confirmation POST, never
+	 * through an address, so no title or other personal
+	 * detail reaches a URL and no reason is lost in a
+	 * redirect. Sending the same confirmation again is safe:
+	 * changed rows no longer match their fingerprint and
+	 * deleted rows have gone.
+	 *
+	 * @param array $result Result from
+	 *                      apply_enquiry_list_action().
+	 * @return void
+	 */
+	private function render_enquiry_list_result( $result ) {
+		$action = $result['action'];
+		$counts = $result['counts'];
+		if ( 'status' === $action ) {
+			echo '<h1>' . esc_html__( 'Enquiry status change result', 'cosplay-event-attendees-manager' ) . '</h1>';
+			$summary = sprintf(
+				/* translators: 1: number changed, 2: target status, 3: number skipped, 4: number failed. */
+				__( '%1$d enquiries changed to %2$s. %3$d skipped. %4$d failed. No emails were sent.', 'cosplay-event-attendees-manager' ),
+				$counts['changed'],
+				self::label_of( self::statuses(), $result['target'] ),
+				$counts['skipped'],
+				$counts['failed']
+			);
+		} else {
+			echo '<h1>' . esc_html__( 'Enquiry deletion result', 'cosplay-event-attendees-manager' ) . '</h1>';
+			$summary = sprintf(
+				/* translators: 1: number deleted, 2: number blocked, 3: number skipped, 4: number failed. */
+				__( '%1$d enquiries deleted. %2$d blocked. %3$d skipped. %4$d failed. No event, organiser record, venue record, member, mail queue entry or mail log entry was deleted.', 'cosplay-event-attendees-manager' ),
+				$counts['deleted'],
+				$counts['blocked'],
+				$counts['skipped'],
+				$counts['failed']
+			);
+		}
+		$class = $counts['failed'] ? 'notice-error' : ( $counts['blocked'] || $counts['skipped'] ? 'notice-warning' : 'notice-success' );
+		echo '<div class="notice ' . esc_attr( $class ) . ' inline"><p>' . esc_html( $summary ) . '</p></div>';
+		if ( $counts['blocked'] ) {
+			echo '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-ENQ-027', __( 'Converted enquiries were blocked and kept while an event link is present.', 'cosplay-event-attendees-manager' ) ) ) . '</p>';
+		}
+		if ( $counts['skipped'] ) {
+			echo '<p>' . esc_html( CEAM_Faults::tag( 'CEAM-ENQ-028', __( 'Some enquiries were skipped because they had changed, gone, were already that status, or could not move to that status. The result lists each one.', 'cosplay-event-attendees-manager' ) ) ) . '</p>';
+		}
+		if ( $counts['failed'] ) {
+			echo '<p>' . esc_html( 'status' === $action
+				? CEAM_Faults::tag( 'CEAM-ENQ-004', __( 'A status change could not be saved for an enquiry, so that enquiry was left unchanged. Check the error log and try again.', 'cosplay-event-attendees-manager' ) )
+				: CEAM_Faults::tag( 'CEAM-ENQ-029', __( 'An enquiry could not be deleted, so that enquiry was left unchanged. Check the error log and try again.', 'cosplay-event-attendees-manager' ) ) ) . '</p>';
+		}
+		$this->render_enquiry_list_rows( $result['rows'], $action, $result['target'], false );
+		echo '<p><a class="button" href="' . esc_url( self::admin_url_for() ) . '">' . esc_html__( 'Back to event enquiries', 'cosplay-event-attendees-manager' ) . '</a></p>';
+	}
+
+	/**
+	 * One list action POST, preview or confirm (0.86.0).
+	 *
+	 * Called only from render_admin() after manage_options
+	 * and database readiness, and only for a POST. Each step
+	 * has its own nonce. The row Delete button is a submit
+	 * button in the one list form, styled as a link, so a
+	 * single delete is a POST preview too and no form is
+	 * ever nested inside another. Where it is posted it wins
+	 * over any ticked boxes, because only the button pressed
+	 * is sent by a browser.
+	 *
+	 * @return void
+	 */
+	private function render_enquiry_list_post() {
+		$step = isset( $_POST['ceam_enquiry_list_step'] ) && is_scalar( $_POST['ceam_enquiry_list_step'] ) ? sanitize_key( wp_unslash( $_POST['ceam_enquiry_list_step'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- the step only chooses which nonce is checked next.
+		if ( ! in_array( $step, array( 'preview', 'confirm' ), true ) ) {
+			$this->render_enquiry_list_error();
+			return;
+		}
+		CEAM_Faults::check_admin_referer( 'ceam_enquiry_list_' . $step, 'ceam_enquiry_list_nonce' );
+		$post = wp_unslash( $_POST ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- the list methods sanitise IDs, action and status, and fingerprints are only compared.
+		$ids  = isset( $post['ceam_enquiry_ids'] ) ? $post['ceam_enquiry_ids'] : array();
+		if ( 'confirm' === $step ) {
+			$result = self::apply_enquiry_list_action(
+				$ids,
+				isset( $post['ceam_enquiry_fingerprints'] ) ? $post['ceam_enquiry_fingerprints'] : array(),
+				isset( $post['ceam_enquiry_list_action'] ) && is_scalar( $post['ceam_enquiry_list_action'] ) ? $post['ceam_enquiry_list_action'] : '',
+				isset( $post['ceam_enquiry_list_target'] ) && is_scalar( $post['ceam_enquiry_list_target'] ) ? $post['ceam_enquiry_list_target'] : ''
+			);
+			if ( $result['ok'] ) {
+				$this->render_enquiry_list_result( $result );
+			} else {
+				$this->render_enquiry_list_error();
+			}
+			return;
+		}
+		$preview = array( 'ok' => false );
+		if ( isset( $post['ceam_enquiry_single_delete'] ) && is_scalar( $post['ceam_enquiry_single_delete'] ) ) {
+			$selected = array( $post['ceam_enquiry_single_delete'] );
+			if ( self::enquiry_list_selection_is_visible( $post, $selected ) ) {
+				$preview = self::preview_enquiry_list_action( $selected, 'single_delete' );
+			}
+		} elseif ( self::enquiry_list_selection_is_visible( $post, $ids ) ) {
+			$pressed = isset( $post['ceam_enquiry_preview_action'] ) && is_scalar( $post['ceam_enquiry_preview_action'] ) ? sanitize_key( $post['ceam_enquiry_preview_action'] ) : '';
+			if ( 'status_top' === $pressed || 'status_bottom' === $pressed ) {
+				$key     = 'ceam_enquiry_bulk_status_' . ( 'status_top' === $pressed ? 'top' : 'bottom' );
+				$preview = self::preview_enquiry_list_action( $ids, 'status', isset( $post[ $key ] ) && is_scalar( $post[ $key ] ) ? $post[ $key ] : '' );
+			} elseif ( 'delete_top' === $pressed || 'delete_bottom' === $pressed ) {
+				$preview = self::preview_enquiry_list_action( $ids, 'delete' );
+			}
+		}
+		if ( $preview['ok'] ) {
+			$this->render_enquiry_list_preview( $preview );
+		} else {
+			$this->render_enquiry_list_error();
+		}
 	}
 
 	/**
