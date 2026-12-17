@@ -3377,7 +3377,13 @@ class CEAM_Member_Portal {
 		$map_groups     = array();
 		$failures       = array( 'api' => 0, 'outcode' => 0, 'town' => 0 );
 		$failed_members = array();
-		$unlocated      = 0;
+		// 0.84.0: the members behind the two notices, keyed by
+		// member so a member with several characters is named and
+		// counted once. Result rows are per character, so counting
+		// rows could never match a list of members.
+		$failure_details   = array();
+		$unlocated_members = array();
+		$unlocated         = 0;
 		$town_plotting  = self::finder_setting_enabled( 'town_geocoding' );
 		foreach ( $results as $result ) {
 			$member_id = absint( $result->ID );
@@ -3418,11 +3424,20 @@ class CEAM_Member_Portal {
 				}
 			}
 			if ( ! $coordinates ) {
-				if ( null !== $failure && isset( $failures[ $failure ] ) ) {
+				$detail = array(
+					'id'       => $member_id,
+					'name'     => (string) $result->display_name,
+					'town'     => trim( (string) $result->town ),
+					'postcode' => trim( (string) $result->postcode ),
+				);
+				if ( null !== $failure && isset( $failures[ $failure ] ) && ! isset( $failure_details[ $member_id ] ) ) {
 					$failures[ $failure ]++;
 					$failed_members[ $member_id ] = $failure;
-				} elseif ( '' === $outcode && '' === $town ) {
+					$detail['reason']              = $failure;
+					$failure_details[ $member_id ] = $detail;
+				} elseif ( null === $failure && '' === $outcode && '' === $town && ! isset( $unlocated_members[ $member_id ] ) ) {
 					$unlocated++;
+					$unlocated_members[ $member_id ] = $detail;
 				}
 				continue;
 			}
@@ -3480,15 +3495,16 @@ class CEAM_Member_Portal {
 			$map_script = 'document.addEventListener("DOMContentLoaded",function(){var el=document.getElementById("ceam-member-finder-map");if(!el){return;}if(typeof L==="undefined"){el.textContent=' . wp_json_encode( $leaflet_error ) . ';return;}var points=' . wp_json_encode( $map_points, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT ) . ';var cap=' . $popup_cap . ';var map=L.map(el).setView([54.5,-3.2],6);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:18,attribution:"&copy; OpenStreetMap contributors"}).addTo(map);var ceamIcon=L.icon({iconUrl:' . wp_json_encode( $marker_icon ) . ',iconRetinaUrl:' . wp_json_encode( $marker_icon_2x ) . ',shadowUrl:' . wp_json_encode( $marker_shadow ) . ',iconSize:[25,41],iconAnchor:[12,41],popupAnchor:[1,-34],shadowSize:[41,41]});var bounds=[];function addMemberLine(container,member){var line=document.createElement("div");line.textContent=member.name+(member.characters.length?" ("+member.characters.join(", ")+")":"");container.appendChild(line);}points.forEach(function(point){var popup=document.createElement("div");var heading=document.createElement("strong");heading.textContent=point.label+(point.source==="town"?" (town)":"");popup.appendChild(heading);var keys=Object.keys(point.members);var shown=keys;var extra=null;if(cap>0&&keys.length>cap){shown=keys.slice(0,cap);extra=keys.slice(cap);}shown.forEach(function(memberKey){addMemberLine(popup,point.members[memberKey]);});if(extra){var extraDiv=document.createElement("div");extraDiv.style.display="none";extra.forEach(function(memberKey){addMemberLine(extraDiv,point.members[memberKey]);});popup.appendChild(extraDiv);var toggle=document.createElement("a");toggle.href="#";toggle.textContent="Show all "+keys.length+" members";toggle.addEventListener("click",function(e){e.preventDefault();if(extraDiv.style.display==="none"){extraDiv.style.display="";toggle.textContent="Show fewer";}else{extraDiv.style.display="none";toggle.textContent="Show all "+keys.length+" members";}});popup.appendChild(toggle);}L.marker([point.lat,point.lon],{icon:ceamIcon}).addTo(map).bindPopup(popup);bounds.push([point.lat,point.lon]);});if(bounds.length>1){map.fitBounds(bounds,{padding:[24,24]});}else if(bounds.length===1){map.setView(bounds[0],10);}});';
 			wp_add_inline_script( 'ceam-leaflet', $map_script );
 		}
-		// 0.22.0 (Q6): say why members are not plotted. The notice is
-		// shown when any lookup failed, or when the map is empty and
-		// some members have no town or postcode at all. Members with a
+		// 0.22.0 (Q6): say why members are not plotted. 0.84.0: the
+		// notice is shown when any lookup failed or any member has
+		// no town or postcode, so its counts always sit with the
+		// lists naming those members below. Members with a
 		// town but no postcode are not failures when town plotting is
 		// switched off - that is the admin's own choice.
 		$failure_notice = '';
 		if ( self::finder_setting_enabled( 'show_geocoding_failures' ) ) {
 			$failure_total = $failures['api'] + $failures['outcode'] + $failures['town'];
-			if ( $failure_total > 0 || ( ! $map_points && $unlocated > 0 ) ) {
+			if ( $failure_total > 0 || $unlocated > 0 ) {
 				$reasons = array();
 				if ( $failures['api'] ) {
 					$reasons[] = sprintf( _n( 'Postcodes.io could not be reached for %d member', 'Postcodes.io could not be reached for %d members', $failures['api'], 'cosplay-event-attendees-manager' ), $failures['api'] );
@@ -3507,6 +3523,17 @@ class CEAM_Member_Portal {
 				}
 			}
 		}
+		foreach ( array( 'failure_details', 'unlocated_members' ) as $ceam_list ) {
+			uasort( $$ceam_list, function( $a, $b ) {
+				$by_name = strcasecmp( $a['name'], $b['name'] );
+				return 0 !== $by_name ? $by_name : ( $a['id'] < $b['id'] ? -1 : 1 );
+			} );
+		}
+		$failure_reasons = array(
+			'api'     => __( 'Postcodes.io could not be reached', 'cosplay-event-attendees-manager' ),
+			'outcode' => __( 'Postcode area could not be located', 'cosplay-event-attendees-manager' ),
+			'town'    => __( 'Town could not be located', 'cosplay-event-attendees-manager' ),
+		);
 		// 0.22.0 (Q5): group the result rows by member so the table
 		// shows one row per member, with their characters grouped in
 		// one cell. The character and franchise filters still narrow
@@ -3552,6 +3579,18 @@ class CEAM_Member_Portal {
 		<?php if ( isset( $_GET['ceam_cache_cleared'] ) ) : ?><div class="notice notice-success inline"><p><?php esc_html_e( 'Cached locations cleared. Postcode areas, towns and nearby areas will be looked up again from Postcodes.io.', 'cosplay-event-attendees-manager' ); ?></p></div><?php endif; ?>
 		<?php if ( $map_points ) : ?><div id="ceam-member-finder-map" style="height:480px;max-width:100%;margin:15px 0;border:1px solid #c3c4c7"></div><?php else : ?><p><?php esc_html_e( 'No members could be plotted for these results.', 'cosplay-event-attendees-manager' ); ?></p><?php endif; ?>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="margin:10px 0"><input type="hidden" name="action" value="ceam_clear_geocode_cache"><?php wp_nonce_field( 'ceam_clear_geocode_cache' ); ?><button class="button"><?php esc_html_e( 'Clear cached locations', 'cosplay-event-attendees-manager' ); ?></button> <?php esc_html_e( 'Clears the cached postcode-area, town and nearby-area lookups, so they are fetched again from Postcodes.io.', 'cosplay-event-attendees-manager' ); ?></form>
+		<?php if ( self::finder_setting_enabled( 'show_geocoding_failures' ) && $failure_details ) : ?>
+		<h2><?php echo esc_html( sprintf( __( 'Members who could not be plotted (%d)', 'cosplay-event-attendees-manager' ), count( $failure_details ) ) ); ?></h2>
+		<table class="widefat striped ceam-finder-unplotted"><thead><tr><th><?php esc_html_e( 'Member', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Town / postcode area', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Reason', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Actions', 'cosplay-event-attendees-manager' ); ?></th></tr></thead><tbody>
+		<?php foreach ( $failure_details as $member ) : ?><tr><td><?php echo esc_html( $member['name'] ); ?></td><td><?php echo esc_html( trim( $member['town'] . ' ' . $member['postcode'] ) ); ?></td><td><?php echo esc_html( isset( $failure_reasons[ $member['reason'] ] ) ? $failure_reasons[ $member['reason'] ] : '' ); ?></td><td><a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-members', 'member_id' => $member['id'], 'ceam_edit' => '1' ), admin_url( 'admin.php' ) ) ); ?>" aria-label="<?php echo esc_attr( sprintf( __( 'Edit %s', 'cosplay-event-attendees-manager' ), $member['name'] ) ); ?>"><?php esc_html_e( 'Edit', 'cosplay-event-attendees-manager' ); ?></a></td></tr><?php endforeach; ?>
+		</tbody></table>
+		<?php endif; ?>
+		<?php if ( self::finder_setting_enabled( 'show_geocoding_failures' ) && $unlocated_members ) : ?>
+		<h2><?php echo esc_html( sprintf( __( 'Members with no town or postcode (%d)', 'cosplay-event-attendees-manager' ), count( $unlocated_members ) ) ); ?></h2>
+		<table class="widefat striped ceam-finder-no-location"><thead><tr><th><?php esc_html_e( 'Member', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Town / postcode area', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Actions', 'cosplay-event-attendees-manager' ); ?></th></tr></thead><tbody>
+		<?php foreach ( $unlocated_members as $member ) : ?><tr><td><?php echo esc_html( $member['name'] ); ?></td><td><?php esc_html_e( 'None stored', 'cosplay-event-attendees-manager' ); ?></td><td><a href="<?php echo esc_url( add_query_arg( array( 'page' => 'ceam-members', 'member_id' => $member['id'], 'ceam_edit' => '1' ), admin_url( 'admin.php' ) ) ); ?>" aria-label="<?php echo esc_attr( sprintf( __( 'Edit %s', 'cosplay-event-attendees-manager' ), $member['name'] ) ); ?>"><?php esc_html_e( 'Edit', 'cosplay-event-attendees-manager' ); ?></a></td></tr><?php endforeach; ?>
+		</tbody></table>
+		<?php endif; ?>
 		<?php if ( self::finder_setting_enabled( 'one_row_per_member' ) ) : ?>
 		<table class="widefat striped" style="margin-top:15px"><thead><tr><th><?php esc_html_e( 'Member', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Characters', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Town / postcode area', 'cosplay-event-attendees-manager' ); ?></th></tr></thead><tbody>
 		<?php if ( $grouped_members ) : foreach ( $grouped_members as $member ) : ?><tr><td><a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-members&member_id=' . absint( $member['id'] ) ) ); ?>"><?php echo esc_html( $member['name'] ); ?></a></td><td><?php echo $member['characters'] ? esc_html( implode( ', ', $member['characters'] ) ) : '&mdash;'; ?></td><td><?php echo esc_html( trim( $member['town'] . ' ' . $member['postcode'] ) ); ?><?php if ( isset( $failed_members[ $member['id'] ] ) && self::finder_setting_enabled( 'show_geocoding_failures' ) ) : ?> <span class="ceam-finder-not-plotted"><?php esc_html_e( '(not plotted)', 'cosplay-event-attendees-manager' ); ?></span><?php endif; ?></td></tr><?php endforeach; else : ?><tr><td colspan="3"><?php esc_html_e( 'No matching members found.', 'cosplay-event-attendees-manager' ); ?></td></tr><?php endif; ?>
