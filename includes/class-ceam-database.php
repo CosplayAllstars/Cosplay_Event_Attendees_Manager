@@ -380,11 +380,22 @@ class CEAM_Database {
 		// stamped (schema 1.15.0). submitted_by 0 now also
 		// means an administrator chose no credit; in public
 		// 0 shows no credit line either way.
+		// 0.80.1: the gallery gains credit_in_image (schema
+		// 1.16.0), a separate flag for the public words
+		// Photographer credited in image. It is not a fake
+		// WordPress user and it is not no credit: a generic
+		// credit stores submitted_by 0 with this flag at 1,
+		// while no credit and a chosen user both store 0
+		// here. dbDelta adds the flag at 0, so every existing
+		// row keeps its photo, credit, status, order and
+		// created time exactly, and install() checks the
+		// column really landed before stamping the schema.
 		$sql[] = "CREATE TABLE {$tables['event_gallery']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			event_id bigint(20) unsigned NOT NULL,
 			attachment_id bigint(20) unsigned NOT NULL,
 			submitted_by bigint(20) unsigned NOT NULL DEFAULT 0,
+			credit_in_image tinyint(1) NOT NULL DEFAULT 0,
 			status varchar(20) NOT NULL DEFAULT 'approved',
 			sort_order int(11) NOT NULL DEFAULT 0,
 			created_at datetime NOT NULL,
@@ -946,6 +957,22 @@ class CEAM_Database {
 			return;
 		}
 
+		// 0.80.1: check the generic photo credit flag
+		// (schema 1.16.0) before the new schema version is
+		// stamped. dbDelta adds it at 0 and there is no row
+		// to rewrite, but dbDelta reporting no error is not
+		// proof the ALTER landed. A missing column leaves
+		// the old version stamped, so the next load tries
+		// the upgrade again rather than running on half of
+		// it, as with the gallery order above.
+		if ( ! self::event_gallery_credit_column_ready( $tables['event_gallery'] ) ) {
+			update_option(
+				'ceam_db_error',
+				CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The event gallery photo credit could not be set up, so the database upgrade was not finished. Check the error log and reload.', 'cosplay-event-attendees-manager' ) )
+			);
+			return;
+		}
+
 		delete_option( 'ceam_db_error' );
 		update_option( 'ceam_db_version', CEAM_DB_VERSION );
 		update_option( 'ceam_version', CEAM_VERSION );
@@ -1080,6 +1107,28 @@ class CEAM_Database {
 			return false;
 		}
 		return true;
+	}
+
+	/**
+	 * Whether the generic gallery credit flag is there
+	 * (0.80.1, schema 1.16.0).
+	 *
+	 * The column defaults to 0, so checking for it is the
+	 * whole migration check: no existing gallery row is
+	 * read into a new meaning or rewritten here. A row
+	 * with no credit stays submitted_by 0 and flag 0, a
+	 * row credited to a WordPress user keeps that user
+	 * and flag 0, and only a later administrator choice
+	 * can set the flag.
+	 *
+	 * @param string $gallery_table Event gallery table name.
+	 * @return bool Whether credit_in_image exists.
+	 */
+	private static function event_gallery_credit_column_ready( $gallery_table ) {
+		global $wpdb;
+
+		$column = $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$gallery_table} LIKE %s", 'credit_in_image' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table name comes from CEAM_Database itself.
+		return 'credit_in_image' === $column;
 	}
 
 	/**
