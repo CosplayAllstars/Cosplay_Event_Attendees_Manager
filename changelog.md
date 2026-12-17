@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.81.0 - 2026-12-17
+
+Administrator navigation and at a glance. No database change, the schema stays 1.16.0, installing changes no record, sends no email and does not replace the Member Feature Notice. The Settings form and option groups are unchanged; Settings tabs are a later release.
+
+- **Eight menu items.** Overview, Events, Registrations, Members, Characters, Email, Reports and Settings replace 32 visible items and the duplicated 15 tab bar. Short section tabs and an event workspace reach every screen. All 32 slugs, callbacks, capabilities and direct addresses stay.
+- **Needs doing first.** Native WordPress count bubbles and one shared count service cover pending registrations, members awaiting approval, visible pending proposals, pending groups, received history queries, new or overdue enquiries, pending gallery photos by event and stuck mail. Nothing is badged at zero, and no profile, normally queued mail, retention and stored card readiness are not red.
+- **Overview and WordPress Dashboard.** Needs doing, At a glance, Next events and New here replace the permanent setup table and every archived event. Administrators get an Event Attendees dashboard widget with aggregate counts only. The existing safeguarded Reset event data form moves below the Settings form under Advanced, with handler, nonce, confirmation and protected events unchanged.
+- **No new setting or fault code.** 310 codes in all. Admin Help updated.
+
 ## 0.80.1 - 2026-12-17
 
 Event Gallery credit point fix. Database 1.16.0 adds a generic photo credit flag at 0, so every existing photo keeps its credit, status, order and created time. Installing changes no photo, sends no email and does not replace the Member Feature Notice.
