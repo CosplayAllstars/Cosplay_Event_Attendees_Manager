@@ -61,6 +61,7 @@ class CEAM_Admin {
 	public function init() {
 		add_action( 'admin_menu', array( $this, 'add_menu_page' ) );
 		add_action( 'admin_init', array( $this, 'register_settings' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_settings_assets' ), 20 );
 		// 0.81.0: eight visible sections, short section tabs,
 		// native count bubbles and the WordPress Dashboard widget.
 		CEAM_Admin_Navigation::init();
@@ -150,6 +151,89 @@ class CEAM_Admin {
 	}
 
 	/**
+	 * The seven Settings tabs (0.82.0).
+	 *
+	 * One registered settings group per tab is the save
+	 * safety rule, not a tidy up. WordPress options.php
+	 * walks every option registered in the submitted group
+	 * and calls update_option() for each one, with null
+	 * where the field was absent. A tab form must therefore
+	 * contain every option in its own group and no option
+	 * from another tab. Option names, sanitisers and the
+	 * one registered default are unchanged from the single
+	 * group screen. Advanced has one registered option,
+	 * plugin updates, in its own small form; the feed,
+	 * shortcodes, hidden proposals and reset are separate
+	 * actions or reference panels.
+	 *
+	 * @return array Tab key to label, group and save pattern.
+	 */
+	private function settings_tabs() {
+		return array(
+			'members'    => array( 'label' => __( 'Members', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_members', 'top_save' => true ),
+			'events'     => array( 'label' => __( 'Events', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_events', 'top_save' => false ),
+			'email'      => array( 'label' => __( 'Email', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_email', 'top_save' => true ),
+			'enquiries'  => array( 'label' => __( 'Enquiries', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_enquiries', 'top_save' => true ),
+			'dashboards' => array( 'label' => __( 'Dashboards', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_dashboards', 'top_save' => true ),
+			'for-fun'    => array( 'label' => __( 'For Fun', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_for_fun', 'top_save' => true ),
+			'advanced'   => array( 'label' => __( 'Advanced', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_advanced', 'top_save' => false ),
+		);
+	}
+
+	/**
+	 * Current Settings tab. No tab, and any unknown tab, is Members,
+	 * so the old Settings address keeps working.
+	 *
+	 * @return string
+	 */
+	private function current_settings_tab() {
+		$tab = isset( $_GET['ceam_tab'] ) ? sanitize_key( wp_unslash( $_GET['ceam_tab'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only: which tab is showing.
+		return isset( $this->settings_tabs()[ $tab ] ) ? $tab : 'members';
+	}
+
+	/**
+	 * Settings address for one tab.
+	 *
+	 * The tab is in the address on purpose. settings_fields()
+	 * prints the current request address as the WordPress
+	 * referer field, and options.php redirects to that
+	 * referer with settings-updated added, so a save comes
+	 * back to the tab it was made from with the core notice.
+	 *
+	 * @param string $tab Tab key.
+	 * @return string
+	 */
+	private function settings_tab_url( $tab ) {
+		return add_query_arg( array( 'page' => 'ceam-settings', 'ceam_tab' => $tab ), admin_url( 'admin.php' ) );
+	}
+
+	/** Plain admin style and the unsaved changes warning, Settings only. */
+	public function enqueue_settings_assets() {
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only: which screen is showing.
+		if ( 'ceam-settings' !== $page || ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+		wp_enqueue_style( 'ceam-admin' );
+		$path  = CEAM_PATH . 'assets/js/ceam-settings.js';
+		$mtime = file_exists( $path ) ? filemtime( $path ) : false;
+		wp_enqueue_script( 'ceam-settings', CEAM_URL . 'assets/js/ceam-settings.js', array(), false !== $mtime ? (string) $mtime : CEAM_VERSION, true );
+	}
+
+	/**
+	 * One save button for a tab form. Long tabs print the same
+	 * button above and below the panels, in the same form.
+	 *
+	 * @param string $tab Tab key.
+	 * @return void
+	 */
+	private function settings_save_button( $tab ) {
+		$tabs = $this->settings_tabs();
+		?>
+		<p class="ceam-settings-save"><button type="submit" class="button button-primary"><?php echo esc_html( 'advanced' === $tab ? __( 'Save plugin update setting', 'cosplay-event-attendees-manager' ) : sprintf( /* translators: %s: Settings tab name. */ __( 'Save %s settings', 'cosplay-event-attendees-manager' ), $tabs[ $tab ]['label'] ) ); ?></button></p>
+		<?php
+	}
+
+	/**
 	 * Register the plugin settings (Settings API).
 	 *
 	 * Item 14 (live inspection): the configurable settings so far are
@@ -161,8 +245,8 @@ class CEAM_Admin {
 	 * @return void
 	 */
 	public function register_settings() {
-		register_setting( 'ceam_settings', 'ceam_mandatory_profile_fields', array( 'sanitize_callback' => array( $this, 'sanitize_mandatory_profile_fields' ) ) );
-		register_setting( 'ceam_settings', 'ceam_default_profile_visibility', array( 'sanitize_callback' => array( $this, 'sanitize_default_profile_visibility' ), 'default' => 'public' ) );
+		register_setting( 'ceam_settings_members', 'ceam_mandatory_profile_fields', array( 'sanitize_callback' => array( $this, 'sanitize_mandatory_profile_fields' ) ) );
+		register_setting( 'ceam_settings_members', 'ceam_default_profile_visibility', array( 'sanitize_callback' => array( $this, 'sanitize_default_profile_visibility' ), 'default' => 'public' ) );
 		// 0.20.0 fix: no registered 'default' for the icon URL,
 		// and a dedicated sanitize callback. With a registered
 		// default, core's get_option() reports the logo URL as
@@ -173,14 +257,14 @@ class CEAM_Admin {
 		// lives in CEAM_Member_Portal::get_default_member_icon_url()
 		// instead, so a cleared field now stores a real empty
 		// value and stays cleared.
-		register_setting( 'ceam_settings', 'ceam_default_member_icon_url', array( 'sanitize_callback' => array( $this, 'sanitize_default_member_icon_url' ) ) );
+		register_setting( 'ceam_settings_members', 'ceam_default_member_icon_url', array( 'sanitize_callback' => array( $this, 'sanitize_default_member_icon_url' ) ) );
 		// 0.40.1: the character awaiting image URL - the same
 		// shape as the icon URL above (dedicated sanitizer, no
 		// registered 'default'), so a cleared field stores a
 		// real empty value and empty is the off state. The
 		// value is read where character images are rendered
 		// (CEAM_Member_Portal::get_character_placeholder_url()).
-		register_setting( 'ceam_settings', 'ceam_character_placeholder_url', array( 'sanitize_callback' => array( $this, 'sanitize_character_placeholder_url' ) ) );
+		register_setting( 'ceam_settings_members', 'ceam_character_placeholder_url', array( 'sanitize_callback' => array( $this, 'sanitize_character_placeholder_url' ) ) );
 		// 0.22.0 (Stage 5): the finder and map settings. Each is its
 		// own ceam_finder_* option holding 'yes' or 'no', defaulting
 		// to Simon's chosen answer - except the nearby-search radius,
@@ -188,12 +272,12 @@ class CEAM_Admin {
 		// sanitizer (see below). The labels and descriptions live
 		// in CEAM_Member_Portal::get_finder_setting_definitions().
 		foreach ( CEAM_Member_Portal::get_finder_setting_definitions() as $setting_key => $definition ) {
-			register_setting( 'ceam_settings', 'ceam_finder_' . $setting_key, array( 'sanitize_callback' => array( $this, 'sanitize_finder_setting' ) ) );
+			register_setting( 'ceam_settings_members', 'ceam_finder_' . $setting_key, array( 'sanitize_callback' => array( $this, 'sanitize_finder_setting' ) ) );
 		}
 		// 0.22.0 (Stage 5): the nearby-search radius in miles. A
 		// number, not a yes/no toggle, so it is registered separately
 		// with its own sanitizer. Defaults to Simon's chosen 10.
-		register_setting( 'ceam_settings', 'ceam_finder_nearby_radius_miles', array( 'sanitize_callback' => array( $this, 'sanitize_nearby_radius' ) ) );
+		register_setting( 'ceam_settings_members', 'ceam_finder_nearby_radius_miles', array( 'sanitize_callback' => array( $this, 'sanitize_nearby_radius' ) ) );
 		// 0.23.0 (Stage 6): the Notifications settings - the From
 		// address and name, the admin alert recipient, and one
 		// yes/no toggle per email type. Labels and defaults live
@@ -209,15 +293,15 @@ class CEAM_Admin {
 		// sanitises in the handler - the Settings screen no
 		// longer renders those fields, so nothing posts them
 		// through options.php.
-		register_setting( 'ceam_settings', 'ceam_mail_from_email', array( 'sanitize_callback' => array( $this, 'sanitize_mail_address' ) ) );
-		register_setting( 'ceam_settings', 'ceam_mail_from_name', array( 'sanitize_callback' => 'sanitize_text_field' ) );
-		register_setting( 'ceam_settings', 'ceam_mail_admin_recipient', array( 'sanitize_callback' => array( $this, 'sanitize_mail_address' ) ) );
+		register_setting( 'ceam_settings_email', 'ceam_mail_from_email', array( 'sanitize_callback' => array( $this, 'sanitize_mail_address' ) ) );
+		register_setting( 'ceam_settings_email', 'ceam_mail_from_name', array( 'sanitize_callback' => 'sanitize_text_field' ) );
+		register_setting( 'ceam_settings_email', 'ceam_mail_admin_recipient', array( 'sanitize_callback' => array( $this, 'sanitize_mail_address' ) ) );
 		// 0.78.0: the rolling hourly CEAM mail ceiling. No
 		// registered default, as above; CEAM_Mail reads blank
 		// or invalid as 80 and clamps the rest to 1-500.
-		register_setting( 'ceam_settings', CEAM_Mail::HOURLY_LIMIT_OPTION, array( 'sanitize_callback' => array( 'CEAM_Mail', 'sanitize_hourly_limit' ) ) );
+		register_setting( 'ceam_settings_email', CEAM_Mail::HOURLY_LIMIT_OPTION, array( 'sanitize_callback' => array( 'CEAM_Mail', 'sanitize_hourly_limit' ) ) );
 		foreach ( CEAM_Mail::get_email_types() as $mail_type => $mail_type_definition ) {
-			register_setting( 'ceam_settings', 'ceam_mail_notify_' . $mail_type, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+			register_setting( 'ceam_settings_email', 'ceam_mail_notify_' . $mail_type, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		}
 		// 0.24.0 (Stage 7): the Character catalogue settings -
 		// three yes/no toggles, each defaulting to Simon's chosen
@@ -227,9 +311,9 @@ class CEAM_Admin {
 		// to CA Members (Q10), proposal image/reference-link
 		// attachments (Q4) and member costume photos on the
 		// registration form (Q5).
-		register_setting( 'ceam_settings', 'ceam_catalogue_proposals_members_only', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
-		register_setting( 'ceam_settings', 'ceam_catalogue_proposal_attachments', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
-		register_setting( 'ceam_settings', 'ceam_catalogue_costume_photos', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_events', 'ceam_catalogue_proposals_members_only', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_events', 'ceam_catalogue_proposal_attachments', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_events', 'ceam_catalogue_costume_photos', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		// 0.25.0 (Stage 9): the Reports & exports setting -
 		// whether CSV exports include member email addresses.
 		// Simon's Q9 answer was No, and the fallback when the
@@ -237,7 +321,7 @@ class CEAM_Admin {
 		// CEAM_Reports::include_emails_in_exports() where the
 		// value is read; no 'default' is registered here, as
 		// with the Stage 6 and Stage 7 settings.
-		register_setting( 'ceam_settings', CEAM_Reports::EMAILS_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_events', CEAM_Reports::EMAILS_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		// 0.26.0 (Stage 8): the Archive setting - whether
 		// archived events are frozen (Q10). Simon's answer was
 		// Yes, and the fallback when the option has never been
@@ -245,7 +329,7 @@ class CEAM_Admin {
 		// CEAM_Archive::freeze_enabled() where the value is
 		// read; no 'default' is registered here, as with the
 		// Stage 6, 7 and 9 settings.
-		register_setting( 'ceam_settings', CEAM_Archive::FREEZE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_events', CEAM_Archive::FREEZE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		// 0.27.0 (Stage 10): the account-closure setting -
 		// whether closing an account also deletes the member's
 		// profile image attachment (Q2). Simon's answer was Yes,
@@ -254,8 +338,8 @@ class CEAM_Admin {
 		// CEAM_Member_Portal::delete_profile_image_on_closure()
 		// where the value is read; no 'default' is registered
 		// here, as with the Stage 6, 7, 8 and 9 settings.
-		register_setting( 'ceam_settings', CEAM_Member_Portal::CLOSE_DELETE_IMAGE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
-		register_setting( 'ceam_settings', CEAM_Updater::ENABLED_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_members', CEAM_Member_Portal::CLOSE_DELETE_IMAGE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_advanced', CEAM_Updater::ENABLED_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		// 0.39.0 (Member Help): the address of the page
 		// carrying the [ceam_member_help] shortcode. No
 		// 'default' is registered, as with the Stage 6, 7, 8
@@ -263,7 +347,7 @@ class CEAM_Admin {
 		// anywhere) is applied in CEAM_Help::help_page_url()
 		// where the value is read, so a cleared field stores
 		// a real empty value and stays cleared.
-		register_setting( 'ceam_settings', CEAM_Help::HELP_URL_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
+		register_setting( 'ceam_settings_members', CEAM_Help::HELP_URL_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
 		// 0.54.0: event appearance enquiries. No 'default' is
 		// registered for any of these, as everywhere else: the
 		// fallbacks (form off, verification on, no response
@@ -272,23 +356,23 @@ class CEAM_Admin {
 		// read, so a cleared field stores a real empty value.
 		// The number settings store whole numbers and are
 		// clamped where read.
-		register_setting( 'ceam_settings', 'ceam_enquiry_form_enabled', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
-		register_setting( 'ceam_settings', 'ceam_enquiry_verification', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
-		register_setting( 'ceam_settings', 'ceam_enquiry_thread_enabled', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
-		register_setting( 'ceam_settings', 'ceam_enquiry_alert_recipient', array( 'sanitize_callback' => array( $this, 'sanitize_mail_address' ) ) );
-		register_setting( 'ceam_settings', 'ceam_enquiry_response_promise', array( 'sanitize_callback' => 'sanitize_text_field' ) );
-		register_setting( 'ceam_settings', 'ceam_enquiry_privacy_url', array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
-		register_setting( 'ceam_settings', 'ceam_enquiry_privacy_contact', array( 'sanitize_callback' => 'sanitize_text_field' ) );
-		register_setting( 'ceam_settings', 'ceam_enquiry_privacy_version', array( 'sanitize_callback' => 'sanitize_text_field' ) );
+		register_setting( 'ceam_settings_enquiries', 'ceam_enquiry_form_enabled', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_enquiries', 'ceam_enquiry_verification', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_enquiries', 'ceam_enquiry_thread_enabled', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_enquiries', 'ceam_enquiry_alert_recipient', array( 'sanitize_callback' => array( $this, 'sanitize_mail_address' ) ) );
+		register_setting( 'ceam_settings_enquiries', 'ceam_enquiry_response_promise', array( 'sanitize_callback' => 'sanitize_text_field' ) );
+		register_setting( 'ceam_settings_enquiries', 'ceam_enquiry_privacy_url', array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
+		register_setting( 'ceam_settings_enquiries', 'ceam_enquiry_privacy_contact', array( 'sanitize_callback' => 'sanitize_text_field' ) );
+		register_setting( 'ceam_settings_enquiries', 'ceam_enquiry_privacy_version', array( 'sanitize_callback' => 'sanitize_text_field' ) );
 		foreach ( array( 'ceam_enquiry_token_days', 'ceam_enquiry_rate_ip', 'ceam_enquiry_rate_email', 'ceam_enquiry_retention_spam_days', 'ceam_enquiry_retention_declined_months', 'ceam_enquiry_retention_confirmed_years', 'ceam_enquiry_thread_days', 'ceam_enquiry_thread_rate_hour', 'ceam_enquiry_thread_write_day' ) as $enquiry_number ) {
-			register_setting( 'ceam_settings', $enquiry_number, array( 'sanitize_callback' => 'absint' ) );
+			register_setting( 'ceam_settings_enquiries', $enquiry_number, array( 'sanitize_callback' => 'absint' ) );
 		}
 		// 0.61.0: automatic Member Feature Notices. The notice
 		// itself is bundled in CEAM_Feature_Notice and needs no
 		// routine admin; this is only a default-on kill switch,
 		// the fallback applied in notices_enabled() where the
 		// value is read, as with the settings above.
-		register_setting( 'ceam_settings', CEAM_Feature_Notice::ENABLED_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_members', CEAM_Feature_Notice::ENABLED_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		// 0.62.0: display dashboards, Star Wars inspired skin
 		// added in 0.63.0, Toy Story inspired in 0.64.0 and
 		// Ghostbusters inspired in 0.65.0 and Back to the
@@ -303,55 +387,55 @@ class CEAM_Admin {
 		// chosen defaults and clamps numbers where they are
 		// read, as with the settings above.
 		foreach ( array( CEAM_Display_Dashboards::JARVIS_ENABLED_OPTION, CEAM_Display_Dashboards::STAR_WARS_ENABLED_OPTION, CEAM_Display_Dashboards::TOY_STORY_ENABLED_OPTION, CEAM_Display_Dashboards::GHOSTBUSTERS_ENABLED_OPTION, CEAM_Display_Dashboards::BACK_TO_THE_FUTURE_ENABLED_OPTION, CEAM_Display_Dashboards::DOCTOR_WHO_ENABLED_OPTION, CEAM_Display_Dashboards::INDEX_ENABLED_OPTION, CEAM_Display_Dashboards::FOR_FUN_ENABLED_OPTION, CEAM_Display_Dashboards::DASHBOARD_LINKS_OPTION, CEAM_Display_Dashboards::MEMBERS_PANEL_OPTION, CEAM_Display_Dashboards::SOUND_ALLOWED_OPTION, CEAM_Dashboard_Visits::ENABLED_OPTION, CEAM_Dashboard_Visits::COUNT_ADMINS_OPTION ) as $display_toggle ) {
-			register_setting( 'ceam_settings', $display_toggle, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+			register_setting( 'ceam_settings_dashboards', $display_toggle, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		}
 		foreach ( array( CEAM_Display_Dashboards::MAX_EVENTS_OPTION, CEAM_Display_Dashboards::AUTO_CYCLE_OPTION, CEAM_Display_Dashboards::SEASON_YEAR_OPTION, CEAM_Display_Dashboards::WORTHING_EVENT_OPTION, CEAM_Display_Dashboards::CARNIVAL_QTY_OPTION, CEAM_Display_Dashboards::MAX_ATTENDANCE_YEAR_OPTION ) as $display_number ) {
-			register_setting( 'ceam_settings', $display_number, array( 'sanitize_callback' => 'absint' ) );
+			register_setting( 'ceam_settings_dashboards', $display_number, array( 'sanitize_callback' => 'absint' ) );
 		}
-		register_setting( 'ceam_settings', CEAM_Display_Dashboards::MAX_ATTENDANCE_OPTION, array( 'sanitize_callback' => 'sanitize_text_field' ) );
-		register_setting( 'ceam_settings', CEAM_Display_Dashboards::JARVIS_IMAGE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
-		register_setting( 'ceam_settings', CEAM_Display_Dashboards::STAR_WARS_IMAGE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
-		register_setting( 'ceam_settings', CEAM_Display_Dashboards::TOY_STORY_IMAGE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
-		register_setting( 'ceam_settings', CEAM_Display_Dashboards::GHOSTBUSTERS_IMAGE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
-		register_setting( 'ceam_settings', CEAM_Display_Dashboards::BACK_TO_THE_FUTURE_IMAGE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
-		register_setting( 'ceam_settings', CEAM_Display_Dashboards::DOCTOR_WHO_IMAGE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
+		register_setting( 'ceam_settings_dashboards', CEAM_Display_Dashboards::MAX_ATTENDANCE_OPTION, array( 'sanitize_callback' => 'sanitize_text_field' ) );
+		register_setting( 'ceam_settings_dashboards', CEAM_Display_Dashboards::JARVIS_IMAGE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
+		register_setting( 'ceam_settings_dashboards', CEAM_Display_Dashboards::STAR_WARS_IMAGE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
+		register_setting( 'ceam_settings_dashboards', CEAM_Display_Dashboards::TOY_STORY_IMAGE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
+		register_setting( 'ceam_settings_dashboards', CEAM_Display_Dashboards::GHOSTBUSTERS_IMAGE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
+		register_setting( 'ceam_settings_dashboards', CEAM_Display_Dashboards::BACK_TO_THE_FUTURE_IMAGE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
+		register_setting( 'ceam_settings_dashboards', CEAM_Display_Dashboards::DOCTOR_WHO_IMAGE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
 		// 0.71.0: the eight For Fun pages and the Our
 		// Allstars choices that could plausibly change.
 		// Defaults are applied where they are read, in
 		// CEAM_For_Fun, as with the settings above.
 		foreach ( array_keys( CEAM_For_Fun::features() ) as $for_fun_slug ) {
-			register_setting( 'ceam_settings', CEAM_For_Fun::enabled_option( $for_fun_slug ), array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+			register_setting( 'ceam_settings_for_fun', CEAM_For_Fun::enabled_option( $for_fun_slug ), array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		}
 		foreach ( array_keys( CEAM_For_Fun::homage_toggles() ) as $homage_toggle ) {
-			register_setting( 'ceam_settings', $homage_toggle, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+			register_setting( 'ceam_settings_for_fun', $homage_toggle, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		}
 		foreach ( array_keys( CEAM_For_Fun::homage_wording() ) as $homage_text ) {
-			register_setting( 'ceam_settings', $homage_text, array( 'sanitize_callback' => 'sanitize_textarea_field' ) );
+			register_setting( 'ceam_settings_for_fun', $homage_text, array( 'sanitize_callback' => 'sanitize_textarea_field' ) );
 		}
-		register_setting( 'ceam_settings', CEAM_For_Fun::PHOTO_PREFERENCE_OPTION, array( 'sanitize_callback' => array( 'CEAM_For_Fun', 'sanitize_photo_preference' ) ) );
+		register_setting( 'ceam_settings_for_fun', CEAM_For_Fun::PHOTO_PREFERENCE_OPTION, array( 'sanitize_callback' => array( 'CEAM_For_Fun', 'sanitize_photo_preference' ) ) );
 		// 0.73.0: the logo override for downloadable cards.
-		register_setting( 'ceam_settings', CEAM_For_Fun::LOGO_URL_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
+		register_setting( 'ceam_settings_for_fun', CEAM_For_Fun::LOGO_URL_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_member_help_url' ) ) );
 		// 0.73.0: parade growth, one validated setting for
 		// every console and Our Allstars. Empty or invalid
 		// reads back as the shipped figures.
-		register_setting( 'ceam_settings', CEAM_Display_Dashboards::PARADE_GROWTH_OPTION, array( 'sanitize_callback' => array( 'CEAM_Display_Dashboards', 'sanitize_parade_growth' ) ) );
+		register_setting( 'ceam_settings_dashboards', CEAM_Display_Dashboards::PARADE_GROWTH_OPTION, array( 'sanitize_callback' => array( 'CEAM_Display_Dashboards', 'sanitize_parade_growth' ) ) );
 		// 0.76.0: member history queries. No defaults are
 		// registered: CEAM_History_Queries applies the switch,
 		// the two member limits and the retention period where
 		// they are read, as with the settings above. The two
 		// email switches are CEAM_Mail types and register with
 		// the other notification types.
-		register_setting( 'ceam_settings', CEAM_History_Queries::ENABLED_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_members', CEAM_History_Queries::ENABLED_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		foreach ( array( CEAM_History_Queries::MAX_OPEN_OPTION, CEAM_History_Queries::PER_DAY_OPTION, CEAM_History_Queries::RETENTION_OPTION ) as $history_query_number ) {
-			register_setting( 'ceam_settings', $history_query_number, array( 'sanitize_callback' => 'absint' ) );
+			register_setting( 'ceam_settings_members', $history_query_number, array( 'sanitize_callback' => 'absint' ) );
 		}
 		// 0.77.0: birthday shout outs. No defaults are
 		// registered: CEAM_Birthdays applies the switch, the
 		// upcoming window and the leap day choice where they
 		// are read, as with the settings above.
-		register_setting( 'ceam_settings', CEAM_Birthdays::ENABLED_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
-		register_setting( 'ceam_settings', CEAM_Birthdays::UPCOMING_DAYS_OPTION, array( 'sanitize_callback' => array( 'CEAM_Birthdays', 'sanitize_upcoming_days' ) ) );
-		register_setting( 'ceam_settings', CEAM_Birthdays::LEAP_DAY_OPTION, array( 'sanitize_callback' => array( 'CEAM_Birthdays', 'sanitize_leap_day' ) ) );
+		register_setting( 'ceam_settings_members', CEAM_Birthdays::ENABLED_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_members', CEAM_Birthdays::UPCOMING_DAYS_OPTION, array( 'sanitize_callback' => array( 'CEAM_Birthdays', 'sanitize_upcoming_days' ) ) );
+		register_setting( 'ceam_settings_members', CEAM_Birthdays::LEAP_DAY_OPTION, array( 'sanitize_callback' => array( 'CEAM_Birthdays', 'sanitize_leap_day' ) ) );
 		// 0.80.0: the Gallery. No defaults are registered:
 		// CEAM_Event_Gallery applies the photos before See
 		// more and the event order where they are read, as
@@ -359,8 +443,8 @@ class CEAM_Admin {
 		// stay baked in: archived events with approved
 		// photos only, the cover as hero, and one manual
 		// order per event.
-		register_setting( 'ceam_settings', CEAM_Event_Gallery::PHOTOS_BEFORE_MORE_OPTION, array( 'sanitize_callback' => array( 'CEAM_Event_Gallery', 'sanitize_photos_before_more' ) ) );
-		register_setting( 'ceam_settings', CEAM_Event_Gallery::ORDER_OPTION, array( 'sanitize_callback' => array( 'CEAM_Event_Gallery', 'sanitize_gallery_order' ) ) );
+		register_setting( 'ceam_settings_events', CEAM_Event_Gallery::PHOTOS_BEFORE_MORE_OPTION, array( 'sanitize_callback' => array( 'CEAM_Event_Gallery', 'sanitize_photos_before_more' ) ) );
+		register_setting( 'ceam_settings_events', CEAM_Event_Gallery::ORDER_OPTION, array( 'sanitize_callback' => array( 'CEAM_Event_Gallery', 'sanitize_gallery_order' ) ) );
 	}
 
 	/**
@@ -545,6 +629,8 @@ class CEAM_Admin {
 			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
 		}
 		global $wpdb;
+		$ceam_tab  = $this->current_settings_tab();
+		$ceam_tabs = $this->settings_tabs();
 		$tables   = CEAM_Database::get_table_names();
 		$db_ready = CEAM_DB_VERSION === get_option( 'ceam_db_version' );
 		$hidden   = get_option( 'ceam_proposals_hidden', array() );
@@ -561,14 +647,14 @@ class CEAM_Admin {
 			'[ceam_character_proposal]'  => __( 'Character proposal form (members only).', 'cosplay-event-attendees-manager' ),
 			'[ceam_event_characters event_id="1"]' => __( 'Characters registered for one event (members only). One shortcode per event.', 'cosplay-event-attendees-manager' ),
 			'[ceam_member_directory]'    => __( 'Member directory (public; logged-out visitors see public profiles only).', 'cosplay-event-attendees-manager' ),
-			'[ceam_member_help]'         => __( 'Member Help: the frequently asked questions accordion (public). Put its page address in the Member Help page URL setting above.', 'cosplay-event-attendees-manager' ),
-			'[ceam_appearance_enquiry]'  => __( 'Event appearance enquiry form (public, but off by default in the Event appearance enquiries settings above). A CEAM custom form in the registration form style; the page Heading block is its title.', 'cosplay-event-attendees-manager' ),
+			'[ceam_member_help]'         => __( 'Member Help: the frequently asked questions accordion (public). Put its page address in the Member Help page URL setting on the Members tab.', 'cosplay-event-attendees-manager' ),
+			'[ceam_appearance_enquiry]'  => __( 'Event appearance enquiry form (public, but off by default in the Event appearance enquiries settings on the Enquiries tab). A CEAM custom form in the registration form style; the page Heading block is its title.', 'cosplay-event-attendees-manager' ),
 			'[ceam_gallery]'                   => __( 'The Gallery (public): archived events with approved photos only, the cover image whole as the hero, then the Gallery settings number of photos and the rest under See more. A cover on its own never appears, pending photos never show, and each photo opens in a larger view where the script is available.', 'cosplay-event-attendees-manager' ),
 			'[ceam_events_upcoming limit="3"]' => __( 'The next few public events, for the home page (public). Soonest first, 3 by default and 1 to 12; no heading of its own, and drafts, planned, archived and past events never appear.', 'cosplay-event-attendees-manager' ),
 			'[ceam_login]'              => __( 'Member login page. Logged-out visitors see the login form; logged-in members see "logged in as …" with the member menu.', 'cosplay-event-attendees-manager' ),
 		);
 		?>
-		<div class="wrap">
+		<div class="wrap ceam-settings">
 			<h1><?php esc_html_e( 'Event Attendees Settings', 'cosplay-event-attendees-manager' ); ?></h1>
 			<?php settings_errors(); ?>
 			<?php if ( isset( $_GET['ceam_test_mail'] ) && 'sent' === sanitize_key( wp_unslash( $_GET['ceam_test_mail'] ) ) ) : ?>
@@ -577,14 +663,26 @@ class CEAM_Admin {
 				<div class="notice notice-error inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-001', __( 'The test email could not be sent - wp_mail() reported failure. Check the Mail log for the entry, and the site\'s mail setup.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php endif; ?>
 			<p><?php esc_html_e( 'Plugin version', 'cosplay-event-attendees-manager' ); ?>: <strong><?php echo esc_html( CEAM_VERSION ); ?></strong> &middot; <?php esc_html_e( 'Database version', 'cosplay-event-attendees-manager' ); ?>: <strong><?php echo esc_html( $db_ready ? get_option( 'ceam_db_version' ) : CEAM_Faults::tag( 'CEAM-GEN-003', __( 'Not ready', 'cosplay-event-attendees-manager' ) ) ); ?></strong></p>
+			<h2 class="nav-tab-wrapper ceam-settings-tabs">
+				<?php foreach ( $ceam_tabs as $ceam_tab_key => $ceam_tab_definition ) : ?>
+					<a class="nav-tab<?php echo $ceam_tab === $ceam_tab_key ? ' nav-tab-active' : ''; ?>"<?php echo $ceam_tab === $ceam_tab_key ? ' aria-current="page"' : ''; ?> href="<?php echo esc_url( $this->settings_tab_url( $ceam_tab_key ) ); ?>"><?php echo esc_html( $ceam_tab_definition['label'] ); ?></a>
+				<?php endforeach; ?>
+			</h2>
+			<p class="description"><?php esc_html_e( 'Each tab saves only its own settings. Save this tab before opening another one.', 'cosplay-event-attendees-manager' ); ?></p>
+			<?php if ( 'members' === $ceam_tab ) : ?>
+			<form method="post" action="options.php" data-ceam-settings-form="1">
+				<?php settings_fields( $ceam_tabs[ $ceam_tab ]['group'] ); ?>
+				<?php if ( $ceam_tabs[ $ceam_tab ]['top_save'] ) { $this->settings_save_button( $ceam_tab ); } ?>
+				<div class="ceam-settings-grid">
+				<section class="ceam-settings-panel">
 			<h2><?php esc_html_e( 'Mandatory profile fields', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'Tick the profile fields members must fill in before their profile can be saved. Name and email are always required, because they belong to the WordPress account. Nothing is ticked by default, which keeps the current behaviour.', 'cosplay-event-attendees-manager' ); ?></p>
-			<form method="post" action="options.php">
-				<?php settings_fields( 'ceam_settings' ); ?>
 				<?php $mandatory_fields = CEAM_Member_Portal::get_mandatory_profile_fields(); ?>
 				<?php foreach ( CEAM_Member_Portal::get_mandatory_profile_field_labels() as $field_key => $field_label ) : ?>
-				<p><label><input type="checkbox" name="ceam_mandatory_profile_fields[]" value="<?php echo esc_attr( $field_key ); ?>"<?php checked( in_array( $field_key, $mandatory_fields, true ) ); ?>> <?php echo esc_html( $field_label ); ?></label></p>
+				<p><label><input type="checkbox" id="ceam_mandatory_<?php echo esc_attr( $field_key ); ?>" name="ceam_mandatory_profile_fields[]" value="<?php echo esc_attr( $field_key ); ?>"<?php checked( in_array( $field_key, $mandatory_fields, true ) ); ?>> <?php echo esc_html( $field_label ); ?></label></p>
 				<?php endforeach; ?>
+				</section>
+				<section class="ceam-settings-panel">
 				<h2><?php esc_html_e( 'Member profiles', 'cosplay-event-attendees-manager' ); ?></h2>
 				<p><?php esc_html_e( 'These apply to new profiles and to members with no profile image. Existing profiles are unchanged.', 'cosplay-event-attendees-manager' ); ?></p>
 				<?php $default_visibility = CEAM_Member_Portal::get_default_profile_visibility(); ?>
@@ -595,51 +693,89 @@ class CEAM_Admin {
 				<p><label for="ceam_character_placeholder_url"><?php esc_html_e( 'Character awaiting image URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_character_placeholder_url" name="ceam_character_placeholder_url" type="url" value="<?php echo esc_attr( $character_placeholder_url ); ?>" size="80"><br><small><?php esc_html_e( 'Shown wherever a character has no photo yet.', 'cosplay-event-attendees-manager' ); ?> <?php esc_html_e( 'Upload the awaiting image to the Media Library and paste its address here; replace the image or this address whenever you want a different one. Leave empty to turn it off - characters without a photo then keep the current placeholder blocks and empty spaces.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><label for="ceam_member_help_url"><?php esc_html_e( 'Member Help page URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_member_help_url" name="ceam_member_help_url" type="url" value="<?php echo esc_attr( get_option( CEAM_Help::HELP_URL_OPTION, '' ) ); ?>" size="80"><br><small><?php esc_html_e( 'The address of the page carrying the [ceam_member_help] shortcode. While an address is set, My Profile, Event Registration and My Event Registrations each show a small "Need help?" line linking to it. Leave empty to hide those lines.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<input type="hidden" name="ceam_close_account_delete_image" value="no">
-				<p><label><input type="checkbox" name="ceam_close_account_delete_image" value="yes"<?php checked( CEAM_Member_Portal::delete_profile_image_on_closure() ); ?>> <?php esc_html_e( 'Delete a member\'s profile image when their account is closed', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, as agreed (Stage 10): closing an account - by the member or by an administrator - deletes the profile image file and its Media Library record as well, so no personal data survives the closure. Untick to keep the image in the Media Library after closure, as before Stage 10.', 'cosplay-event-attendees-manager' ); ?></span></p>
-			<h2><?php esc_html_e( 'Character catalogue', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'Stage 7 behaviours. Each defaults to the agreed behaviour; unticking one turns that behaviour off. The hidden field before each checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
-				<input type="hidden" name="ceam_catalogue_proposals_members_only" value="no">
-				<p><label><input type="checkbox" name="ceam_catalogue_proposals_members_only" value="yes"<?php checked( CEAM_Character_Proposals::proposals_members_only() ); ?>> <?php esc_html_e( 'Character proposals are limited to CA Members', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Only members holding the CA Member role (and administrators) can propose a character - the same gate as event registration. Untick to let any logged-in user propose, as before Stage 7.', 'cosplay-event-attendees-manager' ); ?></span></p>
-				<input type="hidden" name="ceam_catalogue_proposal_attachments" value="no">
-				<p><label><input type="checkbox" name="ceam_catalogue_proposal_attachments" value="yes"<?php checked( CEAM_Character_Proposals::proposal_attachments_enabled() ); ?>> <?php esc_html_e( 'Members can attach an image and reference links to a proposal', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'The proposal form offers one image upload and a reference-links box, shown to administrators during moderation. Untick to return to name/franchise/description-only proposals; images and links already submitted stay stored and visible.', 'cosplay-event-attendees-manager' ); ?></span></p>
-				<input type="hidden" name="ceam_catalogue_costume_photos" value="no">
-				<p><label><input type="checkbox" name="ceam_catalogue_costume_photos" value="yes"<?php checked( CEAM_Public::costume_photos_enabled() ); ?>> <?php esc_html_e( 'Members can add a costume photo to each activity when registering', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Each attendance activity on the registration form gains an optional photo of the member\'s own costume, shown to the member in My Registrations and to administrators on the registration. Untick to hide the upload fields; photos already uploaded stay stored and visible.', 'cosplay-event-attendees-manager' ); ?></span></p>
-			<h2><?php esc_html_e( 'Reports & exports', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'Stage 9 behaviour. The hidden field before the checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
-				<input type="hidden" name="ceam_reports_include_emails" value="no">
-				<p><label><input type="checkbox" name="ceam_reports_include_emails" value="yes"<?php checked( CEAM_Reports::include_emails_in_exports() ); ?>> <?php esc_html_e( 'Include email addresses in CSV exports', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Off by default, as agreed: the registrations and members CSV exports from the Reports screen list names but no email addresses. Tick to add an email column to those two exports. No other export carries email addresses either way - the catalogue export has none to include.', 'cosplay-event-attendees-manager' ); ?></span></p>
-			<h2><?php esc_html_e( 'Archive', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'Stage 8 behaviour. Events are archived automatically the day after they end, and appear on the Previous events list. The hidden field before the checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
-				<input type="hidden" name="ceam_archive_freeze" value="no">
-				<p><label><input type="checkbox" name="ceam_archive_freeze" value="yes"<?php checked( CEAM_Archive::freeze_enabled() ); ?>> <?php esc_html_e( 'Freeze archived events', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, as agreed: while an event is archived, the event, its activities and its registrations cannot be changed. To change one, un-archive it first - saving it on the Events screen with a different status. Untick to let archived events stay editable, as they were before Stage 8.', 'cosplay-event-attendees-manager' ); ?></span></p>
-			<h2><?php esc_html_e( 'Gallery', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'The public Gallery, the [ceam_gallery] shortcode in the reference below. The Event gallery screen stays the one home for event photos: an archived event with at least one approved photo appears, its cover image whole as the hero, or its first approved photo where there is no cover, and a cover on its own never appears. Pending photos never show. Photos are ordered by hand on the Event gallery screen, pending and approved together, and an administrator adding photos chooses the credit there, no credit or any user. A frozen archived event cannot be changed until it is un-archived or the freeze above is turned off, its gallery included.', 'cosplay-event-attendees-manager' ); ?></p>
-			<p><label><?php esc_html_e( 'Photos before See more', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_gallery_photos_before_more" value="<?php echo esc_attr( CEAM_Event_Gallery::photos_before_more() ); ?>" min="1" max="24" step="1" style="width: 5em;"></label>
-			<label for="ceam_gallery_order"><?php esc_html_e( 'Gallery order', 'cosplay-event-attendees-manager' ); ?></label> <select id="ceam_gallery_order" name="ceam_gallery_order"><option value="newest" <?php selected( CEAM_Event_Gallery::gallery_order(), 'newest' ); ?>><?php esc_html_e( 'Newest first', 'cosplay-event-attendees-manager' ); ?></option><option value="oldest" <?php selected( CEAM_Event_Gallery::gallery_order(), 'oldest' ); ?>><?php esc_html_e( 'Oldest first', 'cosplay-event-attendees-manager' ); ?></option></select><br>
-			<small><?php esc_html_e( '4 photos by default, the hero not counted, clamped to 1-24, with the rest under See more and its count worked out from the photos actually there. Newest first by default; an archived event with no start date sits after the dated events either way.', 'cosplay-event-attendees-manager' ); ?></small></p>
-			<h2><?php esc_html_e( 'Member history queries', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'The private Something missing or wrong route under Your History on My Profile, for active CEAM members only. A member never edits history and a query changes no profile by itself; an administrator decides in History queries, and every decision is logged. Email alone never links anybody, because families share addresses. The two email switches are under Notifications below, and the wording is on Email templates.', 'cosplay-event-attendees-manager' ); ?></p>
-				<input type="hidden" name="ceam_history_queries_enabled" value="no">
-				<p><label><input type="checkbox" name="ceam_history_queries_enabled" value="yes"<?php checked( CEAM_History_Queries::enabled() ); ?>> <?php esc_html_e( 'New history queries enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Untick to close new queries; queries already sent stay visible to their member, a member asked for more information can still answer, and the inbox still works.', 'cosplay-event-attendees-manager' ); ?></span></p>
-				<p>
-				<label><?php esc_html_e( 'Open queries per member', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_history_queries_max_open" value="<?php echo esc_attr( CEAM_History_Queries::max_open() ); ?>" step="1" style="width: 5em;"></label>
-				<label><?php esc_html_e( 'Queries per member per day', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_history_queries_per_day" value="<?php echo esc_attr( CEAM_History_Queries::per_day() ); ?>" step="1" style="width: 5em;"></label>
-				<label><?php esc_html_e( 'Closed query retention months', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_history_queries_retention_months" value="<?php echo esc_attr( CEAM_History_Queries::retention_months() ); ?>" step="1" style="width: 5em;"></label><br>
-				<small><?php esc_html_e( 'Defaults 5, 5 and 24. The limits are clamped to 1-50 and retention to 1-240 months. The same open query is refused whatever these say. Retention only puts a review count and a ticked delete button in the inbox; nothing is deleted automatically.', 'cosplay-event-attendees-manager' ); ?></small></p>
-			<h2><?php esc_html_e( 'Birthday shout outs', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'Happy Birthday cards on My Dashboard, members only and opt in. Every member starts unticked, including members whose birthdate came from the Peepso port, and only the member can tick Show a birthday shout out for me on My Profile. On the day only, logged in active members and administrators see the name, favourite cosplay and photo. Private, missing or unknown visibility, inactive and unticked members never appear, and the year, age, full birthdate and contact details are never shown. There is no birthday email and nothing is posted automatically.', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-birthdays' ) ); ?>"><?php esc_html_e( 'See upcoming birthdays', 'cosplay-event-attendees-manager' ); ?></a>.</p>
-				<input type="hidden" name="ceam_birthday_shout_outs_enabled" value="no">
-				<p><label><input type="checkbox" name="ceam_birthday_shout_outs_enabled" value="yes"<?php checked( CEAM_Birthdays::enabled() ); ?>> <?php esc_html_e( 'Birthday shout outs enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, which shows nobody until a member ticks the box. Untick to hide the tick box, the dashboard card and the upcoming list together; ticks already recorded are kept.', 'cosplay-event-attendees-manager' ); ?></span></p>
-				<p><label><?php esc_html_e( 'Upcoming birthdays days', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_birthday_upcoming_days" value="<?php echo esc_attr( CEAM_Birthdays::upcoming_days() ); ?>" min="1" max="90" step="1" style="width: 5em;"></label>
-				<label for="ceam_birthday_leap_day"><?php esc_html_e( '29 February in a year without one', 'cosplay-event-attendees-manager' ); ?></label> <select id="ceam_birthday_leap_day" name="ceam_birthday_leap_day"><option value="feb28" <?php selected( CEAM_Birthdays::leap_day(), 'feb28' ); ?>><?php esc_html_e( '28 February', 'cosplay-event-attendees-manager' ); ?></option><option value="mar1" <?php selected( CEAM_Birthdays::leap_day(), 'mar1' ); ?>><?php esc_html_e( '1 March', 'cosplay-event-attendees-manager' ); ?></option></select><br>
-				<small><?php esc_html_e( 'The Birthdays screen lists the next 30 calendar days by default, today included, clamped to 1-90. It is the same opted in members who will actually show, day and month only. A 29 February birthday is celebrated on 28 February in a year without one unless 1 March is chosen here, and the wording under the member tick box follows this choice.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				<p><label><input type="checkbox" id="ceam_close_account_delete_image" name="ceam_close_account_delete_image" value="yes"<?php checked( CEAM_Member_Portal::delete_profile_image_on_closure() ); ?>> <?php esc_html_e( 'Delete a member\'s profile image when their account is closed', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, as agreed (Stage 10): closing an account - by the member or by an administrator - deletes the profile image file and its Media Library record as well, so no personal data survives the closure. Untick to keep the image in the Media Library after closure, as before Stage 10.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				</section>
+				<section class="ceam-settings-panel">
 			<h2><?php esc_html_e( 'Finder & map', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'How the Member character finder and the member directory search behave. Each checkbox defaults to the agreed Stage 5 behaviour; unticking one turns that behaviour off. The hidden field before each checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
 				<?php foreach ( CEAM_Member_Portal::get_finder_setting_definitions() as $setting_key => $definition ) : ?>
 				<input type="hidden" name="ceam_finder_<?php echo esc_attr( $setting_key ); ?>" value="no">
-				<p><label><input type="checkbox" name="ceam_finder_<?php echo esc_attr( $setting_key ); ?>" value="yes"<?php checked( CEAM_Member_Portal::finder_setting_enabled( $setting_key ) ); ?>> <?php echo esc_html( $definition['label'] ); ?></label><br><span><?php echo esc_html( $definition['description'] ); ?></span></p>
+				<p><label><input type="checkbox" id="ceam_finder_<?php echo esc_attr( $setting_key ); ?>" name="ceam_finder_<?php echo esc_attr( $setting_key ); ?>" value="yes"<?php checked( CEAM_Member_Portal::finder_setting_enabled( $setting_key ) ); ?>> <?php echo esc_html( $definition['label'] ); ?></label><br><span><?php echo esc_html( $definition['description'] ); ?></span></p>
 				<?php endforeach; ?>
-				<p><label><?php esc_html_e( 'Nearby search radius (miles)', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_finder_nearby_radius_miles" value="<?php echo esc_attr( CEAM_Member_Portal::get_nearby_radius_miles() ); ?>" step="1" style="width: 4em;"></label><br><span><?php esc_html_e( 'Location search finds members within this many miles of the searched place - members whose postcode area is within the radius, and town-only members whose town is within it. Defaults to 10 miles.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<p><label><?php esc_html_e( 'Nearby search radius (miles)', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_finder_nearby_radius_miles" name="ceam_finder_nearby_radius_miles" value="<?php echo esc_attr( CEAM_Member_Portal::get_nearby_radius_miles() ); ?>" step="1" style="width: 4em;"></label><br><span><?php esc_html_e( 'Location search finds members within this many miles of the searched place - members whose postcode area is within the radius, and town-only members whose town is within it. Defaults to 10 miles.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				</section>
+				<section class="ceam-settings-panel">
+			<h2><?php esc_html_e( 'Member history queries', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'The private Something missing or wrong route under Your History on My Profile, for active CEAM members only. A member never edits history and a query changes no profile by itself; an administrator decides in History queries, and every decision is logged. Email alone never links anybody, because families share addresses. The two email switches are on the Email tab, and the wording is on Email templates.', 'cosplay-event-attendees-manager' ); ?></p>
+				<input type="hidden" name="ceam_history_queries_enabled" value="no">
+				<p><label><input type="checkbox" id="ceam_history_queries_enabled" name="ceam_history_queries_enabled" value="yes"<?php checked( CEAM_History_Queries::enabled() ); ?>> <?php esc_html_e( 'New history queries enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Untick to close new queries; queries already sent stay visible to their member, a member asked for more information can still answer, and the inbox still works.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<p>
+				<label><?php esc_html_e( 'Open queries per member', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_history_queries_max_open" name="ceam_history_queries_max_open" value="<?php echo esc_attr( CEAM_History_Queries::max_open() ); ?>" step="1" style="width: 5em;"></label>
+				<label><?php esc_html_e( 'Queries per member per day', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_history_queries_per_day" name="ceam_history_queries_per_day" value="<?php echo esc_attr( CEAM_History_Queries::per_day() ); ?>" step="1" style="width: 5em;"></label>
+				<label><?php esc_html_e( 'Closed query retention months', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_history_queries_retention_months" name="ceam_history_queries_retention_months" value="<?php echo esc_attr( CEAM_History_Queries::retention_months() ); ?>" step="1" style="width: 5em;"></label><br>
+				<small><?php esc_html_e( 'Defaults 5, 5 and 24. The limits are clamped to 1-50 and retention to 1-240 months. The same open query is refused whatever these say. Retention only puts a review count and a ticked delete button in the inbox; nothing is deleted automatically.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				</section>
+				<section class="ceam-settings-panel">
+			<h2><?php esc_html_e( 'Birthday shout outs', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Happy Birthday cards on My Dashboard, members only and opt in. Every member starts unticked, including members whose birthdate came from the Peepso port, and only the member can tick Show a birthday shout out for me on My Profile. On the day only, logged in active members and administrators see the name, favourite cosplay and photo. Private, missing or unknown visibility, inactive and unticked members never appear, and the year, age, full birthdate and contact details are never shown. There is no birthday email and nothing is posted automatically.', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-birthdays' ) ); ?>"><?php esc_html_e( 'See upcoming birthdays', 'cosplay-event-attendees-manager' ); ?></a>.</p>
+				<input type="hidden" name="ceam_birthday_shout_outs_enabled" value="no">
+				<p><label><input type="checkbox" id="ceam_birthday_shout_outs_enabled" name="ceam_birthday_shout_outs_enabled" value="yes"<?php checked( CEAM_Birthdays::enabled() ); ?>> <?php esc_html_e( 'Birthday shout outs enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, which shows nobody until a member ticks the box. Untick to hide the tick box, the dashboard card and the upcoming list together; ticks already recorded are kept.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<p><label><?php esc_html_e( 'Upcoming birthdays days', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_birthday_upcoming_days" name="ceam_birthday_upcoming_days" value="<?php echo esc_attr( CEAM_Birthdays::upcoming_days() ); ?>" min="1" max="90" step="1" style="width: 5em;"></label>
+				<label for="ceam_birthday_leap_day"><?php esc_html_e( '29 February in a year without one', 'cosplay-event-attendees-manager' ); ?></label> <select id="ceam_birthday_leap_day" name="ceam_birthday_leap_day"><option value="feb28" <?php selected( CEAM_Birthdays::leap_day(), 'feb28' ); ?>><?php esc_html_e( '28 February', 'cosplay-event-attendees-manager' ); ?></option><option value="mar1" <?php selected( CEAM_Birthdays::leap_day(), 'mar1' ); ?>><?php esc_html_e( '1 March', 'cosplay-event-attendees-manager' ); ?></option></select><br>
+				<small><?php esc_html_e( 'The Birthdays screen lists the next 30 calendar days by default, today included, clamped to 1-90. It is the same opted in members who will actually show, day and month only. A 29 February birthday is celebrated on 28 February in a year without one unless 1 March is chosen here, and the wording under the member tick box follows this choice.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				</section>
+				<section class="ceam-settings-panel">
+			<h2><?php esc_html_e( 'Member notices', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'A new feature announces itself at the very top of My Dashboard, where the [ceam_member_notice] shortcode sits: the notice is bundled with the feature release, each member can dismiss it once they have read it, and bug-fix releases never change it, so a dismissed notice stays dismissed. There is no notice text to write and nothing to switch on or off for a release.', 'cosplay-event-attendees-manager' ); ?></p>
+			<input type="hidden" name="ceam_feature_notices_enabled" value="no">
+			<p><label><input type="checkbox" id="ceam_feature_notices_enabled" name="ceam_feature_notices_enabled" value="yes"<?php checked( CEAM_Feature_Notice::notices_enabled() ); ?>> <?php esc_html_e( 'Show automatic new-feature notices to members', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. This is only a kill switch: untick to stop feature notices appearing at all. Dismissals already recorded stay recorded, and the [ceam_version] sidebar version is unaffected.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				</section>
+				</div>
+				<?php $this->settings_save_button( $ceam_tab ); ?>
+			</form>
+			<?php elseif ( 'events' === $ceam_tab ) : ?>
+			<form method="post" action="options.php" data-ceam-settings-form="1">
+				<?php settings_fields( $ceam_tabs[ $ceam_tab ]['group'] ); ?>
+				<?php if ( $ceam_tabs[ $ceam_tab ]['top_save'] ) { $this->settings_save_button( $ceam_tab ); } ?>
+				<div class="ceam-settings-grid">
+				<section class="ceam-settings-panel">
+			<h2><?php esc_html_e( 'Character catalogue', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Stage 7 behaviours. Each defaults to the agreed behaviour; unticking one turns that behaviour off. The hidden field before each checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
+				<input type="hidden" name="ceam_catalogue_proposals_members_only" value="no">
+				<p><label><input type="checkbox" id="ceam_catalogue_proposals_members_only" name="ceam_catalogue_proposals_members_only" value="yes"<?php checked( CEAM_Character_Proposals::proposals_members_only() ); ?>> <?php esc_html_e( 'Character proposals are limited to CA Members', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Only members holding the CA Member role (and administrators) can propose a character - the same gate as event registration. Untick to let any logged-in user propose, as before Stage 7.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<input type="hidden" name="ceam_catalogue_proposal_attachments" value="no">
+				<p><label><input type="checkbox" id="ceam_catalogue_proposal_attachments" name="ceam_catalogue_proposal_attachments" value="yes"<?php checked( CEAM_Character_Proposals::proposal_attachments_enabled() ); ?>> <?php esc_html_e( 'Members can attach an image and reference links to a proposal', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'The proposal form offers one image upload and a reference-links box, shown to administrators during moderation. Untick to return to name/franchise/description-only proposals; images and links already submitted stay stored and visible.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<input type="hidden" name="ceam_catalogue_costume_photos" value="no">
+				<p><label><input type="checkbox" id="ceam_catalogue_costume_photos" name="ceam_catalogue_costume_photos" value="yes"<?php checked( CEAM_Public::costume_photos_enabled() ); ?>> <?php esc_html_e( 'Members can add a costume photo to each activity when registering', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Each attendance activity on the registration form gains an optional photo of the member\'s own costume, shown to the member in My Registrations and to administrators on the registration. Untick to hide the upload fields; photos already uploaded stay stored and visible.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				</section>
+				<section class="ceam-settings-panel">
+			<h2><?php esc_html_e( 'Archive', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Stage 8 behaviour. Events are archived automatically the day after they end, and appear on the Previous events list. The hidden field before the checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
+				<input type="hidden" name="ceam_archive_freeze" value="no">
+				<p><label><input type="checkbox" id="ceam_archive_freeze" name="ceam_archive_freeze" value="yes"<?php checked( CEAM_Archive::freeze_enabled() ); ?>> <?php esc_html_e( 'Freeze archived events', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, as agreed: while an event is archived, the event, its activities and its registrations cannot be changed. To change one, un-archive it first - saving it on the Events screen with a different status. Untick to let archived events stay editable, as they were before Stage 8.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				</section>
+				<section class="ceam-settings-panel">
+			<h2><?php esc_html_e( 'Gallery', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'The public Gallery, the [ceam_gallery] shortcode in the reference on the Advanced tab. The Event gallery screen stays the one home for event photos: an archived event with at least one approved photo appears, its cover image whole as the hero, or its first approved photo where there is no cover, and a cover on its own never appears. Pending photos never show. Photos are ordered by hand on the Event gallery screen, pending and approved together, and an administrator adding photos chooses the credit there, no credit or any user. A frozen archived event cannot be changed until it is un-archived or the freeze in the Archive panel is turned off, its gallery included.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><label><?php esc_html_e( 'Photos before See more', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_gallery_photos_before_more" name="ceam_gallery_photos_before_more" value="<?php echo esc_attr( CEAM_Event_Gallery::photos_before_more() ); ?>" min="1" max="24" step="1" style="width: 5em;"></label>
+			<label for="ceam_gallery_order"><?php esc_html_e( 'Gallery order', 'cosplay-event-attendees-manager' ); ?></label> <select id="ceam_gallery_order" name="ceam_gallery_order"><option value="newest" <?php selected( CEAM_Event_Gallery::gallery_order(), 'newest' ); ?>><?php esc_html_e( 'Newest first', 'cosplay-event-attendees-manager' ); ?></option><option value="oldest" <?php selected( CEAM_Event_Gallery::gallery_order(), 'oldest' ); ?>><?php esc_html_e( 'Oldest first', 'cosplay-event-attendees-manager' ); ?></option></select><br>
+			<small><?php esc_html_e( '4 photos by default, the hero not counted, clamped to 1-24, with the rest under See more and its count worked out from the photos actually there. Newest first by default; an archived event with no start date sits after the dated events either way.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				</section>
+				<section class="ceam-settings-panel">
+			<h2><?php esc_html_e( 'Reports & exports', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Stage 9 behaviour. The hidden field before the checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
+				<input type="hidden" name="ceam_reports_include_emails" value="no">
+				<p><label><input type="checkbox" id="ceam_reports_include_emails" name="ceam_reports_include_emails" value="yes"<?php checked( CEAM_Reports::include_emails_in_exports() ); ?>> <?php esc_html_e( 'Include email addresses in CSV exports', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Off by default, as agreed: the registrations and members CSV exports from the Reports screen list names but no email addresses. Tick to add an email column to those two exports. No other export carries email addresses either way - the catalogue export has none to include.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				</section>
+				</div>
+				<?php $this->settings_save_button( $ceam_tab ); ?>
+			</form>
+			<?php elseif ( 'email' === $ceam_tab ) : ?>
+			<form method="post" action="options.php" data-ceam-settings-form="1">
+				<?php settings_fields( $ceam_tabs[ $ceam_tab ]['group'] ); ?>
+				<?php if ( $ceam_tabs[ $ceam_tab ]['top_save'] ) { $this->settings_save_button( $ceam_tab ); } ?>
+				<div class="ceam-settings-grid">
+				<section class="ceam-settings-panel">
 			<h2><?php esc_html_e( 'Notifications', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'Email notifications (Stage 6). Every email the plugin sends uses the From settings below and is recorded in the Mail log (Event Attendees → Mail log). Each email type can be switched off individually; the defaults are the agreed Stage 6 behaviour. Transactional emails - registration status, membership decisions and proposal outcomes - always go to the member concerned; the My Profile opt-out only covers announcements and the automatic new-event email.', 'cosplay-event-attendees-manager' ); ?></p>
 				<p><label for="ceam_mail_from_email"><?php esc_html_e( 'From email address', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_mail_from_email" name="ceam_mail_from_email" type="email" class="regular-text" value="<?php echo esc_attr( get_option( 'ceam_mail_from_email', '' ) ); ?>" placeholder="<?php echo esc_attr( get_option( 'admin_email' ) ); ?>"><br><small><?php esc_html_e( 'The address plugin emails come from. Leave empty to use the site admin email.', 'cosplay-event-attendees-manager' ); ?></small></p>
@@ -647,87 +783,140 @@ class CEAM_Admin {
 				<p><label for="ceam_mail_admin_recipient"><?php esc_html_e( 'Admin notification recipient', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_mail_admin_recipient" name="ceam_mail_admin_recipient" type="email" class="regular-text" value="<?php echo esc_attr( get_option( 'ceam_mail_admin_recipient', '' ) ); ?>" placeholder="<?php echo esc_attr( get_option( 'admin_email' ) ); ?>"><br><small><?php esc_html_e( 'Where the admin alert emails (new registrations, new proposals) are sent. Leave empty to use the site admin email.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<h3><?php esc_html_e( 'Bulk mail and the hourly limit', 'cosplay-event-attendees-manager' ); ?></h3>
 				<p><label for="ceam_mail_hourly_limit"><?php esc_html_e( 'Maximum CEAM emails per hour', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_mail_hourly_limit" name="ceam_mail_hourly_limit" type="number" min="1" max="500" step="1" value="<?php echo esc_attr( CEAM_Mail::hourly_limit() ); ?>" style="width: 6em;"><br><small><?php esc_html_e( '80 by default, clamped to 1-500. Keep it safely below the host limit, because the host counts the whole domain: WordPress core, other plugins and the mailbox itself, none of which CEAM can see. Announcements, event mailshots, the ported members email, past participant invitations and member vote invitations are queued and handed over in batches of up to 25 every five minutes, under this ceiling in any rolling hour, counting failed attempts as well. Everyday emails about one person, and test emails, still go at once even where the ceiling is already reached, because this setting governs bulk headroom and the gap below the host limit is there for them; they count towards the hour, so the queue yields. Progress, pause, cancel and rejected invitations are on the Mail queue screen. Handed to the mail system is never proof of delivery.', 'cosplay-event-attendees-manager' ); ?></small></p>
-				<h3><?php esc_html_e( 'Email types', 'cosplay-event-attendees-manager' ); ?></h3>
+				</section>
+				<section class="ceam-settings-panel">
+					<h2><?php esc_html_e( 'Email types and wording', 'cosplay-event-attendees-manager' ); ?></h2>
+				<h3><?php esc_html_e( 'Switches', 'cosplay-event-attendees-manager' ); ?></h3>
 				<?php foreach ( CEAM_Mail::get_email_types() as $mail_type => $mail_type_definition ) : ?>
 				<input type="hidden" name="ceam_mail_notify_<?php echo esc_attr( $mail_type ); ?>" value="no">
-				<p><label><input type="checkbox" name="ceam_mail_notify_<?php echo esc_attr( $mail_type ); ?>" value="yes"<?php checked( CEAM_Mail::type_enabled( $mail_type ) ); ?>> <?php echo esc_html( $mail_type_definition['label'] ); ?></label></p>
+				<p><label><input type="checkbox" id="ceam_mail_notify_<?php echo esc_attr( $mail_type ); ?>" name="ceam_mail_notify_<?php echo esc_attr( $mail_type ); ?>" value="yes"<?php checked( CEAM_Mail::type_enabled( $mail_type ) ); ?>> <?php echo esc_html( $mail_type_definition['label'] ); ?></label></p>
 				<?php endforeach; ?>
 				<h3><?php esc_html_e( 'Email wording', 'cosplay-event-attendees-manager' ); ?></h3>
 				<p><?php esc_html_e( 'The subject and message for each member-facing email are edited on their own screen, one template at a time:', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-email-templates' ) ); ?>"><?php esc_html_e( 'Email templates', 'cosplay-event-attendees-manager' ); ?></a></p>
+				</section>
+				</div>
+				<?php $this->settings_save_button( $ceam_tab ); ?>
+			</form>
+			<div class="ceam-settings-grid">
+				<section class="ceam-settings-panel">
+			<h2><?php esc_html_e( 'Send a test email', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Send a test email to the admin notification recipient, using the From settings above, to check the site\'s mail is working. The test is recorded in the Mail log.', 'cosplay-event-attendees-manager' ); ?></p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="ceam_send_test_email">
+				<?php wp_nonce_field( 'ceam_send_test_email' ); ?>
+				<?php submit_button( __( 'Send test email', 'cosplay-event-attendees-manager' ), 'secondary', 'submit', false ); ?>
+			</form>
+				</section>
+			</div>
+			<?php elseif ( 'enquiries' === $ceam_tab ) : ?>
+			<form method="post" action="options.php" data-ceam-settings-form="1">
+				<?php settings_fields( $ceam_tabs[ $ceam_tab ]['group'] ); ?>
+				<?php if ( $ceam_tabs[ $ceam_tab ]['top_save'] ) { $this->settings_save_button( $ceam_tab ); } ?>
+				<div class="ceam-settings-grid">
+				<section class="ceam-settings-panel">
 			<h2><?php esc_html_e( 'Event appearance enquiries', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'The private enquiry pipeline behind [ceam_appearance_enquiry]. The form is off by default until its page and privacy wording are ready; manual enquiries in the admin work either way. Nothing is published and no member is emailed automatically, and retention periods only drive a review count in the inbox - nothing is deleted by itself.', 'cosplay-event-attendees-manager' ); ?></p>
 				<input type="hidden" name="ceam_enquiry_form_enabled" value="no">
-				<p><label><input type="checkbox" name="ceam_enquiry_form_enabled" value="yes"<?php checked( CEAM_Enquiries::form_enabled() ); ?>> <?php esc_html_e( 'Public enquiry form enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Off by default. While off, the shortcode shows a short not-open message and accepts nothing.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<p><label><input type="checkbox" id="ceam_enquiry_form_enabled" name="ceam_enquiry_form_enabled" value="yes"<?php checked( CEAM_Enquiries::form_enabled() ); ?>> <?php esc_html_e( 'Public enquiry form enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Off by default. While off, the shortcode shows a short not-open message and accepts nothing.', 'cosplay-event-attendees-manager' ); ?></span></p>
 				<input type="hidden" name="ceam_enquiry_verification" value="no">
-				<p><label><input type="checkbox" name="ceam_enquiry_verification" value="yes"<?php checked( CEAM_Enquiries::verification_enabled() ); ?>> <?php esc_html_e( 'Verify the organiser email address', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. A public enquiry stays unverified, with no admin alert, until the single-use link in its verification email is used.', 'cosplay-event-attendees-manager' ); ?></span></p>
-				<p><label for="ceam_enquiry_alert_recipient"><?php esc_html_e( 'Enquiry alert recipient', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_enquiry_alert_recipient" name="ceam_enquiry_alert_recipient" type="email" class="regular-text" value="<?php echo esc_attr( get_option( 'ceam_enquiry_alert_recipient', '' ) ); ?>" placeholder="<?php echo esc_attr( CEAM_Mail::get_admin_recipient() ); ?>"><br><small><?php esc_html_e( 'Where verified-enquiry alerts go. Leave empty to use the admin notification recipient above.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				<p><label><input type="checkbox" id="ceam_enquiry_verification" name="ceam_enquiry_verification" value="yes"<?php checked( CEAM_Enquiries::verification_enabled() ); ?>> <?php esc_html_e( 'Verify the organiser email address', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. A public enquiry stays unverified, with no admin alert, until the single-use link in its verification email is used.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<p><label for="ceam_enquiry_alert_recipient"><?php esc_html_e( 'Enquiry alert recipient', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_enquiry_alert_recipient" name="ceam_enquiry_alert_recipient" type="email" class="regular-text" value="<?php echo esc_attr( get_option( 'ceam_enquiry_alert_recipient', '' ) ); ?>" placeholder="<?php echo esc_attr( CEAM_Mail::get_admin_recipient() ); ?>"><br><small><?php esc_html_e( 'Where verified-enquiry alerts go. Leave empty to use the admin notification recipient on the Email tab.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><label for="ceam_enquiry_response_promise"><?php esc_html_e( 'Response-time wording', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_enquiry_response_promise" name="ceam_enquiry_response_promise" type="text" class="regular-text" maxlength="200" value="<?php echo esc_attr( CEAM_Enquiries::response_promise() ); ?>"><br><small><?php esc_html_e( 'Blank by default, and blank makes no promise at all. Only set a time the team can really keep, for example "We aim to reply within seven days."', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><label for="ceam_enquiry_privacy_url"><?php esc_html_e( 'Privacy notice URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_enquiry_privacy_url" name="ceam_enquiry_privacy_url" type="url" value="<?php echo esc_attr( CEAM_Enquiries::privacy_url() ); ?>" size="80"><br><small><?php esc_html_e( 'Linked beside the privacy tick box. Set this before opening the form.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><label for="ceam_enquiry_privacy_contact"><?php esc_html_e( 'Responsible for enquiry data', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_enquiry_privacy_contact" name="ceam_enquiry_privacy_contact" type="text" class="regular-text" maxlength="200" value="<?php echo esc_attr( get_option( 'ceam_enquiry_privacy_contact', '' ) ); ?>" placeholder="<?php echo esc_attr( CEAM_Enquiries::privacy_contact() ); ?>"><br><small><?php esc_html_e( 'Shown in the privacy tick box. Leave empty for Cosplay Allstars, via the site administrator.', 'cosplay-event-attendees-manager' ); ?></small></p>
 				<p><label for="ceam_enquiry_privacy_version"><?php esc_html_e( 'Privacy notice version', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_enquiry_privacy_version" name="ceam_enquiry_privacy_version" type="text" maxlength="50" value="<?php echo esc_attr( CEAM_Enquiries::privacy_version() ); ?>"><br><small><?php esc_html_e( 'Recorded on each public enquiry, so it is clear which wording was shown.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				</section>
+				<section class="ceam-settings-panel">
+					<h2><?php esc_html_e( 'Enquiry limits and conversation', 'cosplay-event-attendees-manager' ); ?></h2>
 				<p>
-				<label><?php esc_html_e( 'Verification link days', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_token_days" value="<?php echo esc_attr( CEAM_Enquiries::token_days() ); ?>" step="1" style="width: 5em;"></label>
-				<label><?php esc_html_e( 'Enquiries per address per day', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_rate_ip" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_rate_ip', 10, 1, 500 ) ); ?>" step="1" style="width: 5em;"></label>
-				<label><?php esc_html_e( 'Enquiries per email per day', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_rate_email" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_rate_email', 5, 1, 500 ) ); ?>" step="1" style="width: 5em;"></label><br>
+				<label><?php esc_html_e( 'Verification link days', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_enquiry_token_days" name="ceam_enquiry_token_days" value="<?php echo esc_attr( CEAM_Enquiries::token_days() ); ?>" step="1" style="width: 5em;"></label>
+				<label><?php esc_html_e( 'Enquiries per address per day', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_enquiry_rate_ip" name="ceam_enquiry_rate_ip" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_rate_ip', 10, 1, 500 ) ); ?>" step="1" style="width: 5em;"></label>
+				<label><?php esc_html_e( 'Enquiries per email per day', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_enquiry_rate_email" name="ceam_enquiry_rate_email" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_rate_email', 5, 1, 500 ) ); ?>" step="1" style="width: 5em;"></label><br>
 				<span><?php esc_html_e( 'Defaults: a 7-day single-use link, 10 accepted enquiries a day from one hashed network address and 5 from one email address. The email limit is also the verification-mail limit.', 'cosplay-event-attendees-manager' ); ?></span></p>
 				<input type="hidden" name="ceam_enquiry_thread_enabled" value="no">
-				<p><label><input type="checkbox" name="ceam_enquiry_thread_enabled" value="yes"<?php checked( CEAM_Enquiries::thread_enabled() ); ?>> <?php esc_html_e( 'Shared enquiry conversation enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, and inert until an administrator sends a link or a shared reply: installing, a public submission and a manual entry send no conversation email. Untick to refuse every secure link at once. Messages stay as the record.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<p><label><input type="checkbox" id="ceam_enquiry_thread_enabled" name="ceam_enquiry_thread_enabled" value="yes"<?php checked( CEAM_Enquiries::thread_enabled() ); ?>> <?php esc_html_e( 'Shared enquiry conversation enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, and inert until an administrator sends a link or a shared reply: installing, a public submission and a manual entry send no conversation email. Untick to refuse every secure link at once. Messages stay as the record.', 'cosplay-event-attendees-manager' ); ?></span></p>
 				<p>
-					<label><?php esc_html_e( 'Conversation link days', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_thread_days" value="<?php echo esc_attr( CEAM_Enquiries::thread_days() ); ?>" step="1" style="width: 5em;"></label>
-					<label><?php esc_html_e( 'Secure link requests per address per hour', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_thread_rate_hour" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_thread_rate_hour', 60, 5, 500 ) ); ?>" step="1" style="width: 5em;"></label>
-					<label><?php esc_html_e( 'Organiser changes per enquiry per day', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_thread_write_day" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_thread_write_day', 20, 1, 200 ) ); ?>" step="1" style="width: 5em;"></label><br>
+					<label><?php esc_html_e( 'Conversation link days', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_enquiry_thread_days" name="ceam_enquiry_thread_days" value="<?php echo esc_attr( CEAM_Enquiries::thread_days() ); ?>" step="1" style="width: 5em;"></label>
+					<label><?php esc_html_e( 'Secure link requests per address per hour', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_enquiry_thread_rate_hour" name="ceam_enquiry_thread_rate_hour" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_thread_rate_hour', 60, 5, 500 ) ); ?>" step="1" style="width: 5em;"></label>
+					<label><?php esc_html_e( 'Organiser changes per enquiry per day', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_enquiry_thread_write_day" name="ceam_enquiry_thread_write_day" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_thread_write_day', 20, 1, 200 ) ); ?>" step="1" style="width: 5em;"></label><br>
 					<span><?php esc_html_e( 'Defaults: one live 30 day link per enquiry, replaced by a new link or reply, 60 secure link requests an hour from one hashed network address, and 20 organiser messages, detail changes and withdrawals per enquiry per day.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				</section>
+				<section class="ceam-settings-panel">
+					<h2><?php esc_html_e( 'Enquiry retention', 'cosplay-event-attendees-manager' ); ?></h2>
 				<p>
-				<label><?php esc_html_e( 'Spam retention days', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_retention_spam_days" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_retention_spam_days', 30, 1, 3650 ) ); ?>" step="1" style="width: 5em;"></label>
-				<label><?php esc_html_e( 'Declined retention months', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_retention_declined_months" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_retention_declined_months', 12, 1, 240 ) ); ?>" step="1" style="width: 5em;"></label>
-				<label><?php esc_html_e( 'Confirmed retention years', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_enquiry_retention_confirmed_years" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_retention_confirmed_years', 3, 1, 50 ) ); ?>" step="1" style="width: 5em;"></label><br>
+				<label><?php esc_html_e( 'Spam retention days', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_enquiry_retention_spam_days" name="ceam_enquiry_retention_spam_days" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_retention_spam_days', 30, 1, 3650 ) ); ?>" step="1" style="width: 5em;"></label>
+				<label><?php esc_html_e( 'Declined retention months', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_enquiry_retention_declined_months" name="ceam_enquiry_retention_declined_months" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_retention_declined_months', 12, 1, 240 ) ); ?>" step="1" style="width: 5em;"></label>
+				<label><?php esc_html_e( 'Confirmed retention years', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_enquiry_retention_confirmed_years" name="ceam_enquiry_retention_confirmed_years" value="<?php echo esc_attr( CEAM_Enquiries::int_setting( 'ceam_enquiry_retention_confirmed_years', 3, 1, 50 ) ); ?>" step="1" style="width: 5em;"></label><br>
 				<span><?php esc_html_e( 'Starting schedule: spam 30 days, declined or withdrawn 12 months, confirmed 3 years. Review counts only; no silent deletion.', 'cosplay-event-attendees-manager' ); ?></span></p>
-			<h2><?php esc_html_e( 'Member notices', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'A new feature announces itself at the very top of My Dashboard, where the [ceam_member_notice] shortcode sits: the notice is bundled with the feature release, each member can dismiss it once they have read it, and bug-fix releases never change it, so a dismissed notice stays dismissed. There is no notice text to write and nothing to switch on or off for a release.', 'cosplay-event-attendees-manager' ); ?></p>
-			<input type="hidden" name="ceam_feature_notices_enabled" value="no">
-			<p><label><input type="checkbox" name="ceam_feature_notices_enabled" value="yes"<?php checked( CEAM_Feature_Notice::notices_enabled() ); ?>> <?php esc_html_e( 'Show automatic new-feature notices to members', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. This is only a kill switch: untick to stop feature notices appearing at all. Dismissals already recorded stay recorded, and the [ceam_version] sidebar version is unaffected.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				</section>
+				</div>
+				<?php $this->settings_save_button( $ceam_tab ); ?>
+			</form>
+			<?php elseif ( 'dashboards' === $ceam_tab ) : ?>
+			<form method="post" action="options.php" data-ceam-settings-form="1">
+				<?php settings_fields( $ceam_tabs[ $ceam_tab ]['group'] ); ?>
+				<?php if ( $ceam_tabs[ $ceam_tab ]['top_save'] ) { $this->settings_save_button( $ceam_tab ); } ?>
+				<div class="ceam-settings-grid">
+				<section class="ceam-settings-panel">
 			<h2><?php esc_html_e( 'Display dashboards', 'cosplay-event-attendees-manager' ); ?></h2>
 			<?php $display_settings = CEAM_Display_Dashboards::settings(); ?>
 			<p><?php esc_html_e( 'Jarvis, the Star Wars inspired console, the Toy Story inspired console, the Ghostbusters inspired console the Back to the Future inspired console and the Doctor Who inspired console are full screen skins over one shared display data contract, so all six use the same events and counts. The dashboards index page lists every switched on console with a preview and a link, and reads the switches only, with no event, count or member data. They are public at the addresses below. Planned events appear there only, marked UNCONFIRMED with no invented exact date or countdown; drafts and undated private enquiry conversions never appear, and every other public CEAM page is unchanged. The Star Wars emblems and radar fighters, the Toy Story claw machine and toys, the Ghostbusters containment unit and meter the Back to the Future circuits, dashboard and clock tower and the Doctor Who console room, roundels and vortex are original CEAM code, with no official logo or artwork.', 'cosplay-event-attendees-manager' ); ?></p>
 			<p><?php esc_html_e( 'For Fun hub:', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( CEAM_Display_Dashboards::for_fun_url() ); ?>"><?php echo esc_html( CEAM_Display_Dashboards::for_fun_url() ); ?></a><br><?php esc_html_e( 'Dashboards index:', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( CEAM_Display_Dashboards::index_url() ); ?>"><?php echo esc_html( CEAM_Display_Dashboards::index_url() ); ?></a><br><?php esc_html_e( 'Jarvis:', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( CEAM_Display_Dashboards::jarvis_url() ); ?>"><?php echo esc_html( CEAM_Display_Dashboards::jarvis_url() ); ?></a><br><?php esc_html_e( 'Star Wars inspired:', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( CEAM_Display_Dashboards::star_wars_url() ); ?>"><?php echo esc_html( CEAM_Display_Dashboards::star_wars_url() ); ?></a><br><?php esc_html_e( 'Toy Story inspired:', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( CEAM_Display_Dashboards::toy_story_url() ); ?>"><?php echo esc_html( CEAM_Display_Dashboards::toy_story_url() ); ?></a><br><?php esc_html_e( 'Ghostbusters inspired:', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( CEAM_Display_Dashboards::ghostbusters_url() ); ?>"><?php echo esc_html( CEAM_Display_Dashboards::ghostbusters_url() ); ?></a><br><?php esc_html_e( 'Back to the Future inspired:', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( CEAM_Display_Dashboards::back_to_the_future_url() ); ?>"><?php echo esc_html( CEAM_Display_Dashboards::back_to_the_future_url() ); ?></a><br><?php esc_html_e( 'Doctor Who inspired:', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( CEAM_Display_Dashboards::doctor_who_url() ); ?>"><?php echo esc_html( CEAM_Display_Dashboards::doctor_who_url() ); ?></a></p>
 			<input type="hidden" name="ceam_display_for_fun_enabled" value="no">
-			<p><label><input type="checkbox" name="ceam_display_for_fun_enabled" value="yes"<?php checked( $display_settings['for_fun_enabled'] ); ?>> <?php esc_html_e( 'For Fun hub page enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. The parent page above the dashboards index, one card for each child page that exists and is switched on, Dashboards and the eight For Fun pages below, with no member, event or count data. The Dashboards card is absent while the index is off or every console is off, and the hub shows an honest empty state only where no card at all can be shown. Untick to return a plain not available page at the hub address. A genuine WordPress page at for-fun wins that address either way, and this screen then links to the query form. CEAM does not change any menu by itself: point the FOR FUN menu entry at the hub address above and leave its Dashboards child on the index address.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<p><label><input type="checkbox" id="ceam_display_for_fun_enabled" name="ceam_display_for_fun_enabled" value="yes"<?php checked( $display_settings['for_fun_enabled'] ); ?>> <?php esc_html_e( 'For Fun hub page enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. The parent page above the dashboards index, one card for each child page that exists and is switched on, Dashboards and the eight For Fun pages on the For Fun tab, with no member, event or count data. The Dashboards card is absent while the index is off or every console is off, and the hub shows an honest empty state only where no card at all can be shown. Untick to return a plain not available page at the hub address. A genuine WordPress page at for-fun wins that address either way, and this screen then links to the query form. CEAM does not change any menu by itself: point the FOR FUN menu entry at the hub address above and leave its Dashboards child on the index address.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<input type="hidden" name="ceam_display_index_enabled" value="no">
-			<p><label><input type="checkbox" name="ceam_display_index_enabled" value="yes"<?php checked( $display_settings['index_enabled'] ); ?>> <?php esc_html_e( 'Dashboards index page enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. The index lists every switched on console with an original preview and a link, and shows an honest empty state where none is switched on. Untick to return a plain not available page at the index address. A genuine WordPress page at dashboards wins that address either way, and this screen then links to the query form.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<p><label><input type="checkbox" id="ceam_display_index_enabled" name="ceam_display_index_enabled" value="yes"<?php checked( $display_settings['index_enabled'] ); ?>> <?php esc_html_e( 'Dashboards index page enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. The index lists every switched on console with an original preview and a link, and shows an honest empty state where none is switched on. Untick to return a plain not available page at the index address. A genuine WordPress page at dashboards wins that address either way, and this screen then links to the query form.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<input type="hidden" name="ceam_display_jarvis_enabled" value="no">
-			<p><label><input type="checkbox" name="ceam_display_jarvis_enabled" value="yes"<?php checked( $display_settings['jarvis_enabled'] ); ?>> <?php esc_html_e( 'Jarvis console enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Untick to return a plain not available page at the Jarvis address.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<p><label><input type="checkbox" id="ceam_display_jarvis_enabled" name="ceam_display_jarvis_enabled" value="yes"<?php checked( $display_settings['jarvis_enabled'] ); ?>> <?php esc_html_e( 'Jarvis console enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Untick to return a plain not available page at the Jarvis address.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<input type="hidden" name="ceam_display_star_wars_enabled" value="no">
-			<p><label><input type="checkbox" name="ceam_display_star_wars_enabled" value="yes"<?php checked( $display_settings['star_wars_enabled'] ); ?>> <?php esc_html_e( 'Star Wars inspired console enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Untick to return a plain not available page at the Star Wars address.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<p><label><input type="checkbox" id="ceam_display_star_wars_enabled" name="ceam_display_star_wars_enabled" value="yes"<?php checked( $display_settings['star_wars_enabled'] ); ?>> <?php esc_html_e( 'Star Wars inspired console enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Untick to return a plain not available page at the Star Wars address.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<input type="hidden" name="ceam_display_toy_story_enabled" value="no">
-			<p><label><input type="checkbox" name="ceam_display_toy_story_enabled" value="yes"<?php checked( $display_settings['toy_story_enabled'] ); ?>> <?php esc_html_e( 'Toy Story inspired console enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Untick to return a plain not available page at the Toy Story address. Every setting below is shared by all four consoles, apart from each character image address.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<p><label><input type="checkbox" id="ceam_display_toy_story_enabled" name="ceam_display_toy_story_enabled" value="yes"<?php checked( $display_settings['toy_story_enabled'] ); ?>> <?php esc_html_e( 'Toy Story inspired console enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Untick to return a plain not available page at the Toy Story address. Every setting below is shared by all four consoles, apart from each character image address.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<input type="hidden" name="ceam_display_ghostbusters_enabled" value="no">
-			<p><label><input type="checkbox" name="ceam_display_ghostbusters_enabled" value="yes"<?php checked( $display_settings['ghostbusters_enabled'] ); ?>> <?php esc_html_e( 'Ghostbusters inspired console enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Untick to return a plain not available page at the Ghostbusters address.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<p><label><input type="checkbox" id="ceam_display_ghostbusters_enabled" name="ceam_display_ghostbusters_enabled" value="yes"<?php checked( $display_settings['ghostbusters_enabled'] ); ?>> <?php esc_html_e( 'Ghostbusters inspired console enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Untick to return a plain not available page at the Ghostbusters address.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<input type="hidden" name="ceam_display_back_to_the_future_enabled" value="no">
-			<p><label><input type="checkbox" name="ceam_display_back_to_the_future_enabled" value="yes"<?php checked( $display_settings['back_to_the_future_enabled'] ); ?>> <?php esc_html_e( 'Back to the Future inspired console enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Untick to return a plain not available page at the Back to the Future address.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<p><label><input type="checkbox" id="ceam_display_back_to_the_future_enabled" name="ceam_display_back_to_the_future_enabled" value="yes"<?php checked( $display_settings['back_to_the_future_enabled'] ); ?>> <?php esc_html_e( 'Back to the Future inspired console enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Untick to return a plain not available page at the Back to the Future address.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<input type="hidden" name="ceam_display_doctor_who_enabled" value="no">
-			<p><label><input type="checkbox" name="ceam_display_doctor_who_enabled" value="yes"<?php checked( $display_settings['doctor_who_enabled'] ); ?>> <?php esc_html_e( 'Doctor Who inspired console enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Untick to return a plain not available page at the Doctor Who address.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<p><label><input type="checkbox" id="ceam_display_doctor_who_enabled" name="ceam_display_doctor_who_enabled" value="yes"<?php checked( $display_settings['doctor_who_enabled'] ); ?>> <?php esc_html_e( 'Doctor Who inspired console enabled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Untick to return a plain not available page at the Doctor Who address.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				</section>
+				<section class="ceam-settings-panel">
+					<h2><?php esc_html_e( 'Console panels and visit counter', 'cosplay-event-attendees-manager' ); ?></h2>
 			<input type="hidden" name="ceam_display_dashboard_links_enabled" value="no">
-			<p><label><input type="checkbox" name="ceam_display_dashboard_links_enabled" value="yes"<?php checked( $display_settings['dashboard_links_enabled'] ); ?>> <?php esc_html_e( 'Previous and next dashboard links', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Big themed links at the bottom of each console, in dashboards index order and wrapping at the ends, so a visitor can keep scrolling between the dashboards. A switched off console is skipped, one switched on console shows no links, and two show one link to the other dashboard rather than two links to the same address. They read the switches and addresses only, with no member data and no tracking beyond the visit counter when the destination loads. Untick for a wall screen that should stay one console. The breadcrumbs at the top are unaffected.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<p><label><input type="checkbox" id="ceam_display_dashboard_links_enabled" name="ceam_display_dashboard_links_enabled" value="yes"<?php checked( $display_settings['dashboard_links_enabled'] ); ?>> <?php esc_html_e( 'Previous and next dashboard links', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Big themed links at the bottom of each console, in dashboards index order and wrapping at the ends, so a visitor can keep scrolling between the dashboards. A switched off console is skipped, one switched on console shows no links, and two show one link to the other dashboard rather than two links to the same address. They read the switches and addresses only, with no member data and no tracking beyond the visit counter when the destination loads. Untick for a wall screen that should stay one console. The breadcrumbs at the top are unaffected.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<input type="hidden" name="ceam_display_members_panel_enabled" value="no">
-			<p><label><input type="checkbox" name="ceam_display_members_panel_enabled" value="yes"<?php checked( $display_settings['members_panel'] ); ?>> <?php esc_html_e( 'Members panel for logged in members', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Active CEAM members and administrators may see random Public or Members only profiles with a local photo, genuine favourite cosplay and bio. Private profiles are excluded, and public visitors receive no member panel data at all.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<p><label><input type="checkbox" id="ceam_display_members_panel_enabled" name="ceam_display_members_panel_enabled" value="yes"<?php checked( $display_settings['members_panel'] ); ?>> <?php esc_html_e( 'Members panel for logged in members', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Active CEAM members and administrators may see random Public or Members only profiles with a local photo, genuine favourite cosplay and bio. Private profiles are excluded, and public visitors receive no member panel data at all.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<input type="hidden" name="ceam_display_sound_allowed" value="no">
-			<p><label><input type="checkbox" name="ceam_display_sound_allowed" value="yes"<?php checked( $display_settings['sound_allowed'] ); ?>> <?php esc_html_e( 'Allow a visitor to switch console sound on', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Sound always starts off and never plays until the visitor uses the control.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<p><label><input type="checkbox" id="ceam_display_sound_allowed" name="ceam_display_sound_allowed" value="yes"<?php checked( $display_settings['sound_allowed'] ); ?>> <?php esc_html_e( 'Allow a visitor to switch console sound on', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. Sound always starts off and never plays until the visitor uses the control.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<input type="hidden" name="ceam_display_visit_counter_enabled" value="no">
-			<p><label><input type="checkbox" name="ceam_display_visit_counter_enabled" value="yes"<?php checked( CEAM_Dashboard_Visits::counter_enabled() ); ?>> <?php esc_html_e( 'Count dashboard visits', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. The For Fun hub and the dashboards are served by CEAM without the theme, so site analytics probably never see them. CEAM keeps one count per page per day in the site timezone, and nothing else: no cookies, no IP addresses, no user agents, no referrers, no member tracking and no row per visit. They are visits or page loads, never unique visitors, because without tracking CEAM cannot know how many people they were. Only a served page counts, never a switched off console, a missing page or a HEAD check, and obvious bots and health checks are skipped without storing anything about them. Some bots will still count and some real loads may be answered by a cache first. Untick to stop new counts; nothing already counted is deleted.', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-reports#ceam-dashboard-visits' ) ); ?>"><?php esc_html_e( 'See dashboard visits on Reports', 'cosplay-event-attendees-manager' ); ?></a>.</span></p>
+			<p><label><input type="checkbox" id="ceam_display_visit_counter_enabled" name="ceam_display_visit_counter_enabled" value="yes"<?php checked( CEAM_Dashboard_Visits::counter_enabled() ); ?>> <?php esc_html_e( 'Count dashboard visits', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. The For Fun hub and the dashboards are served by CEAM without the theme, so site analytics probably never see them. CEAM keeps one count per page per day in the site timezone, and nothing else: no cookies, no IP addresses, no user agents, no referrers, no member tracking and no row per visit. They are visits or page loads, never unique visitors, because without tracking CEAM cannot know how many people they were. Only a served page counts, never a switched off console, a missing page or a HEAD check, and obvious bots and health checks are skipped without storing anything about them. Some bots will still count and some real loads may be answered by a cache first. Untick to stop new counts; nothing already counted is deleted.', 'cosplay-event-attendees-manager' ); ?> <a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-reports#ceam-dashboard-visits' ) ); ?>"><?php esc_html_e( 'See dashboard visits on Reports', 'cosplay-event-attendees-manager' ); ?></a>.</span></p>
 			<input type="hidden" name="ceam_display_visit_count_admins" value="no">
-			<p><label><input type="checkbox" name="ceam_display_visit_count_admins" value="yes"<?php checked( CEAM_Dashboard_Visits::count_admins() ); ?>> <?php esc_html_e( 'Count logged in administrators too', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Off by default, so testing a console does not inflate the figures. Tick only if administrator page loads should count as well. Either way no account is recorded: the check decides whether to add one to the day, and the day still holds only a dashboard, a date and a count.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<p><label><input type="checkbox" id="ceam_display_visit_count_admins" name="ceam_display_visit_count_admins" value="yes"<?php checked( CEAM_Dashboard_Visits::count_admins() ); ?>> <?php esc_html_e( 'Count logged in administrators too', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Off by default, so testing a console does not inflate the figures. Tick only if administrator page loads should count as well. Either way no account is recorded: the check decides whether to add one to the day, and the day still holds only a dashboard, a date and a count.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				</section>
+				<section class="ceam-settings-panel">
+					<h2><?php esc_html_e( 'Display facts', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p>
-			<label><?php esc_html_e( 'Maximum events', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_display_max_events" value="<?php echo esc_attr( $display_settings['max_events'] ); ?>" min="3" max="12" step="1" style="width: 5em;"></label>
-			<label><?php esc_html_e( 'Auto cycle seconds', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_display_auto_cycle_seconds" value="<?php echo esc_attr( $display_settings['auto_cycle_seconds'] ); ?>" min="0" max="60" step="1" style="width: 5em;"></label>
-			<label><?php esc_html_e( 'Season year', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_display_season_year" value="<?php echo esc_attr( $display_settings['season_year'] ); ?>" min="2000" max="2100" step="1" style="width: 6em;"></label><br>
+			<label><?php esc_html_e( 'Maximum events', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_display_max_events" name="ceam_display_max_events" value="<?php echo esc_attr( $display_settings['max_events'] ); ?>" min="3" max="12" step="1" style="width: 5em;"></label>
+			<label><?php esc_html_e( 'Auto cycle seconds', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_display_auto_cycle_seconds" name="ceam_display_auto_cycle_seconds" value="<?php echo esc_attr( $display_settings['auto_cycle_seconds'] ); ?>" min="0" max="60" step="1" style="width: 5em;"></label>
+			<label><?php esc_html_e( 'Season year', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_display_season_year" name="ceam_display_season_year" value="<?php echo esc_attr( $display_settings['season_year'] ); ?>" min="2000" max="2100" step="1" style="width: 6em;"></label><br>
 			<span><?php esc_html_e( 'Three events show at a time, with paging and auto cycle through up to 12. Auto cycle 0 means no automatic movement. The season year names and counts the event quantity, so 2027 does not become a stale hard-coded label.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<p>
-			<label><?php esc_html_e( 'Worthing Carnival event ID', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_display_worthing_event_id" value="<?php echo esc_attr( $display_settings['worthing_event_id'] ); ?>" min="0" step="1" style="width: 7em;"></label>
-			<label><?php esc_html_e( 'Carnival Qty override', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_display_carnival_qty_override" value="<?php echo esc_attr( $display_settings['carnival_qty_override'] ); ?>" min="0" max="500" step="1" style="width: 5em;"></label><br>
+			<label><?php esc_html_e( 'Worthing Carnival event ID', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_display_worthing_event_id" name="ceam_display_worthing_event_id" value="<?php echo esc_attr( $display_settings['worthing_event_id'] ); ?>" min="0" step="1" style="width: 7em;"></label>
+			<label><?php esc_html_e( 'Carnival Qty override', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_display_carnival_qty_override" name="ceam_display_carnival_qty_override" value="<?php echo esc_attr( $display_settings['carnival_qty_override'] ); ?>" min="0" max="500" step="1" style="width: 5em;"></label><br>
 			<span><?php esc_html_e( 'Leave both at 0 normally. CEAM finds the next dated Worthing Carnival by title and derives Carnival Qty from distinct finished carnival years, so it increments after the carnival. Use the ID if the next event is renamed, and the override only if the archive and real history disagree.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<p><label for="ceam_display_max_attendance"><?php esc_html_e( 'Max Character Attendance', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_display_max_attendance" name="ceam_display_max_attendance" type="text" class="regular-text" maxlength="50" value="<?php echo esc_attr( $display_settings['max_attendance'] ); ?>">
-			<label><?php esc_html_e( 'Year', 'cosplay-event-attendees-manager' ); ?> <input type="number" name="ceam_display_max_attendance_year" value="<?php echo esc_attr( $display_settings['max_attendance_year'] ); ?>" min="2000" max="2100" step="1" style="width: 6em;"></label><br><small><?php esc_html_e( 'A display fact, not a registration count: Over 120 from the 2025 parade by default.', 'cosplay-event-attendees-manager' ); ?></small></p>
-			<h3><?php esc_html_e( 'Parade growth', 'cosplay-event-attendees-manager' ); ?></h3>
+			<label><?php esc_html_e( 'Year', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_display_max_attendance_year" name="ceam_display_max_attendance_year" value="<?php echo esc_attr( $display_settings['max_attendance_year'] ); ?>" min="2000" max="2100" step="1" style="width: 6em;"></label><br><small><?php esc_html_e( 'A display fact, not a registration count: Over 120 from the 2025 parade by default.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				</section>
+				<section class="ceam-settings-panel">
+					<h2><?php esc_html_e( 'Character images', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><label for="ceam_display_jarvis_character_image_url"><?php esc_html_e( 'Jarvis Sir Reginald image URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_display_jarvis_character_image_url" name="ceam_display_jarvis_character_image_url" type="url" value="<?php echo esc_attr( get_option( CEAM_Display_Dashboards::JARVIS_IMAGE_OPTION, '' ) ); ?>" size="80"><br><small><?php esc_html_e( 'Upload the approved Sir Reginald blueprint to the Media Library and paste its address here. Leave empty to show no character image.', 'cosplay-event-attendees-manager' ); ?></small></p>
+			<p><label for="ceam_display_star_wars_character_image_url"><?php esc_html_e( 'Star Wars Mr No Stripe hologram image URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_display_star_wars_character_image_url" name="ceam_display_star_wars_character_image_url" type="url" value="<?php echo esc_attr( get_option( CEAM_Display_Dashboards::STAR_WARS_IMAGE_OPTION, '' ) ); ?>" size="80"><br><small><?php esc_html_e( 'Upload the approved Mr No Stripe hologram to the Media Library and paste its address here. Leave empty to show no character image.', 'cosplay-event-attendees-manager' ); ?></small></p>
+			<p><label for="ceam_display_toy_story_character_image_url"><?php esc_html_e( 'Toy Story Sir Reginald wind-up toy image URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_display_toy_story_character_image_url" name="ceam_display_toy_story_character_image_url" type="url" value="<?php echo esc_attr( get_option( CEAM_Display_Dashboards::TOY_STORY_IMAGE_OPTION, '' ) ); ?>" size="80"><br><small><?php esc_html_e( 'Upload the approved Sir Reginald wind-up toy to the Media Library and paste its address here. Leave empty to show no character image.', 'cosplay-event-attendees-manager' ); ?></small></p>
+			<p><label for="ceam_display_ghostbusters_character_image_url"><?php esc_html_e( 'Ghostbusters Sir Reginald containment image URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_display_ghostbusters_character_image_url" name="ceam_display_ghostbusters_character_image_url" type="url" value="<?php echo esc_attr( get_option( CEAM_Display_Dashboards::GHOSTBUSTERS_IMAGE_OPTION, '' ) ); ?>" size="80"><br><small><?php esc_html_e( 'Upload the approved Sir Reginald containment picture to the Media Library and paste its address here. Leave empty to show no character image.', 'cosplay-event-attendees-manager' ); ?></small></p>
+			<p><label for="ceam_display_back_to_the_future_character_image_url"><?php esc_html_e( 'Back to the Future Sir Reginald time console image URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_display_back_to_the_future_character_image_url" name="ceam_display_back_to_the_future_character_image_url" type="url" value="<?php echo esc_attr( get_option( CEAM_Display_Dashboards::BACK_TO_THE_FUTURE_IMAGE_OPTION, '' ) ); ?>" size="80"><br><small><?php esc_html_e( 'Upload the approved Sir Reginald time console picture to the Media Library and paste its address here. Leave empty to show no character image.', 'cosplay-event-attendees-manager' ); ?></small></p>
+			<p><label for="ceam_display_doctor_who_character_image_url"><?php esc_html_e( 'Doctor Who Sir Reginald console room image URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_display_doctor_who_character_image_url" name="ceam_display_doctor_who_character_image_url" type="url" value="<?php echo esc_attr( get_option( CEAM_Display_Dashboards::DOCTOR_WHO_IMAGE_OPTION, '' ) ); ?>" size="80"><br><small><?php esc_html_e( 'Upload the approved Sir Reginald console room picture to the Media Library and paste its address here. Leave empty to show no character image.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				</section>
+				<section class="ceam-settings-panel ceam-settings-panel-wide">
+			<h2><?php esc_html_e( 'Parade growth', 'cosplay-event-attendees-manager'  ); ?></h2>
 			<p><?php esc_html_e( 'The one history every dashboard and Our Allstars read. Value sets the height or length of the bar. Label is the words shown, so 2025 can have a value of 120 and a label of Over 120. Leave a label empty to show its value. Use the blank rows to add years, and tick Remove to take a year away. Rows are shown in year order, one row a year, up to 20 years. There is no 2020 row by default. If a row is incomplete, a year is repeated, or every row is removed, CEAM keeps the shipped figures rather than showing half a history: 2018 3, 2019 10, 2021 14, 2022 20, 2023 39, 2024 65 and 2025 Over 120. The 2021 figure is a recollection, so correct it here if better evidence turns up.', 'cosplay-event-attendees-manager' ); ?></p>
 			<?php
 			$parade_growth = CEAM_Display_Dashboards::parade_growth();
@@ -736,7 +925,7 @@ class CEAM_Admin {
 				$parade_growth[] = array( 'year' => '', 'value' => '', 'label' => '' );
 			}
 			?>
-			<table class="widefat striped" style="max-width: 760px;">
+			<div class="ceam-settings-table" tabindex="0"><table class="widefat striped">
 				<thead><tr><th><?php esc_html_e( 'Year', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Value', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Label', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'Remove', 'cosplay-event-attendees-manager' ); ?></th></tr></thead>
 				<tbody>
 				<?php foreach ( $parade_growth as $parade_index => $parade_row ) : ?>
@@ -748,15 +937,19 @@ class CEAM_Admin {
 					</tr>
 				<?php endforeach; ?>
 				</tbody>
-			</table>
-			<p><label for="ceam_display_jarvis_character_image_url"><?php esc_html_e( 'Jarvis Sir Reginald image URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_display_jarvis_character_image_url" name="ceam_display_jarvis_character_image_url" type="url" value="<?php echo esc_attr( get_option( CEAM_Display_Dashboards::JARVIS_IMAGE_OPTION, '' ) ); ?>" size="80"><br><small><?php esc_html_e( 'Upload the approved Sir Reginald blueprint to the Media Library and paste its address here. Leave empty to show no character image.', 'cosplay-event-attendees-manager' ); ?></small></p>
-			<p><label for="ceam_display_star_wars_character_image_url"><?php esc_html_e( 'Star Wars Mr No Stripe hologram image URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_display_star_wars_character_image_url" name="ceam_display_star_wars_character_image_url" type="url" value="<?php echo esc_attr( get_option( CEAM_Display_Dashboards::STAR_WARS_IMAGE_OPTION, '' ) ); ?>" size="80"><br><small><?php esc_html_e( 'Upload the approved Mr No Stripe hologram to the Media Library and paste its address here. Leave empty to show no character image.', 'cosplay-event-attendees-manager' ); ?></small></p>
-			<p><label for="ceam_display_toy_story_character_image_url"><?php esc_html_e( 'Toy Story Sir Reginald wind-up toy image URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_display_toy_story_character_image_url" name="ceam_display_toy_story_character_image_url" type="url" value="<?php echo esc_attr( get_option( CEAM_Display_Dashboards::TOY_STORY_IMAGE_OPTION, '' ) ); ?>" size="80"><br><small><?php esc_html_e( 'Upload the approved Sir Reginald wind-up toy to the Media Library and paste its address here. Leave empty to show no character image.', 'cosplay-event-attendees-manager' ); ?></small></p>
-			<p><label for="ceam_display_ghostbusters_character_image_url"><?php esc_html_e( 'Ghostbusters Sir Reginald containment image URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_display_ghostbusters_character_image_url" name="ceam_display_ghostbusters_character_image_url" type="url" value="<?php echo esc_attr( get_option( CEAM_Display_Dashboards::GHOSTBUSTERS_IMAGE_OPTION, '' ) ); ?>" size="80"><br><small><?php esc_html_e( 'Upload the approved Sir Reginald containment picture to the Media Library and paste its address here. Leave empty to show no character image.', 'cosplay-event-attendees-manager' ); ?></small></p>
-			<p><label for="ceam_display_back_to_the_future_character_image_url"><?php esc_html_e( 'Back to the Future Sir Reginald time console image URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_display_back_to_the_future_character_image_url" name="ceam_display_back_to_the_future_character_image_url" type="url" value="<?php echo esc_attr( get_option( CEAM_Display_Dashboards::BACK_TO_THE_FUTURE_IMAGE_OPTION, '' ) ); ?>" size="80"><br><small><?php esc_html_e( 'Upload the approved Sir Reginald time console picture to the Media Library and paste its address here. Leave empty to show no character image.', 'cosplay-event-attendees-manager' ); ?></small></p>
-			<p><label for="ceam_display_doctor_who_character_image_url"><?php esc_html_e( 'Doctor Who Sir Reginald console room image URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_display_doctor_who_character_image_url" name="ceam_display_doctor_who_character_image_url" type="url" value="<?php echo esc_attr( get_option( CEAM_Display_Dashboards::DOCTOR_WHO_IMAGE_OPTION, '' ) ); ?>" size="80"><br><small><?php esc_html_e( 'Upload the approved Sir Reginald console room picture to the Media Library and paste its address here. Leave empty to show no character image.', 'cosplay-event-attendees-manager' ); ?></small></p>
+			</table></div>
+				</section>
+				</div>
+				<?php $this->settings_save_button( $ceam_tab ); ?>
+			</form>
+			<?php elseif ( 'for-fun' === $ceam_tab ) : ?>
+			<form method="post" action="options.php" data-ceam-settings-form="1">
+				<?php settings_fields( $ceam_tabs[ $ceam_tab ]['group'] ); ?>
+				<?php if ( $ceam_tabs[ $ceam_tab ]['top_save'] ) { $this->settings_save_button( $ceam_tab ); } ?>
+				<div class="ceam-settings-grid">
+				<section class="ceam-settings-panel">
 			<h2><?php esc_html_e( 'For Fun pages', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'Eight pages under the For Fun hub, served by CEAM outside the theme, each with breadcrumb links back to the main site near the top. The games and generators work logged out, need no account, have no sound and store nothing on the server. Carnival Bingo alone keeps its card and taps in the browser on their own device, said on the page, with a clear reset. The catalogue games read active master catalogue characters only, never a member or a personal photo. Countdown Share Cards let anyone choose any dated public upcoming event, Worthing Carnival first where there is one, and a planned event never gets a countdown. Every downloadable or printed card carries the site logo, the website and the motto, and copied words carry the website too. Each page is counted by the privacy light visit counter above under the same rules. A genuine WordPress page at a For Fun address wins that address, and this screen then links to the query form.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'Eight pages under the For Fun hub, served by CEAM outside the theme, each with breadcrumb links back to the main site near the top. The games and generators work logged out, need no account, have no sound and store nothing on the server. Carnival Bingo alone keeps its card and taps in the browser on their own device, said on the page, with a clear reset. The catalogue games read active master catalogue characters only, never a member or a personal photo. Countdown Share Cards let anyone choose any dated public upcoming event, Worthing Carnival first where there is one, and a planned event never gets a countdown. Every downloadable or printed card carries the site logo, the website and the motto, and copied words carry the website too. Each page is counted by the privacy light visit counter on the Dashboards tab under the same rules. A genuine WordPress page at a For Fun address wins that address, and this screen then links to the query form.', 'cosplay-event-attendees-manager' ); ?></p>
 			<p>
 			<?php foreach ( CEAM_For_Fun::features() as $for_fun_slug => $for_fun_feature ) : ?>
 			<?php echo esc_html( $for_fun_feature['title'] ); ?>: <a href="<?php echo esc_url( CEAM_For_Fun::feature_url( $for_fun_slug ) ); ?>"><?php echo esc_html( CEAM_For_Fun::feature_url( $for_fun_slug ) ); ?></a><br>
@@ -764,51 +957,53 @@ class CEAM_Admin {
 			</p>
 			<?php foreach ( CEAM_For_Fun::features() as $for_fun_slug => $for_fun_feature ) : ?>
 			<input type="hidden" name="<?php echo esc_attr( CEAM_For_Fun::enabled_option( $for_fun_slug ) ); ?>" value="no">
-			<p><label><input type="checkbox" name="<?php echo esc_attr( CEAM_For_Fun::enabled_option( $for_fun_slug ) ); ?>" value="yes"<?php checked( CEAM_For_Fun::feature_enabled( $for_fun_slug ) ); ?>> <?php echo esc_html( sprintf( __( '%s enabled', 'cosplay-event-attendees-manager' ), $for_fun_feature['title'] ) ); ?></label><br><span><?php esc_html_e( 'On by default. Untick to take its card off the For Fun hub and return a plain not available page at its address.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<p><label><input type="checkbox" id="<?php echo esc_attr( CEAM_For_Fun::enabled_option( $for_fun_slug ) ); ?>" name="<?php echo esc_attr( CEAM_For_Fun::enabled_option( $for_fun_slug ) ); ?>" value="yes"<?php checked( CEAM_For_Fun::feature_enabled( $for_fun_slug ) ); ?>> <?php echo esc_html( sprintf( __( '%s enabled', 'cosplay-event-attendees-manager' ), $for_fun_feature['title'] ) ); ?></label><br><span><?php esc_html_e( 'On by default. Untick to take its card off the For Fun hub and return a plain not available page at its address.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<?php endforeach; ?>
+				</section>
+				<section class="ceam-settings-panel">
+					<h2><?php esc_html_e( 'Downloadable cards logo', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><label for="ceam_for_fun_logo_url"><?php esc_html_e( 'Downloadable cards logo URL', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_for_fun_logo_url" name="ceam_for_fun_logo_url" type="url" value="<?php echo esc_attr( get_option( CEAM_For_Fun::LOGO_URL_OPTION, '' ) ); ?>" size="80"><br><small><?php esc_html_e( 'Leave empty in the normal case. CEAM then uses the real site logo WordPress already holds, the site logo, then the theme custom logo, then the site icon, so the downloadable and printed cards carry the actual Cosplay Allstars logo with the website and the motto. Paste a Media Library address here only to override that logo, for example with a version that sits better on a pale card. Where no logo is set anywhere, or the picture cannot be loaded, the cards still download with clean Cosplay Allstars words, the website and the motto.', 'cosplay-event-attendees-manager' ); ?></small></p>
 			<?php $ceam_card_logo = CEAM_For_Fun::logo_url(); ?>
 			<p><?php if ( '' !== $ceam_card_logo ) : ?><?php esc_html_e( 'Logo the cards will use now:', 'cosplay-event-attendees-manager' ); ?> <img src="<?php echo esc_url( $ceam_card_logo ); ?>" alt="" style="max-width:220px;max-height:90px;vertical-align:middle;background:#ffffff;padding:6px;"> <small><?php echo esc_html( $ceam_card_logo ); ?></small><?php else : ?><?php esc_html_e( 'No site logo was found, so the cards will use clean words, the website and the motto until a logo is set in the Customiser or pasted above.', 'cosplay-event-attendees-manager' ); ?><?php endif; ?></p>
+				</section>
+				<section class="ceam-settings-panel">
 			<h2><?php esc_html_e( 'Member homage', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'Our Allstars, the thank you page. Profile visibility always wins and there is no setting that can change that: Public profiles in public, Members only only to a logged in active CEAM member or administrator, and Private, inactive and opted out members never, whatever awards they hold. No emails, towns, postcodes, private history, registrations or text only history names, everyone included once alphabetically with the same size card, and no ranking. Founding members and spotters come from their award keys, and the Spotter award is the only reliable spotter record, so nobody is guessed from a staff registration. Members can untick Show me on Our Allstars on My Profile, or choose their profile photo for their own card. Before linking the page widely, check that founding members and known spotters hold their awards.', 'cosplay-event-attendees-manager' ); ?></p>
 			<?php foreach ( CEAM_For_Fun::homage_toggles() as $homage_option => $homage_label ) : ?>
 			<input type="hidden" name="<?php echo esc_attr( $homage_option ); ?>" value="no">
-			<p><label><input type="checkbox" name="<?php echo esc_attr( $homage_option ); ?>" value="yes"<?php checked( CEAM_For_Fun::homage_toggle( $homage_option ) ); ?>> <?php echo esc_html( $homage_label ); ?></label></p>
+			<p><label><input type="checkbox" id="<?php echo esc_attr( $homage_option ); ?>" name="<?php echo esc_attr( $homage_option ); ?>" value="yes"<?php checked( CEAM_For_Fun::homage_toggle( $homage_option ) ); ?>> <?php echo esc_html( $homage_label ); ?></label></p>
 			<?php endforeach; ?>
 			<p><label for="ceam_homage_photo_preference"><?php esc_html_e( 'Photo preference', 'cosplay-event-attendees-manager' ); ?></label><br>
 			<select id="ceam_homage_photo_preference" name="ceam_homage_photo_preference">
 			<option value="personal"<?php selected( CEAM_For_Fun::photo_preference(), 'personal' ); ?>><?php esc_html_e( 'Personal favourite character photo first', 'cosplay-event-attendees-manager' ); ?></option>
 			<option value="profile"<?php selected( CEAM_For_Fun::photo_preference(), 'profile' ); ?>><?php esc_html_e( 'Profile photo first', 'cosplay-event-attendees-manager' ); ?></option>
 			</select><br><small><?php esc_html_e( 'Only a local photo the member supplied is ever used. A member can choose their profile photo for their own Our Allstars card on My Profile, and an administrator can set or clear that same choice on the member edit screen. That choice starts off, changes nobody else, and falls back to this preference where they have no profile photo. A catalogue or branded name card image is never presented as the member, and a member with no photo gets a neutral initial on the same size card.', 'cosplay-event-attendees-manager' ); ?></small></p>
+				</section>
+				<section class="ceam-settings-panel ceam-settings-panel-wide">
+					<h2><?php esc_html_e( 'Our Allstars wording', 'cosplay-event-attendees-manager' ); ?></h2>
 			<?php foreach ( CEAM_For_Fun::homage_wording() as $homage_option => $homage_wording ) : ?>
 			<p><label for="<?php echo esc_attr( $homage_option ); ?>"><?php echo esc_html( $homage_wording['label'] ); ?></label><br>
 			<textarea id="<?php echo esc_attr( $homage_option ); ?>" name="<?php echo esc_attr( $homage_option ); ?>" rows="3" class="large-text"><?php echo esc_textarea( CEAM_For_Fun::homage_text( $homage_option ) ); ?></textarea><br>
 			<small><?php esc_html_e( 'Clear it and save to return to the wording CEAM shipped with.', 'cosplay-event-attendees-manager' ); ?></small></p>
 			<?php endforeach; ?>
+				</section>
+				</div>
+				<?php $this->settings_save_button( $ceam_tab ); ?>
+			</form>
+			<?php elseif ( 'advanced' === $ceam_tab ) : ?>
+			<div class="ceam-settings-grid">
+				<form class="ceam-settings-panel" method="post" action="options.php" data-ceam-settings-form="1">
+					<?php settings_fields( $ceam_tabs[ $ceam_tab ]['group'] ); ?>
 			<h2><?php esc_html_e( 'Plugin updates', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'Since 0.27.1 the plugin can update itself from its GitHub repository: when a newer version is published on the repository\'s main branch, it is offered on the Plugins screen and under Dashboard → Updates like any other plugin update. Branch builds are never offered - only main.', 'cosplay-event-attendees-manager' ); ?></p>
 			<input type="hidden" name="ceam_github_updates_enabled" value="no">
-			<p><label><input type="checkbox" name="ceam_github_updates_enabled" value="yes"<?php checked( CEAM_Updater::updates_enabled() ); ?>> <?php esc_html_e( 'Check GitHub for plugin updates', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php echo esc_html( sprintf( __( 'On by default. The check reads the version from %s (cached for 12 hours) and never sends any site data. Untick to stop checking; manual ZIP installs keep working either way.', 'cosplay-event-attendees-manager' ), CEAM_Updater::repo_url() ) ); ?></span></p>
-				<?php submit_button(); ?>
-			</form>
-			<h2><?php esc_html_e( 'Send a test email', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'Send a test email to the admin notification recipient, using the From settings above, to check the site\'s mail is working. The test is recorded in the Mail log.', 'cosplay-event-attendees-manager' ); ?></p>
-			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
-				<input type="hidden" name="action" value="ceam_send_test_email">
-				<?php wp_nonce_field( 'ceam_send_test_email' ); ?>
-				<?php submit_button( __( 'Send test email', 'cosplay-event-attendees-manager' ), 'secondary', 'submit', false ); ?>
-			</form>
+			<p><label><input type="checkbox" id="ceam_github_updates_enabled" name="ceam_github_updates_enabled" value="yes"<?php checked( CEAM_Updater::updates_enabled() ); ?>> <?php esc_html_e( 'Check GitHub for plugin updates', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php echo esc_html( sprintf( __( 'On by default. The check reads the version from %s (cached for 12 hours) and never sends any site data. Untick to stop checking; manual ZIP installs keep working either way.', 'cosplay-event-attendees-manager' ), CEAM_Updater::repo_url() ) ); ?></span></p>
+					<?php $this->settings_save_button( $ceam_tab ); ?>
+				</form>
+				<section class="ceam-settings-panel">
 			<?php CEAM_Dashboard_API::render_settings_section(); ?>
-			<h2><?php esc_html_e( 'Shortcodes', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'One shortcode per member page. The registration form shortcode covers every open event; there is no per-event registration shortcode.', 'cosplay-event-attendees-manager' ); ?></p>
-			<table class="widefat striped" style="max-width: 900px;">
-				<thead><tr><th><?php esc_html_e( 'Shortcode', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'What it does', 'cosplay-event-attendees-manager' ); ?></th></tr></thead>
-				<tbody>
-					<?php foreach ( $shortcodes as $code => $description ) : ?>
-						<tr><td><code><?php echo esc_html( $code ); ?></code></td><td><?php echo esc_html( $description ); ?></td></tr>
-					<?php endforeach; ?>
-				</tbody>
-			</table>
+				</section>
+				<section class="ceam-settings-panel">
 			<h2><?php esc_html_e( 'Hidden proposals', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p>
 				<?php
@@ -818,9 +1013,33 @@ class CEAM_Admin {
 				<?php esc_html_e( 'Hidden proposals stay in the database and can be shown again from the Hidden tab.', 'cosplay-event-attendees-manager' ); ?>
 				<a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-proposals&ceam_filter=hidden' ) ); ?>"><?php esc_html_e( 'View hidden proposals', 'cosplay-event-attendees-manager' ); ?></a>
 			</p>
+				</section>
+				<section class="ceam-settings-panel">
 			<h2><?php esc_html_e( 'Other settings', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'Name and email are always required, because they belong to the WordPress account. Which other profile fields are mandatory is chosen above.', 'cosplay-event-attendees-manager' ); ?></p>
-			<?php $this->render_reset_event_data(); ?>
+			<p><?php esc_html_e( 'Name and email are always required, because they belong to the WordPress account. Which other profile fields are mandatory is chosen on the Members tab.', 'cosplay-event-attendees-manager' ); ?></p>
+				</section>
+				<section class="ceam-settings-panel">
+					<h2><?php esc_html_e( 'Admin Help', 'cosplay-event-attendees-manager' ); ?></h2>
+					<p><?php esc_html_e( 'The administrator guide and fault code register. Help for this screen, above the tabs, opens the Settings section.', 'cosplay-event-attendees-manager' ); ?></p>
+					<p><a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-admin-help' ) ); ?>"><?php esc_html_e( 'Open Admin Help', 'cosplay-event-attendees-manager' ); ?></a></p>
+				</section>
+				<section class="ceam-settings-panel ceam-settings-panel-wide">
+			<h2><?php esc_html_e( 'Shortcodes', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'One shortcode per member page. The registration form shortcode covers every open event; there is no per-event registration shortcode.', 'cosplay-event-attendees-manager' ); ?></p>
+			<div class="ceam-settings-table" tabindex="0"><table class="widefat striped">
+				<thead><tr><th><?php esc_html_e( 'Shortcode', 'cosplay-event-attendees-manager' ); ?></th><th><?php esc_html_e( 'What it does', 'cosplay-event-attendees-manager' ); ?></th></tr></thead>
+				<tbody>
+					<?php foreach ( $shortcodes as $code => $description ) : ?>
+						<tr><td><code><?php echo esc_html( $code ); ?></code></td><td><?php echo esc_html( $description ); ?></td></tr>
+					<?php endforeach; ?>
+				</tbody>
+			</table></div>
+				</section>
+				<section class="ceam-settings-panel ceam-settings-panel-wide">
+					<?php $this->render_reset_event_data(); ?>
+				</section>
+			</div>
+			<?php endif; ?>
 		</div>
 		<?php
 	}
@@ -896,7 +1115,7 @@ class CEAM_Admin {
 	}
 
 	/**
-	 * The existing safeguarded reset form, below the Settings form.
+	 * The existing safeguarded reset form, on the Advanced tab.
 	 *
 	 * This is a separate admin-post form. It does not touch the Settings
 	 * API form, its option group or any option. Handler, capability,
@@ -906,11 +1125,10 @@ class CEAM_Admin {
 	 */
 	private function render_reset_event_data() {
 		?>
-		<h2><?php esc_html_e( 'Advanced', 'cosplay-event-attendees-manager' ); ?></h2>
 		<?php if ( isset( $_GET['ceam_reset'] ) && 'done' === sanitize_key( wp_unslash( $_GET['ceam_reset'] ) ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- status flag only. ?>
 			<div class="notice notice-success inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-GEN-014', sprintf( __( 'Event data reset complete: %1$d event(s) deleted. %2$d protected event(s) were skipped - events with imported history entries, and frozen archived events, are never touched by the reset.', 'cosplay-event-attendees-manager' ), isset( $_GET['ceam_reset_deleted'] ) ? absint( $_GET['ceam_reset_deleted'] ) : 0, isset( $_GET['ceam_reset_skipped'] ) ? absint( $_GET['ceam_reset_skipped'] ) : 0 ) ) ); ?></p></div>
 		<?php endif; ?>
-		<h3><?php esc_html_e( 'Reset event data', 'cosplay-event-attendees-manager' ); ?></h3>
+		<h2><?php esc_html_e( 'Reset event data', 'cosplay-event-attendees-manager' ); ?></h2>
 		<p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-GEN-015', __( 'Delete ALL event data - every event, activity, registration and question - and start from new, for example after testing. The character catalogue, character proposals, members and their claimed characters, settings and the sent-mail log are NOT cleared. Event enquiries, organisers and venues are NOT deleted either: a converted enquiry is unlinked and kept, so enquiry personal data remains after a reset. Events with imported history entries, and frozen archived events, are protected and skipped: the imported history is never deleted.', 'cosplay-event-attendees-manager' ) ) ); ?></p>
 		<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 			<input type="hidden" name="action" value="ceam_reset_event_data">
