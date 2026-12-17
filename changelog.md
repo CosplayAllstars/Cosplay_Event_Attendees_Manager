@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.86.0 - 2026-12-17
+
+Administrator only Enquiries list actions. No database change, the schema stays 1.16.0, installing changes no record, sends no email and does not replace the Profile Warrior Member Feature Notice.
+
+- **List and row actions.** Tick boxes and select all visible, at most 100 rows with no pagination, Edit to the existing detail and review screen and Delete under each event title. A converted enquiry shows Delete blocked with CEAM-ENQ-027. Bulk bars at the top and bottom offer Set status to every status except Unverified, and Delete selected. Filters, the 100 row limit and Overview Needs doing enquiry actions are unchanged.
+- **Preview first.** Every bulk change and every delete is a POST preview that changes nothing, listing references, titles, current statuses, converted flags, what will happen or be skipped and the warnings that apply. Confirmation posts the IDs again with a signed fingerprint per row, bound to action, target, status and converted event link, so a row changed in between is skipped while unchanged rows proceed. Capability, database readiness and a nonce on both steps, the rendered visible ID set signed and checked, IDs de-duplicated and capped at 100, every row re-read and locked server side, and the exact result rendered from the confirmation POST so no title reaches an address.
+- **Bulk status.** A narrow method, never the full review handler. The existing transition rules apply per row, mixed lists never fail whole, same status is skipped with no activity or revocation, and changed rows get the single review side effects: decision who and when for the four decision statuses, pending email cleared and thread and email change links revoked for Duplicate, Spam and Archived, one activity row and bumped times. Review fields and reply by stay exactly as they are and no emails are sent.
+- **Delete.** One transaction per enquiry deletes notes and the shared conversation, every secure link, activity, inbound duplicate references and their possible duplicate flag, then the enquiry. A non zero converted event link blocks it, even where the event row has gone by another route. No event, organiser record, venue record, member, mail queue entry or mail log entry is deleted, orphan records are left, no tombstone is kept and nothing is deleted automatically by retention. Exact deleted, blocked, skipped and failed counts, and one failure never rolls back honest successes.
+- **No new setting.** Delete and bulk are administrator tools, and the cap, preview and stale guards are structural. CEAM-ENQ-027 to CEAM-ENQ-029 take the register to 316 codes, ENQ 29, with CEAM-ENQ-004 and CEAM-ENQ-021 updated. Admin Help updated.
+
 ## 0.85.0 - 2026-12-17
 
 Administrator only Overview Needs doing in place. No database change, the schema stays 1.16.0, installing changes no record, sends no email and does not replace the Profile Warrior Member Feature Notice. Pressing a quick action button may send the existing email that decision already sends, where that email type is on.
