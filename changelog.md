@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.80.0 - 2026-12-17
+
+Event Gallery. Database 1.15.0 adds a manual sort order to event gallery photos, preserving the order already seen. Installing adds no photo, sends no email and renames no page.
+
+- **One home for event photos.** The event Cover image is the hero and the event gallery holds the photos. Administrators can drag or type a position, choose no credit or a WordPress user when adding or uploading, and member photos stay pending and credited to the member. Frozen archived events stay read only.
+- **`[ceam_gallery]`.** Archived events only, and only where at least one gallery photo is approved. A hero alone never appears. Newest first by default, jump links, title, dates, location, description, hero shown whole, four photos then See more by default. Settings control order and photos before See more.
+- **Photo popup.** Gallery and event detail photos open within their own event, with counter, Previous, Next, Full size, caption and credit, arrows, swipe, Escape and focus return. Plain links remain without script. No new fault code, 310 in all. The Member Feature Notice is replaced. Admin Help updated.
+
 ## 0.79.1 - 2026-12-16
 
 Button lighting point fix, styling only. No database change, the schema stays 1.14.0, no functional change, no setting, no fault code and no member notice.

@@ -313,6 +313,8 @@ The initial registration submission and daily allocation foundation are now impl
 
 - **Built 0.79.1 - button lighting:** Simon supplied a reel teaching buttons lit from above and tapped Implement after readiness audit on 2026-12-16. Styling only point fix: shared top highlight, bottom shade, contact shadow, own colour glow and contrast safe pink or blue gradients for real front end actions, square corners, 48px main and 44px small targets, pressed inset, readable disabled, visible focus and reduced motion. For Fun main amber actions included; game cells, themed dashboards, header avatar, cookie consent and plain wp-admin left alone. Theme buttons are a separate scoped Customizer block, not plugin CSS. No database change, setting, notice or fault code.
 
+- **Built 0.80.0 - Event Gallery:** Simon approved on 2026-12-17. Cover image is hero, event gallery is the one photo home, manual drag and position order in Database 1.15.0, administrator credit choice including no credit. `[ceam_gallery]` shows archived events only where approved gallery photos exist, hero alone excluded, newest first and four before See more by default in Settings, hero whole, modal within each event on Gallery and event detail. Frozen archived events remain read only. No new fault code. Page rename to Gallery and photo seeding are separate live steps.
+
 Do not silently invent answers to the OPEN items above. Record agreed decisions here and in the relevant technical specification.
 
 ## 11. Current project state
