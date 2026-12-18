@@ -50,32 +50,31 @@ class CEAM_Feature_Notice {
 	}
 
 	/**
-	 * The one bundled current feature notice (0.83.0).
+	 * The one bundled current feature notice (0.88.0).
 	 *
 	 * See the release rule at the top of this file before
-	 * touching anything here. Profile Warrior arrives, so
-	 * this replaces the Gallery notice with a new stable ID
-	 * and links to the page found by the member profile
-	 * shortcode. {link} in the message is replaced by the
-	 * link label, and stays plain words until that page
-	 * exists. Where an administrator has switched Profile
-	 * Warrior off, the notice is not available, because it
-	 * would promise a badge nobody can see. Member wording
-	 * says Cosplay Allstars and member profile, never the
-	 * plugin name.
+	 * touching anything here. The search first character
+	 * picker arrives (0.88.0), so this replaces the Profile
+	 * Warrior notice with a new stable ID and links to the
+	 * page found by the member profile shortcode. {link} in
+	 * the message is replaced by the link label, and stays
+	 * plain words until that page exists. The picker is
+	 * always available to members, so the notice carries no
+	 * availability condition. Member wording says Cosplay
+	 * Allstars and member profile, never the plugin name.
 	 *
 	 * @return array id, feature_version, message, link_label
 	 *               and link_shortcode.
 	 */
 	private static function current_notice() {
 		return array(
-			'id'              => 'profile-warrior-0.83.0',
-			'feature_version' => '0.83.0',
-			'message'         => __( 'New feature added. Profile Warrior is here. This automatic Cosplay Allstars badge appears on your member profile while it is 100% complete. If your profile drops below 100%, the badge goes away until you complete it again. Open {link} to see what is still missing. Version: 0.83.0', 'cosplay-event-attendees-manager' ),
+			'id'              => 'character-picker-0.88.0',
+			'feature_version' => '0.88.0',
+			'message'         => __( 'New feature added. Finding your characters is now much faster. Your own characters come first on your member profile and when you register for an event, one search box finds any other character by its name, its franchise or its other names, and taken characters are labelled instead of disappearing. Open {link} to try it. Version: 0.88.0', 'cosplay-event-attendees-manager' ),
 			'link_label'      => __( 'My Profile', 'cosplay-event-attendees-manager' ),
 			'link_shortcode'  => 'ceam_member_profile',
 			'link_url'        => '',
-			'available'       => 'yes' === CEAM_Awards::get_profile_warrior()['currently_awarding'],
+			'available'       => true,
 		);
 	}
 

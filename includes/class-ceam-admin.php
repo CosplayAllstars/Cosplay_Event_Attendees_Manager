@@ -319,6 +319,27 @@ class CEAM_Admin {
 		register_setting( 'ceam_settings_events', 'ceam_catalogue_proposals_members_only', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		register_setting( 'ceam_settings_events', 'ceam_catalogue_proposal_attachments', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		register_setting( 'ceam_settings_events', 'ceam_catalogue_costume_photos', array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		// 0.88.0: the Character picker settings, one grouped
+		// panel on the Events tab beside the catalogue
+		// settings above. Each defaults to Simon's chosen
+		// answer for the search first picker and is applied
+		// where the value is read, in CEAM_Character_Picker,
+		// so no 'default' is registered here either:
+		// pictures while choosing (no), matches shown at a
+		// time (20), taken characters visible in
+		// registration (yes), your characters first in
+		// registration (yes), unclaimed characters on the
+		// browse page (no) and unclaimed characters in the
+		// games (no). Structural rules are not settings and
+		// stay baked in: selected characters are always
+		// submitted, the server rechecks, and Reserved and
+		// lock rules are unchanged.
+		register_setting( 'ceam_settings_events', CEAM_Character_Picker::PICTURES_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_events', CEAM_Character_Picker::PAGE_SIZE_OPTION, array( 'sanitize_callback' => array( 'CEAM_Character_Picker', 'sanitize_page_size' ) ) );
+		register_setting( 'ceam_settings_events', CEAM_Character_Picker::REG_SHOW_TAKEN_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_events', CEAM_Character_Picker::REG_OWN_FIRST_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_events', CEAM_Character_Picker::DIRECTORY_UNCLAIMED_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_events', CEAM_Character_Picker::GAMES_UNCLAIMED_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		// 0.25.0 (Stage 9): the Reports & exports setting -
 		// whether CSV exports include member email addresses.
 		// Simon's Q9 answer was No, and the fallback when the
@@ -766,6 +787,21 @@ class CEAM_Admin {
 				<p><label><input type="checkbox" id="ceam_catalogue_costume_photos" name="ceam_catalogue_costume_photos" value="yes"<?php checked( CEAM_Public::costume_photos_enabled() ); ?>> <?php esc_html_e( 'Members can add a costume photo to each activity when registering', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Each attendance activity on the registration form gains an optional photo of the member\'s own costume, shown to the member in My Registrations and to administrators on the registration. Untick to hide the upload fields; photos already uploaded stay stored and visible.', 'cosplay-event-attendees-manager' ); ?></span></p>
 				</section>
 				<section class="ceam-settings-panel">
+			<h2><?php esc_html_e( 'Character picker', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'How members choose characters (0.88.0): their own characters first, one search box, and a short list of matches. Search matches the character name, its franchise and its search aliases, which are edited on each character in the catalogue. Each setting defaults to the agreed behaviour; the hidden field before each checkbox makes sure an unticked box is saved as "no" rather than left at its old value. What is not a setting: a member\'s chosen characters are always submitted with their profile, the server checks every registration choice again on save, and Reserved and character lock rules are unchanged.', 'cosplay-event-attendees-manager' ); ?></p>
+				<input type="hidden" name="ceam_picker_pictures" value="no">
+				<p><label><input type="checkbox" id="ceam_picker_pictures" name="ceam_picker_pictures" value="yes"<?php checked( CEAM_Character_Picker::pictures_enabled() ); ?>> <?php esc_html_e( 'Show character pictures while choosing', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Off by default, as agreed: a small picture does not identify a character better than its name and franchise, and pictures stay where they earn their place, on profile cards and the catalogue browse page. Tick to show the catalogue picture beside each name in the profile and registration pickers.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<p><label><?php esc_html_e( 'Matches shown at a time', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_picker_page_size" name="ceam_picker_page_size" value="<?php echo esc_attr( CEAM_Character_Picker::page_size() ); ?>" min="5" max="50" step="1" style="width: 5em;"></label><br><span><?php esc_html_e( '20 by default, clamped to 5-50. Pickers show this many matches, then a Show more button for the rest. The catalogue browse page always shows 24 cards at a time.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<input type="hidden" name="ceam_registration_show_taken" value="no">
+				<p><label><input type="checkbox" id="ceam_registration_show_taken" name="ceam_registration_show_taken" value="yes"<?php checked( CEAM_Character_Picker::registration_show_taken() ); ?>> <?php esc_html_e( 'Show taken characters in registration, labelled', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, as agreed: a character that is taken or full for a ticked activity stays visible with its position in words, but cannot be chosen, so nobody thinks it is missing and proposes it again. Untick to return to hiding characters that are full on every activity that day, as before 0.88.0. A character hidden from an activity by a slot rule is never listed for that activity either way.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<input type="hidden" name="ceam_registration_own_first" value="no">
+				<p><label><input type="checkbox" id="ceam_registration_own_first" name="ceam_registration_own_first" value="yes"<?php checked( CEAM_Character_Picker::registration_own_first() ); ?>> <?php esc_html_e( 'Your characters first in registration', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default, as agreed: the characters from the member\'s own profile are offered as one-tap choices at the top of each date\'s picker, because the character a member definitely has should need no searching. Untick to offer every character by search only.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<input type="hidden" name="ceam_directory_show_unclaimed" value="no">
+				<p><label><input type="checkbox" id="ceam_directory_show_unclaimed" name="ceam_directory_show_unclaimed" value="yes"<?php checked( CEAM_Character_Picker::directory_show_unclaimed() ); ?>> <?php esc_html_e( 'Browse page shows characters nobody portrays yet', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Off by default, as agreed: the catalogue browse page shows the characters our members portray. Tick to list every active catalogue character there, claimed or not. Pickers always search the whole active catalogue either way, and public character counts have only ever counted claimed characters.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				<input type="hidden" name="ceam_games_use_unclaimed" value="no">
+				<p><label><input type="checkbox" id="ceam_games_use_unclaimed" name="ceam_games_use_unclaimed" value="yes"<?php checked( CEAM_Character_Picker::games_use_unclaimed() ); ?>> <?php esc_html_e( 'Games use characters nobody portrays yet', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'Off by default, as agreed: the Random Cosplay Challenge and the Character Memory Game draw on characters our members portray, so the challenge does not deal out strangers and the memory game keeps real pictured characters. Tick to let both games use the whole active catalogue.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				</section>
+				<section class="ceam-settings-panel">
 			<h2><?php esc_html_e( 'Archive', 'cosplay-event-attendees-manager' ); ?></h2>
 			<p><?php esc_html_e( 'Stage 8 behaviour. Events are archived automatically the day after they end, and appear on the Previous events list. The hidden field before the checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
 				<input type="hidden" name="ceam_archive_freeze" value="no">
@@ -1107,7 +1143,8 @@ class CEAM_Admin {
 							<tr><th scope="row"><a href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-members&ceam_filter_profile=without' ) ); ?>"><?php esc_html_e( 'No profile yet', 'cosplay-event-attendees-manager' ); ?></a></th><td><?php echo esc_html( number_format_i18n( $summary['no_profile'] ) ); ?></td></tr>
 							<tr><th scope="row"><?php esc_html_e( 'Upcoming events', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( number_format_i18n( $summary['upcoming'] ) ); ?></td></tr>
 							<tr><th scope="row"><?php esc_html_e( 'Confirmed registrations', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( number_format_i18n( $summary['confirmed'] ) ); ?></td></tr>
-							<tr><th scope="row"><?php esc_html_e( 'Catalogue characters', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( number_format_i18n( $summary['characters'] ) ); ?></td></tr>
+							<tr><th scope="row"><?php esc_html_e( 'Catalogue characters listed', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( number_format_i18n( $summary['characters'] ) ); ?></td></tr>
+							<tr><th scope="row"><?php esc_html_e( 'Characters our members portray', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( number_format_i18n( isset( $summary['characters_claimed'] ) ? $summary['characters_claimed'] : 0 ) ); ?></td></tr>
 						</tbody>
 					</table>
 				</section>

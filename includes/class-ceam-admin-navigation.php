@@ -646,7 +646,7 @@ class CEAM_Admin_Navigation {
 	public static function summary() {
 		$ready = current_user_can( 'manage_options' ) && CEAM_DB_VERSION === get_option( 'ceam_db_version' );
 		if ( ! $ready ) {
-			return array( 'ready' => false, 'members' => 0, 'with_profile' => 0, 'no_profile' => 0, 'upcoming' => 0, 'confirmed' => 0, 'characters' => 0, 'next_events' => array(), 'next_dated' => null );
+			return array( 'ready' => false, 'members' => 0, 'with_profile' => 0, 'no_profile' => 0, 'upcoming' => 0, 'confirmed' => 0, 'characters' => 0, 'characters_claimed' => 0, 'next_events' => array(), 'next_dated' => null );
 		}
 		global $wpdb;
 		$t       = CEAM_Database::get_table_names();
@@ -675,6 +675,13 @@ class CEAM_Admin_Navigation {
 			'upcoming'     => $upcoming,
 			'confirmed'    => self::safe_count( "SELECT COUNT(*) FROM {$t['registrations']} WHERE status = 'confirmed'" ),
 			'characters'   => self::safe_count( "SELECT COUNT(*) FROM {$t['characters']}" ),
+			// 0.88.0: listed and claimed are counted apart, so
+			// a bigger researched catalogue can never read as
+			// if every listed name were one of ours. Claimed
+			// is the distinct active characters at least one
+			// member portrays, derived from member_characters
+			// as everywhere else.
+			'characters_claimed' => self::safe_count( "SELECT COUNT(DISTINCT mc.character_id) FROM {$t['member_characters']} mc INNER JOIN {$t['characters']} c ON c.id = mc.character_id WHERE c.status = 'active'" ),
 			'next_events'  => $events,
 			'next_dated'   => $dated ? $dated[0] : null,
 		);
