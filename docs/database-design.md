@@ -71,6 +71,8 @@ A member attending three days therefore has one event registration and three reg
 
 Since schema 0.9.0 (plugin 0.28.0) a character can also be **Reserved**: `is_reserved` flags it and `reserved_user_id` names the one member account it is reserved for (0 = nobody assigned). Only the assigned member can newly claim the character or register with it; claims and allocations that already exist are never removed by the reservation. The columns are set on the character edit screen and enforced where claims are made (member profile save and member registration).
 
+Since schema 1.17.0 (plugin 0.88.0) a character also carries `search_aliases`: the other names members search by, stored one per line in a nullable text column. It is data for search only: every member character search (the profile and registration pickers, proposals, the browse page and the admin catalogue search) matches it alongside the name and franchise, and the catalogue CSV carries it as a `search_aliases` column. It changes no allocation, claim or duplicate rule, although the proposal submit check now also refuses a normalised name match, aliases included at match rank, under the existing CEAM-CHAR-010 code.
+
 Duplicate checking compares trimmed character names and franchise values without case sensitivity. This is an application-level check, not a database uniqueness constraint; concurrent administrator submissions could still create duplicates.
 
 Allocation policy is stored on the character:
