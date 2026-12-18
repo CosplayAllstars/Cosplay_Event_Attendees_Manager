@@ -4459,6 +4459,54 @@
 	padding: 0.4rem 1rem;
 	cursor: pointer;
 }
+/* 0.88.2: the picker Add button is a styled button
+   (Simon's request, 2026-12-18, after he tested the
+   new character search live: "When a character is
+   returned from search, make the Add text a styled
+   button"). In the search first pickers the Add button
+   shared the sizing only rule above with Remove, the
+   details toggle, Change and Show more, so under the
+   theme it rendered as near plain text, while adding
+   the character is the one action the member came to
+   take. It now wears the site's button colours: the
+   CEAM blue background, white bold text, a 2px dark
+   border, an 8px radius and the hard offset shadow
+   the 0.88.1 account panel buttons use. The shared
+   min-height and padding above still set its size, so
+   it stays the same height as its sibling buttons,
+   which keep the shared rule and their current look:
+   only Add is restyled. The load bearing declarations
+   carry !important, because the theme's own button
+   rules have beaten plain plugin declarations in
+   this area before (see the 0.28.8 note earlier in
+   this file). Hover and keyboard focus press the
+   button in, its shadow shrinking as it shifts onto
+   it, with a slight brightening, matching the 0.88.1
+   panel buttons; the press is paired with a clear
+   outline on focus-visible, because a one pixel shift
+   alone is too subtle a signal for a member tabbing
+   through search results, and focus-visible keeps the
+   outline off mouse clicks. Presentation only: the
+   markup and the ceam-public.js handling are
+   unchanged. */
+.ceam-picker-add {
+	background: var(--ceam-blue) !important;
+	color: #ffffff !important;
+	font-weight: 700;
+	border: 2px solid #1c1c1c !important;
+	border-radius: 8px;
+	box-shadow: 2px 2px 0 #1c1c1c;
+}
+.ceam-picker-add:hover,
+.ceam-picker-add:focus-visible {
+	box-shadow: 1px 1px 0 #1c1c1c;
+	transform: translate(1px, 1px);
+	filter: brightness(1.07);
+}
+.ceam-picker-add:focus-visible {
+	outline: 3px solid var(--ceam-blue-deep);
+	outline-offset: 2px;
+}
 .ceam-picker-chosen {
 	display: flex;
 	flex-wrap: wrap;
