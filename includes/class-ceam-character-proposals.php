@@ -20,6 +20,8 @@ class CEAM_Character_Proposals {
 	}
 	public function form() {
 		wp_enqueue_style('ceam-public');
+		// 0.88.0: the in-browser proposal search.
+		wp_enqueue_script('ceam-public');
 		if(!is_user_logged_in())return CEAM_Login_Box::render(__('Please log in to propose a character.','cosplay-event-attendees-manager'));
 		if(CEAM_DB_VERSION!==get_option('ceam_db_version'))return '<p>'.esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __('Character proposals are unavailable.','cosplay-event-attendees-manager') ) ).'</p>';
 		// 0.24.0 (Stage 7, Q10): proposing is for CA Members -
@@ -30,7 +32,54 @@ class CEAM_Character_Proposals {
 		$out='<div class="ceam-character-proposal">';
 		if($msg){$type=is_array($msg)&&isset($msg['type'])?$msg['type']:'info';$text=is_array($msg)&&isset($msg['message'])?$msg['message']:$msg;$class='error'===$type?'ceam-notice-error':'ceam-notice-success';$role='error'===$type?'alert':'status';$out.='<div class="ceam-notice '.$class.'" role="'.$role.'"><p>'.esc_html($text).'</p></div>';}
 		$out.='<p class="ceam-proposal-intro">'.esc_html__('Can\'t find the character you want to portray in the character directory? Propose it here. Tell us the character name, the franchise or theme, and anything that helps identify it. An administrator will review your proposal - if it is approved, the character will be added to the catalogue so you and other members can choose it when registering for events.','cosplay-event-attendees-manager').'</p>';
-		$out.='<form method="post" enctype="multipart/form-data">'.wp_nonce_field('ceam_submit_proposal','ceam_proposal_nonce',true,false).'<p><label>'.esc_html__('Character name','cosplay-event-attendees-manager').'<br><input type="text" name="ceam_proposal_name" maxlength="200" required></label></p><p><label>'.esc_html__('Franchise / Theme','cosplay-event-attendees-manager').'<br><input type="text" name="ceam_proposal_franchise" maxlength="200"></label></p><p><label>'.esc_html__('Description or reference notes','cosplay-event-attendees-manager').'<br><textarea name="ceam_proposal_description" rows="4"></textarea></label></p>';
+		// 0.88.0: search first. Before the proposal form, one
+		// search box checks the catalogue with the same
+		// normalised matching the administrator moderation
+		// screen has always used (find_catalogue_matches()),
+		// extended to search aliases through the shared
+		// picker search. A match is named, with Add to my
+		// characters taking the member to their profile
+		// picker; a Reserved match says so plainly here,
+		// instead of the proposal being silently accepted as
+		// it was before. With no close match the proposal
+		// form below opens with the searched name (and any
+		// franchise) already filled in. The pickers link here
+		// with ceam_proposal_name, which prefills the same
+		// way. Without JavaScript the search is a plain GET
+		// form of its own and the server renders the matches;
+		// with it, the same search runs in the browser
+		// against the compact list printed after the form.
+		global $wpdb;$picker_tables=CEAM_Database::get_table_names();$picker_user_id=get_current_user_id();
+		$prefill_name=isset($_GET['ceam_proposal_name'])?sanitize_text_field(wp_unslash($_GET['ceam_proposal_name'])):'';
+		$prefill_franchise=isset($_GET['ceam_proposal_franchise'])?sanitize_text_field(wp_unslash($_GET['ceam_proposal_franchise'])):'';
+		$check_name=isset($_GET['ceam_proposal_check'])?sanitize_text_field(wp_unslash($_GET['ceam_proposal_check'])):$prefill_name;
+		$active_rows=(array)$wpdb->get_results("SELECT id,character_name,franchise,search_aliases,allocation_type,is_wanted,is_reserved,reserved_user_id FROM {$picker_tables['characters']} WHERE status='active' ORDER BY character_name ASC");
+		$profile_url=CEAM_Login_Box::page_url_for_shortcode('ceam_member_profile');if($profile_url)$profile_url=add_query_arg('ceam_edit_profile','1',$profile_url);
+		$out.='<form method="get" class="ceam-proposal-search-form"><p><label>'.esc_html__('First, search the catalogue','cosplay-event-attendees-manager').'<br><input type="search" class="ceam-proposal-search" name="ceam_proposal_check" value="'.esc_attr($check_name).'" placeholder="'.esc_attr__('Type a character name…','cosplay-event-attendees-manager').'" autocomplete="off"></label> <button type="submit">'.esc_html__('Search','cosplay-event-attendees-manager').'</button></p></form>';
+		$out.='<div class="ceam-proposal-matches" aria-live="polite">';
+		if(''!==$check_name){
+			$match_ids=array();$matches=array();
+			foreach(self::find_catalogue_matches($check_name,$prefill_franchise) as $match_row){$match_ids[(int)$match_row->id]=true;$matches[]=$match_row;}
+			$alias_search=CEAM_Character_Picker::search_characters($active_rows,$check_name,'',0,0);
+			foreach($alias_search['rows'] as $alias_row){if(!isset($match_ids[(int)$alias_row->id])&&CEAM_Character_Picker::match_rank($alias_row,$check_name)<=2){$match_ids[(int)$alias_row->id]=true;$matches[]=$alias_row;}}
+			if($matches){
+				$out.='<p><strong>'.esc_html__('This looks like it is already listed:','cosplay-event-attendees-manager').'</strong></p><ul class="ceam-proposal-match-list">';
+				foreach($matches as $match_row){
+					$match_label=$match_row->character_name.(''!==trim((string)$match_row->franchise)?' ('.$match_row->franchise.')':'');
+					$match_reserved=CEAM_Character_Admin::reserved_blocked_for($match_row,$picker_user_id);
+					$out.='<li>'.esc_html($match_label);
+					if($match_reserved){$out.=' - '.esc_html__('This character is Reserved for another member, so it cannot be added to your characters. An administrator can tell you more.','cosplay-event-attendees-manager');}
+					elseif($profile_url){$out.=' <a href="'.esc_url($profile_url).'">'.esc_html__('Add to my characters','cosplay-event-attendees-manager').'</a>';}
+					$out.='</li>';
+				}
+				$out.='</ul>';
+			}else{
+				$out.='<p>'.esc_html__('No close match in the catalogue. Use the form below to propose it - the name is filled in for you.','cosplay-event-attendees-manager').'</p>';
+				if(''===$prefill_name)$prefill_name=$check_name;
+			}
+		}
+		$out.='</div>';
+		$out.='<form method="post" enctype="multipart/form-data">'.wp_nonce_field('ceam_submit_proposal','ceam_proposal_nonce',true,false).'<p><label>'.esc_html__('Character name','cosplay-event-attendees-manager').'<br><input type="text" name="ceam_proposal_name" maxlength="200" required value="'.esc_attr($prefill_name).'"></label></p><p><label>'.esc_html__('Franchise / Theme','cosplay-event-attendees-manager').'<br><input type="text" name="ceam_proposal_franchise" maxlength="200" value="'.esc_attr($prefill_franchise).'"></label></p><p><label>'.esc_html__('Description or reference notes','cosplay-event-attendees-manager').'<br><textarea name="ceam_proposal_description" rows="4"></textarea></label></p>';
 		// 0.24.0 (Stage 7, Q4): one optional image and optional
 		// reference links, so the administrator moderating the
 		// proposal can see exactly which character is meant. The
@@ -40,7 +89,14 @@ class CEAM_Character_Proposals {
 		if(self::proposal_attachments_enabled()){
 			$out.='<p><label>'.esc_html__('Character image (optional, JPG, PNG or WebP)','cosplay-event-attendees-manager').'<br><input type="file" name="ceam_proposal_image" accept="image/jpeg,image/png,image/webp"></label></p><p><label>'.esc_html__('Reference links (optional, one web address per line)','cosplay-event-attendees-manager').'<br><textarea name="ceam_proposal_links" rows="3"></textarea></label></p>';
 		}
-		$out.='<p><button type="submit" name="ceam_submit_proposal" value="1">'.esc_html__('Submit character proposal','cosplay-event-attendees-manager').'</button></p></form></div>';
+		$out.='<p><button type="submit" name="ceam_submit_proposal" value="1">'.esc_html__('Submit character proposal','cosplay-event-attendees-manager').'</button></p></form>';
+		// 0.88.0: the compact catalogue list the in-browser
+		// proposal search reads, the same list shape the
+		// pickers use. Claimed is judged for this member, so
+		// a match can offer Add to my characters honestly.
+		$claimed_ids=array_map('absint',(array)$wpdb->get_col($wpdb->prepare("SELECT character_id FROM {$picker_tables['member_characters']} WHERE user_id=%d",$picker_user_id)));
+		$out.='<script type="application/json" id="ceam-proposal-picker-data">'.wp_json_encode(array('characters'=>CEAM_Character_Picker::compact_list($active_rows,$picker_user_id,$claimed_ids),'pageSize'=>CEAM_Character_Picker::page_size(),'profileUrl'=>$profile_url)).'</script>';
+		$out.='</div>';
 		return $out;
 	}
 	public function submit() {
@@ -71,6 +127,17 @@ class CEAM_Character_Proposals {
 		// when every match is Reserved does the proposal
 		// proceed.
 		$dupe=$wpdb->get_row($wpdb->prepare("SELECT id,is_reserved FROM {$t['characters']} WHERE LOWER(TRIM(character_name))=LOWER(TRIM(%s)) AND status='active' AND (%s='' OR LOWER(TRIM(franchise))=LOWER(TRIM(%s))) ORDER BY is_reserved ASC LIMIT 1",$name,$fr,$fr));if($dupe&&empty($dupe->is_reserved)){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>CEAM_Faults::tag( 'CEAM-CHAR-010', __('This character already appears in the active catalogue. Contact an administrator if you believe a separate entry is required.','cosplay-event-attendees-manager') )),60);return;}
+		// 0.88.0: the same normalised matching the search
+		// above (and the admin moderation screen) uses, so a
+		// spelling or punctuation variant the exact check
+		// above lets through - Spider Man for Spider-Man -
+		// is refused here and named, instead of becoming a
+		// duplicate for an administrator to clear up. A match
+		// that is Reserved for someone else still does not
+		// block, exactly as the check above has always
+		// treated Reserved matches (0.28.4).
+		$normalised_matches=self::find_catalogue_matches($name,$fr);$normalised_block=null;foreach($normalised_matches as $normalised_match){if(!CEAM_Character_Admin::reserved_blocked_for($normalised_match,get_current_user_id())){$normalised_block=$normalised_match;break;}}
+		if($normalised_block){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>CEAM_Faults::tag( 'CEAM-CHAR-010', sprintf(__('This character already appears in the active catalogue as %s. Add it to your characters from your member profile instead. Contact an administrator if you believe a separate entry is required.','cosplay-event-attendees-manager'),$normalised_block->character_name) )),60);return;}
 		$pending_dupe=$wpdb->get_var($wpdb->prepare("SELECT id FROM {$t['proposals']} WHERE LOWER(TRIM(character_name))=LOWER(TRIM(%s)) AND status='pending' AND (%s='' OR LOWER(TRIM(franchise))=LOWER(TRIM(%s))) LIMIT 1",$name,$fr,$fr));if($pending_dupe){set_transient('ceam_proposal_result_'.get_current_user_id(),array('type'=>'error','message'=>CEAM_Faults::tag( 'CEAM-CHAR-011', __('This character has already been proposed and is awaiting administrator review.','cosplay-event-attendees-manager') )),60);return;}
 		// 0.24.0 (Stage 7, Q4): the optional image and reference
 		// links. The upload follows the profile-image pattern -

@@ -456,7 +456,22 @@ class CEAM_For_Fun {
 	private static function catalogue( $with_images ) {
 		global $wpdb;
 		$t    = CEAM_Database::get_table_names();
-		$rows = (array) $wpdb->get_results( "SELECT character_name, franchise, image_attachment_id FROM {$t['characters']} WHERE status = 'active' ORDER BY character_name ASC, id ASC" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table name comes from CEAM_Database itself and there is no input.
+		// 0.88.0: by default the games draw on the characters
+		// our members portray, so the Random Cosplay
+		// Challenge does not deal out strangers and the
+		// Character Memory Game keeps real pictured
+		// characters. The Settings switch (Games use
+		// characters nobody portrays yet) returns the whole
+		// active catalogue. Claimed is derived from
+		// member_characters, as everywhere else.
+		$claimed_only = ! CEAM_Character_Picker::games_use_unclaimed();
+		$claimed_ids  = $claimed_only ? array_flip( CEAM_Character_Picker::claimed_character_ids() ) : array();
+		$rows = (array) $wpdb->get_results( "SELECT id, character_name, franchise, image_attachment_id FROM {$t['characters']} WHERE status = 'active' ORDER BY character_name ASC, id ASC" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table name comes from CEAM_Database itself and there is no input.
+		if ( $claimed_only ) {
+			$rows = array_values( array_filter( $rows, function ( $row ) use ( $claimed_ids ) {
+				return isset( $claimed_ids[ (int) $row->id ] );
+			} ) );
+		}
 		$out  = array();
 		$seen = array();
 		foreach ( $rows as $row ) {
