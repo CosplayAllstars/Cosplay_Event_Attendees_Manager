@@ -4253,3 +4253,79 @@
 		transition: none;
 	}
 }
+
+/* 0.88.0: the search first character pickers (member
+   profile, event registration, character proposals). */
+.ceam-picker-search-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	align-items: center;
+	margin: 0.75rem 0 0.5rem;
+}
+.ceam-picker-search-row label {
+	font-weight: 600;
+}
+.ceam-picker-search-row input[type="search"] {
+	flex: 1 1 14rem;
+	min-height: 2.75rem;
+	padding: 0.5rem 0.75rem;
+}
+.ceam-picker-search-row select {
+	min-height: 2.75rem;
+	padding: 0.5rem;
+}
+.ceam-picker-status {
+	min-height: 1.4em;
+	margin: 0.25rem 0;
+	font-size: 0.95em;
+}
+.ceam-picker-result,
+.ceam-picker-yours-entry {
+	margin-bottom: 0.4rem;
+}
+.ceam-picker-note {
+	font-size: 0.9em;
+	opacity: 0.85;
+}
+.ceam-picker-avail {
+	font-size: 0.9em;
+	font-weight: 600;
+}
+.ceam-picker-add,
+.ceam-picker-remove,
+.ceam-picker-details-toggle,
+.ceam-picker-change,
+.ceam-picker-more {
+	min-height: 2.75rem;
+	padding: 0.4rem 1rem;
+	cursor: pointer;
+}
+.ceam-picker-chosen {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	align-items: center;
+	margin: 0.5rem 0;
+}
+.ceam-reg-picker-option {
+	display: block;
+	padding: 0.45rem 0.25rem;
+}
+.ceam-reg-picker-option input[type="radio"] {
+	width: 1.4rem;
+	height: 1.4rem;
+	vertical-align: middle;
+}
+.ceam-proposal-matches {
+	margin: 0.5rem 0;
+}
+.ceam-directory-more {
+	margin-top: 1rem;
+}
+@media (max-width: 40rem) {
+	.ceam-picker-search-row {
+		flex-direction: column;
+		align-items: stretch;
+	}
+}

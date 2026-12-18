@@ -957,6 +957,81 @@ class CEAM_Public {
 				$by_date[ $slot->slot_date ][] = $slot;
 			}
 
+			// 0.88.0: the search first registration picker. The
+			// old code ran get_visible_characters_for_date() per
+			// date, which with character_is_full_for_date() ran
+			// roughly two queries per character per date (about
+			// 468 queries for one date at 233 characters). The
+			// picker now reads the whole event in a handful of
+			// batched queries - every character, every slot
+			// rule for the event, every allocation count for
+			// the event, and the member's own claims - and
+			// CEAM_Character_Picker::availability_for_date()
+			// works the per date answers out of that data, so
+			// the answers are the old answers (the local tests
+			// compare them on fixture data). The page carries
+			// one shared compact name list per event, not a
+			// full dropdown per date, and availability travels
+			// as sparse per activity state lists. A staff form
+			// renders no character data at all, so none of this
+			// is read for one.
+			$picker_by_id        = array();
+			$picker_active       = array();
+			$picker_claimed_ids  = array();
+			$picker_availability = array();
+			$picker_franchises   = array();
+			$picker_json  = '';
+			if ( 'staff' !== $form_attendee_role ) {
+				$picker_user_id   = get_current_user_id();
+				$picker_active    = array();
+				foreach ( (array) $wpdb->get_results( "SELECT * FROM {$tables['characters']} ORDER BY franchise ASC, character_name ASC, id ASC" ) as $picker_character ) {
+					$picker_by_id[ (int) $picker_character->id ] = $picker_character;
+					if ( 'active' === $picker_character->status ) {
+						$picker_active[] = $picker_character;
+					}
+				}
+				$picker_claimed_ids = array_map( 'absint', (array) $wpdb->get_col( $wpdb->prepare( "SELECT character_id FROM {$tables['member_characters']} WHERE user_id = %d", $picker_user_id ) ) );
+				$picker_rules = (array) $wpdb->get_results( $wpdb->prepare( "SELECT r.* FROM {$tables['slot_character_rules']} r INNER JOIN {$tables['slots']} s ON s.id = r.slot_id WHERE s.event_id = %d", $event->id ) );
+				$picker_counts_by_date = array();
+				foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT da.allocation_date AS allocation_date, rs.slot_id AS slot_id, da.character_id AS character_id, COUNT(DISTINCT da.registration_id) AS taken FROM {$tables['daily_allocations']} da INNER JOIN {$tables['registration_slots']} rs ON rs.registration_id = da.registration_id WHERE da.event_id = %d AND da.status = 'active' AND rs.status = 'attending' AND da.registration_id != %d GROUP BY da.allocation_date, rs.slot_id, da.character_id", $event->id, $existing_registration_id ) ) as $picker_count_row ) {
+					$picker_counts_by_date[ $picker_count_row->allocation_date ][ (int) $picker_count_row->slot_id . ':' . (int) $picker_count_row->character_id ] = (int) $picker_count_row->taken;
+				}
+				$picker_availability = array();
+				$picker_dates_json   = array();
+				foreach ( $by_date as $picker_date => $picker_date_slots ) {
+					$picker_counts = isset( $picker_counts_by_date[ $picker_date ] ) ? $picker_counts_by_date[ $picker_date ] : array();
+					$picker_availability[ $picker_date ] = CEAM_Character_Picker::availability_for_date( $picker_active, $picker_date_slots, $picker_rules, $picker_counts, $picker_user_id );
+					$picker_slot_json = array();
+					foreach ( $picker_date_slots as $picker_slot ) {
+						$picker_slot_json[] = array( 'id' => (int) $picker_slot->id, 'label' => (string) $picker_slot->slot_name, 'activity' => (string) $picker_slot->activity );
+					}
+					$picker_sparse = array();
+					foreach ( $picker_availability[ $picker_date ] as $picker_character_id => $picker_state ) {
+						if ( ! $picker_state['visible'] ) {
+							continue;
+						}
+						$picker_sparse[ $picker_character_id ] = $picker_state;
+					}
+					$picker_dates_json[ $picker_date ] = array( 'slots' => $picker_slot_json, 'availability' => $picker_sparse );
+				}
+				$picker_franchises = array();
+				foreach ( $picker_active as $picker_franchise_character ) {
+					$picker_franchise_label = trim( (string) $picker_franchise_character->franchise );
+					if ( '' !== $picker_franchise_label ) {
+						$picker_franchises[ strtolower( $picker_franchise_label ) ] = $picker_franchise_label;
+					}
+				}
+				ksort( $picker_franchises );
+				$picker_json = '<script type="application/json" class="ceam-reg-picker-data" data-event="' . absint( $event->id ) . '">' . wp_json_encode( array(
+					'characters' => CEAM_Character_Picker::compact_list( $picker_active, $picker_user_id, $picker_claimed_ids ),
+					'dates'      => $picker_dates_json,
+					'pageSize'   => CEAM_Character_Picker::page_size(),
+					'showTaken'  => CEAM_Character_Picker::registration_show_taken(),
+					'ownFirst'   => CEAM_Character_Picker::registration_own_first(),
+					'pictures'   => CEAM_Character_Picker::pictures_enabled(),
+				) ) . '</script>';
+			}
+
 			// 0.20.0: an anchor per event, so the "Amend" link on
 			// My Registrations can jump straight to this event's
 			// form. 0.28.0 (Layout A): the anchor - the
@@ -982,6 +1057,7 @@ class CEAM_Public {
 				else { $output .= '<input type="text" name="'.esc_attr($name).'" value="'.esc_attr($value).'"'.($field->is_required?' required':'').'>'; }
 				$output .= '</label></p>';
 			}
+			$output .= $picker_json;
 			foreach ( $by_date as $date => $date_slots ) {
 				$output .= '<fieldset class="ceam-day-section">';
 				$output .= '<legend>' . esc_html( date_i18n( get_option( 'date_format' ), strtotime( $date . ' 12:00:00' ) ) ) . '</legend>';
@@ -1032,52 +1108,119 @@ class CEAM_Public {
 				}
 				$output .= '</div>';
 
-				$characters = $this->get_visible_characters_for_date( $date_slots );
-				$output .= '<p class="ceam-character-choice"><label>' . esc_html__( 'Character for this date', 'cosplay-event-attendees-manager' );
-				// 0.24.0 (Stage 7, Q2): the dropdown is grouped by
-				// franchise (the list already arrives ordered by
-				// franchise, then name) and a search box filters its
-				// options client-side. The server-side list is
-				// unchanged - capacity filtering in
-				// get_visible_characters_for_date() still decides
-				// which characters are offered at all.
-				// 0.27.0 fix round (§6 accessibility): both picker
-				// controls get date-specific accessible names - the
-				// select previously had none at all (its wrapping
-				// label binds to the search box), and every search
-				// box on the page announced identically.
+				// 0.88.0: the search first picker for this date,
+				// fed by the batched data read above. The member's
+				// own characters are one tap radio choices first
+				// (the same ceam_characters field the save has
+				// always read), search results are radios the
+				// script adds to the same group, and the summary
+				// line names the current choice with a Change
+				// button. Without the script the member still has
+				// their own characters as radios and a plain full
+				// list in the noscript fallback below, submitted
+				// on its own field and honoured by the save when
+				// no picker choice was made. A staff form renders
+				// none of this (see the picker data read above).
 				$ceam_date_label = date_i18n( get_option( 'date_format' ), strtotime( $date . ' 12:00:00' ) );
-				if ( $lock_character_fields && isset( $existing_characters[ $date ] ) ) {
-					$output .= '<input type="hidden" name="ceam_characters[' . absint( $event->id ) . '][' . esc_attr( $date ) . ']" value="' . absint( $existing_characters[ $date ] ) . '">';
-				}
-				$output .= '<input type="search" class="ceam-character-search-select" placeholder="' . esc_attr__( 'Search characters…', 'cosplay-event-attendees-manager' ) . '" aria-label="' . esc_attr( sprintf( __( 'Search characters for %s', 'cosplay-event-attendees-manager' ), $ceam_date_label ) ) . '"' . ( $member_locked ? ' disabled' : '' ) . '>';
-				$output .= '<select name="ceam_characters[' . absint( $event->id ) . '][' . esc_attr( $date ) . ']" aria-label="' . esc_attr( sprintf( __( 'Character for %s', 'cosplay-event-attendees-manager' ), $ceam_date_label ) ) . '"' . ( $member_locked ? ' disabled' : '' ) . '>';
-				$output .= '<option value="">' . esc_html__( 'Choose a character', 'cosplay-event-attendees-manager' ) . '</option>';
-				$current_franchise = null;
-				foreach ( $characters as $character ) {
-					$franchise_label = '' !== trim( (string) $character->franchise ) ? $character->franchise : __( 'Other', 'cosplay-event-attendees-manager' );
-					if ( $franchise_label !== $current_franchise ) {
-						if ( null !== $current_franchise ) {
-							$output .= '</optgroup>';
+				$existing_choice_id = isset( $existing_characters[ $date ] ) ? (int) $existing_characters[ $date ] : 0;
+				$existing_choice = $existing_choice_id && isset( $picker_by_id[ $existing_choice_id ] ) ? $picker_by_id[ $existing_choice_id ] : null;
+				if ( 'staff' === $form_attendee_role ) {
+					$output .= '<p class="ceam-staff-character-note">' . esc_html__( 'You are attending as staff, so there are no character choices for this date. To attend as a character instead, withdraw from this event and register again as a character, or contact an administrator.', 'cosplay-event-attendees-manager' ) . '</p>';
+				} elseif ( $lock_character_fields && $existing_choice_id ) {
+					// A locked registration shows the saved
+					// character and no picker, as before; the
+					// hidden input carries the saved choice.
+					$output .= '<p class="ceam-character-choice">' . esc_html__( 'Character for this date', 'cosplay-event-attendees-manager' ) . ': <strong>' . esc_html( $existing_choice ? $existing_choice->character_name : __( 'Your saved character', 'cosplay-event-attendees-manager' ) ) . '</strong>';
+					$output .= '<input type="hidden" name="ceam_characters[' . absint( $event->id ) . '][' . esc_attr( $date ) . ']" value="' . absint( $existing_choice_id ) . '">';
+					$output .= '</p>';
+				} else {
+					$date_availability = isset( $picker_availability[ $date ] ) ? $picker_availability[ $date ] : array();
+					$output .= '<div class="ceam-character-choice ceam-reg-picker" data-event="' . absint( $event->id ) . '" data-date="' . esc_attr( $date ) . '">';
+					$output .= '<p class="ceam-picker-chosen-line">' . esc_html__( 'Character for this date', 'cosplay-event-attendees-manager' ) . ': <strong class="ceam-picker-chosen-name">' . esc_html( $existing_choice ? $existing_choice->character_name : __( 'None chosen yet', 'cosplay-event-attendees-manager' ) ) . '</strong> <button type="button" class="ceam-picker-change" hidden>' . esc_html__( 'Change', 'cosplay-event-attendees-manager' ) . '</button></p>';
+					// Your characters first, as one tap choices.
+					$own_shown = array();
+					$own_html  = '';
+					if ( CEAM_Character_Picker::registration_own_first() ) {
+						foreach ( $picker_claimed_ids as $claimed_id ) {
+							if ( ! isset( $picker_by_id[ $claimed_id ] ) || 'active' !== $picker_by_id[ $claimed_id ]->status ) {
+								continue;
+							}
+							$claimed_state = isset( $date_availability[ $claimed_id ] ) ? $date_availability[ $claimed_id ] : null;
+							if ( ! $claimed_state || ! $claimed_state['visible'] ) {
+								continue;
+							}
+							$own_shown[ $claimed_id ] = true;
+							$claimed_character = $picker_by_id[ $claimed_id ];
+							$claimed_reserved = CEAM_Character_Admin::reserved_blocked_for( $claimed_character, $picker_user_id );
+							$claimed_disabled = ( ( $claimed_state['full'] || $claimed_reserved ) && $claimed_id !== $existing_choice_id );
+							$own_html .= '<label class="ceam-reg-picker-option ceam-reg-picker-own"><input type="radio" name="ceam_characters[' . absint( $event->id ) . '][' . esc_attr( $date ) . ']" value="' . absint( $claimed_id ) . '" ' . checked( $claimed_id, $existing_choice_id, false ) . ( $claimed_disabled ? ' disabled' : '' ) . '> ' . esc_html( $claimed_character->character_name . ( '' !== trim( (string) $claimed_character->franchise ) ? ' (' . $claimed_character->franchise . ')' : '' ) ) . '</label>';
 						}
-						$current_franchise = $franchise_label;
-						$output .= '<optgroup label="' . esc_attr( $franchise_label ) . '">';
+						if ( $own_shown ) {
+							$output .= '<p class="ceam-reg-picker-yours-label">' . esc_html__( 'Your characters', 'cosplay-event-attendees-manager' ) . '</p><div class="ceam-reg-picker-yours">' . $own_html . '</div>';
+						}
 					}
-					// 0.28.0: a character Reserved for another
-					// member is listed, labelled Reserved, but
-					// cannot be selected. The one exception is
-					// the character this registration already
-					// holds for this date - an existing claim
-					// stays (Simon's Q2), so its option stays
-					// enabled and selected.
-					$reserved_other     = CEAM_Character_Admin::reserved_blocked_for( $character, get_current_user_id() );
-					$is_existing_choice = isset( $existing_characters[ $date ] ) && $existing_characters[ $date ] === (int) $character->id;
-					$output .= '<option value="' . absint( $character->id ) . '" ' . selected( isset( $existing_characters[ $date ] ) ? $existing_characters[ $date ] : 0, (int) $character->id, false ) . ( $reserved_other && ! $is_existing_choice ? ' disabled' : '' ) . '>' . esc_html( $character->character_name . ( $reserved_other ? ' (' . __( 'Reserved', 'cosplay-event-attendees-manager' ) . ')' : '' ) ) . '</option>';
+					// With Your characters first switched off, the
+					// saved choice still renders as its own ticked
+					// radio while it can be offered, so amending a
+					// registration never silently drops it; search
+					// offers every other character.
+					if ( $existing_choice_id && ! isset( $own_shown[ $existing_choice_id ] ) && $existing_choice && 'active' === $existing_choice->status && isset( $date_availability[ $existing_choice_id ] ) && $date_availability[ $existing_choice_id ]['visible'] ) {
+						$output .= '<p class="ceam-picker-saved-note"><label class="ceam-reg-picker-option"><input type="radio" name="ceam_characters[' . absint( $event->id ) . '][' . esc_attr( $date ) . ']" value="' . absint( $existing_choice_id ) . '" checked> ' . esc_html( $existing_choice->character_name . ( '' !== trim( (string) $existing_choice->franchise ) ? ' (' . $existing_choice->franchise . ')' : '' ) ) . '</label> ' . esc_html__( 'Your saved character for this date.', 'cosplay-event-attendees-manager' ) . '</p>';
+						$own_shown[ $existing_choice_id ] = true;
+					}
+					// A saved choice that cannot be offered now
+					// (archived, hidden on every activity, or, with
+					// taken characters hidden by the setting, full)
+					// stays visible and explained, never silently
+					// dropped. It is not submitted: the member
+					// chooses again, as the old dropdown forced.
+					$existing_offered = $existing_choice_id && isset( $date_availability[ $existing_choice_id ] ) && $date_availability[ $existing_choice_id ]['visible'] && ( CEAM_Character_Picker::registration_show_taken() || ! $date_availability[ $existing_choice_id ]['full'] || isset( $own_shown[ $existing_choice_id ] ) );
+					if ( $existing_choice_id && ! $existing_offered ) {
+						$output .= '<p class="ceam-picker-saved-note"><label class="ceam-reg-picker-option"><input type="radio" disabled> ' . esc_html( $existing_choice ? $existing_choice->character_name : __( 'Your saved character', 'cosplay-event-attendees-manager' ) ) . '</label> ' . esc_html__( 'Your saved character is not available for this date any more, so choose another character. Your saved registration is not changed until you save.', 'cosplay-event-attendees-manager' ) . '</p>';
+					}
+					$output .= '<p class="ceam-reg-picker-search-row"><label>' . esc_html__( 'Search all characters', 'cosplay-event-attendees-manager' ) . ' <input type="search" class="ceam-reg-picker-search" placeholder="' . esc_attr__( 'Search characters…', 'cosplay-event-attendees-manager' ) . '" aria-label="' . esc_attr( sprintf( __( 'Search characters for %s', 'cosplay-event-attendees-manager' ), $ceam_date_label ) ) . '"' . ( $member_locked ? ' disabled' : '' ) . '></label> <label>' . esc_html__( 'Franchise', 'cosplay-event-attendees-manager' ) . ' <select class="ceam-reg-picker-franchise" aria-label="' . esc_attr( sprintf( __( 'Franchise for %s', 'cosplay-event-attendees-manager' ), $ceam_date_label ) ) . '"><option value="">' . esc_html__( 'All franchises', 'cosplay-event-attendees-manager' ) . '</option>';
+					foreach ( $picker_franchises as $picker_franchise_option ) {
+						$output .= '<option value="' . esc_attr( $picker_franchise_option ) . '">' . esc_html( $picker_franchise_option ) . '</option>';
+					}
+					$output .= '</select></label></p>';
+					$output .= '<p class="ceam-picker-status" role="status" aria-live="polite"></p>';
+					$output .= '<div class="ceam-reg-picker-results" role="group" aria-label="' . esc_attr( sprintf( __( 'Character matches for %s', 'cosplay-event-attendees-manager' ), $ceam_date_label ) ) . '"></div>';
+					$output .= '<button type="button" class="ceam-picker-more" hidden>' . esc_html__( 'Show more', 'cosplay-event-attendees-manager' ) . '</button>';
+					// The no-JavaScript fallback: the plain full
+					// list on its own field. Taken characters are
+					// in it only while the setting shows them, and
+					// a character full on every activity is
+					// disabled there, as the old dropdown's list
+					// was already filtered to the same answers by
+					// get_visible_characters_for_date().
+					$output .= '<noscript><p><label>' . esc_html__( 'Character for this date', 'cosplay-event-attendees-manager' ) . ' <select name="ceam_characters_fallback[' . absint( $event->id ) . '][' . esc_attr( $date ) . ']" aria-label="' . esc_attr( sprintf( __( 'Character for %s', 'cosplay-event-attendees-manager' ), $ceam_date_label ) ) . '"><option value="">' . esc_html__( 'Choose a character', 'cosplay-event-attendees-manager' ) . '</option>';
+					$fallback_franchise = null;
+					foreach ( $picker_active as $fallback_character ) {
+						$fallback_state = isset( $date_availability[ (int) $fallback_character->id ] ) ? $date_availability[ (int) $fallback_character->id ] : null;
+						if ( ! $fallback_state || ! $fallback_state['visible'] ) {
+							continue;
+						}
+						if ( $fallback_state['full'] && ! CEAM_Character_Picker::registration_show_taken() && (int) $fallback_character->id !== $existing_choice_id ) {
+							continue;
+						}
+						$fallback_label = '' !== trim( (string) $fallback_character->franchise ) ? $fallback_character->franchise : __( 'Other', 'cosplay-event-attendees-manager' );
+						if ( $fallback_label !== $fallback_franchise ) {
+							if ( null !== $fallback_franchise ) {
+								$output .= '</optgroup>';
+							}
+							$fallback_franchise = $fallback_label;
+							$output .= '<optgroup label="' . esc_attr( $fallback_label ) . '">';
+						}
+						$fallback_reserved = CEAM_Character_Admin::reserved_blocked_for( $fallback_character, $picker_user_id );
+						$fallback_disabled = ( $fallback_reserved || $fallback_state['full'] ) && (int) $fallback_character->id !== $existing_choice_id;
+						$output .= '<option value="' . absint( $fallback_character->id ) . '" ' . selected( $existing_choice_id, (int) $fallback_character->id, false ) . ( $fallback_disabled ? ' disabled' : '' ) . '>' . esc_html( $fallback_character->character_name . ( $fallback_reserved ? ' (' . __( 'Reserved', 'cosplay-event-attendees-manager' ) . ')' : '' ) . ( $fallback_state['full'] && ! $fallback_reserved ? ' (' . __( 'Full', 'cosplay-event-attendees-manager' ) . ')' : '' ) ) . '</option>';
+					}
+					if ( null !== $fallback_franchise ) {
+						$output .= '</optgroup>';
+					}
+					$output .= '</select></label></p></noscript>';
+					$output .= '</div>';
 				}
-				if ( null !== $current_franchise ) {
-					$output .= '</optgroup>';
-				}
-				$output .= '</select></label></p>';
 				$output .= '</fieldset>';
 			}
 			// 0.20.0: notes for the organiser, stored in the
@@ -2338,6 +2481,14 @@ class CEAM_Public {
 
 		$slots_input = isset( $_POST['ceam_slots'] ) ? (array) wp_unslash( $_POST['ceam_slots'] ) : array();
 		$chars_input = isset( $_POST['ceam_characters'] ) ? (array) wp_unslash( $_POST['ceam_characters'] ) : array();
+		// 0.88.0: the registration picker's no-JavaScript
+		// fallback list submits on its own field. It is only
+		// ever read where the picker field itself carries no
+		// choice for that date, and the chosen ID then goes
+		// through exactly the same validation below - the
+		// fallback changes where the choice came from, never
+		// how strictly it is checked.
+		$chars_fallback_input = isset( $_POST['ceam_characters_fallback'] ) ? (array) wp_unslash( $_POST['ceam_characters_fallback'] ) : array();
 		$roles_input = isset( $_POST['ceam_attendee_role'] ) ? (array) wp_unslash( $_POST['ceam_attendee_role'] ) : array();
 		$notes_input = isset( $_POST['ceam_member_notes'] ) ? (array) wp_unslash( $_POST['ceam_member_notes'] ) : array();
 		$costume_remove_input = isset( $_POST['ceam_costume_remove'] ) ? (array) wp_unslash( $_POST['ceam_costume_remove'] ) : array();
@@ -2603,6 +2754,17 @@ class CEAM_Public {
 
 			foreach ( $character_dates as $date => $date_slots ) {
 				$character_id = isset( $chars_input[ $event_id ][ $date ] ) ? absint( $chars_input[ $event_id ][ $date ] ) : 0;
+				if ( ! $character_id && isset( $chars_fallback_input[ $event_id ][ $date ] ) ) {
+					$character_id = absint( $chars_fallback_input[ $event_id ][ $date ] );
+				}
+				// 0.88.0: the character refusals below name the
+				// character, the date and, where one activity is
+				// responsible, the activity, so a member whose
+				// choice went stale between loading the page and
+				// saving can see exactly what to change. The
+				// checks themselves are exactly as strict as
+				// they were.
+				$character_date_label = date_i18n( get_option( 'date_format' ), strtotime( $date . ' 12:00:00' ) );
 				if ( ! $character_id ) {
 					$error = CEAM_Faults::tag( 'CEAM-REG-012', __( 'Choose one character for every date on which you are attending.', 'cosplay-event-attendees-manager' ) );
 					break 2;
@@ -2615,7 +2777,18 @@ class CEAM_Public {
 					)
 				);
 				if ( ! $character ) {
-					$error = CEAM_Faults::tag( 'CEAM-REG-013', __( 'One of the selected characters is no longer available. No changes have been saved.', 'cosplay-event-attendees-manager' ) );
+					$character_any = $wpdb->get_row(
+						$wpdb->prepare(
+							"SELECT * FROM {$tables['characters']} WHERE id = %d",
+							$character_id
+						)
+					);
+					$error = CEAM_Faults::tag( 'CEAM-REG-013', sprintf(
+						/* translators: 1: character name, 2: date. */
+						__( 'The character %1$s is no longer available for %2$s. Choose another character. No changes have been saved.', 'cosplay-event-attendees-manager' ),
+						$character_any ? $character_any->character_name : __( 'you chose', 'cosplay-event-attendees-manager' ),
+						$character_date_label
+					) );
 					break 2;
 				}
 				// 0.28.0: a Reserved character can only be newly
@@ -2631,7 +2804,12 @@ class CEAM_Public {
 						$character_id
 					) ) : 0;
 					if ( ! $already_held ) {
-						$error = CEAM_Faults::tag( 'CEAM-REG-014', __( 'One of the selected characters is reserved for another member. Choose another character. No changes have been saved.', 'cosplay-event-attendees-manager' ) );
+						$error = CEAM_Faults::tag( 'CEAM-REG-014', sprintf(
+							/* translators: 1: character name, 2: date. */
+							__( 'The character %1$s is reserved for another member on %2$s. Choose another character. No changes have been saved.', 'cosplay-event-attendees-manager' ),
+							$character->character_name,
+							$character_date_label
+						) );
 						break 2;
 					}
 				}
@@ -2651,7 +2829,13 @@ class CEAM_Public {
 					);
 
 					if ( $rule && 'hidden' === $rule->status ) {
-						$error = CEAM_Faults::tag( 'CEAM-REG-015', __( 'The selected character is not available for one of the activities you selected. Review your character and activities.', 'cosplay-event-attendees-manager' ) );
+						$error = CEAM_Faults::tag( 'CEAM-REG-015', sprintf(
+							/* translators: 1: character name, 2: date, 3: activity name. */
+							__( 'The character %1$s is not available for the %3$s on %2$s. Review your character and activities.', 'cosplay-event-attendees-manager' ),
+							$character->character_name,
+							$character_date_label,
+							$slot->slot_name . ( $slot->activity ? ' (' . $slot->activity . ')' : '' )
+						) );
 						break 3;
 					}
 
@@ -2683,7 +2867,13 @@ class CEAM_Public {
 						);
 
 						if ( $count >= $limit ) {
-							$error = CEAM_Faults::tag( 'CEAM-REG-017', __( 'That character has reached its allocation limit for one of the activities you selected. Choose another character or change your activities.', 'cosplay-event-attendees-manager' ) );
+							$error = CEAM_Faults::tag( 'CEAM-REG-017', sprintf(
+								/* translators: 1: character name, 2: date, 3: activity name. */
+								__( 'The character %1$s has reached its allocation limit for the %3$s on %2$s. Choose another character or change your activities.', 'cosplay-event-attendees-manager' ),
+								$character->character_name,
+								$character_date_label,
+								$slot->slot_name . ( $slot->activity ? ' (' . $slot->activity . ')' : '' )
+							) );
 							break 3;
 						}
 					}

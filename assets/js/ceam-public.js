@@ -660,3 +660,499 @@
 		}
 	});
 })();
+
+(function () {
+	'use strict';
+
+	// 0.88.0: the search first character pickers. One shared
+	// search over the compact name list each page prints
+	// once (id, name, franchise, normalised aliases and
+	// flags), ranking exactly as the server ranks in
+	// CEAM_Character_Picker::search_characters(): exact
+	// name, name starts with, alias, then contains. Nothing
+	// is listed until at least two characters are typed or
+	// a franchise is chosen. Without this script every page
+	// still works: the profile and registration forms carry
+	// server-rendered choices and fallback lists, and the
+	// proposal search is a plain GET form.
+	function normalise(value) {
+		return (value || '').toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\s+/g, ' ').trim();
+	}
+	function rankOf(entry, term) {
+		if (!term) return 3;
+		var name = normalise(entry.name);
+		var franchise = normalise(entry.franchise);
+		if (name === term) return 0;
+		if (name && name.indexOf(term) === 0) return 1;
+		var aliasContains = false;
+		for (var i = 0; i < (entry.aliases || []).length; i++) {
+			var alias = entry.aliases[i];
+			if (alias === term || (alias && alias.indexOf(term) === 0)) return 2;
+			if (alias && alias.indexOf(term) !== -1) aliasContains = true;
+		}
+		if (name && name.indexOf(term) !== -1) return 3;
+		if (aliasContains) return 4;
+		if (franchise && franchise.indexOf(term) !== -1) return 4;
+		return -1;
+	}
+	function searchList(list, term, franchise, limit, offset) {
+		var termNorm = normalise(term);
+		var franchiseNorm = normalise(franchise);
+		var matched = [];
+		(list || []).forEach(function (entry) {
+			if (franchiseNorm && normalise(entry.franchise) !== franchiseNorm) return;
+			var rank = rankOf(entry, termNorm);
+			if (rank < 0) return;
+			matched.push({ rank: rank, entry: entry });
+		});
+		matched.sort(function (a, b) {
+			if (a.rank !== b.rank) return a.rank - b.rank;
+			var byName = a.entry.name.localeCompare(b.entry.name);
+			if (byName !== 0) return byName;
+			return a.entry.id - b.entry.id;
+		});
+		var total = matched.length;
+		var slice = limit > 0 ? matched.slice(offset, offset + limit) : matched.slice(offset);
+		return { rows: slice.map(function (item) { return item.entry; }), total: total };
+	}
+	function readJson(id) {
+		var el = document.getElementById(id);
+		if (!el) return null;
+		try { return JSON.parse(el.textContent); } catch (ignore) { return null; }
+	}
+	function labelFor(entry) {
+		return entry.name + (entry.franchise ? ' (' + entry.franchise + ')' : '');
+	}
+
+	// The member profile picker.
+	var profileData = readJson('ceam-picker-data');
+	var profilePicker = document.querySelector('.ceam-character-picker');
+	if (profileData && profilePicker) {
+		var searchInput = profilePicker.querySelector('.ceam-picker-search');
+		var franchiseSelect = profilePicker.querySelector('.ceam-picker-franchise');
+		var resultsBox = profilePicker.querySelector('.ceam-picker-results');
+		var moreButton = profilePicker.querySelector('.ceam-picker-more');
+		var statusLine = profilePicker.querySelector('.ceam-picker-status');
+		var yoursBox = profilePicker.querySelector('.ceam-picker-yours');
+		var proposeLink = profilePicker.querySelector('.ceam-picker-propose-link');
+		var shown = 0;
+		var lastMatches = { rows: [], total: 0 };
+
+		function yoursIds() {
+			var ids = {};
+			if (!yoursBox) return ids;
+			yoursBox.querySelectorAll('input[name="ceam_character_ids[]"]').forEach(function (box) {
+				ids[box.value] = true;
+			});
+			return ids;
+		}
+		function renderProfileResults() {
+			if (!resultsBox) return;
+			var term = searchInput ? searchInput.value : '';
+			var franchise = franchiseSelect ? franchiseSelect.value : '';
+			resultsBox.innerHTML = '';
+			if (term.trim().length < 2 && !franchise) {
+				lastMatches = { rows: [], total: 0 };
+				if (statusLine) statusLine.textContent = '';
+				if (moreButton) moreButton.hidden = true;
+				if (searchInput) searchInput.setAttribute('aria-expanded', 'false');
+				return;
+			}
+			var limit = profileData.pageSize + shown;
+			lastMatches = searchList(profileData.characters, term, franchise, limit, 0);
+			var held = yoursIds();
+			lastMatches.rows.forEach(function (entry) {
+				var row = document.createElement('div');
+				row.className = 'ceam-character-entry ceam-picker-result';
+				row.setAttribute('data-character-id', String(entry.id));
+				var label = document.createElement('span');
+				label.className = 'ceam-character-option';
+				if (entry.image) {
+					var img = document.createElement('img');
+					img.className = 'ceam-character-thumb';
+					img.src = entry.image;
+					img.alt = '';
+					img.width = 40;
+					img.height = 40;
+					row.appendChild(img);
+					row.appendChild(document.createTextNode(' '));
+				}
+				label.appendChild(document.createTextNode(labelFor(entry)));
+				if (held[String(entry.id)] || entry.claimed) {
+					var heldNote = document.createElement('span');
+					heldNote.className = 'ceam-picker-note';
+					heldNote.textContent = ' Already in your characters';
+					label.appendChild(heldNote);
+				} else if (entry.reserved) {
+					var reservedNote = document.createElement('span');
+					reservedNote.className = 'ceam-reserved-tag';
+					reservedNote.textContent = ' Reserved';
+					label.appendChild(reservedNote);
+				} else {
+					if (entry.multiple) {
+						var multiNote = document.createElement('span');
+						multiNote.className = 'ceam-picker-note';
+						multiNote.textContent = ' Several members can portray this';
+						label.appendChild(multiNote);
+					}
+					var addButton = document.createElement('button');
+					addButton.type = 'button';
+					addButton.className = 'ceam-picker-add';
+					addButton.textContent = 'Add';
+					addButton.setAttribute('data-add-id', String(entry.id));
+					label.appendChild(document.createTextNode(' '));
+					label.appendChild(addButton);
+				}
+				row.appendChild(label);
+				resultsBox.appendChild(row);
+			});
+			if (statusLine) {
+				statusLine.textContent = lastMatches.total === 0 ? 'No characters match your search.' : (lastMatches.total === 1 ? '1 character found.' : lastMatches.total + ' characters found.');
+			}
+			if (moreButton) moreButton.hidden = !(lastMatches.total > lastMatches.rows.length);
+			if (searchInput) searchInput.setAttribute('aria-expanded', lastMatches.rows.length ? 'true' : 'false');
+			if (proposeLink && searchInput) {
+				try {
+					var url = new URL(proposeLink.href, window.location.href);
+					url.searchParams.set('ceam_proposal_name', searchInput.value);
+					proposeLink.href = url.toString();
+				} catch (ignore) { /* the plain link still works */ }
+			}
+		}
+		function addToYours(entry) {
+			if (!yoursBox) return;
+			var emptyNote = yoursBox.querySelector('.ceam-picker-yours-empty');
+			if (emptyNote) emptyNote.remove();
+			var row = document.createElement('div');
+			row.className = 'ceam-character-entry ceam-picker-yours-entry';
+			row.setAttribute('data-character-id', String(entry.id));
+			row.setAttribute('data-master-name', entry.name);
+			var label = document.createElement('label');
+			label.className = 'ceam-character-option';
+			var box = document.createElement('input');
+			box.type = 'checkbox';
+			box.name = 'ceam_character_ids[]';
+			box.value = String(entry.id);
+			box.checked = true;
+			label.appendChild(box);
+			label.appendChild(document.createTextNode(' ' + labelFor(entry)));
+			if (entry.multiple) {
+				var multiNote = document.createElement('span');
+				multiNote.className = 'ceam-picker-note';
+				multiNote.textContent = ' Several members can portray this';
+				label.appendChild(multiNote);
+			}
+			row.appendChild(label);
+			row.appendChild(document.createTextNode(' '));
+			var detailsButton = document.createElement('button');
+			detailsButton.type = 'button';
+			detailsButton.className = 'ceam-picker-details-toggle';
+			detailsButton.setAttribute('aria-expanded', 'true');
+			detailsButton.textContent = 'Edit details';
+			row.appendChild(detailsButton);
+			row.appendChild(document.createTextNode(' '));
+			var removeButton = document.createElement('button');
+			removeButton.type = 'button';
+			removeButton.className = 'ceam-picker-remove';
+			removeButton.textContent = 'Remove';
+			row.appendChild(removeButton);
+			yoursBox.appendChild(row);
+			// The 0.36.0 change handler builds the personal
+			// fields block for a newly ticked character.
+			box.dispatchEvent(new Event('change', { bubbles: true }));
+			entry.claimed = true;
+			renderProfileResults();
+		}
+		if (searchInput) searchInput.addEventListener('input', function () { shown = 0; renderProfileResults(); });
+		if (franchiseSelect) franchiseSelect.addEventListener('change', function () { shown = 0; renderProfileResults(); });
+		if (moreButton) moreButton.addEventListener('click', function () { shown += profileData.pageSize; renderProfileResults(); });
+		profilePicker.addEventListener('click', function (event) {
+			var addButton = event.target.closest('.ceam-picker-add');
+			if (addButton) {
+				var entry = null;
+				profileData.characters.forEach(function (candidate) {
+					if (String(candidate.id) === addButton.getAttribute('data-add-id')) entry = candidate;
+				});
+				if (entry) addToYours(entry);
+				return;
+			}
+			var removeButton = event.target.closest('.ceam-picker-remove');
+			if (removeButton) {
+				var ownRow = removeButton.closest('.ceam-picker-yours-entry');
+				if (ownRow) {
+					var ownBox = ownRow.querySelector('input[name="ceam_character_ids[]"]');
+					if (ownBox) {
+						ownBox.checked = false;
+						ownBox.dispatchEvent(new Event('change', { bubbles: true }));
+					}
+					var removedId = ownRow.getAttribute('data-character-id');
+					profileData.characters.forEach(function (candidate) {
+						if (String(candidate.id) === removedId) candidate.claimed = false;
+					});
+					ownRow.remove();
+					if (yoursBox && !yoursBox.querySelector('.ceam-picker-yours-entry')) {
+						var empty = document.createElement('p');
+						empty.className = 'ceam-picker-yours-empty';
+						empty.textContent = 'You have not added any characters yet. Search below to add your first.';
+						yoursBox.appendChild(empty);
+					}
+					renderProfileResults();
+				}
+				return;
+			}
+			var detailsButton = event.target.closest('.ceam-picker-details-toggle');
+			if (detailsButton) {
+				var entryRow = detailsButton.closest('.ceam-picker-yours-entry');
+				var personal = entryRow ? entryRow.querySelector('.ceam-character-personal') : null;
+				if (personal) {
+					personal.hidden = !personal.hidden;
+					detailsButton.setAttribute('aria-expanded', personal.hidden ? 'false' : 'true');
+				}
+			}
+		});
+		profilePicker.addEventListener('keydown', function (event) {
+			if ('Enter' === event.key && event.target.matches('.ceam-picker-search')) {
+				event.preventDefault();
+			}
+		});
+	}
+
+	// The event registration pickers, one per date.
+	document.querySelectorAll('.ceam-reg-picker-data').forEach(function (dataEl) {
+		var data = null;
+		try { data = JSON.parse(dataEl.textContent); } catch (ignore) { data = null; }
+		if (!data) return;
+		var eventId = dataEl.getAttribute('data-event');
+		document.querySelectorAll('.ceam-reg-picker[data-event="' + eventId + '"]').forEach(function (picker) {
+			var date = picker.getAttribute('data-date');
+			var dateData = data.dates && data.dates[date] ? data.dates[date] : { slots: [], availability: {} };
+			var groupName = 'ceam_characters[' + eventId + '][' + date + ']';
+			var searchInput = picker.querySelector('.ceam-reg-picker-search');
+			var franchiseSelect = picker.querySelector('.ceam-reg-picker-franchise');
+			var resultsBox = picker.querySelector('.ceam-reg-picker-results');
+			var moreButton = picker.querySelector('.ceam-picker-more');
+			var statusLine = picker.querySelector('.ceam-picker-status');
+			var chosenName = picker.querySelector('.ceam-picker-chosen-name');
+			var changeButton = picker.querySelector('.ceam-picker-change');
+			var daySection = picker.closest('.ceam-day-section');
+			var shownCount = 0;
+
+			function tickedSlotIds() {
+				var ids = [];
+				if (!daySection) return ids;
+				daySection.querySelectorAll('input[type="checkbox"][name="ceam_slots[' + eventId + '][]"]:checked').forEach(function (box) {
+					ids.push(box.value);
+				});
+				return ids;
+			}
+			function aggregate(entry) {
+				var state = dateData.availability[String(entry.id)];
+				if (!state || !state.visible) return null;
+				if (entry.reserved) return { state: 'reserved', selectable: false };
+				var ticked = tickedSlotIds();
+				var tickedMode = ticked.length > 0;
+				var considered = [];
+				(dateData.slots || []).forEach(function (slot) {
+					var value = state.slots[String(slot.id)];
+					if (!value) return;
+					if (tickedMode && ticked.indexOf(String(slot.id)) === -1) return;
+					considered.push({ value: value, activity: slot.activity || slot.label || '' });
+				});
+				if (!considered.length) return { state: 'available', selectable: true };
+				// The daily choice applies to every ticked
+				// activity and the save checks each one, so a
+				// character taken or full on any ticked
+				// activity cannot be chosen as things stand:
+				// the label names that activity, and unticking
+				// it is what frees the character.
+				for (var i = 0; i < considered.length; i++) {
+					if (considered[i].value === 'taken' || considered[i].value === 'full') {
+						return { state: considered[i].value, activity: considered[i].activity, selectable: false };
+					}
+				}
+				var anyAvailable = considered.some(function (item) { return item.value === 'available'; });
+				if (!anyAvailable) return { state: 'hidden', selectable: false };
+				if (tickedMode && considered.some(function (item) { return item.value === 'hidden'; })) {
+					// Hidden on a ticked activity: the save
+					// would refuse it for that activity.
+					return { state: 'hidden', selectable: false };
+				}
+				return { state: 'available', selectable: true };
+			}
+			function stateLabel(agg) {
+				if (!agg) return '';
+				if (agg.state === 'taken') return agg.activity ? 'Taken for the ' + agg.activity.toLocaleLowerCase() : 'Taken';
+				if (agg.state === 'full') return 'Full';
+				if (agg.state === 'reserved') return 'Reserved';
+				if (agg.state === 'hidden') return 'Not at this activity';
+				return 'Available';
+			}
+			function currentValue() {
+				var checked = picker.querySelector('input[type="radio"][name="' + groupName + '"]:checked');
+				return checked ? checked.value : '';
+			}
+			function refreshChosen() {
+				var value = currentValue();
+				var name = 'None chosen yet';
+				if (value) {
+					data.characters.forEach(function (entry) {
+						if (String(entry.id) === value) name = entry.name;
+					});
+					if (name === 'None chosen yet') {
+						var saved = picker.querySelector('.ceam-picker-saved-note strong, .ceam-picker-saved-note');
+						name = 'Your saved character';
+					}
+				}
+				if (chosenName) chosenName.textContent = name;
+				if (changeButton) changeButton.hidden = !value;
+			}
+			function refreshOwn() {
+				picker.querySelectorAll('.ceam-reg-picker-own input[type="radio"]').forEach(function (radio) {
+					var entry = null;
+					data.characters.forEach(function (candidate) {
+						if (String(candidate.id) === radio.value) entry = candidate;
+					});
+					if (!entry) return;
+					var agg = aggregate(entry);
+					var wasChecked = radio.checked;
+					radio.disabled = !agg || !agg.selectable && !wasChecked;
+					var note = radio.closest('label').querySelector('.ceam-picker-avail');
+					if (!note) {
+						note = document.createElement('span');
+						note.className = 'ceam-picker-avail';
+						radio.closest('label').appendChild(note);
+					}
+					note.textContent = agg ? ' ' + stateLabel(agg) : '';
+				});
+			}
+			function renderRegResults() {
+				if (!resultsBox) return;
+				var term = searchInput ? searchInput.value : '';
+				var franchise = franchiseSelect ? franchiseSelect.value : '';
+				resultsBox.innerHTML = '';
+				if (term.trim().length < 2 && !franchise) {
+					if (statusLine) statusLine.textContent = '';
+					if (moreButton) moreButton.hidden = true;
+					return;
+				}
+				var limit = data.pageSize + shownCount;
+				var matches = searchList(data.characters, term, franchise, 0, 0);
+				var visible = [];
+				matches.rows.forEach(function (entry) {
+					var agg = aggregate(entry);
+					if (!agg) return;
+					if (agg.state === 'hidden') return;
+					if (!data.showTaken && (agg.state === 'taken' || agg.state === 'full') && String(entry.id) !== currentValue()) return;
+					visible.push({ entry: entry, agg: agg });
+				});
+				var totalVisible = visible.length;
+				visible.slice(0, limit).forEach(function (item) {
+					var entry = item.entry;
+					var label = document.createElement('label');
+					label.className = 'ceam-reg-picker-option ceam-reg-picker-result';
+					var radio = document.createElement('input');
+					radio.type = 'radio';
+					radio.name = groupName;
+					radio.value = String(entry.id);
+					radio.checked = currentValue() === String(entry.id);
+					radio.disabled = !item.agg.selectable && !radio.checked;
+					label.appendChild(radio);
+					label.appendChild(document.createTextNode(' ' + labelFor(entry) + ' '));
+					var state = document.createElement('span');
+					state.className = 'ceam-picker-avail';
+					state.textContent = stateLabel(item.agg);
+					label.appendChild(state);
+					if (entry.multiple && item.agg.selectable) {
+						var multi = document.createElement('span');
+						multi.className = 'ceam-picker-note';
+						multi.textContent = ' Several members can portray this';
+						label.appendChild(multi);
+					}
+					resultsBox.appendChild(label);
+				});
+				if (statusLine) {
+					statusLine.textContent = totalVisible === 0 ? 'No characters match your search.' : (totalVisible === 1 ? '1 character found.' : totalVisible + ' characters found.');
+				}
+				if (moreButton) moreButton.hidden = !(totalVisible > limit);
+			}
+			if (searchInput) searchInput.addEventListener('input', function () { shownCount = 0; renderRegResults(); });
+			if (franchiseSelect) franchiseSelect.addEventListener('change', function () { shownCount = 0; renderRegResults(); });
+			if (moreButton) moreButton.addEventListener('click', function () { shownCount += data.pageSize; renderRegResults(); });
+			if (changeButton) changeButton.addEventListener('click', function () {
+				picker.querySelectorAll('input[type="radio"][name="' + groupName + '"]').forEach(function (radio) { radio.checked = false; });
+				refreshChosen();
+				if (searchInput) searchInput.focus();
+			});
+			picker.addEventListener('change', function (event) {
+				if (event.target.matches('input[type="radio"][name="' + groupName + '"]')) {
+					refreshChosen();
+					renderRegResults();
+				}
+			});
+			if (daySection) {
+				daySection.addEventListener('change', function (event) {
+					if (event.target.matches('input[type="checkbox"][name="ceam_slots[' + eventId + '][]"]')) {
+						refreshOwn();
+						renderRegResults();
+					}
+				});
+			}
+			searchInput && searchInput.addEventListener('keydown', function (event) {
+				if ('Enter' === event.key) event.preventDefault();
+			});
+			refreshOwn();
+			refreshChosen();
+		});
+	});
+
+	// The proposal search.
+	var proposalDataEl = document.getElementById('ceam-proposal-picker-data');
+	if (proposalDataEl) {
+		var proposalData = null;
+		try { proposalData = JSON.parse(proposalDataEl.textContent); } catch (ignore) { proposalData = null; }
+		var proposalSearch = document.querySelector('.ceam-proposal-search');
+		var proposalMatches = document.querySelector('.ceam-proposal-matches');
+		var proposalNameField = document.querySelector('input[name="ceam_proposal_name"]');
+		if (proposalData && proposalSearch && proposalMatches) {
+			var proposalForm = proposalSearch.closest('form');
+			if (proposalForm) {
+				proposalForm.addEventListener('submit', function (event) { event.preventDefault(); });
+			}
+			proposalSearch.addEventListener('input', function () {
+				var term = proposalSearch.value;
+				if (proposalNameField && term.trim()) proposalNameField.value = term;
+				proposalMatches.innerHTML = '';
+				if (term.trim().length < 2) return;
+				var matches = searchList(proposalData.characters, term, '', proposalData.pageSize, 0);
+				if (!matches.rows.length) {
+					var none = document.createElement('p');
+					none.textContent = 'No close match in the catalogue. Use the form below to propose it - the name is filled in for you.';
+					proposalMatches.appendChild(none);
+					return;
+				}
+				var intro = document.createElement('p');
+				var strong = document.createElement('strong');
+				strong.textContent = 'This looks like it is already listed:';
+				intro.appendChild(strong);
+				proposalMatches.appendChild(intro);
+				var list = document.createElement('ul');
+				list.className = 'ceam-proposal-match-list';
+				matches.rows.forEach(function (entry) {
+					var item = document.createElement('li');
+					item.appendChild(document.createTextNode(labelFor(entry)));
+					if (entry.reserved) {
+						item.appendChild(document.createTextNode(' - This character is Reserved for another member, so it cannot be added to your characters. An administrator can tell you more.'));
+					} else if (proposalData.profileUrl) {
+						item.appendChild(document.createTextNode(' '));
+						var link = document.createElement('a');
+						link.href = proposalData.profileUrl;
+						link.textContent = 'Add to my characters';
+						item.appendChild(link);
+					}
+					list.appendChild(item);
+				});
+				proposalMatches.appendChild(list);
+			});
+		}
+	}
+})();
