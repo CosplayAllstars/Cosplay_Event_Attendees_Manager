@@ -360,6 +360,12 @@ class CEAM_Login_Box {
 	 * dashboard link falls back to the home page). Log out goes
 	 * to the home page, matching the portal link.
 	 *
+	 * 0.88.1: the panel now lays out horizontally via
+	 * ceam-public.css (presentation only, markup unchanged):
+	 * the who line sits inline at the left of a wrapping row
+	 * of links, in the dropdown and in the no-JavaScript
+	 * panel alike.
+	 *
 	 * @return string
 	 */
 	public static function render_member_menu() {
