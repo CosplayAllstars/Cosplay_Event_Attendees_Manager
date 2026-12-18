@@ -2084,6 +2084,164 @@
 	color: #1f1f1f !important;
 }
 
+/* 0.88.1: the logged in account panel lays out horizontally
+   in the Comic Pop design (Simon's request and design
+   choice, 2026-12-18: the horizontal layout was approved
+   first, then chosen from three themed mockups as mockup 1,
+   Comic Pop). Until now the member menu stacked its
+   "Logged in as" line over a vertical link list, in the
+   JavaScript dropdown and in the no-JavaScript panel alike.
+   The open panel is now a horizontal comic bar in the
+   site's comic style: a white panel with a 3px dark border,
+   a 12px radius and a hard offset shadow. The who line
+   sits inline at the left as bold dark text (an earlier
+   draft of this block gave it a right border separator;
+   the chunky bordered buttons made that look crowded, so
+   the separator was dropped), and the four links run as
+   chunky comic buttons in a wrapping flex row beside it:
+   2px dark borders, an 8px radius, a small offset shadow
+   and bold text, with backgrounds in the panel's existing
+   link order, Dashboard blue, My profile yellow, My
+   registrations white and Log out pink, and white text on
+   the blue and the pink. The markup has no per link
+   classes, so the button colours are applied with
+   li:nth-child selectors scoped inside the panel; if the
+   menu items are ever reordered or a fifth is added, the
+   colours follow the positions, not the labels, and any
+   extra item keeps the plain button styling. Hover and
+   focus press a button in, its offset shadow shrinking as
+   the button shifts onto it, with a slight brightening, so
+   the state stays visible on every button, the white one
+   included. In the JavaScript dropdown mode at desktop
+   widths the panel pops in as it opens (the keyframes
+   below; the animation is declared inside the desktop
+   width guard, so the in-flow phone layout never animates,
+   and a prefers-reduced-motion guard removes it for
+   members who ask for that). The no-JavaScript in-place
+   panel shows the same bar, the who line above the button
+   row, without the animation. Every rule below is scoped to
+   .ceam-user-menu:not(.ceam-login-menu), so the logged out
+   login form panel (.ceam-login-menu), which reuses the
+   same wrapper classes, is untouched, and so is the
+   Members Menu navigation block, which is not plugin
+   markup at all. The panel keeps its white background,
+   absolute position at right: 0 and z-index from the
+   0.28.3 rules above; the comic border, radius and shadow
+   replace the 0.28.3 panel border and soft shadow for
+   this menu only. On desktop widths the panel sizes to
+   its content and the row wraps rather than overflowing;
+   at and below 921px the 0.59.1 phone block later in this
+   file still governs positioning, the panel staying static
+   and full width with this row and its comic styling
+   wrapping inside it. Presentation only: the markup from
+   CEAM_Login_Box::render_member_menu() is unchanged. */
+.ceam-user-menu:not(.ceam-login-menu) .ceam-user-menu-panel {
+	background: #ffffff;
+	border: 3px solid #1c1c1c;
+	border-radius: 12px;
+	box-shadow: 5px 5px 0 #1c1c1c;
+	padding: 0.625em 0.875em;
+}
+
+.ceam-user-menu:not(.ceam-login-menu) .ceam-user-menu-panel ul {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	column-gap: 0.5em;
+	row-gap: 0.5em;
+}
+
+.ceam-user-menu:not(.ceam-login-menu) .ceam-user-menu-who {
+	font-weight: 700;
+	color: #1c1c1c;
+}
+
+.ceam-user-menu:not(.ceam-login-menu).ceam-user-menu-js.open .ceam-user-menu-panel {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+}
+
+@keyframes ceam-user-menu-pop {
+	0% {
+		opacity: 0;
+		transform: scale(0.85) translateY(-8px);
+	}
+
+	60% {
+		opacity: 1;
+		transform: scale(1.04) translateY(2px);
+	}
+
+	100% {
+		opacity: 1;
+		transform: scale(1) translateY(0);
+	}
+}
+
+.ceam-user-menu:not(.ceam-login-menu).ceam-user-menu-js .ceam-user-menu-who {
+	padding: 0.45em 0.7em;
+	border-bottom: 0;
+}
+
+.ceam-user-menu:not(.ceam-login-menu).ceam-user-menu-js .ceam-user-menu-panel ul {
+	margin: 0;
+}
+
+.ceam-user-menu:not(.ceam-login-menu) .ceam-user-menu-panel ul li a {
+	display: block;
+	padding: 0.45em 0.7em;
+	border: 2px solid #1c1c1c;
+	border-radius: 8px;
+	box-shadow: 2px 2px 0 #1c1c1c;
+	font-weight: 700;
+	color: #1c1c1c !important;
+	text-decoration: none;
+}
+
+.ceam-user-menu:not(.ceam-login-menu) .ceam-user-menu-panel ul li:nth-child(1) a {
+	background: #0685E3;
+	color: #ffffff !important;
+}
+
+.ceam-user-menu:not(.ceam-login-menu) .ceam-user-menu-panel ul li:nth-child(2) a {
+	background: #FBE006;
+}
+
+.ceam-user-menu:not(.ceam-login-menu) .ceam-user-menu-panel ul li:nth-child(3) a {
+	background: #ffffff;
+}
+
+.ceam-user-menu:not(.ceam-login-menu) .ceam-user-menu-panel ul li:nth-child(4) a {
+	background: #EA4FB1;
+	color: #ffffff !important;
+}
+
+.ceam-user-menu:not(.ceam-login-menu) .ceam-user-menu-panel ul li a:hover,
+.ceam-user-menu:not(.ceam-login-menu) .ceam-user-menu-panel ul li a:focus {
+	box-shadow: 1px 1px 0 #1c1c1c;
+	transform: translate(1px, 1px);
+	filter: brightness(1.07);
+}
+
+@media (min-width: 922px) {
+	.ceam-user-menu:not(.ceam-login-menu).ceam-user-menu-js .ceam-user-menu-panel {
+		width: max-content;
+		max-width: 92vw;
+	}
+
+	.ceam-user-menu:not(.ceam-login-menu).ceam-user-menu-js.open .ceam-user-menu-panel {
+		transform-origin: top right;
+		animation: ceam-user-menu-pop 0.45s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ceam-user-menu:not(.ceam-login-menu).ceam-user-menu-js.open .ceam-user-menu-panel {
+		animation: none;
+	}
+}
+
 /* 0.29.1: responsive heading sizes (Simon's request, 2026-12-09).
    The plugin sets no font-size for its H2/H3 titles at desktop
    widths - the theme's sizes apply untouched, and the heading
