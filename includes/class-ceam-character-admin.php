@@ -168,7 +168,10 @@ class CEAM_Character_Admin {
 		$params     = array();
 		if ( '' !== $search ) {
 			$like     = '%' . $wpdb->esc_like( $search ) . '%';
-			$where[]  = '(c.character_name LIKE %s OR c.franchise LIKE %s)';
+			// 0.88.0: the catalogue search matches search
+			// aliases too, like every picker search.
+			$where[]  = '(c.character_name LIKE %s OR c.franchise LIKE %s OR c.search_aliases LIKE %s)';
+			$params[] = $like;
 			$params[] = $like;
 			$params[] = $like;
 		}
@@ -220,6 +223,11 @@ class CEAM_Character_Admin {
 					<tr>
 						<th scope="row"><label for="ceam-character-franchise"><?php esc_html_e( 'Franchise / Theme', 'cosplay-event-attendees-manager' ); ?></label></th>
 						<td><input type="text" class="regular-text" id="ceam-character-franchise" name="franchise" maxlength="200" value="<?php echo esc_attr( $character ? $character->franchise : '' ); ?>"></td>
+					</tr>
+					<tr>
+						<th scope="row"><label for="ceam-character-aliases"><?php esc_html_e( 'Search aliases', 'cosplay-event-attendees-manager' ); ?></label></th>
+						<td><textarea class="large-text" rows="3" id="ceam-character-aliases" name="search_aliases"><?php echo esc_textarea( $character && isset( $character->search_aliases ) ? (string) $character->search_aliases : '' ); ?></textarea>
+						<p class="description"><?php esc_html_e( 'Other names this character is searched by - civilian names, nicknames and old spellings - one per line, or separated by commas. Aliases are searched, never listed as characters of their own: Din Djarin and Mando here would find The Mandalorian. Added in 0.88.0.', 'cosplay-event-attendees-manager' ); ?></p></td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="ceam-character-description"><?php esc_html_e( 'Description', 'cosplay-event-attendees-manager' ); ?></label></th>
@@ -520,6 +528,10 @@ class CEAM_Character_Admin {
 		$character_id = isset( $_POST['character_id'] ) ? absint( $_POST['character_id'] ) : 0;
 		$name         = isset( $_POST['character_name'] ) ? sanitize_text_field( wp_unslash( $_POST['character_name'] ) ) : '';
 		$franchise    = isset( $_POST['franchise'] ) ? sanitize_text_field( wp_unslash( $_POST['franchise'] ) ) : '';
+		// 0.88.0: the search aliases, cleaned to one per
+		// line by the picker's shared cleaner, so the edit
+		// screen and the catalogue CSV store the same shape.
+		$aliases      = isset( $_POST['search_aliases'] ) ? CEAM_Character_Picker::clean_aliases( sanitize_textarea_field( wp_unslash( $_POST['search_aliases'] ) ) ) : '';
 		$description  = isset( $_POST['description'] ) ? wp_kses_post( wp_unslash( $_POST['description'] ) ) : '';
 		$image_id     = isset( $_POST['image_attachment_id'] ) ? absint( $_POST['image_attachment_id'] ) : 0;
 		$type         = isset( $_POST['allocation_type'] ) ? sanitize_key( wp_unslash( $_POST['allocation_type'] ) ) : 'single';
@@ -594,6 +606,7 @@ class CEAM_Character_Admin {
 		$data = array(
 			'character_name'      => $name,
 			'franchise'           => $franchise,
+			'search_aliases'      => $aliases,
 			'description'         => $description,
 			'image_attachment_id' => $image_id,
 			'allocation_type'     => $type,

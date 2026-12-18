@@ -43,7 +43,7 @@ class CEAM_Catalogue_Tools {
 			</form>
 			<hr>
 			<h2><?php esc_html_e( 'Import catalogue', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p><?php esc_html_e( 'CSV headers: character_name, franchise, description, allocation_type, allocation_limit, is_wanted, status, image_attachment_id. Existing records are matched by character name and franchise. Import updates the first matching record, or creates a new one. Import does not delete or archive records.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'CSV headers: character_name, franchise, description, allocation_type, allocation_limit, is_wanted, status, image_attachment_id, search_aliases. The search_aliases column (0.88.0) is optional on import: files without it import as before and leave existing aliases untouched; where it is present it carries the character\'s search aliases, separated by | or new lines inside the quoted cell. Existing records are matched by character name and franchise. Import updates the first matching record, or creates a new one. Import does not delete or archive records.', 'cosplay-event-attendees-manager' ); ?></p>
 			<form method="post" enctype="multipart/form-data" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="ceam_catalogue_import"><?php wp_nonce_field( 'ceam_catalogue_import' ); ?>
 				<input type="file" name="ceam_csv" accept=".csv,text/csv" required>
@@ -88,19 +88,25 @@ class CEAM_Catalogue_Tools {
 		$this->access( 'ceam_catalogue_export' );
 		global $wpdb;
 		$t = CEAM_Database::get_table_names();
-		$rows = $wpdb->get_results( "SELECT character_name,franchise,description,allocation_type,allocation_limit,is_wanted,status,image_attachment_id FROM {$t['characters']} ORDER BY franchise,character_name,id", ARRAY_A );
+		$rows = $wpdb->get_results( "SELECT character_name,franchise,description,allocation_type,allocation_limit,is_wanted,status,image_attachment_id,search_aliases FROM {$t['characters']} ORDER BY franchise,character_name,id", ARRAY_A );
 		header( 'Content-Type: text/csv; charset=utf-8' );
 		header( 'Content-Disposition: attachment; filename=ceam-character-catalogue.csv' );
 		header( 'Pragma: no-cache' );
 		$out = fopen( 'php://output', 'w' );
 		fputs( $out, "\xEF\xBB\xBF" );
-		fputcsv( $out, array( 'character_name','franchise','description','allocation_type','allocation_limit','is_wanted','status','image_attachment_id' ) );
+		fputcsv( $out, array( 'character_name','franchise','description','allocation_type','allocation_limit','is_wanted','status','image_attachment_id','search_aliases' ) );
 		foreach ( $rows as $row ) {
 			// 0.25.0: every cell passes the shared formula-
 			// injection guard, as in the Stage 9 exports - a
 			// character name starting with =, +, -, @, a tab or
 			// a carriage return must not be read as a formula
 			// when the file is opened in a spreadsheet.
+			// 0.88.0: aliases are exported one per | so the
+			// cell stays on one spreadsheet row; the importer
+			// accepts | and new lines alike.
+			if ( isset( $row['search_aliases'] ) ) {
+				$row['search_aliases'] = implode( ' | ', CEAM_Character_Picker::alias_list( (object) $row ) );
+			}
 			fputcsv( $out, array_map( array( 'CEAM_Reports', 'csv_cell' ), $row ) );
 		}
 		fclose( $out );
@@ -164,6 +170,16 @@ class CEAM_Catalogue_Tools {
 				'allocation_type'=>$type,'allocation_limit'=>'multiple' === $type ? 0 : ( 'single' === $type ? 1 : $limit ),
 				'is_wanted'=>$wanted,'status'=>$status,'image_attachment_id'=>$image,'updated_at'=>$now,
 			);
+			// 0.88.0: the search aliases column is optional.
+			// Only a file that carries the column touches
+			// aliases at all, so an older export reimported
+			// can never wipe aliases an administrator added
+			// on the edit screen. | and new lines both work
+			// as separators; the shared cleaner stores one
+			// alias per line.
+			if ( array_key_exists( 'search_aliases', $row ) ) {
+				$record['search_aliases'] = CEAM_Character_Picker::clean_aliases( str_replace( '|', "\n", (string) $row['search_aliases'] ) );
+			}
 			// Apply the active duplicate-entry capacity rule before saving.
 			if ( 'active' === $status && 'multiple' !== $type ) {
 				$cap = 'single' === $type ? 1 : $limit;

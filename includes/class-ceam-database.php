@@ -148,10 +148,20 @@ class CEAM_Database {
 		// labelled Reserved. dbDelta adds both columns to
 		// existing installs on upgrade (schema 0.9.0); no
 		// existing data changes.
+		// 0.88.0: characters gain search_aliases (schema
+		// 1.17.0) - the other names a character is searched
+		// by (civilian names, nicknames, old spellings), one
+		// plain text field edited in the catalogue and carried
+		// by the catalogue CSV. Aliases are searched, never
+		// listed as characters of their own. dbDelta adds the
+		// column to existing installs on upgrade; every
+		// existing row simply has no aliases until an
+		// administrator adds some.
 		$sql[] = "CREATE TABLE {$tables['characters']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			character_name varchar(200) NOT NULL,
 			franchise varchar(200) NOT NULL DEFAULT '',
+			search_aliases text NULL,
 			description longtext NULL,
 			image_attachment_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			allocation_type varchar(20) NOT NULL DEFAULT 'single',
@@ -973,6 +983,23 @@ class CEAM_Database {
 			return;
 		}
 
+		// 0.88.0: check the character search aliases column
+		// (schema 1.17.0) before the new schema version is
+		// stamped, in the same way as the gallery credit
+		// above. dbDelta adds it empty and there is no row
+		// to rewrite, but dbDelta reporting no error is not
+		// proof the ALTER landed. A missing column leaves
+		// the old version stamped, so the next load tries
+		// the upgrade again rather than running on half of
+		// it.
+		if ( ! self::character_aliases_column_ready( $tables['characters'] ) ) {
+			update_option(
+				'ceam_db_error',
+				CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The character search aliases could not be set up, so the database upgrade was not finished. Check the error log and reload.', 'cosplay-event-attendees-manager' ) )
+			);
+			return;
+		}
+
 		delete_option( 'ceam_db_error' );
 		update_option( 'ceam_db_version', CEAM_DB_VERSION );
 		update_option( 'ceam_version', CEAM_VERSION );
@@ -1129,6 +1156,26 @@ class CEAM_Database {
 
 		$column = $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$gallery_table} LIKE %s", 'credit_in_image' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table name comes from CEAM_Database itself.
 		return 'credit_in_image' === $column;
+	}
+
+	/**
+	 * Whether the character search aliases column is there
+	 * (0.88.0, schema 1.17.0).
+	 *
+	 * The column starts empty on every existing row, so
+	 * checking for it is the whole migration check: no
+	 * existing character is read into a new meaning or
+	 * rewritten here, and only a later administrator edit
+	 * or catalogue import can give a character aliases.
+	 *
+	 * @param string $characters_table Characters table name.
+	 * @return bool Whether search_aliases exists.
+	 */
+	private static function character_aliases_column_ready( $characters_table ) {
+		global $wpdb;
+
+		$column = $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$characters_table} LIKE %s", 'search_aliases' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table name comes from CEAM_Database itself.
+		return 'search_aliases' === $column;
 	}
 
 	/**
