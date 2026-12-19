@@ -326,33 +326,40 @@ class CEAM_Button_Style {
 	}
 
 	/**
-	 * Front end delivery: the variables ride on the
-	 * ceam-public handle as an inline block (printed
-	 * wherever that handle is printed, head or footer),
-	 * and ceam-buttons is enqueued in the same print pass
-	 * as ceam-public or ceam-gallery, after them by its
-	 * registered dependency, so no surface that shows a
-	 * plugin button can miss the stylesheet and no page
-	 * without one pays for it.
+	 * Front end delivery (0.90.1): ceam-buttons is a
+	 * registered dependency of ceam-public (see
+	 * CEAM_Plugin::register_public_assets()), so
+	 * WordPress prints it wherever and whenever
+	 * ceam-public prints, in the head or in the footer
+	 * print that follows a late shortcode enqueue, and
+	 * ceam-gallery's own dependency list pulls both in.
+	 * The variables ride on the ceam-public handle as an
+	 * inline block, printed immediately after
+	 * ceam-public.css and so after ceam-buttons.css:
+	 * that order is safe because CSS variables resolve
+	 * where they are used, not where they are declared,
+	 * and every rule in ceam-buttons.css also carries
+	 * its agreed default as a fallback. The 0.90.0
+	 * delivery, a wp_print_styles timing check in this
+	 * class that enqueued ceam-buttons when it caught
+	 * ceam-public or ceam-gallery mid print, is removed:
+	 * it missed exactly the late enqueue case the
+	 * dependency now covers (proved live on the member
+	 * dashboard, whose portal links rendered unstyled),
+	 * and every case it did catch is one the dependency
+	 * already guarantees, so keeping it would leave two
+	 * mechanisms owning one delivery.
 	 *
 	 * @return void
 	 */
 	public static function init() {
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'add_variables' ), 20 );
-		add_action( 'wp_print_styles', array( __CLASS__, 'enqueue_with_public' ) );
 	}
 
 	/** Print the variables block on the public handle. */
 	public static function add_variables() {
 		if ( wp_style_is( 'ceam-public', 'registered' ) ) {
 			wp_add_inline_style( 'ceam-public', self::variables_css() );
-		}
-	}
-
-	/** Enqueue the buttons stylesheet beside the public one. */
-	public static function enqueue_with_public() {
-		if ( wp_style_is( 'ceam-public', 'enqueued' ) || wp_style_is( 'ceam-public', 'done' ) || wp_style_is( 'ceam-gallery', 'enqueued' ) ) {
-			wp_enqueue_style( 'ceam-buttons' );
 		}
 	}
 }
