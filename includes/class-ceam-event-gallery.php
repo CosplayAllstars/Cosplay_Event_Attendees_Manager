@@ -1043,7 +1043,7 @@ class CEAM_Event_Gallery {
 				$html .= '<div class="ceam-gallery-grid">' . implode( '', $first ) . '</div>';
 			}
 			if ( $rest ) {
-				$html .= '<details class="ceam-gallery-more"><summary>'
+				$html .= '<details class="ceam-gallery-more"><summary class="ceam-button ceam-button--secondary">'
 					. esc_html( sprintf( /* translators: %d: photos hidden under See more. */ _n( 'See more (%d more photo)', 'See more (%d more photos)', count( $rest ), 'cosplay-event-attendees-manager' ), count( $rest ) ) )
 					. '</summary><div class="ceam-gallery-grid">' . implode( '', $rest ) . '</div></details>';
 			}
@@ -1062,7 +1062,7 @@ class CEAM_Event_Gallery {
 		$out = '<div class="ceam-gallery-archive">';
 		$out .= '<nav class="ceam-gallery-jump" aria-label="' . esc_attr__( 'Jump to an event', 'cosplay-event-attendees-manager' ) . '"><ul>';
 		foreach ( $sections as $section ) {
-			$out .= '<li><a href="#ceam-gallery-event-' . absint( $section['id'] ) . '">' . esc_html( $section['title'] ) . '</a></li>';
+			$out .= '<li><a class="ceam-button ceam-button--primary" href="#ceam-gallery-event-' . absint( $section['id'] ) . '">' . esc_html( $section['title'] ) . '</a></li>';
 		}
 		$out .= '</ul></nav>';
 		foreach ( $sections as $section ) {
@@ -1155,7 +1155,7 @@ class CEAM_Event_Gallery {
 			. '<input type="hidden" name="ceam_gallery_event_id" value="' . absint( $event_id ) . '">'
 			. '<input type="hidden" name="ceam_gallery_return" value="' . esc_url( $return_url ) . '">'
 			. '<p><label>' . esc_html__( 'Photos (JPG, PNG or WebP)', 'cosplay-event-attendees-manager' ) . '<br><input type="file" name="ceam_gallery_photo[]" accept="image/jpeg,image/png,image/webp" multiple required data-ceam-gallery-limit="' . self::MEMBER_UPLOAD_LIMIT . '" data-ceam-gallery-limit-message="' . esc_attr( self::batch_limit_message( self::MEMBER_UPLOAD_LIMIT ) ) . '"></label></p>'
-			. '<p><button type="submit" name="ceam_gallery_submit" value="1">' . esc_html__( 'Add photos to the gallery', 'cosplay-event-attendees-manager' ) . '</button></p>'
+			. '<p><button type="submit" name="ceam_gallery_submit" value="1" class="ceam-button ceam-button--primary">' . esc_html__( 'Add photos to the gallery', 'cosplay-event-attendees-manager' ) . '</button></p>'
 			. '</form></div>';
 		return $out;
 	}
@@ -1175,7 +1175,7 @@ class CEAM_Event_Gallery {
 		$text  = isset( $msg['message'] ) ? $msg['message'] : '';
 		// 0.58.0: a part-added batch is a warning, and it
 		// needs the same attention as a refusal here.
-		$class = 'success' === $type ? 'ceam-notice-success' : 'ceam-notice-error';
+		$class = 'success' === $type ? 'ceam-notice--success' : 'ceam-notice--error';
 		$role  = 'success' === $type ? 'status' : 'alert';
 		return '<div class="ceam-notice ' . $class . '" role="' . $role . '"><p>' . esc_html( $text ) . '</p></div>';
 	}
