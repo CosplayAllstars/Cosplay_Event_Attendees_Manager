@@ -1,0 +1,169 @@
+/*
+ * Cosplay Allstars standard buttons (0.90.0).
+ *
+ * The one visual rule set for the standard button classes
+ * (.ceam-button plus its type modifiers) that 0.89.0 put
+ * on every front end button and button styled link. Every
+ * value comes from the Buttons tab on CEAM Settings,
+ * printed as :root variables by CEAM_Button_Style and
+ * consumed here; the fallback after each comma is the
+ * same agreed default, so this file also renders the full
+ * system where the variable block is absent (the gallery
+ * loading on its own is the known case). Layout for these
+ * controls (display, padding, margins, wrapping) stays in
+ * ceam-public.css and ceam-gallery.css; this file owns
+ * only the look: colours, border, radius, shadow, weight,
+ * target height and the press in states.
+ *
+ * The account panel in the site header is not styled
+ * here. Its four links are named destinations with their
+ * own approved colours (Dashboard blue, My profile
+ * yellow, My registrations white, Log out pink) and keep
+ * their rules in ceam-public.css.
+ *
+ * The login submit is the one control here without the
+ * standard classes: WordPress core prints that form, so
+ * it is mapped to the primary type by its context
+ * selector, the named exception carried from 0.89.0.
+ *
+ * Load order: after ceam-public.css, before
+ * ceam-gallery.css (registered as a dependency).
+ */
+
+.ceam-button,
+.ceam-login-box form input[type="submit"] {
+	box-sizing: border-box;
+	background: var(--ceam-btn-neutral-bg, #ffffff);
+	color: var(--ceam-btn-neutral-text, #1c1c1c);
+	border: var(--ceam-btn-border-width, 2px) solid var(--ceam-btn-border-color, #1c1c1c);
+	border-radius: var(--ceam-btn-radius, 8px);
+	box-shadow: var(--ceam-btn-shadow, 2px 2px 0 #1c1c1c);
+	font-weight: var(--ceam-btn-font-weight, 700);
+	min-height: var(--ceam-btn-min-height, 44px);
+	padding: 0.6em 1.2em;
+	text-decoration: none;
+	cursor: pointer;
+	transition: box-shadow .15s ease, transform .15s ease, filter .15s ease;
+}
+
+.ceam-button--primary,
+.ceam-login-box form input[type="submit"] {
+	background: var(--ceam-btn-primary-bg, #ea4fb1);
+	color: var(--ceam-btn-primary-text, #ffffff);
+}
+
+.ceam-button--secondary {
+	background: var(--ceam-btn-secondary-bg, #0685e3);
+	color: var(--ceam-btn-secondary-text, #ffffff);
+}
+
+.ceam-button--neutral {
+	background: var(--ceam-btn-neutral-bg, #ffffff);
+	color: var(--ceam-btn-neutral-text, #1c1c1c);
+}
+
+.ceam-button--accent {
+	background: var(--ceam-btn-accent-bg, #fbe006);
+	color: var(--ceam-btn-accent-text, #1c1c1c);
+}
+
+.ceam-button--danger {
+	background: var(--ceam-btn-danger-bg, #c1272d);
+	color: var(--ceam-btn-danger-text, #ffffff);
+}
+
+/* Withdraw before it is armed: the neutral fill with the
+   danger colour on the border and the text. Once armed
+   the control swaps to --danger (0.89.0) and fills. */
+.ceam-button--danger-outline {
+	background: var(--ceam-btn-neutral-bg, #ffffff);
+	color: var(--ceam-btn-danger-bg, #c1272d);
+	border-color: var(--ceam-btn-danger-bg, #c1272d);
+}
+
+.ceam-button--danger-outline:hover,
+.ceam-button--danger-outline:focus-visible {
+	background: var(--ceam-btn-danger-bg, #c1272d);
+	color: var(--ceam-btn-danger-text, #ffffff);
+}
+
+/* The compact size: picker rows and the small promoted
+   action links. Same chrome, the settings' compact
+   padding, the standard target height. */
+.ceam-button--compact {
+	min-height: var(--ceam-btn-min-height, 44px);
+	padding: var(--ceam-btn-compact-padding, 7px 12px);
+}
+
+/* A form's main submit stands taller: the registration,
+   profile, proposal and enquiry submits, the modal OK
+   and the login submit take the large target height. */
+.ceam-registration-form .ceam-button--primary,
+.ceam-member-profile .ceam-button--primary,
+.ceam-member-profile .ceam-button--danger,
+.ceam-result-modal .ceam-button--primary,
+.ceam-character-proposal .ceam-button--primary,
+.ceam-enquiry-form .ceam-button--primary,
+.ceam-login-box form input[type="submit"] {
+	min-height: var(--ceam-btn-min-height-large, 48px);
+}
+
+/* Press in on hover, keyboard focus and active: the
+   shadow shrinks to the pressed value as the control
+   shifts onto it, with a slight brightening. The three
+   values are computed from the shadow, offset and press
+   settings together, so switching the press off makes
+   this state identical to the resting state. */
+.ceam-button:hover,
+.ceam-button:focus-visible,
+.ceam-button:active,
+.ceam-login-box form input[type="submit"]:hover,
+.ceam-login-box form input[type="submit"]:focus-visible,
+.ceam-login-box form input[type="submit"]:active {
+	box-shadow: var(--ceam-btn-shadow-pressed, 1px 1px 0 #1c1c1c);
+	transform: var(--ceam-btn-press-transform, translate(1px, 1px));
+	filter: var(--ceam-btn-press-filter, brightness(1.07));
+}
+
+/* A clear keyboard outline on every standard button:
+   the deep blue the plugin's own focus treatment already
+   used, held constant here rather than taken from a
+   setting, so the outline can never be set to a colour
+   that vanishes against a button. The gallery popup
+   overrides this to yellow in ceam-gallery.css, where
+   blue on blue would vanish. */
+.ceam-button:focus-visible,
+.ceam-login-box form input[type="submit"]:focus-visible {
+	outline: 3px solid #0b6ec2;
+	outline-offset: 2px;
+}
+
+/* Disabled and busy: the muted pair, no shadow and no
+   movement. The forms disable their submits while a save
+   is in flight, so the cursor stays the wait cursor the
+   old treatment used. */
+.ceam-button:disabled,
+.ceam-login-box form input[type="submit"]:disabled {
+	background: var(--ceam-btn-disabled-bg, #6b5560);
+	color: var(--ceam-btn-disabled-text, #ffffff);
+	box-shadow: none;
+	transform: none;
+	filter: none;
+	cursor: wait;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ceam-button,
+	.ceam-login-box form input[type="submit"] {
+		transition: none;
+	}
+
+	.ceam-button:hover,
+	.ceam-button:focus-visible,
+	.ceam-button:active,
+	.ceam-login-box form input[type="submit"]:hover,
+	.ceam-login-box form input[type="submit"]:focus-visible,
+	.ceam-login-box form input[type="submit"]:active {
+		transform: none;
+	}
+}
