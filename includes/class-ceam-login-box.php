@@ -215,7 +215,7 @@ class CEAM_Login_Box {
 				if ( $current ) { $redirect = $current; }
 			}
 		}
-		$out = '<div class="ceam-login-box"><div class="ceam-notice ceam-notice-info" role="status"><p>' . esc_html( $message ) . '</p></div>';
+		$out = '<div class="ceam-login-box"><div class="ceam-notice ceam-notice--info" role="status"><p>' . esc_html( $message ) . '</p></div>';
 		$out .= wp_login_form( array( 'echo' => false, 'redirect' => $redirect ) );
 		$out .= '</div>';
 		return $out;
