@@ -32,7 +32,7 @@
 			if (!modal) {
 				modal = document.createElement('div');
 				modal.className = 'ceam-result-modal';
-				modal.innerHTML = '<div class="ceam-modal-backdrop"></div><div class="ceam-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="ceam-modal-title"><button type="button" class="ceam-modal-close" aria-label="Close">×</button><h2 id="ceam-modal-title" class="ceam-title">Registration update</h2><div class="ceam-modal-message"></div><div class="ceam-modal-summary"></div><button type="button" class="ceam-modal-ok">Close</button></div>';
+				modal.innerHTML = '<div class="ceam-modal-backdrop"></div><div class="ceam-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="ceam-modal-title"><button type="button" class="ceam-modal-close" aria-label="Close">×</button><h2 id="ceam-modal-title" class="ceam-title">Registration update</h2><div class="ceam-modal-message"></div><div class="ceam-modal-summary"></div><button type="button" class="ceam-modal-ok ceam-button ceam-button--primary">Close</button></div>';
 				document.body.appendChild(modal);
 			}
 			modal.querySelector('.ceam-modal-message').textContent = message;
@@ -264,6 +264,8 @@
 		}
 		event.preventDefault();
 		button.dataset.ceamArmed = '1';
+		button.classList.remove('ceam-button--danger-outline');
+		button.classList.add('ceam-button--danger');
 		button.textContent = button.dataset.ceamConfirmLabel || 'Confirm?';
 	});
 })();
@@ -797,7 +799,7 @@
 					}
 					var addButton = document.createElement('button');
 					addButton.type = 'button';
-					addButton.className = 'ceam-picker-add';
+					addButton.className = 'ceam-picker-add ceam-button ceam-button--primary ceam-button--compact';
 					addButton.textContent = 'Add';
 					addButton.setAttribute('data-add-id', String(entry.id));
 					label.appendChild(document.createTextNode(' '));
@@ -846,14 +848,14 @@
 			row.appendChild(document.createTextNode(' '));
 			var detailsButton = document.createElement('button');
 			detailsButton.type = 'button';
-			detailsButton.className = 'ceam-picker-details-toggle';
+			detailsButton.className = 'ceam-picker-details-toggle ceam-button ceam-button--neutral ceam-button--compact';
 			detailsButton.setAttribute('aria-expanded', 'true');
 			detailsButton.textContent = 'Edit details';
 			row.appendChild(detailsButton);
 			row.appendChild(document.createTextNode(' '));
 			var removeButton = document.createElement('button');
 			removeButton.type = 'button';
-			removeButton.className = 'ceam-picker-remove';
+			removeButton.className = 'ceam-picker-remove ceam-button ceam-button--neutral ceam-button--compact';
 			removeButton.textContent = 'Remove';
 			row.appendChild(removeButton);
 			yoursBox.appendChild(row);
@@ -1146,6 +1148,7 @@
 						item.appendChild(document.createTextNode(' '));
 						var link = document.createElement('a');
 						link.href = proposalData.profileUrl;
+						link.className = 'ceam-button ceam-button--primary ceam-button--compact';
 						link.textContent = 'Add to my characters';
 						item.appendChild(link);
 					}
