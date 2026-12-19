@@ -418,7 +418,7 @@ class CEAM_History_Queries {
 		$out .= self::member_notice();
 
 		if ( $queries ) {
-			$out .= '<h3>' . esc_html__( 'Your history queries', 'cosplay-event-attendees-manager' ) . '</h3><ul class="ceam-history-query-list">';
+			$out .= '<h3 class="ceam-title">' . esc_html__( 'Your history queries', 'cosplay-event-attendees-manager' ) . '</h3><ul class="ceam-history-query-list">';
 			foreach ( $queries as $query ) {
 				$event = $query->event_title ? $query->event_title : __( 'Event not listed or not known', 'cosplay-event-attendees-manager' );
 				$out  .= '<li><p><strong>' . esc_html( self::type_label( $query->query_type ) ) . '</strong> - ' . esc_html( (string) $query->query_year ) . ' - ' . esc_html( $event );
@@ -443,7 +443,7 @@ class CEAM_History_Queries {
 					$out .= '<input type="hidden" name="action" value="ceam_history_query_reply"><input type="hidden" name="query_id" value="' . esc_attr( $query->id ) . '">';
 					$out .= wp_nonce_field( 'ceam_history_query_reply_' . (int) $query->id, '_wpnonce', true, false );
 					$out .= '<p><label for="ceam-history-query-reply-' . esc_attr( $query->id ) . '">' . esc_html__( 'More information', 'cosplay-event-attendees-manager' ) . '</label><br><textarea id="ceam-history-query-reply-' . esc_attr( $query->id ) . '" name="message" rows="4" maxlength="' . esc_attr( self::MESSAGE_LIMIT ) . '" required></textarea><small>' . esc_html( sprintf( /* translators: %d: character limit. */ __( 'Up to %d characters. No attachments yet.', 'cosplay-event-attendees-manager' ), self::MESSAGE_LIMIT ) ) . '</small></p>';
-					$out .= '<p><button type="submit" class="button button-primary">' . esc_html__( 'Send more information', 'cosplay-event-attendees-manager' ) . '</button></p></form>';
+					$out .= '<p><button type="submit" class="button button-primary ceam-button ceam-button--primary">' . esc_html__( 'Send more information', 'cosplay-event-attendees-manager' ) . '</button></p></form>';
 				}
 				$out .= '</li>';
 			}
@@ -454,7 +454,7 @@ class CEAM_History_Queries {
 			$out .= '<p>' . esc_html__( 'New history queries are not open at the moment. Queries you already sent stay above.', 'cosplay-event-attendees-manager' ) . '</p></section>';
 			return $out;
 		}
-		$out .= '<h3>' . esc_html__( 'Send a history query', 'cosplay-event-attendees-manager' ) . '</h3>';
+		$out .= '<h3 class="ceam-title">' . esc_html__( 'Send a history query', 'cosplay-event-attendees-manager' ) . '</h3>';
 		$out .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		$out .= '<input type="hidden" name="action" value="ceam_history_query_submit">';
 		$out .= wp_nonce_field( 'ceam_history_query_submit', '_wpnonce', true, false );
@@ -471,7 +471,7 @@ class CEAM_History_Queries {
 		$out .= '</select><small>' . esc_html__( 'Finished events only. Choose the event it should be, so its year must match the year above, or leave it not listed and explain in your message.', 'cosplay-event-attendees-manager' ) . '</small></p>';
 		$out .= '<p><label for="ceam-history-query-character">' . esc_html__( 'Character, if it applies', 'cosplay-event-attendees-manager' ) . '</label><br><input id="ceam-history-query-character" name="character_name" type="text" maxlength="200"><small>' . esc_html__( 'Plain text, as you remember it. This does not create a catalogue character.', 'cosplay-event-attendees-manager' ) . '</small></p>';
 		$out .= '<p><label for="ceam-history-query-message">' . esc_html__( 'Short message', 'cosplay-event-attendees-manager' ) . '</label><br><textarea id="ceam-history-query-message" name="message" rows="5" maxlength="' . esc_attr( self::MESSAGE_LIMIT ) . '" required></textarea><small>' . esc_html( sprintf( /* translators: %d: character limit. */ __( 'What you remember and what should change, in up to %d characters. No attachments yet.', 'cosplay-event-attendees-manager' ), self::MESSAGE_LIMIT ) ) . '</small></p>';
-		$out .= '<p><button type="submit" class="button button-primary">' . esc_html__( 'Send history query', 'cosplay-event-attendees-manager' ) . '</button></p></form></section>';
+		$out .= '<p><button type="submit" class="button button-primary ceam-button ceam-button--primary">' . esc_html__( 'Send history query', 'cosplay-event-attendees-manager' ) . '</button></p></form></section>';
 		return $out;
 	}
 
@@ -479,11 +479,11 @@ class CEAM_History_Queries {
 	private static function member_notice() {
 		$key = isset( $_GET['ceam_history_query'] ) && is_scalar( $_GET['ceam_history_query'] ) ? sanitize_key( wp_unslash( $_GET['ceam_history_query'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only notice key, mapped to fixed wording.
 		$messages = array(
-			'sent'    => array( 'ceam-notice-success', __( 'Thank you. Your history query has been received. Nothing has changed yet; an administrator will check the records.', 'cosplay-event-attendees-manager' ) ),
-			'replied' => array( 'ceam-notice-success', __( 'Thank you. The extra information has been sent and the query is received again.', 'cosplay-event-attendees-manager' ) ),
-			'invalid' => array( 'ceam-notice-error', CEAM_Faults::tag( 'CEAM-HIST-032', __( 'That history query could not be accepted. Check the type, year, finished event and message, keep the text within the limits shown, and try again. Nothing was saved.', 'cosplay-event-attendees-manager' ) ) ),
-			'limited' => array( 'ceam-notice-error', CEAM_Faults::tag( 'CEAM-HIST-033', __( 'That history query was not accepted, because new queries are closed, the same query is already open, or a member limit has been reached. Nothing was saved.', 'cosplay-event-attendees-manager' ) ) ),
-			'failed'  => array( 'ceam-notice-error', CEAM_Faults::tag( 'CEAM-HIST-036', __( 'The history query change could not be saved and nothing was changed. Please try again, and check the error log if it happens again.', 'cosplay-event-attendees-manager' ) ) ),
+			'sent'    => array( 'ceam-notice--success', __( 'Thank you. Your history query has been received. Nothing has changed yet; an administrator will check the records.', 'cosplay-event-attendees-manager' ) ),
+			'replied' => array( 'ceam-notice--success', __( 'Thank you. The extra information has been sent and the query is received again.', 'cosplay-event-attendees-manager' ) ),
+			'invalid' => array( 'ceam-notice--error', CEAM_Faults::tag( 'CEAM-HIST-032', __( 'That history query could not be accepted. Check the type, year, finished event and message, keep the text within the limits shown, and try again. Nothing was saved.', 'cosplay-event-attendees-manager' ) ) ),
+			'limited' => array( 'ceam-notice--error', CEAM_Faults::tag( 'CEAM-HIST-033', __( 'That history query was not accepted, because new queries are closed, the same query is already open, or a member limit has been reached. Nothing was saved.', 'cosplay-event-attendees-manager' ) ) ),
+			'failed'  => array( 'ceam-notice--error', CEAM_Faults::tag( 'CEAM-HIST-036', __( 'The history query change could not be saved and nothing was changed. Please try again, and check the error log if it happens again.', 'cosplay-event-attendees-manager' ) ) ),
 		);
 		return isset( $messages[ $key ] ) ? '<p class="ceam-notice ' . esc_attr( $messages[ $key ][0] ) . '">' . esc_html( $messages[ $key ][1] ) . '</p>' : '';
 	}
