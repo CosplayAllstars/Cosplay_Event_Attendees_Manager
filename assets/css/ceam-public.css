@@ -67,15 +67,13 @@
 	--ceam-line: #d8d3c5;
 }
 
-/* Headings inside the plugin: heavy, uppercase, black, with the
-   site's thin yellow rule under section headings. */
+/* Headings inside the plugin. 0.90.0: the typography
+   (weight, uppercase, letter spacing, colour and the
+   yellow rule under section headings) leaves the plugin,
+   as Simon ruled in the design system programme: a
+   .ceam-title heading takes the theme's heading styles
+   whole, and CEAM keeps only its fixed spacing. */
 h2.ceam-title {
-	font-weight: 800;
-	text-transform: uppercase;
-	letter-spacing: 0.02em;
-	color: var(--ceam-ink);
-	border-bottom: 4px solid var(--ceam-yellow);
-	padding-bottom: 0.35em;
 	margin-top: 0;
 }
 
@@ -106,12 +104,8 @@ h2.ceam-title {
    standard heading treatment; Simon approved the change as
    part of the class standardisation programme. */
 
-h3.ceam-title {
-	font-weight: 800;
-	text-transform: uppercase;
-	letter-spacing: 0.02em;
-	color: var(--ceam-ink);
-}
+/* h3.ceam-title carries no rule of its own from 0.90.0:
+   theme typography, and no CEAM spacing of its own to keep. */
 
 /* Visible keyboard focus everywhere in the plugin. */
 .ceam-registration :focus-visible,
@@ -126,68 +120,34 @@ h3.ceam-title {
 	outline-offset: 2px;
 }
 
-/* Primary buttons: flat, rectangular, solid hot pink, white bold
-   uppercase text - the site's CONTACT US / SUBSCRIBE style. */
+/* Primary buttons. 0.90.0: the look (colours, border,
+   radius, shadow, weight) lives in ceam-buttons.css,
+   driven by the Buttons tab on CEAM Settings; the rules
+   here and below keep only these controls' layout:
+   padding and cursor. */
 .ceam-registration-form button.ceam-button--primary,
 .ceam-member-profile button.ceam-button--primary, .ceam-member-profile button.ceam-button--danger,
 .ceam-result-modal button.ceam-button--primary {
-	background: var(--ceam-pink-deep);
-	color: #ffffff;
-	border: 0;
-	border-radius: 0;
 	padding: 0.8em 1.6em;
-	font-weight: 800;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
 	cursor: pointer;
 }
 
-.ceam-registration-form button.ceam-button--primary:hover,
-.ceam-member-profile button.ceam-button--primary:hover, .ceam-member-profile button.ceam-button--danger:hover,
-.ceam-result-modal button.ceam-button--primary:hover {
-	background: #9e1464;
-}
 
-.ceam-registration-form button.ceam-button--primary:disabled,
-.ceam-member-profile button.ceam-button--primary:disabled, .ceam-member-profile button.ceam-button--danger:disabled {
-	opacity: 0.65;
-	cursor: wait;
-}
 
-/* Filter / Apply buttons: solid deep blue, same flat treatment. */
+/* Filter / Apply buttons: layout only from 0.90.0. */
 .ceam-view-filters button.ceam-button--primary {
-	background: var(--ceam-blue-deep);
-	color: #ffffff;
-	border: 0;
-	border-radius: 0;
 	padding: 0.7em 1.4em;
-	font-weight: 800;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
 	cursor: pointer;
 }
 
-.ceam-view-filters button.ceam-button--primary:hover {
-	background: #095a9e;
-}
 
-/* Withdraw is destructive: outlined black button, not pink. */
+/* Withdraw: layout only from 0.90.0; its danger outline
+   and armed danger looks live in ceam-buttons.css. */
 .ceam-withdraw-form button.ceam-button--danger-outline, .ceam-withdraw-form button.ceam-button--danger {
-	background: #ffffff;
-	color: var(--ceam-ink);
-	border: 2px solid var(--ceam-ink);
-	border-radius: 0;
 	padding: 0.6em 1.2em;
-	font-weight: 800;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
 	cursor: pointer;
 }
 
-.ceam-withdraw-form button.ceam-button--danger-outline:hover, .ceam-withdraw-form button.ceam-button--danger:hover {
-	background: var(--ceam-ink);
-	color: #ffffff;
-}
 
 /* ---- Registration form ---- */
 
@@ -273,20 +233,10 @@ h3.ceam-title {
 .ceam-registration button.ceam-button--primary.ceam-event-toggle {
 	display: inline-block;
 	margin-left: auto;
-	background: var(--ceam-pink-deep);
-	color: #ffffff;
-	border: 0;
-	border-radius: 0;
 	padding: 0.45em 1em;
-	font-weight: 800;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
 	cursor: pointer;
 }
 
-.ceam-registration button.ceam-button--primary.ceam-event-toggle:hover {
-	background: #9e1464;
-}
 
 .ceam-registration .ceam-event-row-body {
 	margin-top: 1em;
@@ -748,9 +698,6 @@ h3.ceam-title {
 	box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.35);
 }
 
-.ceam-result-modal .ceam-modal-dialog h2 {
-	border-bottom-color: var(--ceam-yellow);
-}
 
 .ceam-result-modal .ceam-modal-close {
 	position: absolute;
@@ -774,8 +721,7 @@ h3.ceam-title {
    but a keyboard user could not see where they were. A strong
    focus-visible outline on both buttons, matching the profile
    form's focus treatment. */
-.ceam-result-modal .ceam-modal-close:focus-visible,
-.ceam-result-modal button.ceam-button--primary:focus-visible {
+.ceam-result-modal .ceam-modal-close:focus-visible {
 	outline: 3px solid var(--ceam-pink-deep);
 	outline-offset: 2px;
 }
@@ -1512,25 +1458,11 @@ h3.ceam-title {
 }
 
 .ceam-character-proposal button.ceam-button--primary {
-	background: var(--ceam-pink-deep);
-	color: #ffffff;
-	border: 0;
-	border-radius: 0;
 	padding: 0.8em 1.6em;
-	font-weight: 800;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
 	cursor: pointer;
 }
 
-.ceam-character-proposal button.ceam-button--primary:hover {
-	background: #9e1464;
-}
 
-.ceam-character-proposal button.ceam-button--primary:disabled {
-	opacity: 0.65;
-	cursor: wait;
-}
 
 /* --- 5. Characters directory cards ---
    Cards with no image were mostly empty white space and rows
@@ -1587,33 +1519,13 @@ h3.ceam-title {
 .ceam-portal-links a.ceam-button,
 .ceam-portal-profile a.ceam-button--accent {
 	display: inline-block;
-	background: var(--ceam-pink-deep);
-	color: #ffffff;
-	border: 0;
-	border-radius: 0;
 	padding: 0.6em 1.2em;
 	font-size: 0.9em;
-	font-weight: 800;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
 	line-height: 1.4;
-	text-decoration: none;
 	cursor: pointer;
 }
 
-.ceam-portal-links a.ceam-button:hover,
-.ceam-portal-profile a.ceam-button--accent:hover {
-	background: #9e1464;
-	color: #ffffff;
-}
 
-.ceam-portal-links li:last-child a.ceam-button {
-	background: var(--ceam-blue-deep);
-}
-
-.ceam-portal-links li:last-child a.ceam-button:hover {
-	background: #095a9e;
-}
 
 /* --- 7. Event Characters table ---
    Horizontal scroll on mobile is kept (table min-width
@@ -1801,20 +1713,10 @@ h3.ceam-title {
 }
 
 .ceam-login-box form input[type="submit"] {
-	background: var(--ceam-pink-deep);
-	color: #ffffff;
-	border: 0;
-	border-radius: 0;
 	padding: 0.8em 1.6em;
-	font-weight: 800;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
 	cursor: pointer;
 }
 
-.ceam-login-box form input[type="submit"]:hover {
-	background: #9e1464;
-}
 
 /* 0.19.0 (Stage 2): profile completeness bar on My Profile. Uses the
    existing :root tokens: cream track, 2px ink border, pink-deep fill. */
@@ -2200,15 +2102,17 @@ h3.ceam-title {
    matched by their own classes. No bare h2/h3 selectors - the
    rest of the site is untouched. The existing max-width: 600px
    queries elsewhere in this file are layout-only and unchanged. */
+/* 0.90.0: the .ceam-title halves of these two queries go
+   with the rest of the heading typography (the theme sizes
+   plugin headings now); the [ceam_stat] headings, which are
+   not .ceam-title, keep their scale as they did. */
 @media (max-width: 768px) {
-	h2.ceam-title,
 	h2.ceam-stat {
 		font-size: 1.7rem;
 		line-height: 1.25;
 		overflow-wrap: break-word;
 	}
 
-	h3.ceam-title,
 	h3.ceam-stat {
 		font-size: 1.3rem;
 		line-height: 1.25;
@@ -2217,14 +2121,12 @@ h3.ceam-title {
 }
 
 @media (max-width: 480px) {
-	h2.ceam-title,
 	h2.ceam-stat {
 		font-size: 1.45rem;
 		line-height: 1.2;
 		overflow-wrap: break-word;
 	}
 
-	h3.ceam-title,
 	h3.ceam-stat {
 		font-size: 1.1rem;
 		line-height: 1.2;
@@ -2674,19 +2576,9 @@ h3.ceam-title {
 
 .ceam-profile-edit-link a.ceam-button--accent {
 	display: inline-block;
-	background: var(--ceam-pink-deep);
-	color: #ffffff;
 	padding: 0.6em 1.3em;
-	font-weight: 800;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
-	text-decoration: none;
 }
 
-.ceam-profile-edit-link a.ceam-button--accent:hover {
-	background: #9e1464;
-	color: #ffffff;
-}
 
 .ceam-profile-back-link {
 	margin: 0 0 1em;
@@ -3615,21 +3507,9 @@ h3.ceam-title {
 }
 .ceam-events-public a.ceam-button {
 	display: inline-block;
-	background: var(--ceam-pink-deep);
-	color: #ffffff;
-	border: 0;
-	border-radius: 0;
 	padding: 0.6em 1.3em;
-	font-weight: 800;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
 	line-height: 1.4;
-	text-decoration: none;
 	cursor: pointer;
-}
-.ceam-events-public a.ceam-button:hover {
-	background: #9e1464;
-	color: #ffffff;
 }
 .ceam-events-public :focus-visible,
 .ceam-groups-public :focus-visible,
@@ -3713,26 +3593,12 @@ h3.ceam-title {
 .ceam-events-by-month .ceam-event-vote-form button.ceam-button {
 	display: inline-block;
 	max-width: 100%;
-	background: var(--ceam-pink-deep);
-	color: #ffffff;
-	border: 0;
-	border-radius: 0;
 	padding: 0.6em 1.3em;
 	font-family: inherit;
 	font-size: inherit;
-	font-weight: 800;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
 	line-height: 1.4;
 	text-align: center;
-	text-decoration: none;
 	cursor: pointer;
-}
-.ceam-events-by-month a.ceam-button--secondary:hover,
-.ceam-events-by-month .ceam-event-vote-form button.ceam-button:hover {
-	background: #9e1464;
-	color: #ffffff;
-	text-decoration: none;
 }
 .ceam-events-by-month :focus-visible {
 	outline: 3px solid var(--ceam-pink-deep);
@@ -3973,20 +3839,10 @@ h3.ceam-title {
 
 
 .ceam-enquiry-form button.ceam-button--primary {
-	background: var(--ceam-pink-deep);
-	color: #ffffff;
-	border: 0;
-	border-radius: 0;
 	padding: 0.8em 1.6em;
-	font-weight: 800;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
 	cursor: pointer;
 }
 
-.ceam-enquiry-form button.ceam-button--primary:hover {
-	background: #9e1464;
-}
 
 /* 0.54.0: the member-safe summary under a planned event in
    Coming Up. */
@@ -4030,23 +3886,12 @@ h3.ceam-title {
 }
 
 .ceam-feature-notice button.ceam-button--secondary {
-	background: var(--ceam-pink-deep);
-	color: #ffffff;
-	border: 0;
-	border-radius: 0;
 	padding: 0.55em 1.1em;
-	font-weight: 800;
-	text-transform: uppercase;
-	letter-spacing: 0.04em;
 	cursor: pointer;
 }
 
-.ceam-feature-notice button.ceam-button--secondary:hover {
-	background: #9e1464;
-}
 
-.ceam-feature-notice a:focus,
-.ceam-feature-notice button.ceam-button--secondary:focus {
+.ceam-feature-notice a:focus {
 	outline: 3px solid var(--ceam-ink);
 	outline-offset: 2px;
 }
@@ -4169,121 +4014,13 @@ h3.ceam-title {
 	outline-offset: 2px;
 }
 
-/* Button lighting (0.79.1): one shared light treatment for real
-   front end actions, lit from above. Top highlight, bottom shade,
-   tight contact shadow and a soft glow in the button colour, with
-   a gentle gradient. Radius stays 0 for the comic panels. This
-   section is deliberately last so the shared treatment wins over
-   the older repeated flat rules without rewriting their layout.
-   Game cells, dashboards, the header avatar, sort and close
-   controls and wp-admin are not in these selector groups. */
-:root {
-	--ceam-button-pink: linear-gradient(180deg, #d12a8a, #b81470);
-	--ceam-button-pink-hover: linear-gradient(180deg, #c2187a, #9e1464);
-	--ceam-button-blue: linear-gradient(180deg, #1278cc, #0a65b3);
-	--ceam-button-blue-hover: linear-gradient(180deg, #0b6ec2, #095a9e);
-	--ceam-button-pink-light: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 0 rgba(0,0,0,.20), 0 1px 2px rgba(0,0,0,.35), 0 8px 20px -6px rgba(184,20,112,.55);
-	--ceam-button-blue-light: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 0 rgba(0,0,0,.20), 0 1px 2px rgba(0,0,0,.35), 0 8px 18px -6px rgba(10,101,179,.48);
-	--ceam-button-pink-light-small: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 0 rgba(0,0,0,.20), 0 1px 2px rgba(0,0,0,.35), 0 5px 12px -6px rgba(184,20,112,.45);
-	--ceam-button-pressed: inset 0 2px 4px rgba(0,0,0,.28);
-}
-.ceam-registration-form button.ceam-button--primary,
-.ceam-member-profile button.ceam-button--primary, .ceam-member-profile button.ceam-button--danger,
-.ceam-result-modal button.ceam-button--primary,
-.ceam-character-proposal button.ceam-button--primary,
-.ceam-login-box form input[type="submit"],
-.ceam-enquiry-form button.ceam-button--primary {
-	background: var(--ceam-button-pink);
-	box-shadow: var(--ceam-button-pink-light);
-	min-height: 48px;
-	transition: box-shadow .15s ease, transform .15s ease;
-}
-.ceam-registration button.ceam-button--primary.ceam-event-toggle,
-.ceam-portal-links a.ceam-button,
-.ceam-portal-profile a.ceam-button--accent,
-.ceam-profile-edit-link a.ceam-button--accent,
-.ceam-events-public a.ceam-button,
-.ceam-events-by-month a.ceam-button--secondary,
-.ceam-events-by-month .ceam-event-vote-form button.ceam-button,
-.ceam-feature-notice button.ceam-button--secondary,
-.ceam-button.ceam-share-profile-copy {
-	background: var(--ceam-button-pink);
-	color: #ffffff;
-	box-shadow: var(--ceam-button-pink-light-small);
-	min-height: 44px;
-	transition: box-shadow .15s ease, transform .15s ease;
-}
-.ceam-button.ceam-share-profile-copy {
-	border: 0; border-radius: 0; padding: 0.6em 1.2em;
-	font-weight: 800; text-transform: uppercase;
-	letter-spacing: 0.04em; cursor: pointer;
-}
-.ceam-view-filters button.ceam-button--primary,
-.ceam-portal-links li:last-child a.ceam-button {
-	background: var(--ceam-button-blue);
-	box-shadow: var(--ceam-button-blue-light);
-	min-height: 44px;
-	transition: box-shadow .15s ease, transform .15s ease;
-}
-.ceam-registration-form button.ceam-button--primary:hover,
-.ceam-member-profile button.ceam-button--primary:hover, .ceam-member-profile button.ceam-button--danger:hover,
-.ceam-result-modal button.ceam-button--primary:hover,
-.ceam-character-proposal button.ceam-button--primary:hover,
-.ceam-login-box form input[type="submit"]:hover,
-.ceam-enquiry-form button.ceam-button--primary:hover,
-.ceam-registration button.ceam-button--primary.ceam-event-toggle:hover,
-.ceam-portal-links a.ceam-button:hover,
-.ceam-portal-profile a.ceam-button--accent:hover,
-.ceam-profile-edit-link a.ceam-button--accent:hover,
-.ceam-events-public a.ceam-button:hover,
-.ceam-events-by-month a.ceam-button--secondary:hover,
-.ceam-events-by-month .ceam-event-vote-form button.ceam-button:hover,
-.ceam-feature-notice button.ceam-button--secondary:hover,
-.ceam-button.ceam-share-profile-copy:hover { background: var(--ceam-button-pink-hover); color: #ffffff; }
-.ceam-view-filters button.ceam-button--primary:hover,
-.ceam-portal-links li:last-child a.ceam-button:hover { background: var(--ceam-button-blue-hover); color: #ffffff; }
-.ceam-withdraw-form button.ceam-button--danger-outline, .ceam-withdraw-form button.ceam-button--danger {
-	box-shadow: 0 1px 2px rgba(0,0,0,.25); min-height: 44px;
-	transition: box-shadow .15s ease, transform .15s ease;
-}
-.ceam-registration-form button.ceam-button--primary:active,
-.ceam-member-profile button.ceam-button--primary:active, .ceam-member-profile button.ceam-button--danger:active,
-.ceam-result-modal button.ceam-button--primary:active,
-.ceam-character-proposal button.ceam-button--primary:active,
-.ceam-login-box form input[type="submit"]:active,
-.ceam-enquiry-form button.ceam-button--primary:active,
-.ceam-registration button.ceam-button--primary.ceam-event-toggle:active,
-.ceam-portal-links a.ceam-button:active, .ceam-portal-profile a.ceam-button--accent:active,
-.ceam-profile-edit-link a.ceam-button--accent:active,
-.ceam-events-public a.ceam-button:active,
-.ceam-events-by-month a.ceam-button--secondary:active,
-.ceam-events-by-month .ceam-event-vote-form button.ceam-button:active,
-.ceam-feature-notice button.ceam-button--secondary:active,
-.ceam-button.ceam-share-profile-copy:active,
-.ceam-view-filters button.ceam-button--primary:active,
-.ceam-withdraw-form button.ceam-button--danger-outline:active, .ceam-withdraw-form button.ceam-button--danger:active {
-	transform: translateY(1px); box-shadow: var(--ceam-button-pressed);
-}
-.ceam-registration-form button.ceam-button--primary:disabled,
-.ceam-member-profile button.ceam-button--primary:disabled, .ceam-member-profile button.ceam-button--danger:disabled,
-.ceam-character-proposal button.ceam-button--primary:disabled,
-.ceam-enquiry-form button.ceam-button--primary:disabled {
-	background: #6b5560; color: #ffffff; opacity: 1;
-	box-shadow: none; transform: none; cursor: wait;
-}
-@media (prefers-reduced-motion: reduce) {
-	.ceam-registration-form button.ceam-button--primary, .ceam-member-profile button.ceam-button--primary, .ceam-member-profile button.ceam-button--danger,
-	.ceam-result-modal button.ceam-button--primary, .ceam-character-proposal button.ceam-button--primary,
-	.ceam-login-box form input[type="submit"], .ceam-enquiry-form button.ceam-button--primary,
-	.ceam-registration button.ceam-button--primary.ceam-event-toggle, .ceam-portal-links a.ceam-button, .ceam-portal-profile a.ceam-button--accent,
-	.ceam-profile-edit-link a.ceam-button--accent, .ceam-events-public a.ceam-button,
-	.ceam-events-by-month a.ceam-button--secondary,
-	.ceam-events-by-month .ceam-event-vote-form button.ceam-button,
-	.ceam-feature-notice button.ceam-button--secondary, .ceam-button.ceam-share-profile-copy,
-	.ceam-view-filters button.ceam-button--primary, .ceam-withdraw-form button.ceam-button--danger-outline, .ceam-withdraw-form button.ceam-button--danger {
-		transition: none;
-	}
-}
+/* Button lighting (0.79.1), removed in 0.90.0. The shared
+   gradient light treatment that lived here, and every visual
+   button declaration it and the older flat rules carried,
+   is replaced by ceam-buttons.css: one rule set keyed on
+   the standard classes, consuming the Buttons settings
+   variables. What remains for buttons in this file is
+   layout only. */
 
 /* 0.88.0: the search first character pickers (member
    profile, event registration, character proposals). */
@@ -4332,54 +4069,14 @@ h3.ceam-title {
 	padding: 0.4rem 1rem;
 	cursor: pointer;
 }
-/* 0.88.2: the picker Add button is a styled button
-   (Simon's request, 2026-12-18, after he tested the
-   new character search live: "When a character is
-   returned from search, make the Add text a styled
-   button"). In the search first pickers the Add button
-   shared the sizing only rule above with Remove, the
-   details toggle, Change and Show more, so under the
-   theme it rendered as near plain text, while adding
-   the character is the one action the member came to
-   take. It now wears the site's button colours: the
-   CEAM blue background, white bold text, a 2px dark
-   border, an 8px radius and the hard offset shadow
-   the 0.88.1 account panel buttons use. The shared
-   min-height and padding above still set its size, so
-   it stays the same height as its sibling buttons,
-   which keep the shared rule and their current look:
-   only Add is restyled. The load bearing declarations
-   carry !important, because the theme's own button
-   rules have beaten plain plugin declarations in
-   this area before (see the 0.28.8 note earlier in
-   this file). Hover and keyboard focus press the
-   button in, its shadow shrinking as it shifts onto
-   it, with a slight brightening, matching the 0.88.1
-   panel buttons; the press is paired with a clear
-   outline on focus-visible, because a one pixel shift
-   alone is too subtle a signal for a member tabbing
-   through search results, and focus-visible keeps the
-   outline off mouse clicks. Presentation only: the
-   markup and the ceam-public.js handling are
-   unchanged. */
-.ceam-picker-add {
-	background: var(--ceam-blue) !important;
-	color: #ffffff !important;
-	font-weight: 700;
-	border: 2px solid #1c1c1c !important;
-	border-radius: 8px;
-	box-shadow: 2px 2px 0 #1c1c1c;
-}
-.ceam-picker-add:hover,
-.ceam-picker-add:focus-visible {
-	box-shadow: 1px 1px 0 #1c1c1c;
-	transform: translate(1px, 1px);
-	filter: brightness(1.07);
-}
-.ceam-picker-add:focus-visible {
-	outline: 3px solid var(--ceam-blue-deep);
-	outline-offset: 2px;
-}
+/* 0.90.0: the picker Add button's own visual rule (0.88.2)
+   is retired with the rest. Add carries the standard
+   primary and compact classes, so ceam-buttons.css styles
+   it from the Buttons settings; the shared sizing rule
+   above still sets its size alongside its sibling
+   controls, whose looks now also come from
+   ceam-buttons.css by their own standard classes. */
+
 .ceam-picker-chosen {
 	display: flex;
 	flex-wrap: wrap;
