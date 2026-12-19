@@ -30,7 +30,7 @@ class CEAM_Character_Proposals {
 		if(!self::user_can_propose(get_current_user_id()))return '<div class="ceam-character-proposal"><p>'.esc_html( __('Character proposals are for Cosplay Allstars members. Your account does not hold the CA Member role yet - once an administrator has approved your membership you will be able to propose characters here.','cosplay-event-attendees-manager') ).'</p></div>';
 		$msg=get_transient('ceam_proposal_result_'.get_current_user_id());if($msg)delete_transient('ceam_proposal_result_'.get_current_user_id());
 		$out='<div class="ceam-character-proposal">';
-		if($msg){$type=is_array($msg)&&isset($msg['type'])?$msg['type']:'info';$text=is_array($msg)&&isset($msg['message'])?$msg['message']:$msg;$class='error'===$type?'ceam-notice-error':'ceam-notice-success';$role='error'===$type?'alert':'status';$out.='<div class="ceam-notice '.$class.'" role="'.$role.'"><p>'.esc_html($text).'</p></div>';}
+		if($msg){$type=is_array($msg)&&isset($msg['type'])?$msg['type']:'info';$text=is_array($msg)&&isset($msg['message'])?$msg['message']:$msg;$class='error'===$type?'ceam-notice--error':'ceam-notice--success';$role='error'===$type?'alert':'status';$out.='<div class="ceam-notice '.$class.'" role="'.$role.'"><p>'.esc_html($text).'</p></div>';}
 		$out.='<p class="ceam-proposal-intro">'.esc_html__('Can\'t find the character you want to portray in the character directory? Propose it here. Tell us the character name, the franchise or theme, and anything that helps identify it. An administrator will review your proposal - if it is approved, the character will be added to the catalogue so you and other members can choose it when registering for events.','cosplay-event-attendees-manager').'</p>';
 		// 0.88.0: search first. Before the proposal form, one
 		// search box checks the catalogue with the same
@@ -55,7 +55,7 @@ class CEAM_Character_Proposals {
 		$check_name=isset($_GET['ceam_proposal_check'])?sanitize_text_field(wp_unslash($_GET['ceam_proposal_check'])):$prefill_name;
 		$active_rows=(array)$wpdb->get_results("SELECT id,character_name,franchise,search_aliases,allocation_type,is_wanted,is_reserved,reserved_user_id FROM {$picker_tables['characters']} WHERE status='active' ORDER BY character_name ASC");
 		$profile_url=CEAM_Login_Box::page_url_for_shortcode('ceam_member_profile');if($profile_url)$profile_url=add_query_arg('ceam_edit_profile','1',$profile_url);
-		$out.='<form method="get" class="ceam-proposal-search-form"><p><label>'.esc_html__('First, search the catalogue','cosplay-event-attendees-manager').'<br><input type="search" class="ceam-proposal-search" name="ceam_proposal_check" value="'.esc_attr($check_name).'" placeholder="'.esc_attr__('Type a character name…','cosplay-event-attendees-manager').'" autocomplete="off"></label> <button type="submit">'.esc_html__('Search','cosplay-event-attendees-manager').'</button></p></form>';
+		$out.='<form method="get" class="ceam-proposal-search-form"><p><label>'.esc_html__('First, search the catalogue','cosplay-event-attendees-manager').'<br><input type="search" class="ceam-proposal-search" name="ceam_proposal_check" value="'.esc_attr($check_name).'" placeholder="'.esc_attr__('Type a character name…','cosplay-event-attendees-manager').'" autocomplete="off"></label> <button type="submit" class="ceam-button ceam-button--primary">'.esc_html__('Search','cosplay-event-attendees-manager').'</button></p></form>';
 		$out.='<div class="ceam-proposal-matches" aria-live="polite">';
 		if(''!==$check_name){
 			$match_ids=array();$matches=array();
@@ -89,7 +89,7 @@ class CEAM_Character_Proposals {
 		if(self::proposal_attachments_enabled()){
 			$out.='<p><label>'.esc_html__('Character image (optional, JPG, PNG or WebP)','cosplay-event-attendees-manager').'<br><input type="file" name="ceam_proposal_image" accept="image/jpeg,image/png,image/webp"></label></p><p><label>'.esc_html__('Reference links (optional, one web address per line)','cosplay-event-attendees-manager').'<br><textarea name="ceam_proposal_links" rows="3"></textarea></label></p>';
 		}
-		$out.='<p><button type="submit" name="ceam_submit_proposal" value="1">'.esc_html__('Submit character proposal','cosplay-event-attendees-manager').'</button></p></form>';
+		$out.='<p><button type="submit" name="ceam_submit_proposal" value="1" class="ceam-button ceam-button--primary">'.esc_html__('Submit character proposal','cosplay-event-attendees-manager').'</button></p></form>';
 		// 0.88.0: the compact catalogue list the in-browser
 		// proposal search reads, the same list shape the
 		// pickers use. Claimed is judged for this member, so
