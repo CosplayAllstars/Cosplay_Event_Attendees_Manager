@@ -78,9 +78,9 @@ dialog.ceam-gallery-dialog * {
 /* Lit like the site buttons, square, real targets. Jump
    links are blue, See more and the popup forward actions
    are pink, Previous is blue. */
-.ceam-gallery-jump a,
-.ceam-gallery-more > summary,
-.ceam-gallery-dialog-button {
+.ceam-gallery-jump a.ceam-button--primary,
+.ceam-gallery-more > summary.ceam-button--secondary,
+.ceam-gallery-dialog-button.ceam-button {
 	align-items: center;
 	background: var(--ceam-gallery-button-pink);
 	border: 2px solid var(--ceam-gallery-ink);
@@ -99,27 +99,27 @@ dialog.ceam-gallery-dialog * {
 	transition: box-shadow .15s ease, transform .15s ease;
 }
 
-.ceam-gallery-more > summary:hover,
-.ceam-gallery-dialog-button:hover {
+.ceam-gallery-more > summary.ceam-button--secondary:hover,
+.ceam-gallery-dialog-button.ceam-button:hover {
 	background: var(--ceam-gallery-button-pink-hover);
 	color: #ffffff;
 }
 
-.ceam-gallery-jump a,
-.ceam-gallery-dialog-previous {
+.ceam-gallery-jump a.ceam-button--primary,
+.ceam-gallery-dialog-previous.ceam-button--primary {
 	background: var(--ceam-gallery-button-blue);
 	box-shadow: var(--ceam-gallery-button-blue-light);
 }
 
-.ceam-gallery-jump a:hover,
-.ceam-gallery-dialog-previous:hover {
+.ceam-gallery-jump a.ceam-button--primary:hover,
+.ceam-gallery-dialog-previous.ceam-button--primary:hover {
 	background: var(--ceam-gallery-button-blue-hover);
 	color: #ffffff;
 }
 
-.ceam-gallery-jump a:active,
-.ceam-gallery-more > summary:active,
-.ceam-gallery-dialog-button:active {
+.ceam-gallery-jump a.ceam-button--primary:active,
+.ceam-gallery-more > summary.ceam-button--secondary:active,
+.ceam-gallery-dialog-button.ceam-button:active {
 	box-shadow: var(--ceam-gallery-button-pressed);
 	transform: translateY(1px);
 }
@@ -143,7 +143,7 @@ dialog.ceam-gallery-dialog * {
 	margin: 0;
 }
 
-.ceam-gallery-jump a {
+.ceam-gallery-jump a.ceam-button--primary {
 	min-height: 44px;
 	padding: 0.45rem 0.9rem;
 }
@@ -334,16 +334,16 @@ a.ceam-gallery-hero,
 	margin: 1rem 0 0;
 }
 
-.ceam-gallery-more > summary {
+.ceam-gallery-more > summary.ceam-button--secondary {
 	gap: 0.5em;
 	list-style: none;
 }
 
-.ceam-gallery-more > summary::-webkit-details-marker {
+.ceam-gallery-more > summary.ceam-button--secondary::-webkit-details-marker {
 	display: none;
 }
 
-.ceam-gallery-more > summary::after {
+.ceam-gallery-more > summary.ceam-button--secondary::after {
 	content: "+";
 	font-weight: 800;
 }
@@ -456,13 +456,13 @@ dialog.ceam-gallery-dialog::backdrop {
 	text-align: center;
 }
 
-.ceam-gallery-dialog-button {
+.ceam-gallery-dialog-button.ceam-button {
 	flex: 0 0 auto;
 	justify-content: center;
 }
 
 /* Yellow focus in the popup, where pink on pink would vanish. */
-.ceam-gallery-dialog-button:focus-visible,
+.ceam-gallery-dialog-button.ceam-button:focus-visible,
 .ceam-gallery-dialog-original:focus-visible {
 	outline: 3px solid var(--ceam-gallery-yellow);
 	outline-offset: 2px;
@@ -512,15 +512,15 @@ dialog.ceam-gallery-dialog::backdrop {
 		order: -1;
 	}
 
-	.ceam-gallery-dialog-button {
+	.ceam-gallery-dialog-button.ceam-button {
 		padding-inline: 0.8rem;
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.ceam-gallery-jump a,
-	.ceam-gallery-more > summary,
-	.ceam-gallery-dialog-button,
+	.ceam-gallery-jump a.ceam-button--primary,
+	.ceam-gallery-more > summary.ceam-button--secondary,
+	.ceam-gallery-dialog-button.ceam-button,
 	.ceam-gallery-archive .ceam-gallery-grid a.ceam-gallery-lightbox img,
 	.ceam-gallery-event .ceam-gallery-grid a.ceam-gallery-lightbox img,
 	.ceam-event-gallery .ceam-gallery-grid a.ceam-gallery-lightbox img,
@@ -528,9 +528,9 @@ dialog.ceam-gallery-dialog::backdrop {
 		transition: none;
 	}
 
-	.ceam-gallery-jump a:active,
-	.ceam-gallery-more > summary:active,
-	.ceam-gallery-dialog-button:active,
+	.ceam-gallery-jump a.ceam-button--primary:active,
+	.ceam-gallery-more > summary.ceam-button--secondary:active,
+	.ceam-gallery-dialog-button.ceam-button:active,
 	.ceam-gallery-archive .ceam-gallery-grid a.ceam-gallery-lightbox:hover img,
 	.ceam-gallery-event .ceam-gallery-grid a.ceam-gallery-lightbox:hover img,
 	.ceam-event-gallery .ceam-gallery-grid a.ceam-gallery-lightbox:hover img,
