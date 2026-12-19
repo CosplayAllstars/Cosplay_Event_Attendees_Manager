@@ -666,7 +666,7 @@ class CEAM_Public {
 		// set (an event without one renders exactly as
 		// before).
 		$html .= CEAM_Event_Gallery::render_cover_image( $event );
-		$html .= '<h3 class="ceam-event-row-title">' . esc_html( $event->title ) . '</h3>';
+		$html .= '<h3 class="ceam-event-row-title ceam-title">' . esc_html( $event->title ) . '</h3>';
 		$meta  = $this->event_row_meta( $event );
 		if ( '' !== $meta ) {
 			$html .= '<p class="ceam-event-row-meta">' . esc_html( $meta ) . '</p>';
@@ -683,7 +683,7 @@ class CEAM_Public {
 		}
 		$html .= '<p class="ceam-event-row-status"><span class="ceam-status ceam-status--' . esc_attr( $chip_class ) . '">' . esc_html( $chip_label ) . '</span></p>';
 		if ( $expandable ) {
-			$html .= '<button type="button" class="ceam-event-toggle" data-ceam-event-toggle aria-expanded="' . ( $is_open_row ? 'true' : 'false' ) . '">' . esc_html( $existing_registration ? __( 'Amend', 'cosplay-event-attendees-manager' ) : __( 'Register now', 'cosplay-event-attendees-manager' ) ) . '</button>';
+			$html .= '<button type="button" class="ceam-event-toggle ceam-button ceam-button--primary" data-ceam-event-toggle aria-expanded="' . ( $is_open_row ? 'true' : 'false' ) . '">' . esc_html( $existing_registration ? __( 'Amend', 'cosplay-event-attendees-manager' ) : __( 'Register now', 'cosplay-event-attendees-manager' ) ) . '</button>';
 		}
 		$html .= '</div>';
 		return $html;
@@ -901,7 +901,7 @@ class CEAM_Public {
 						$lock_label
 					);
 				}
-				$output .= '<div class="ceam-notice ceam-notice-info ceam-character-lock-notice"><p>' . esc_html( $lock_notice ) . '</p></div>';
+				$output .= '<div class="ceam-notice ceam-notice--info ceam-character-lock-notice"><p>' . esc_html( $lock_notice ) . '</p></div>';
 			}
 			$output .= '<fieldset class="ceam-attendee-role"><legend>' . esc_html__( 'How are you attending?', 'cosplay-event-attendees-manager' ) . '</legend>';
 			if ( $member_locked ) {
@@ -1136,7 +1136,7 @@ class CEAM_Public {
 				} else {
 					$date_availability = isset( $picker_availability[ $date ] ) ? $picker_availability[ $date ] : array();
 					$output .= '<div class="ceam-character-choice ceam-reg-picker" data-event="' . absint( $event->id ) . '" data-date="' . esc_attr( $date ) . '">';
-					$output .= '<p class="ceam-picker-chosen-line">' . esc_html__( 'Character for this date', 'cosplay-event-attendees-manager' ) . ': <strong class="ceam-picker-chosen-name">' . esc_html( $existing_choice ? $existing_choice->character_name : __( 'None chosen yet', 'cosplay-event-attendees-manager' ) ) . '</strong> <button type="button" class="ceam-picker-change" hidden>' . esc_html__( 'Change', 'cosplay-event-attendees-manager' ) . '</button></p>';
+					$output .= '<p class="ceam-picker-chosen-line">' . esc_html__( 'Character for this date', 'cosplay-event-attendees-manager' ) . ': <strong class="ceam-picker-chosen-name">' . esc_html( $existing_choice ? $existing_choice->character_name : __( 'None chosen yet', 'cosplay-event-attendees-manager' ) ) . '</strong> <button type="button" class="ceam-picker-change ceam-button ceam-button--neutral ceam-button--compact" hidden>' . esc_html__( 'Change', 'cosplay-event-attendees-manager' ) . '</button></p>';
 					// Your characters first, as one tap choices.
 					$own_shown = array();
 					$own_html  = '';
@@ -1185,7 +1185,7 @@ class CEAM_Public {
 					$output .= '</select></label></p>';
 					$output .= '<p class="ceam-picker-status" role="status" aria-live="polite"></p>';
 					$output .= '<div class="ceam-reg-picker-results" role="group" aria-label="' . esc_attr( sprintf( __( 'Character matches for %s', 'cosplay-event-attendees-manager' ), $ceam_date_label ) ) . '"></div>';
-					$output .= '<button type="button" class="ceam-picker-more" hidden>' . esc_html__( 'Show more', 'cosplay-event-attendees-manager' ) . '</button>';
+					$output .= '<button type="button" class="ceam-picker-more ceam-button ceam-button--neutral ceam-button--compact" hidden>' . esc_html__( 'Show more', 'cosplay-event-attendees-manager' ) . '</button>';
 					// The no-JavaScript fallback: the plain full
 					// list on its own field. Taken characters are
 					// in it only while the setting shows them, and
@@ -1227,7 +1227,7 @@ class CEAM_Public {
 			// registrations.member_notes column and shown to admins
 			// on the registration edit screen.
 			$output .= '<p class="ceam-event-notes"><label>' . esc_html__( 'Notes for the organiser', 'cosplay-event-attendees-manager' ) . '<br><small>' . esc_html__( 'Optional - anything the event organisers should know about this registration. Only administrators see this.', 'cosplay-event-attendees-manager' ) . '</small><br><textarea name="ceam_member_notes[' . absint( $event->id ) . ']" rows="3">' . esc_textarea( $existing_member_notes ) . '</textarea></label></p>';
-			$output .= '<p><button type="submit" name="ceam_submit_registration" value="1">' . esc_html( sprintf( __( 'Save registration for %s', 'cosplay-event-attendees-manager' ), $event->title ) ) . '</button></p>';
+			$output .= '<p><button type="submit" name="ceam_submit_registration" value="1" class="ceam-button ceam-button--primary">' . esc_html( sprintf( __( 'Save registration for %s', 'cosplay-event-attendees-manager' ), $event->title ) ) . '</button></p>';
 			$output .= '</form>' . $event_files_html . $event_gallery_html . '</div></div>';
 		}
 
@@ -1251,7 +1251,7 @@ class CEAM_Public {
 			// button and no status chip (registration is not
 			// open, so a chip would mislead).
 			$open_meta = $this->event_row_meta( $open_event );
-			$output .= '<div class="ceam-event-row" id="ceam-event-' . absint( $open_event->id ) . '"><div class="ceam-event-row-head">' . CEAM_Event_Gallery::render_cover_image( $open_event ) . '<h3 class="ceam-event-row-title">' . esc_html( $open_event->title ) . '</h3>' . ( '' !== $open_meta ? '<p class="ceam-event-row-meta">' . esc_html( $open_meta ) . '</p>' : '' ) . '</div><div class="ceam-event-row-body"><p>' . esc_html( $reason ) . '</p>' . CEAM_Event_Files::render_event_files_for_member( (int) $open_event->id, get_current_user_id() ) . CEAM_Event_Gallery::render_member_gallery_area( (int) $open_event->id, get_current_user_id() ) . '</div></div>';
+			$output .= '<div class="ceam-event-row" id="ceam-event-' . absint( $open_event->id ) . '"><div class="ceam-event-row-head">' . CEAM_Event_Gallery::render_cover_image( $open_event ) . '<h3 class="ceam-event-row-title ceam-title">' . esc_html( $open_event->title ) . '</h3>' . ( '' !== $open_meta ? '<p class="ceam-event-row-meta">' . esc_html( $open_meta ) . '</p>' : '' ) . '</div><div class="ceam-event-row-body"><p>' . esc_html( $reason ) . '</p>' . CEAM_Event_Files::render_event_files_for_member( (int) $open_event->id, get_current_user_id() ) . CEAM_Event_Gallery::render_member_gallery_area( (int) $open_event->id, get_current_user_id() ) . '</div></div>';
 		}
 
 		$output .= '</div>';
@@ -1367,7 +1367,7 @@ class CEAM_Public {
 		);
 
 		$output  = '<div class="ceam-events-public">';
-		$output .= '<form method="get" class="ceam-view-filters"><label>' . esc_html__( 'Search events', 'cosplay-event-attendees-manager' ) . ' <input type="search" name="ceam_event_search" value="' . esc_attr( $search ) . '"></label><button type="submit">' . esc_html__( 'Search', 'cosplay-event-attendees-manager' ) . '</button></form>';
+		$output .= '<form method="get" class="ceam-view-filters"><label>' . esc_html__( 'Search events', 'cosplay-event-attendees-manager' ) . ' <input type="search" name="ceam_event_search" value="' . esc_attr( $search ) . '"></label><button type="submit" class="ceam-button ceam-button--primary">' . esc_html__( 'Search', 'cosplay-event-attendees-manager' ) . '</button></form>';
 
 		if ( empty( $upcoming ) && empty( $past ) ) {
 			$output .= '<p>' . esc_html__( '' !== $search ? 'No events match your search.' : 'There are no events to show at the moment.', 'cosplay-event-attendees-manager' ) . '</p>';
@@ -1525,7 +1525,7 @@ class CEAM_Public {
 			$html .= '<p class="ceam-event-row-meta">' . esc_html( $meta ) . '</p>';
 		}
 		$html .= '</div>';
-		$html .= '<p class="ceam-event-actions"><a class="ceam-event-read-more" href="' . esc_url( self::get_public_event_url( $event ) ) . '" aria-label="' . esc_attr( sprintf( /* translators: %s: event name. */ __( 'Read More about %s', 'cosplay-event-attendees-manager' ), $event->title ) ) . '">' . esc_html__( 'Read More', 'cosplay-event-attendees-manager' ) . '</a></p>';
+		$html .= '<p class="ceam-event-actions"><a class="ceam-event-read-more ceam-button ceam-button--secondary" href="' . esc_url( self::get_public_event_url( $event ) ) . '" aria-label="' . esc_attr( sprintf( /* translators: %s: event name. */ __( 'Read More about %s', 'cosplay-event-attendees-manager' ), $event->title ) ) . '">' . esc_html__( 'Read More', 'cosplay-event-attendees-manager' ) . '</a></p>';
 		$html .= '</div>';
 		return $html;
 	}
@@ -1608,7 +1608,7 @@ class CEAM_Public {
 			$registration_url = CEAM_Login_Box::page_url_for_shortcode( 'ceam_event_registration' );
 			if ( $registration_url ) {
 				$registration_url = add_query_arg( 'event', (int) $event->id, $registration_url ) . '#ceam-event-' . (int) $event->id;
-				$html            .= '<p class="ceam-event-register"><a class="ceam-event-read-more ceam-event-register-link" href="' . esc_url( $registration_url ) . '">' . esc_html__( 'Register for this event', 'cosplay-event-attendees-manager' ) . '</a></p>';
+				$html            .= '<p class="ceam-event-register"><a class="ceam-event-read-more ceam-event-register-link ceam-button ceam-button--primary" href="' . esc_url( $registration_url ) . '">' . esc_html__( 'Register for this event', 'cosplay-event-attendees-manager' ) . '</a></p>';
 			}
 		}
 		$html .= $this->events_back_link();
@@ -2028,9 +2028,9 @@ class CEAM_Public {
 			. '<input type="hidden" name="ceam_vote_return" value="' . esc_url( $return_url ) . '">';
 		if ( $has_voted ) {
 			$html .= '<span class="ceam-month-event-vote-state">' . esc_html__( 'You said you would come', 'cosplay-event-attendees-manager' ) . '</span> ';
-			$html .= '<button type="submit" name="ceam_event_vote" value="withdraw">' . esc_html__( 'Withdraw', 'cosplay-event-attendees-manager' ) . '</button>';
+			$html .= '<button type="submit" name="ceam_event_vote" value="withdraw" class="ceam-button ceam-button--danger-outline">' . esc_html__( 'Withdraw', 'cosplay-event-attendees-manager' ) . '</button>';
 		} else {
-			$html .= '<button type="submit" name="ceam_event_vote" value="cast">' . esc_html__( 'I would come to this', 'cosplay-event-attendees-manager' ) . '</button>';
+			$html .= '<button type="submit" name="ceam_event_vote" value="cast" class="ceam-button ceam-button--primary">' . esc_html__( 'I would come to this', 'cosplay-event-attendees-manager' ) . '</button>';
 		}
 		$html .= '</form></div>';
 		return $html;
@@ -2124,7 +2124,7 @@ class CEAM_Public {
 			delete_transient( 'ceam_event_vote_result_' . get_current_user_id() );
 			$type  = is_array( $vote_msg ) && isset( $vote_msg['type'] ) ? $vote_msg['type'] : 'info';
 			$text  = is_array( $vote_msg ) && isset( $vote_msg['message'] ) ? $vote_msg['message'] : $vote_msg;
-			$class = 'error' === $type ? 'ceam-notice-error' : 'ceam-notice-success';
+			$class = 'error' === $type ? 'ceam-notice--error' : 'ceam-notice--success';
 			$role  = 'error' === $type ? 'alert' : 'status';
 			$output .= '<div class="ceam-notice ' . $class . '" role="' . $role . '"><p>' . esc_html( $text ) . '</p></div>';
 		}
@@ -2201,7 +2201,7 @@ class CEAM_Public {
 				// address Read More uses. The dated query
 				// selects the whole row, slug included.
 				if ( self::get_events_public_page() && ! empty( $event->slug ) ) {
-					$output .= ' <a class="ceam-month-event-link" href="' . esc_url( self::get_public_event_url( $event ) ) . '">' . esc_html__( 'View event', 'cosplay-event-attendees-manager' ) . '</a>';
+					$output .= ' <a class="ceam-month-event-link ceam-button ceam-button--secondary" href="' . esc_url( self::get_public_event_url( $event ) ) . '">' . esc_html__( 'View event', 'cosplay-event-attendees-manager' ) . '</a>';
 				}
 				$output .= '</li>';
 			}
@@ -3066,7 +3066,7 @@ class CEAM_Public {
 	 * @return string
 	 */
 	private function build_registration_summary( $event, $status, $slots_by_date, $date_characters, $attendee_role = 'character' ) {
-		$html  = '<div class="ceam-registration-summary"><h3>' . esc_html( $event->title ) . '</h3>';
+		$html  = '<div class="ceam-registration-summary"><h3 class="ceam-title">' . esc_html( $event->title ) . '</h3>';
 		$html .= '<p><strong>' . esc_html( CEAM_Registration_Views::status_label( $status ) ) . '</strong></p>';
 		foreach ( $slots_by_date as $date => $date_slots ) {
 			$character = isset( $date_characters[ $date ] ) ? $date_characters[ $date ] : null;
@@ -3249,7 +3249,7 @@ class CEAM_Public {
 	 * @return string
 	 */
 	private function result_markup( $result ) {
-		$class = 'success' === $result['type'] ? 'ceam-notice-success' : 'ceam-notice-error';
+		$class = 'success' === $result['type'] ? 'ceam-notice--success' : 'ceam-notice--error';
 		$html  = '<div class="ceam-notice ' . esc_attr( $class ) . '" role="alert"><p>' . esc_html( $result['message'] ) . '</p>';
 		if ( ! empty( $result['summary'] ) ) {
 			$html .= wp_kses_post( $result['summary'] );
