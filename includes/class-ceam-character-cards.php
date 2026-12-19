@@ -902,7 +902,7 @@ class CEAM_Character_Cards {
 			$out .= '<li>' . esc_html( $row->card_id . ' - ' . $name ) . ' ';
 			$out .= 'missing' === $row->readiness
 				? esc_html( __( '(add a costume or personal character photo to make this card)', 'cosplay-event-attendees-manager' ) )
-				: '<a href="' . esc_url( self::file_url( $row, true ) ) . '">' . esc_html__( 'Download card', 'cosplay-event-attendees-manager' ) . '</a>';
+				: '<a class="ceam-button ceam-button--neutral ceam-button--compact" href="' . esc_url( self::file_url( $row, true ) ) . '">' . esc_html__( 'Download card', 'cosplay-event-attendees-manager' ) . '</a>';
 			$out .= '</li>';
 		}
 		return $out . '</ul></div>';
