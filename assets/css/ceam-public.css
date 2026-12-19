@@ -69,14 +69,7 @@
 
 /* Headings inside the plugin: heavy, uppercase, black, with the
    site's thin yellow rule under section headings. */
-.ceam-registration h2,
-.ceam-character-directory h2,
-.ceam-event-characters h2,
-.ceam-my-registrations h2,
-.ceam-member-portal h2,
-.ceam-member-directory h2,
-.ceam-member-detail h2,
-.ceam-member-profile h2 {
+h2.ceam-title {
 	font-weight: 800;
 	text-transform: uppercase;
 	letter-spacing: 0.02em;
@@ -87,10 +80,13 @@
 }
 
 
-/* Top divider on each shortcode root (0.18.3): the plugin no longer
-   renders its own H2 titles - the page's Heading block is the title -
-   so the yellow rule that used to sit under the H2 now sits at the top
-   of the plugin content instead. */
+/* Shortcode root spacing. 0.18.3 put a 4px yellow top border on
+   each root (the plugin no longer renders its own H2 titles - the
+   page's Heading block is the title - so the yellow rule that used
+   to sit under the H2 moved to the top of the plugin content).
+   0.89.0 removes that border again as part of the class
+   standardisation programme: plugin imposed decoration the theme
+   cannot easily undo. The padding stays. */
 .ceam-registration,
 .ceam-character-directory,
 .ceam-event-characters,
@@ -101,32 +97,16 @@
 .ceam-member-profile,
 .ceam-character-proposal,
 .ceam-login-box {
-	border-top: 4px solid var(--ceam-yellow);
 	padding-top: 1rem;
 }
 
-/* Event Characters event title (0.18.3 feedback): the H2 is back for
-   this view only, styled like the Event Registration legend - yellow
-   background, near-black bold uppercase text. */
-.ceam-event-characters .ceam-event-characters-title {
-	display: inline-block;
-	padding: 0.15em 0.5em;
-	background: var(--ceam-yellow);
-	color: var(--ceam-ink);
-	font-weight: 800;
-	text-transform: uppercase;
-	letter-spacing: 0.03em;
-	border-bottom: 0;
-	margin: 0 0 1rem;
-}
+/* 0.89.0: the Event Characters event title's one off yellow
+   highlight treatment (0.18.3) is retired. The heading carries
+   .ceam-title like every other plugin heading and takes the
+   standard heading treatment; Simon approved the change as
+   part of the class standardisation programme. */
 
-.ceam-registration h3,
-.ceam-character-directory h3,
-.ceam-event-characters h3,
-.ceam-my-registrations h3,
-.ceam-member-portal h3,
-.ceam-member-directory h3,
-.ceam-member-detail h3 {
+h3.ceam-title {
 	font-weight: 800;
 	text-transform: uppercase;
 	letter-spacing: 0.02em;
@@ -148,9 +128,9 @@
 
 /* Primary buttons: flat, rectangular, solid hot pink, white bold
    uppercase text - the site's CONTACT US / SUBSCRIBE style. */
-.ceam-registration-form button[type="submit"],
-.ceam-member-profile button[type="submit"],
-.ceam-result-modal .ceam-modal-ok {
+.ceam-registration-form button.ceam-button--primary,
+.ceam-member-profile button.ceam-button--primary, .ceam-member-profile button.ceam-button--danger,
+.ceam-result-modal button.ceam-button--primary {
 	background: var(--ceam-pink-deep);
 	color: #ffffff;
 	border: 0;
@@ -162,20 +142,20 @@
 	cursor: pointer;
 }
 
-.ceam-registration-form button[type="submit"]:hover,
-.ceam-member-profile button[type="submit"]:hover,
-.ceam-result-modal .ceam-modal-ok:hover {
+.ceam-registration-form button.ceam-button--primary:hover,
+.ceam-member-profile button.ceam-button--primary:hover, .ceam-member-profile button.ceam-button--danger:hover,
+.ceam-result-modal button.ceam-button--primary:hover {
 	background: #9e1464;
 }
 
-.ceam-registration-form button[type="submit"]:disabled,
-.ceam-member-profile button[type="submit"]:disabled {
+.ceam-registration-form button.ceam-button--primary:disabled,
+.ceam-member-profile button.ceam-button--primary:disabled, .ceam-member-profile button.ceam-button--danger:disabled {
 	opacity: 0.65;
 	cursor: wait;
 }
 
 /* Filter / Apply buttons: solid deep blue, same flat treatment. */
-.ceam-view-filters button[type="submit"] {
+.ceam-view-filters button.ceam-button--primary {
 	background: var(--ceam-blue-deep);
 	color: #ffffff;
 	border: 0;
@@ -187,12 +167,12 @@
 	cursor: pointer;
 }
 
-.ceam-view-filters button[type="submit"]:hover {
+.ceam-view-filters button.ceam-button--primary:hover {
 	background: #095a9e;
 }
 
 /* Withdraw is destructive: outlined black button, not pink. */
-.ceam-withdraw-form button[type="submit"] {
+.ceam-withdraw-form button.ceam-button--danger-outline, .ceam-withdraw-form button.ceam-button--danger {
 	background: #ffffff;
 	color: var(--ceam-ink);
 	border: 2px solid var(--ceam-ink);
@@ -204,7 +184,7 @@
 	cursor: pointer;
 }
 
-.ceam-withdraw-form button[type="submit"]:hover {
+.ceam-withdraw-form button.ceam-button--danger-outline:hover, .ceam-withdraw-form button.ceam-button--danger:hover {
 	background: var(--ceam-ink);
 	color: #ffffff;
 }
@@ -290,7 +270,7 @@
    button treatment (above) at a modest padding, instead of
    inheriting the theme's button slab - Simon's audit comment
    was "can be a button, maybe with less padding". */
-.ceam-registration .ceam-event-toggle {
+.ceam-registration button.ceam-button--primary.ceam-event-toggle {
 	display: inline-block;
 	margin-left: auto;
 	background: var(--ceam-pink-deep);
@@ -304,7 +284,7 @@
 	cursor: pointer;
 }
 
-.ceam-registration .ceam-event-toggle:hover {
+.ceam-registration button.ceam-button--primary.ceam-event-toggle:hover {
 	background: #9e1464;
 }
 
@@ -515,15 +495,7 @@
 
 /* Notices: colour-block left bar, black text on a tint - never
    coloured text on a coloured background. */
-.ceam-registration .ceam-notice,
-.ceam-my-registrations .ceam-notice,
-.ceam-member-profile .ceam-notice,
-.ceam-character-proposal .ceam-notice,
-.ceam-character-directory .ceam-notice,
-.ceam-member-portal .ceam-notice,
-.ceam-member-directory .ceam-notice,
-.ceam-event-characters .ceam-notice,
-.ceam-login-box .ceam-notice {
+.ceam-notice {
 	margin: 1em 0;
 	padding: 0.85em 1em;
 	background: var(--ceam-blue-tint);
@@ -533,50 +505,18 @@
 	color: var(--ceam-ink);
 }
 
-.ceam-registration .ceam-notice p,
-.ceam-my-registrations .ceam-notice p,
-.ceam-member-profile .ceam-notice p,
-.ceam-character-proposal .ceam-notice p,
-.ceam-character-directory .ceam-notice p,
-.ceam-member-portal .ceam-notice p,
-.ceam-member-directory .ceam-notice p,
-.ceam-event-characters .ceam-notice p,
-.ceam-login-box .ceam-notice p {
+.ceam-notice p {
 	margin: 0;
 }
 
-.ceam-registration .ceam-notice.alert,
-.ceam-registration .ceam-notice.ceam-notice-success,
-.ceam-registration .ceam-notice.ceam-notice-info,
-.ceam-my-registrations .ceam-notice.ceam-notice-success,
-.ceam-my-registrations .ceam-notice.ceam-notice-info,
-.ceam-member-profile .ceam-notice.ceam-notice-success,
-.ceam-member-profile .ceam-notice.ceam-notice-info,
-.ceam-character-proposal .ceam-notice.ceam-notice-success,
-.ceam-character-proposal .ceam-notice.ceam-notice-info,
-.ceam-character-directory .ceam-notice.ceam-notice-success,
-.ceam-character-directory .ceam-notice.ceam-notice-info,
-.ceam-member-portal .ceam-notice.ceam-notice-success,
-.ceam-member-portal .ceam-notice.ceam-notice-info,
-.ceam-member-directory .ceam-notice.ceam-notice-success,
-.ceam-member-directory .ceam-notice.ceam-notice-info,
-.ceam-event-characters .ceam-notice.ceam-notice-success,
-.ceam-event-characters .ceam-notice.ceam-notice-info,
-.ceam-login-box .ceam-notice.ceam-notice-success,
-.ceam-login-box .ceam-notice.ceam-notice-info {
+.ceam-notice.alert,
+.ceam-notice.ceam-notice--success,
+.ceam-notice.ceam-notice--info {
 	background: var(--ceam-blue-tint);
 	border-left-color: var(--ceam-blue-deep);
 }
 
-.ceam-registration .ceam-notice.ceam-notice-error,
-.ceam-my-registrations .ceam-notice.ceam-notice-error,
-.ceam-member-profile .ceam-notice.ceam-notice-error,
-.ceam-character-proposal .ceam-notice.ceam-notice-error,
-.ceam-character-directory .ceam-notice.ceam-notice-error,
-.ceam-member-portal .ceam-notice.ceam-notice-error,
-.ceam-member-directory .ceam-notice.ceam-notice-error,
-.ceam-event-characters .ceam-notice.ceam-notice-error,
-.ceam-login-box .ceam-notice.ceam-notice-error {
+.ceam-notice.ceam-notice--error {
 	background: var(--ceam-pink-tint);
 	border-left-color: var(--ceam-pink-deep);
 }
@@ -835,7 +775,7 @@
    focus-visible outline on both buttons, matching the profile
    form's focus treatment. */
 .ceam-result-modal .ceam-modal-close:focus-visible,
-.ceam-result-modal .ceam-modal-ok:focus-visible {
+.ceam-result-modal button.ceam-button--primary:focus-visible {
 	outline: 3px solid var(--ceam-pink-deep);
 	outline-offset: 2px;
 }
@@ -1267,9 +1207,9 @@
 		width: 100%;
 	}
 
-	.ceam-registration-form button[type="submit"],
-	.ceam-view-filters button[type="submit"],
-	.ceam-member-profile button[type="submit"] {
+	.ceam-registration-form button.ceam-button--primary,
+	.ceam-view-filters button.ceam-button--primary,
+	.ceam-member-profile button.ceam-button--primary, .ceam-member-profile button.ceam-button--danger {
 		width: 100%;
 	}
 }
@@ -1571,7 +1511,7 @@
 	color: var(--ceam-body);
 }
 
-.ceam-character-proposal button[type="submit"] {
+.ceam-character-proposal button.ceam-button--primary {
 	background: var(--ceam-pink-deep);
 	color: #ffffff;
 	border: 0;
@@ -1583,11 +1523,11 @@
 	cursor: pointer;
 }
 
-.ceam-character-proposal button[type="submit"]:hover {
+.ceam-character-proposal button.ceam-button--primary:hover {
 	background: #9e1464;
 }
 
-.ceam-character-proposal button[type="submit"]:disabled {
+.ceam-character-proposal button.ceam-button--primary:disabled {
 	opacity: 0.65;
 	cursor: wait;
 }
@@ -1644,8 +1584,8 @@
 	margin: 0.6em 0;
 }
 
-.ceam-portal-links a,
-.ceam-portal-profile a {
+.ceam-portal-links a.ceam-button,
+.ceam-portal-profile a.ceam-button--accent {
 	display: inline-block;
 	background: var(--ceam-pink-deep);
 	color: #ffffff;
@@ -1661,17 +1601,17 @@
 	cursor: pointer;
 }
 
-.ceam-portal-links a:hover,
-.ceam-portal-profile a:hover {
+.ceam-portal-links a.ceam-button:hover,
+.ceam-portal-profile a.ceam-button--accent:hover {
 	background: #9e1464;
 	color: #ffffff;
 }
 
-.ceam-portal-links li:last-child a {
+.ceam-portal-links li:last-child a.ceam-button {
 	background: var(--ceam-blue-deep);
 }
 
-.ceam-portal-links li:last-child a:hover {
+.ceam-portal-links li:last-child a.ceam-button:hover {
 	background: #095a9e;
 }
 
@@ -2261,31 +2201,14 @@
    rest of the site is untouched. The existing max-width: 600px
    queries elsewhere in this file are layout-only and unchanged. */
 @media (max-width: 768px) {
-	.ceam-registration h2,
-	.ceam-character-directory h2,
-	.ceam-event-characters h2,
-	.ceam-my-registrations h2,
-	.ceam-member-portal h2,
-	.ceam-member-directory h2,
-	.ceam-member-detail h2,
-	.ceam-member-profile h2,
-	.ceam-my-history h2,
-	.ceam-result-modal .ceam-modal-dialog h2,
+	h2.ceam-title,
 	h2.ceam-stat {
 		font-size: 1.7rem;
 		line-height: 1.25;
 		overflow-wrap: break-word;
 	}
 
-	.ceam-registration h3,
-	.ceam-character-directory h3,
-	.ceam-event-characters h3,
-	.ceam-my-registrations h3,
-	.ceam-member-portal h3,
-	.ceam-member-directory h3,
-	.ceam-member-detail h3,
-	.ceam-member-profile h3,
-	.ceam-my-history h3,
+	h3.ceam-title,
 	h3.ceam-stat {
 		font-size: 1.3rem;
 		line-height: 1.25;
@@ -2294,31 +2217,14 @@
 }
 
 @media (max-width: 480px) {
-	.ceam-registration h2,
-	.ceam-character-directory h2,
-	.ceam-event-characters h2,
-	.ceam-my-registrations h2,
-	.ceam-member-portal h2,
-	.ceam-member-directory h2,
-	.ceam-member-detail h2,
-	.ceam-member-profile h2,
-	.ceam-my-history h2,
-	.ceam-result-modal .ceam-modal-dialog h2,
+	h2.ceam-title,
 	h2.ceam-stat {
 		font-size: 1.45rem;
 		line-height: 1.2;
 		overflow-wrap: break-word;
 	}
 
-	.ceam-registration h3,
-	.ceam-character-directory h3,
-	.ceam-event-characters h3,
-	.ceam-my-registrations h3,
-	.ceam-member-portal h3,
-	.ceam-member-directory h3,
-	.ceam-member-detail h3,
-	.ceam-member-profile h3,
-	.ceam-my-history h3,
+	h3.ceam-title,
 	h3.ceam-stat {
 		font-size: 1.1rem;
 		line-height: 1.2;
@@ -2766,7 +2672,7 @@
 	margin: 1em 0 0;
 }
 
-.ceam-profile-edit-link a {
+.ceam-profile-edit-link a.ceam-button--accent {
 	display: inline-block;
 	background: var(--ceam-pink-deep);
 	color: #ffffff;
@@ -2777,7 +2683,7 @@
 	text-decoration: none;
 }
 
-.ceam-profile-edit-link a:hover {
+.ceam-profile-edit-link a.ceam-button--accent:hover {
 	background: #9e1464;
 	color: #ffffff;
 }
@@ -3461,24 +3367,8 @@
    inline form carrying the button. The result notice
    takes the shared notice treatment, scoped to this
    view. */
-.ceam-events-by-month .ceam-notice {
-	margin: 1em 0;
-	padding: 0.85em 1em;
-	background: var(--ceam-blue-tint);
-	border: 2px solid var(--ceam-ink);
-	border-left: 6px solid var(--ceam-blue-deep);
-	border-radius: 0;
-	color: var(--ceam-ink);
-}
 
-.ceam-events-by-month .ceam-notice p {
-	margin: 0;
-}
 
-.ceam-events-by-month .ceam-notice.ceam-notice-error {
-	background: var(--ceam-pink-tint);
-	border-left-color: var(--ceam-pink-deep);
-}
 
 .ceam-events-by-month .ceam-month-event-vote {
 	margin: 0.25em 0 0.5em;
@@ -3723,7 +3613,7 @@
 	margin: auto 0 0;
 	padding-top: 1em;
 }
-.ceam-events-public .ceam-event-read-more {
+.ceam-events-public a.ceam-button {
 	display: inline-block;
 	background: var(--ceam-pink-deep);
 	color: #ffffff;
@@ -3737,7 +3627,7 @@
 	text-decoration: none;
 	cursor: pointer;
 }
-.ceam-events-public .ceam-event-read-more:hover {
+.ceam-events-public a.ceam-button:hover {
 	background: #9e1464;
 	color: #ffffff;
 }
@@ -3819,8 +3709,8 @@
 .ceam-events-by-month .ceam-month-boxes > .ceam-month-box:nth-child(even) {
 	border-top-color: var(--ceam-pink);
 }
-.ceam-events-by-month .ceam-month-event-link,
-.ceam-events-by-month .ceam-event-vote-form button[type="submit"] {
+.ceam-events-by-month a.ceam-button--secondary,
+.ceam-events-by-month .ceam-event-vote-form button.ceam-button {
 	display: inline-block;
 	max-width: 100%;
 	background: var(--ceam-pink-deep);
@@ -3838,8 +3728,8 @@
 	text-decoration: none;
 	cursor: pointer;
 }
-.ceam-events-by-month .ceam-month-event-link:hover,
-.ceam-events-by-month .ceam-event-vote-form button[type="submit"]:hover {
+.ceam-events-by-month a.ceam-button--secondary:hover,
+.ceam-events-by-month .ceam-event-vote-form button.ceam-button:hover {
 	background: #9e1464;
 	color: #ffffff;
 	text-decoration: none;
@@ -3856,7 +3746,7 @@
 .ceam-events-by-month .ceam-month-event {
 	margin: 0.65em 0;
 }
-.ceam-events-by-month .ceam-month-event-link {
+.ceam-events-by-month a.ceam-button--secondary {
 	margin: 0.25em 0 0.25em 0.6em;
 	vertical-align: middle;
 }
@@ -3875,7 +3765,7 @@
 	margin: 0;
 }
 @media (max-width: 768px) {
-	.ceam-events-by-month .ceam-month-event-link {
+	.ceam-events-by-month a.ceam-button--secondary {
 		margin-left: 0;
 	}
 }
@@ -3988,7 +3878,6 @@
    the same notice blocks. */
 
 .ceam-enquiry {
-	border-top: 4px solid var(--ceam-yellow);
 	padding-top: 1rem;
 	color: var(--ceam-body);
 }
@@ -4080,26 +3969,10 @@
 	overflow: hidden;
 }
 
-.ceam-enquiry .ceam-notice {
-	margin: 1em 0;
-	padding: 0.85em 1em;
-	background: var(--ceam-blue-tint);
-	border: 2px solid var(--ceam-ink);
-	border-left: 6px solid var(--ceam-blue-deep);
-	border-radius: 0;
-	color: var(--ceam-ink);
-}
 
-.ceam-enquiry .ceam-notice p {
-	margin: 0;
-}
 
-.ceam-enquiry .ceam-notice.ceam-notice-error {
-	background: var(--ceam-pink-tint);
-	border-left-color: var(--ceam-pink-deep);
-}
 
-.ceam-enquiry-form button[type="submit"] {
+.ceam-enquiry-form button.ceam-button--primary {
 	background: var(--ceam-pink-deep);
 	color: #ffffff;
 	border: 0;
@@ -4111,7 +3984,7 @@
 	cursor: pointer;
 }
 
-.ceam-enquiry-form button[type="submit"]:hover {
+.ceam-enquiry-form button.ceam-button--primary:hover {
 	background: #9e1464;
 }
 
@@ -4156,7 +4029,7 @@
 	margin: 0;
 }
 
-.ceam-feature-notice button[type="submit"] {
+.ceam-feature-notice button.ceam-button--secondary {
 	background: var(--ceam-pink-deep);
 	color: #ffffff;
 	border: 0;
@@ -4168,12 +4041,12 @@
 	cursor: pointer;
 }
 
-.ceam-feature-notice button[type="submit"]:hover {
+.ceam-feature-notice button.ceam-button--secondary:hover {
 	background: #9e1464;
 }
 
 .ceam-feature-notice a:focus,
-.ceam-feature-notice button[type="submit"]:focus {
+.ceam-feature-notice button.ceam-button--secondary:focus {
 	outline: 3px solid var(--ceam-ink);
 	outline-offset: 2px;
 }
@@ -4314,100 +4187,100 @@
 	--ceam-button-pink-light-small: inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 0 rgba(0,0,0,.20), 0 1px 2px rgba(0,0,0,.35), 0 5px 12px -6px rgba(184,20,112,.45);
 	--ceam-button-pressed: inset 0 2px 4px rgba(0,0,0,.28);
 }
-.ceam-registration-form button[type="submit"],
-.ceam-member-profile button[type="submit"],
-.ceam-result-modal .ceam-modal-ok,
-.ceam-character-proposal button[type="submit"],
+.ceam-registration-form button.ceam-button--primary,
+.ceam-member-profile button.ceam-button--primary, .ceam-member-profile button.ceam-button--danger,
+.ceam-result-modal button.ceam-button--primary,
+.ceam-character-proposal button.ceam-button--primary,
 .ceam-login-box form input[type="submit"],
-.ceam-enquiry-form button[type="submit"] {
+.ceam-enquiry-form button.ceam-button--primary {
 	background: var(--ceam-button-pink);
 	box-shadow: var(--ceam-button-pink-light);
 	min-height: 48px;
 	transition: box-shadow .15s ease, transform .15s ease;
 }
-.ceam-registration .ceam-event-toggle,
-.ceam-portal-links a,
-.ceam-portal-profile a,
-.ceam-profile-edit-link a,
-.ceam-events-public .ceam-event-read-more,
-.ceam-events-by-month .ceam-month-event-link,
-.ceam-events-by-month .ceam-event-vote-form button[type="submit"],
-.ceam-feature-notice button[type="submit"],
-.ceam-share-profile-copy {
+.ceam-registration button.ceam-button--primary.ceam-event-toggle,
+.ceam-portal-links a.ceam-button,
+.ceam-portal-profile a.ceam-button--accent,
+.ceam-profile-edit-link a.ceam-button--accent,
+.ceam-events-public a.ceam-button,
+.ceam-events-by-month a.ceam-button--secondary,
+.ceam-events-by-month .ceam-event-vote-form button.ceam-button,
+.ceam-feature-notice button.ceam-button--secondary,
+.ceam-button.ceam-share-profile-copy {
 	background: var(--ceam-button-pink);
 	color: #ffffff;
 	box-shadow: var(--ceam-button-pink-light-small);
 	min-height: 44px;
 	transition: box-shadow .15s ease, transform .15s ease;
 }
-.ceam-share-profile-copy {
+.ceam-button.ceam-share-profile-copy {
 	border: 0; border-radius: 0; padding: 0.6em 1.2em;
 	font-weight: 800; text-transform: uppercase;
 	letter-spacing: 0.04em; cursor: pointer;
 }
-.ceam-view-filters button[type="submit"],
-.ceam-portal-links li:last-child a {
+.ceam-view-filters button.ceam-button--primary,
+.ceam-portal-links li:last-child a.ceam-button {
 	background: var(--ceam-button-blue);
 	box-shadow: var(--ceam-button-blue-light);
 	min-height: 44px;
 	transition: box-shadow .15s ease, transform .15s ease;
 }
-.ceam-registration-form button[type="submit"]:hover,
-.ceam-member-profile button[type="submit"]:hover,
-.ceam-result-modal .ceam-modal-ok:hover,
-.ceam-character-proposal button[type="submit"]:hover,
+.ceam-registration-form button.ceam-button--primary:hover,
+.ceam-member-profile button.ceam-button--primary:hover, .ceam-member-profile button.ceam-button--danger:hover,
+.ceam-result-modal button.ceam-button--primary:hover,
+.ceam-character-proposal button.ceam-button--primary:hover,
 .ceam-login-box form input[type="submit"]:hover,
-.ceam-enquiry-form button[type="submit"]:hover,
-.ceam-registration .ceam-event-toggle:hover,
-.ceam-portal-links a:hover,
-.ceam-portal-profile a:hover,
-.ceam-profile-edit-link a:hover,
-.ceam-events-public .ceam-event-read-more:hover,
-.ceam-events-by-month .ceam-month-event-link:hover,
-.ceam-events-by-month .ceam-event-vote-form button[type="submit"]:hover,
-.ceam-feature-notice button[type="submit"]:hover,
-.ceam-share-profile-copy:hover { background: var(--ceam-button-pink-hover); color: #ffffff; }
-.ceam-view-filters button[type="submit"]:hover,
-.ceam-portal-links li:last-child a:hover { background: var(--ceam-button-blue-hover); color: #ffffff; }
-.ceam-withdraw-form button[type="submit"] {
+.ceam-enquiry-form button.ceam-button--primary:hover,
+.ceam-registration button.ceam-button--primary.ceam-event-toggle:hover,
+.ceam-portal-links a.ceam-button:hover,
+.ceam-portal-profile a.ceam-button--accent:hover,
+.ceam-profile-edit-link a.ceam-button--accent:hover,
+.ceam-events-public a.ceam-button:hover,
+.ceam-events-by-month a.ceam-button--secondary:hover,
+.ceam-events-by-month .ceam-event-vote-form button.ceam-button:hover,
+.ceam-feature-notice button.ceam-button--secondary:hover,
+.ceam-button.ceam-share-profile-copy:hover { background: var(--ceam-button-pink-hover); color: #ffffff; }
+.ceam-view-filters button.ceam-button--primary:hover,
+.ceam-portal-links li:last-child a.ceam-button:hover { background: var(--ceam-button-blue-hover); color: #ffffff; }
+.ceam-withdraw-form button.ceam-button--danger-outline, .ceam-withdraw-form button.ceam-button--danger {
 	box-shadow: 0 1px 2px rgba(0,0,0,.25); min-height: 44px;
 	transition: box-shadow .15s ease, transform .15s ease;
 }
-.ceam-registration-form button[type="submit"]:active,
-.ceam-member-profile button[type="submit"]:active,
-.ceam-result-modal .ceam-modal-ok:active,
-.ceam-character-proposal button[type="submit"]:active,
+.ceam-registration-form button.ceam-button--primary:active,
+.ceam-member-profile button.ceam-button--primary:active, .ceam-member-profile button.ceam-button--danger:active,
+.ceam-result-modal button.ceam-button--primary:active,
+.ceam-character-proposal button.ceam-button--primary:active,
 .ceam-login-box form input[type="submit"]:active,
-.ceam-enquiry-form button[type="submit"]:active,
-.ceam-registration .ceam-event-toggle:active,
-.ceam-portal-links a:active, .ceam-portal-profile a:active,
-.ceam-profile-edit-link a:active,
-.ceam-events-public .ceam-event-read-more:active,
-.ceam-events-by-month .ceam-month-event-link:active,
-.ceam-events-by-month .ceam-event-vote-form button[type="submit"]:active,
-.ceam-feature-notice button[type="submit"]:active,
-.ceam-share-profile-copy:active,
-.ceam-view-filters button[type="submit"]:active,
-.ceam-withdraw-form button[type="submit"]:active {
+.ceam-enquiry-form button.ceam-button--primary:active,
+.ceam-registration button.ceam-button--primary.ceam-event-toggle:active,
+.ceam-portal-links a.ceam-button:active, .ceam-portal-profile a.ceam-button--accent:active,
+.ceam-profile-edit-link a.ceam-button--accent:active,
+.ceam-events-public a.ceam-button:active,
+.ceam-events-by-month a.ceam-button--secondary:active,
+.ceam-events-by-month .ceam-event-vote-form button.ceam-button:active,
+.ceam-feature-notice button.ceam-button--secondary:active,
+.ceam-button.ceam-share-profile-copy:active,
+.ceam-view-filters button.ceam-button--primary:active,
+.ceam-withdraw-form button.ceam-button--danger-outline:active, .ceam-withdraw-form button.ceam-button--danger:active {
 	transform: translateY(1px); box-shadow: var(--ceam-button-pressed);
 }
-.ceam-registration-form button[type="submit"]:disabled,
-.ceam-member-profile button[type="submit"]:disabled,
-.ceam-character-proposal button[type="submit"]:disabled,
-.ceam-enquiry-form button[type="submit"]:disabled {
+.ceam-registration-form button.ceam-button--primary:disabled,
+.ceam-member-profile button.ceam-button--primary:disabled, .ceam-member-profile button.ceam-button--danger:disabled,
+.ceam-character-proposal button.ceam-button--primary:disabled,
+.ceam-enquiry-form button.ceam-button--primary:disabled {
 	background: #6b5560; color: #ffffff; opacity: 1;
 	box-shadow: none; transform: none; cursor: wait;
 }
 @media (prefers-reduced-motion: reduce) {
-	.ceam-registration-form button[type="submit"], .ceam-member-profile button[type="submit"],
-	.ceam-result-modal .ceam-modal-ok, .ceam-character-proposal button[type="submit"],
-	.ceam-login-box form input[type="submit"], .ceam-enquiry-form button[type="submit"],
-	.ceam-registration .ceam-event-toggle, .ceam-portal-links a, .ceam-portal-profile a,
-	.ceam-profile-edit-link a, .ceam-events-public .ceam-event-read-more,
-	.ceam-events-by-month .ceam-month-event-link,
-	.ceam-events-by-month .ceam-event-vote-form button[type="submit"],
-	.ceam-feature-notice button[type="submit"], .ceam-share-profile-copy,
-	.ceam-view-filters button[type="submit"], .ceam-withdraw-form button[type="submit"] {
+	.ceam-registration-form button.ceam-button--primary, .ceam-member-profile button.ceam-button--primary, .ceam-member-profile button.ceam-button--danger,
+	.ceam-result-modal button.ceam-button--primary, .ceam-character-proposal button.ceam-button--primary,
+	.ceam-login-box form input[type="submit"], .ceam-enquiry-form button.ceam-button--primary,
+	.ceam-registration button.ceam-button--primary.ceam-event-toggle, .ceam-portal-links a.ceam-button, .ceam-portal-profile a.ceam-button--accent,
+	.ceam-profile-edit-link a.ceam-button--accent, .ceam-events-public a.ceam-button,
+	.ceam-events-by-month a.ceam-button--secondary,
+	.ceam-events-by-month .ceam-event-vote-form button.ceam-button,
+	.ceam-feature-notice button.ceam-button--secondary, .ceam-button.ceam-share-profile-copy,
+	.ceam-view-filters button.ceam-button--primary, .ceam-withdraw-form button.ceam-button--danger-outline, .ceam-withdraw-form button.ceam-button--danger {
 		transition: none;
 	}
 }
