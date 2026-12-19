@@ -490,7 +490,7 @@ class CEAM_Awards {
 			return '';
 		}
 		$section_class = 'sidebar' === $context ? 'ceam-awards ceam-awards-compact' : 'ceam-awards';
-		$out = '<section class="' . $section_class . '"><h3>' . esc_html__( 'Awards', 'cosplay-event-attendees-manager' ) . '</h3>';
+		$out = '<section class="' . $section_class . '"><h3 class="ceam-title">' . esc_html__( 'Awards', 'cosplay-event-attendees-manager' ) . '</h3>';
 		if ( $held ) {
 			$out .= '<ul class="ceam-awards-list">';
 			foreach ( $held as $item ) {
