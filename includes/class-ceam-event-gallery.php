@@ -675,7 +675,7 @@ class CEAM_Event_Gallery {
 		$css = CEAM_PATH . 'assets/css/ceam-gallery.css';
 		if ( file_exists( $css ) ) {
 			$mtime = @filemtime( $css ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- an unreadable asset falls back to the plugin version.
-			wp_enqueue_style( 'ceam-gallery', CEAM_URL . 'assets/css/ceam-gallery.css', array( 'ceam-public' ), false !== $mtime ? (string) $mtime : CEAM_VERSION );
+			wp_enqueue_style( 'ceam-gallery', CEAM_URL . 'assets/css/ceam-gallery.css', array( 'ceam-public', 'ceam-buttons' ), false !== $mtime ? (string) $mtime : CEAM_VERSION );
 		}
 		$js = CEAM_PATH . 'assets/js/ceam-gallery-lightbox.js';
 		if ( file_exists( $js ) ) {
