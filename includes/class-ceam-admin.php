@@ -68,6 +68,9 @@ class CEAM_Admin {
 		// 0.85.0: the expandable Needs doing queues and their
 		// one POST quick action handler.
 		CEAM_Needs_Doing::init();
+		// 0.90.0: the Buttons tab's reset to defaults is its
+		// own admin-post action, like the test email on Email.
+		add_action( 'admin_post_ceam_reset_button_style', array( $this, 'handle_button_style_reset' ) );
 		add_action( 'all_admin_notices', array( $this, 'render_admin_tabs' ) );
 		$this->events->init();
 		$this->slots->init();
@@ -154,7 +157,7 @@ class CEAM_Admin {
 	}
 
 	/**
-	 * The seven Settings tabs (0.82.0).
+	 * The Settings tabs (0.82.0; Buttons added in 0.90.0).
 	 *
 	 * One registered settings group per tab is the save
 	 * safety rule, not a tidy up. WordPress options.php
@@ -171,6 +174,14 @@ class CEAM_Admin {
 	 * hidden proposals and reset are separate actions or
 	 * reference panels.
 	 *
+	 * 0.90.0 adds an eighth tab, Buttons (group
+	 * ceam_settings_buttons, 23 options, every one
+	 * registered with its agreed default), whose form
+	 * contains every Buttons control and no other option,
+	 * under the same one group per tab rule. Its reset to
+	 * defaults is a separate admin-post form on the tab,
+	 * as the test email is on Email.
+	 *
 	 * @return array Tab key to label, group and save pattern.
 	 */
 	private function settings_tabs() {
@@ -181,6 +192,7 @@ class CEAM_Admin {
 			'enquiries'  => array( 'label' => __( 'Enquiries', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_enquiries', 'top_save' => true ),
 			'dashboards' => array( 'label' => __( 'Dashboards', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_dashboards', 'top_save' => true ),
 			'for-fun'    => array( 'label' => __( 'For Fun', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_for_fun', 'top_save' => true ),
+			'buttons'    => array( 'label' => __( 'Buttons', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_buttons', 'top_save' => true ),
 			'advanced'   => array( 'label' => __( 'Advanced', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_advanced', 'top_save' => false ),
 		);
 	}
@@ -483,6 +495,39 @@ class CEAM_Admin {
 		foreach ( array_keys( CEAM_Needs_Doing::queues() ) as $needs_doing_queue ) {
 			register_setting( 'ceam_settings_advanced', CEAM_Needs_Doing::quick_actions_option( $needs_doing_queue ), array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		}
+		// 0.90.0: the Buttons tab (design system programme).
+		// One option per control, each registered with the
+		// agreed default, the Comic Pop system, following
+		// the ceam_default_profile_visibility precedent, and
+		// sanitised through CEAM_Button_Style's dispatch, so
+		// each option's own default is its fallback. The
+		// closure keeps 23 controls on that one code path;
+		// CEAM_Button_Style::values() reads them back.
+		foreach ( CEAM_Button_Style::defaults() as $ceam_btn_option => $ceam_btn_default ) {
+			register_setting( 'ceam_settings_buttons', $ceam_btn_option, array( 'sanitize_callback' => function ( $value ) use ( $ceam_btn_option ) { return CEAM_Button_Style::sanitize_value( $ceam_btn_option, $value ); }, 'default' => $ceam_btn_default ) );
+		}
+	}
+
+	/**
+	 * Reset the Buttons settings to their defaults.
+	 *
+	 * The Buttons tab's own admin-post action: capability
+	 * and nonce first, then every ceam_btn_ option row is
+	 * deleted, which is a complete reset because every
+	 * read falls back to the registered defaults. The
+	 * admin is returned to the Buttons tab with a flag the
+	 * tab turns into a notice.
+	 *
+	 * @return void
+	 */
+	public function handle_button_style_reset() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
+		}
+		CEAM_Faults::check_admin_referer( 'ceam_reset_button_style' );
+		CEAM_Button_Style::reset();
+		wp_safe_redirect( add_query_arg( array( 'page' => 'ceam-settings', 'ceam_tab' => 'buttons', 'ceam_buttons_reset' => 'done' ), admin_url( 'admin.php' ) ) );
+		exit;
 	}
 
 	/**
@@ -695,7 +740,9 @@ class CEAM_Admin {
 		<div class="wrap ceam-settings">
 			<h1><?php esc_html_e( 'Event Attendees Settings', 'cosplay-event-attendees-manager' ); ?></h1>
 			<?php settings_errors(); ?>
-			<?php if ( isset( $_GET['ceam_test_mail'] ) && 'sent' === sanitize_key( wp_unslash( $_GET['ceam_test_mail'] ) ) ) : ?>
+			<?php if ( isset( $_GET['ceam_buttons_reset'] ) && 'done' === sanitize_key( wp_unslash( $_GET['ceam_buttons_reset'] ) ) ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- status flag only. ?>
+				<div class="notice notice-success inline"><p><?php esc_html_e( 'Button styling reset: every setting on the Buttons tab is back to its default.', 'cosplay-event-attendees-manager' ); ?></p></div>
+			<?php elseif ( isset( $_GET['ceam_test_mail'] ) && 'sent' === sanitize_key( wp_unslash( $_GET['ceam_test_mail'] ) ) ) : ?>
 				<div class="notice notice-success inline"><p><?php esc_html_e( 'Test email sent - check the admin recipient mailbox. wp_mail() reporting success means WordPress handed the message to the mail system; if it does not arrive, the problem is the site\'s mail transport, not the plugin. The send is recorded in the Mail log.', 'cosplay-event-attendees-manager' ); ?></p></div>
 			<?php elseif ( isset( $_GET['ceam_test_mail'] ) ) : ?>
 				<div class="notice notice-error inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-001', __( 'The test email could not be sent - wp_mail() reported failure. Check the Mail log for the entry, and the site\'s mail setup.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
@@ -1043,6 +1090,65 @@ class CEAM_Admin {
 				</div>
 				<?php $this->settings_save_button( $ceam_tab ); ?>
 			</form>
+			<?php elseif ( 'buttons' === $ceam_tab ) : ?>
+			<form method="post" action="options.php" data-ceam-settings-form="1">
+				<?php settings_fields( $ceam_tabs[ $ceam_tab ]['group'] ); ?>
+				<?php if ( $ceam_tabs[ $ceam_tab ]['top_save'] ) { $this->settings_save_button( $ceam_tab ); } ?>
+				<div class="ceam-settings-grid">
+				<section class="ceam-settings-panel ceam-settings-panel-wide">
+			<h2><?php esc_html_e( 'Button colours', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'These settings style the buttons in the members area and on public plugin content: the registration, profile, proposal and enquiry forms, the character pickers, the directories, the events lists and the gallery. They are stored with the plugin, not with the theme, so the button look stays in place if the site theme changes; a theme can still override any one value, but it never has to. The account panel in the site header is not styled here: its four links are named destinations with their own colours (Dashboard, My profile, My registrations, Log out), not button types.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'Primary is the main action in a form or view (Save, Submit, Send, Filter, Log in, Add). Secondary is the next action and dismissal (Dismiss, Read more). Neutral covers utility actions (Remove, Details, Change, Show more, Copy, Cancel). Accent is for Edit profile shortcuts only. Danger is destructive actions only: closing an account, and a withdrawal once it is armed; an unarmed Withdraw wears the neutral colours with the danger colour on its border and text.', 'cosplay-event-attendees-manager' ); ?></p>
+			<?php foreach ( CEAM_Button_Style::types() as $ceam_btn_type => $ceam_btn_label ) : ?>
+			<?php $ceam_btn_bg = 'ceam_btn_' . $ceam_btn_type . '_bg'; $ceam_btn_text = 'ceam_btn_' . $ceam_btn_type . '_text'; ?>
+			<p><strong><?php echo esc_html( $ceam_btn_label ); ?></strong><br>
+			<label><?php esc_html_e( 'Background', 'cosplay-event-attendees-manager' ); ?> <input type="color" id="<?php echo esc_attr( $ceam_btn_bg ); ?>" name="<?php echo esc_attr( $ceam_btn_bg ); ?>" value="<?php echo esc_attr( CEAM_Button_Style::value( $ceam_btn_bg ) ); ?>"> <code><?php echo esc_html( CEAM_Button_Style::value( $ceam_btn_bg ) ); ?></code></label>
+			<label><?php esc_html_e( 'Text', 'cosplay-event-attendees-manager' ); ?> <input type="color" id="<?php echo esc_attr( $ceam_btn_text ); ?>" name="<?php echo esc_attr( $ceam_btn_text ); ?>" value="<?php echo esc_attr( CEAM_Button_Style::value( $ceam_btn_text ) ); ?>"> <code><?php echo esc_html( CEAM_Button_Style::value( $ceam_btn_text ) ); ?></code></label></p>
+			<?php endforeach; ?>
+			<p><label><?php esc_html_e( 'Disabled background', 'cosplay-event-attendees-manager' ); ?> <input type="color" id="ceam_btn_disabled_bg" name="ceam_btn_disabled_bg" value="<?php echo esc_attr( CEAM_Button_Style::value( 'ceam_btn_disabled_bg' ) ); ?>"> <code><?php echo esc_html( CEAM_Button_Style::value( 'ceam_btn_disabled_bg' ) ); ?></code></label>
+			<label><?php esc_html_e( 'Disabled text', 'cosplay-event-attendees-manager' ); ?> <input type="color" id="ceam_btn_disabled_text" name="ceam_btn_disabled_text" value="<?php echo esc_attr( CEAM_Button_Style::value( 'ceam_btn_disabled_text' ) ); ?>"> <code><?php echo esc_html( CEAM_Button_Style::value( 'ceam_btn_disabled_text' ) ); ?></code></label><br><span><?php esc_html_e( 'A disabled or busy button (a form submit while a save is in flight) wears the muted pair, with no shadow and no movement.', 'cosplay-event-attendees-manager' ); ?></span></p>
+				</section>
+				<section class="ceam-settings-panel">
+			<h2><?php esc_html_e( 'Button frame', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'One frame for every button type: the border, the corners and the hard offset shadow, with the press in effect on hover and keyboard focus. The hidden field before each checkbox makes sure an unticked box is saved as "no" rather than left at its old value.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><label><?php esc_html_e( 'Border colour', 'cosplay-event-attendees-manager' ); ?> <input type="color" id="ceam_btn_border_color" name="ceam_btn_border_color" value="<?php echo esc_attr( CEAM_Button_Style::value( 'ceam_btn_border_color' ) ); ?>"> <code><?php echo esc_html( CEAM_Button_Style::value( 'ceam_btn_border_color' ) ); ?></code></label></p>
+			<p>
+			<label><?php esc_html_e( 'Border width (px)', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_btn_border_width" name="ceam_btn_border_width" value="<?php echo esc_attr( CEAM_Button_Style::value( 'ceam_btn_border_width' ) ); ?>" min="0" max="4" step="1" style="width: 5em;"></label>
+			<label><?php esc_html_e( 'Corner radius (px)', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_btn_radius" name="ceam_btn_radius" value="<?php echo esc_attr( CEAM_Button_Style::value( 'ceam_btn_radius' ) ); ?>" min="0" max="20" step="1" style="width: 5em;"></label><br>
+			<small><?php esc_html_e( 'Defaults: a 2px border and 8px corners. A border width of 0 turns the border off.', 'cosplay-event-attendees-manager' ); ?></small></p>
+			<input type="hidden" name="ceam_btn_shadow" value="no">
+			<p><label><input type="checkbox" id="ceam_btn_shadow" name="ceam_btn_shadow" value="yes"<?php checked( CEAM_Button_Style::value( 'ceam_btn_shadow' ), 'yes' ); ?>> <?php esc_html_e( 'Drop shadow', 'cosplay-event-attendees-manager' ); ?></label></p>
+			<p><label><?php esc_html_e( 'Shadow offset (px)', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_btn_shadow_offset" name="ceam_btn_shadow_offset" value="<?php echo esc_attr( CEAM_Button_Style::value( 'ceam_btn_shadow_offset' ) ); ?>" min="0" max="6" step="1" style="width: 5em;"></label><br><span><?php esc_html_e( '2px by default, the account panel value the system was taken from. An offset of 0 turns the shadow off even while the switch above is on.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<input type="hidden" name="ceam_btn_press" value="no">
+			<p><label><input type="checkbox" id="ceam_btn_press" name="ceam_btn_press" value="yes"<?php checked( CEAM_Button_Style::value( 'ceam_btn_press' ), 'yes' ); ?>> <?php esc_html_e( 'Press in effect on hover and focus', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default: the shadow shrinks and the button shifts onto it, with a slight brightening. Members who ask their device for reduced motion never see the movement either way.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<input type="hidden" name="ceam_btn_bold" value="no">
+			<p><label><input type="checkbox" id="ceam_btn_bold" name="ceam_btn_bold" value="yes"<?php checked( CEAM_Button_Style::value( 'ceam_btn_bold' ), 'yes' ); ?>> <?php esc_html_e( 'Bold button text', 'cosplay-event-attendees-manager' ); ?></label></p>
+				</section>
+				<section class="ceam-settings-panel">
+			<h2><?php esc_html_e( 'Button sizes', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p>
+			<label><?php esc_html_e( 'Minimum height (px)', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_btn_min_height" name="ceam_btn_min_height" value="<?php echo esc_attr( CEAM_Button_Style::value( 'ceam_btn_min_height' ) ); ?>" min="32" max="56" step="1" style="width: 5em;"></label>
+			<label><?php esc_html_e( 'Main submit height (px)', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_btn_min_height_large" name="ceam_btn_min_height_large" value="<?php echo esc_attr( CEAM_Button_Style::value( 'ceam_btn_min_height_large' ) ); ?>" min="32" max="64" step="1" style="width: 5em;"></label><br>
+			<span><?php esc_html_e( 'Defaults 44 and 48: every button is at least the minimum height, and a form\'s main submit (registration, profile, proposal, enquiry, the result message OK and Log in) stands at the taller one. Heights are clamped to 32-56 and 32-64.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<p>
+			<label><?php esc_html_e( 'Compact padding, vertical (px)', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_btn_compact_padding_v" name="ceam_btn_compact_padding_v" value="<?php echo esc_attr( CEAM_Button_Style::value( 'ceam_btn_compact_padding_v' ) ); ?>" min="0" max="20" step="1" style="width: 5em;"></label>
+			<label><?php esc_html_e( 'Compact padding, horizontal (px)', 'cosplay-event-attendees-manager' ); ?> <input type="number" id="ceam_btn_compact_padding_h" name="ceam_btn_compact_padding_h" value="<?php echo esc_attr( CEAM_Button_Style::value( 'ceam_btn_compact_padding_h' ) ); ?>" min="0" max="32" step="1" style="width: 5em;"></label><br>
+			<span><?php esc_html_e( 'The compact size, 7 by 12 by default, is for the picker rows (Add, Remove, Details, Change, Show more) and the small action links promoted to buttons (Amend registration, Add to my characters, Download card).', 'cosplay-event-attendees-manager' ); ?></span></p>
+				</section>
+				</div>
+				<?php $this->settings_save_button( $ceam_tab ); ?>
+			</form>
+			<div class="ceam-settings-grid">
+				<section class="ceam-settings-panel">
+			<h2><?php esc_html_e( 'Reset button styling', 'cosplay-event-attendees-manager' ); ?></h2>
+			<p><?php esc_html_e( 'Put every setting on this tab back to the defaults above. The stored values are deleted and the defaults take over, which is the whole reset; nothing else on any other tab is touched.', 'cosplay-event-attendees-manager' ); ?></p>
+			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
+				<input type="hidden" name="action" value="ceam_reset_button_style">
+				<?php wp_nonce_field( 'ceam_reset_button_style' ); ?>
+				<?php submit_button( __( 'Reset button styling to defaults', 'cosplay-event-attendees-manager' ), 'secondary', 'submit', false ); ?>
+			</form>
+				</section>
+			</div>
 			<?php elseif ( 'advanced' === $ceam_tab ) : ?>
 			<div class="ceam-settings-grid">
 				<form class="ceam-settings-panel ceam-settings-panel-wide" method="post" action="options.php" data-ceam-settings-form="1">
