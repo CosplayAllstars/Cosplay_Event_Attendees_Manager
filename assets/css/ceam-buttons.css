@@ -1,5 +1,5 @@
 /*
- * Cosplay Allstars standard buttons (0.90.0).
+ * Cosplay Allstars standard buttons (0.90.0, 0.90.1).
  *
  * The one visual rule set for the standard button classes
  * (.ceam-button plus its type modifiers) that 0.89.0 put
@@ -26,8 +26,22 @@
  * it is mapped to the primary type by its context
  * selector, the named exception carried from 0.89.0.
  *
- * Load order: after ceam-public.css, before
- * ceam-gallery.css (registered as a dependency).
+ * Load order: before ceam-public.css and before
+ * ceam-gallery.css. Since 0.90.1 this file is a
+ * registered dependency of ceam-public, so WordPress
+ * prints it first wherever the public stylesheet
+ * prints, head or footer; the :root variables ride on
+ * ceam-public and print after it, which is safe
+ * because variables resolve where they are used, and
+ * the fallback after each comma covers any surface
+ * where the variable block is absent.
+ *
+ * The type rules are written base plus type
+ * (.ceam-button.ceam-button--primary and its siblings,
+ * 0.90.1) so they outrank ordinary single class or
+ * element rules outside the plugin. That is hardening
+ * only: no rule here claims to beat an !important
+ * declaration elsewhere.
  */
 
 .ceam-button,
@@ -46,28 +60,28 @@
 	transition: box-shadow .15s ease, transform .15s ease, filter .15s ease;
 }
 
-.ceam-button--primary,
+.ceam-button.ceam-button--primary,
 .ceam-login-box form input[type="submit"] {
 	background: var(--ceam-btn-primary-bg, #ea4fb1);
 	color: var(--ceam-btn-primary-text, #ffffff);
 }
 
-.ceam-button--secondary {
+.ceam-button.ceam-button--secondary {
 	background: var(--ceam-btn-secondary-bg, #0685e3);
 	color: var(--ceam-btn-secondary-text, #ffffff);
 }
 
-.ceam-button--neutral {
+.ceam-button.ceam-button--neutral {
 	background: var(--ceam-btn-neutral-bg, #ffffff);
 	color: var(--ceam-btn-neutral-text, #1c1c1c);
 }
 
-.ceam-button--accent {
+.ceam-button.ceam-button--accent {
 	background: var(--ceam-btn-accent-bg, #fbe006);
 	color: var(--ceam-btn-accent-text, #1c1c1c);
 }
 
-.ceam-button--danger {
+.ceam-button.ceam-button--danger {
 	background: var(--ceam-btn-danger-bg, #c1272d);
 	color: var(--ceam-btn-danger-text, #ffffff);
 }
@@ -75,14 +89,14 @@
 /* Withdraw before it is armed: the neutral fill with the
    danger colour on the border and the text. Once armed
    the control swaps to --danger (0.89.0) and fills. */
-.ceam-button--danger-outline {
+.ceam-button.ceam-button--danger-outline {
 	background: var(--ceam-btn-neutral-bg, #ffffff);
 	color: var(--ceam-btn-danger-bg, #c1272d);
 	border-color: var(--ceam-btn-danger-bg, #c1272d);
 }
 
-.ceam-button--danger-outline:hover,
-.ceam-button--danger-outline:focus-visible {
+.ceam-button.ceam-button--danger-outline:hover,
+.ceam-button.ceam-button--danger-outline:focus-visible {
 	background: var(--ceam-btn-danger-bg, #c1272d);
 	color: var(--ceam-btn-danger-text, #ffffff);
 }
