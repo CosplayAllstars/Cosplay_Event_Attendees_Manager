@@ -591,7 +591,7 @@ class CEAM_Member_Portal {
 		if ( '' === $items ) {
 			return '';
 		}
-		return '<section class="ceam-profile-gallery"><h3>' . esc_html__( 'Gallery', 'cosplay-event-attendees-manager' ) . '</h3><div class="ceam-gallery-grid">' . $items . '</div></section>';
+		return '<section class="ceam-profile-gallery"><h3 class="ceam-title">' . esc_html__( 'Gallery', 'cosplay-event-attendees-manager' ) . '</h3><div class="ceam-gallery-grid">' . $items . '</div></section>';
 	}
 
 	/**
@@ -1810,7 +1810,7 @@ class CEAM_Member_Portal {
 		?>
 		<div class="ceam-member-profile">
 			<h2 class="ceam-title"><?php esc_html_e( 'Close my account', 'cosplay-event-attendees-manager' ); ?></h2>
-			<p class="ceam-notice ceam-notice-error"><?php echo esc_html( __( 'Closing your account cannot be undone. Your profile, your personal information and your character choices will be deleted.', 'cosplay-event-attendees-manager' ) ); ?></p>
+			<p class="ceam-notice ceam-notice--error"><?php echo esc_html( __( 'Closing your account cannot be undone. Your profile, your personal information and your character choices will be deleted.', 'cosplay-event-attendees-manager' ) ); ?></p>
 			<ul>
 				<li><?php esc_html_e( 'Your profile and personal information will be deleted.', 'cosplay-event-attendees-manager' ); ?></li>
 				<li><?php esc_html_e( 'Your registrations are kept as a record that you attended an event, but they will no longer be linked to you.', 'cosplay-event-attendees-manager' ); ?></li>
@@ -1820,7 +1820,7 @@ class CEAM_Member_Portal {
 			<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>">
 				<input type="hidden" name="action" value="ceam_close_account">
 				<?php wp_nonce_field( 'ceam_close_account', 'ceam_close_nonce' ); ?>
-				<p><button type="submit" class="button button-primary" name="ceam_close_account" value="1"><?php esc_html_e( 'Yes, close my account', 'cosplay-event-attendees-manager' ); ?></button> <a href="<?php echo esc_url( remove_query_arg( 'ceam_close_confirm' ) ); ?>"><?php esc_html_e( 'Cancel', 'cosplay-event-attendees-manager' ); ?></a></p>
+				<p><button type="submit" class="button button-primary ceam-button ceam-button--danger" name="ceam_close_account" value="1"><?php esc_html_e( 'Yes, close my account', 'cosplay-event-attendees-manager' ); ?></button> <a href="<?php echo esc_url( remove_query_arg( 'ceam_close_confirm' ) ); ?>"><?php esc_html_e( 'Cancel', 'cosplay-event-attendees-manager' ); ?></a></p>
 			</form>
 		</div>
 		<?php
@@ -2067,10 +2067,10 @@ class CEAM_Member_Portal {
 		ob_start();
 		?>
 		<div class="ceam-member-profile">
-			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'required' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-012', __( 'Your profile was not saved. The following fields are required:', 'cosplay-event-attendees-manager' ) . ' ' . implode( ', ', $missing_labels ) ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'postcode' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-009', __( 'The postcode area you entered was not recognised, so your profile was not saved. Enter the outward code only, for example BN11.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-010', __( 'The birthdate you entered was not recognised, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate_future' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-011', __( 'The birthdate you entered is in the future, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'social' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-013', sprintf( __( 'The %s address you entered was not recognised, so your profile was not saved. Enter the full web address of your page, for example https://www.facebook.com/yourpage.', 'cosplay-event-attendees-manager' ), '' !== $social_error_label ? $social_error_label : __( 'social link', 'cosplay-event-attendees-manager' ) ) ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'nonce' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::nonce_message() ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-014', __( 'Your profile details were saved, but the character list could not be updated. Please try again.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php endif; ?>
-			<?php if ( isset( $_GET['ceam_profile_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-015', __( 'The profile image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php endif; ?>
-			<?php if ( isset( $_GET['ceam_character_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-016', __( 'A character photo could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB. Your other changes were saved.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php endif; ?>
-			<?php if ( isset( $_GET['ceam_gallery_error'] ) ) : ?><p class="ceam-notice ceam-notice-error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-017', __( 'A gallery photo could not be added. Gallery photos must be JPG, PNG or WebP images no larger than 5 MB each, and a gallery holds no more than 12 photos. Your other changes were saved.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php endif; ?>
+			<?php if ( isset( $_GET['ceam_profile_saved'] ) ) : ?><p class="ceam-notice"><?php esc_html_e( 'Your profile has been saved.', 'cosplay-event-attendees-manager' ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'required' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice--error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-012', __( 'Your profile was not saved. The following fields are required:', 'cosplay-event-attendees-manager' ) . ' ' . implode( ', ', $missing_labels ) ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'postcode' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice--error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-009', __( 'The postcode area you entered was not recognised, so your profile was not saved. Enter the outward code only, for example BN11.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice--error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-010', __( 'The birthdate you entered was not recognised, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'birthdate_future' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice--error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-011', __( 'The birthdate you entered is in the future, so your profile was not saved. Enter a real date in the past.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'social' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice--error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-013', sprintf( __( 'The %s address you entered was not recognised, so your profile was not saved. Enter the full web address of your page, for example https://www.facebook.com/yourpage.', 'cosplay-event-attendees-manager' ), '' !== $social_error_label ? $social_error_label : __( 'social link', 'cosplay-event-attendees-manager' ) ) ) ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) && 'nonce' === $_GET['ceam_profile_error'] ) : ?><p class="ceam-notice ceam-notice--error"><?php echo esc_html( CEAM_Faults::nonce_message() ); ?></p><?php elseif ( isset( $_GET['ceam_profile_error'] ) ) : ?><p class="ceam-notice ceam-notice--error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-014', __( 'Your profile details were saved, but the character list could not be updated. Please try again.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php endif; ?>
+			<?php if ( isset( $_GET['ceam_profile_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice--error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-015', __( 'The profile image could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php endif; ?>
+			<?php if ( isset( $_GET['ceam_character_upload_error'] ) ) : ?><p class="ceam-notice ceam-notice--error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-016', __( 'A character photo could not be uploaded. Use a JPG, PNG or WebP image no larger than 5 MB. Your other changes were saved.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php endif; ?>
+			<?php if ( isset( $_GET['ceam_gallery_error'] ) ) : ?><p class="ceam-notice ceam-notice--error"><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MEMBER-017', __( 'A gallery photo could not be added. Gallery photos must be JPG, PNG or WebP images no larger than 5 MB each, and a gallery holds no more than 12 photos. Your other changes were saved.', 'cosplay-event-attendees-manager' ) ) ); ?></p><?php endif; ?>
 			<?php if ( $edit_mode ) : ?>
 			<p class="ceam-profile-back-link"><a href="<?php echo esc_url( $view_url ); ?>"><?php esc_html_e( 'Back to my profile', 'cosplay-event-attendees-manager' ); ?></a></p>
 			<?php // 0.88.0: without JavaScript the picker search
@@ -2083,7 +2083,7 @@ class CEAM_Member_Portal {
 			<noscript>
 			<form method="get" class="ceam-picker-server-search">
 				<input type="hidden" name="ceam_edit_profile" value="1">
-				<p><label for="ceam_picker_q"><?php esc_html_e( 'Search characters', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_picker_q" type="search" name="ceam_picker_q" value="<?php echo esc_attr( $picker_search_term ); ?>"> <label for="ceam_picker_franchise"><?php esc_html_e( 'Franchise', 'cosplay-event-attendees-manager' ); ?></label> <select id="ceam_picker_franchise" name="ceam_picker_franchise"><option value=""><?php esc_html_e( 'All franchises', 'cosplay-event-attendees-manager' ); ?></option><?php foreach ( $picker_franchises as $picker_franchise_option ) : ?><option value="<?php echo esc_attr( $picker_franchise_option ); ?>" <?php selected( $picker_search_franchise, $picker_franchise_option ); ?>><?php echo esc_html( $picker_franchise_option ); ?></option><?php endforeach; ?></select> <button type="submit"><?php esc_html_e( 'Search', 'cosplay-event-attendees-manager' ); ?></button></p>
+				<p><label for="ceam_picker_q"><?php esc_html_e( 'Search characters', 'cosplay-event-attendees-manager' ); ?></label><br><input id="ceam_picker_q" type="search" name="ceam_picker_q" value="<?php echo esc_attr( $picker_search_term ); ?>"> <label for="ceam_picker_franchise"><?php esc_html_e( 'Franchise', 'cosplay-event-attendees-manager' ); ?></label> <select id="ceam_picker_franchise" name="ceam_picker_franchise"><option value=""><?php esc_html_e( 'All franchises', 'cosplay-event-attendees-manager' ); ?></option><?php foreach ( $picker_franchises as $picker_franchise_option ) : ?><option value="<?php echo esc_attr( $picker_franchise_option ); ?>" <?php selected( $picker_search_franchise, $picker_franchise_option ); ?>><?php echo esc_html( $picker_franchise_option ); ?></option><?php endforeach; ?></select> <button type="submit" class="ceam-button ceam-button--primary"><?php esc_html_e( 'Search', 'cosplay-event-attendees-manager' ); ?></button></p>
 				<p><small><?php esc_html_e( 'Type at least two characters, or choose a franchise, then Search. Matches appear in the Add a character list in the form below, ready to tick. Searching does not save anything.', 'cosplay-event-attendees-manager' ); ?></small></p>
 			</form>
 			</noscript>
@@ -2135,7 +2135,7 @@ class CEAM_Member_Portal {
 					$held_personal_row = isset( $personal[ $held_id ] ) ? $personal[ $held_id ] : null;
 					?>
 					<?php if ( 'active' === $held_character->status ) : ?>
-					<div class="ceam-character-entry ceam-picker-yours-entry" data-character-id="<?php echo esc_attr( $held_id ); ?>" data-master-name="<?php echo esc_attr( $held_character->character_name ); ?>"><label class="ceam-character-option"><?php if ( $held_reserved_blocked ) : ?><input type="checkbox" checked disabled><input type="hidden" name="ceam_character_ids[]" value="<?php echo esc_attr( $held_id ); ?>"> <?php else : ?><input type="checkbox" name="ceam_character_ids[]" value="<?php echo esc_attr( $held_id ); ?>" checked> <?php endif; ?><?php if ( CEAM_Character_Picker::pictures_enabled() && $held_character->image_attachment_id ) : ?><?php echo wp_get_attachment_image( (int) $held_character->image_attachment_id, array( 40, 40 ), false, array( 'class' => 'ceam-character-thumb', 'alt' => '' ) ); ?> <?php endif; ?><?php echo esc_html( $held_character->character_name . ( $held_character->franchise ? ' (' . $held_character->franchise . ')' : '' ) ); ?><?php if ( $held_reserved_blocked ) : ?> <span class="ceam-reserved-tag"><?php esc_html_e( 'Reserved', 'cosplay-event-attendees-manager' ); ?></span><?php endif; ?><?php if ( 'multiple' === $held_character->allocation_type ) : ?> <span class="ceam-picker-note"><?php esc_html_e( 'Several members can portray this', 'cosplay-event-attendees-manager' ); ?></span><?php endif; ?></label> <button type="button" class="ceam-picker-details-toggle" aria-expanded="true"><?php esc_html_e( 'Edit details', 'cosplay-event-attendees-manager' ); ?></button><?php if ( ! $held_reserved_blocked ) : ?> <button type="button" class="ceam-picker-remove"><?php esc_html_e( 'Remove', 'cosplay-event-attendees-manager' ); ?></button><?php endif; ?>
+					<div class="ceam-character-entry ceam-picker-yours-entry" data-character-id="<?php echo esc_attr( $held_id ); ?>" data-master-name="<?php echo esc_attr( $held_character->character_name ); ?>"><label class="ceam-character-option"><?php if ( $held_reserved_blocked ) : ?><input type="checkbox" checked disabled><input type="hidden" name="ceam_character_ids[]" value="<?php echo esc_attr( $held_id ); ?>"> <?php else : ?><input type="checkbox" name="ceam_character_ids[]" value="<?php echo esc_attr( $held_id ); ?>" checked> <?php endif; ?><?php if ( CEAM_Character_Picker::pictures_enabled() && $held_character->image_attachment_id ) : ?><?php echo wp_get_attachment_image( (int) $held_character->image_attachment_id, array( 40, 40 ), false, array( 'class' => 'ceam-character-thumb', 'alt' => '' ) ); ?> <?php endif; ?><?php echo esc_html( $held_character->character_name . ( $held_character->franchise ? ' (' . $held_character->franchise . ')' : '' ) ); ?><?php if ( $held_reserved_blocked ) : ?> <span class="ceam-reserved-tag"><?php esc_html_e( 'Reserved', 'cosplay-event-attendees-manager' ); ?></span><?php endif; ?><?php if ( 'multiple' === $held_character->allocation_type ) : ?> <span class="ceam-picker-note"><?php esc_html_e( 'Several members can portray this', 'cosplay-event-attendees-manager' ); ?></span><?php endif; ?></label> <button type="button" class="ceam-picker-details-toggle ceam-button ceam-button--neutral ceam-button--compact" aria-expanded="true"><?php esc_html_e( 'Edit details', 'cosplay-event-attendees-manager' ); ?></button><?php if ( ! $held_reserved_blocked ) : ?> <button type="button" class="ceam-picker-remove ceam-button ceam-button--neutral ceam-button--compact"><?php esc_html_e( 'Remove', 'cosplay-event-attendees-manager' ); ?></button><?php endif; ?>
 					<?php if ( $held_personal_row ) : ?>
 					<div class="ceam-character-personal" data-personal-for="<?php echo esc_attr( $held_id ); ?>">
 						<p><label><input type="radio" name="ceam_favourite_character_id" value="<?php echo esc_attr( $held_id ); ?>" <?php checked( $favourite_character_id, $held_id ); ?>> <?php esc_html_e( 'My Favourite Cosplay', 'cosplay-event-attendees-manager' ); ?></label><br><small><?php esc_html_e( 'The character shown under your name, with its card first on your profile. You can choose only one.', 'cosplay-event-attendees-manager' ); ?></small></p>
@@ -2176,14 +2176,14 @@ class CEAM_Member_Portal {
 						<div class="ceam-character-entry ceam-picker-result" data-character-id="<?php echo esc_attr( $picker_result->id ); ?>" data-master-name="<?php echo esc_attr( $picker_result->character_name ); ?>"><label class="ceam-character-option"><?php if ( $picker_result_held ) : ?><?php echo esc_html( $picker_result->character_name . ( $picker_result->franchise ? ' (' . $picker_result->franchise . ')' : '' ) ); ?> <span class="ceam-picker-note"><?php esc_html_e( 'Already in your characters', 'cosplay-event-attendees-manager' ); ?></span><?php elseif ( $picker_result_blocked ) : ?><?php echo esc_html( $picker_result->character_name . ( $picker_result->franchise ? ' (' . $picker_result->franchise . ')' : '' ) ); ?> <span class="ceam-reserved-tag"><?php esc_html_e( 'Reserved', 'cosplay-event-attendees-manager' ); ?></span><?php else : ?><input type="checkbox" name="ceam_character_ids[]" value="<?php echo esc_attr( $picker_result->id ); ?>"> <?php echo esc_html( $picker_result->character_name . ( $picker_result->franchise ? ' (' . $picker_result->franchise . ')' : '' ) ); ?><?php if ( 'multiple' === $picker_result->allocation_type ) : ?> <span class="ceam-picker-note"><?php esc_html_e( 'Several members can portray this', 'cosplay-event-attendees-manager' ); ?></span><?php endif; ?><?php endif; ?></label></div>
 						<?php endforeach; ?>
 						<?php if ( $picker_search_results['total'] > count( $picker_search_results['rows'] ) ) : ?>
-						<p><a href="<?php echo esc_url( add_query_arg( array( 'ceam_edit_profile' => '1', 'ceam_picker_q' => $picker_search_term, 'ceam_picker_franchise' => $picker_search_franchise, 'ceam_picker_show' => $picker_search_show + CEAM_Character_Picker::page_size() ), get_permalink() ) ); ?>"><?php esc_html_e( 'Show more matches', 'cosplay-event-attendees-manager' ); ?></a></p>
+						<p><a class="ceam-button ceam-button--neutral ceam-button--compact" href="<?php echo esc_url( add_query_arg( array( 'ceam_edit_profile' => '1', 'ceam_picker_q' => $picker_search_term, 'ceam_picker_franchise' => $picker_search_franchise, 'ceam_picker_show' => $picker_search_show + CEAM_Character_Picker::page_size() ), get_permalink() ) ); ?>"><?php esc_html_e( 'Show more matches', 'cosplay-event-attendees-manager' ); ?></a></p>
 						<?php endif; ?>
 						<?php else : ?>
 						<p><?php esc_html_e( 'No characters match your search.', 'cosplay-event-attendees-manager' ); ?></p>
 						<?php endif; ?>
 					<?php endif; ?>
 					</div>
-					<button type="button" class="ceam-picker-more" hidden><?php esc_html_e( 'Show more', 'cosplay-event-attendees-manager' ); ?></button>
+					<button type="button" class="ceam-picker-more ceam-button ceam-button--neutral ceam-button--compact" hidden><?php esc_html_e( 'Show more', 'cosplay-event-attendees-manager' ); ?></button>
 					<?php $picker_propose_url = CEAM_Login_Box::page_url_for_shortcode( 'ceam_character_proposal' ); if ( $picker_propose_url && '' !== $picker_search_term ) { $picker_propose_url = add_query_arg( 'ceam_proposal_name', $picker_search_term, $picker_propose_url ); } ?>
 					<p class="ceam-picker-propose"><?php esc_html_e( 'Cannot find your character?', 'cosplay-event-attendees-manager' ); ?> <?php if ( $picker_propose_url ) : ?><a class="ceam-picker-propose-link" href="<?php echo esc_url( $picker_propose_url ); ?>"><?php esc_html_e( 'Propose a character', 'cosplay-event-attendees-manager' ); ?></a><?php else : ?><?php esc_html_e( 'Propose a character and an administrator will review it.', 'cosplay-event-attendees-manager' ); ?><?php endif; ?></p>
 					<?php if ( $past_entries ) : ?>
@@ -2235,7 +2235,7 @@ class CEAM_Member_Portal {
 					<?php endif; ?>
 				</fieldset>
 				<p><small><?php esc_html_e( 'Email address, telephone number and residential address are not published through this profile.', 'cosplay-event-attendees-manager' ); ?></small></p>
-				<p><button type="submit" class="button button-primary" name="ceam_profile_save" value="1"><?php esc_html_e( 'Save profile', 'cosplay-event-attendees-manager' ); ?></button></p>
+				<p><button type="submit" class="button button-primary ceam-button ceam-button--primary" name="ceam_profile_save" value="1"><?php esc_html_e( 'Save profile', 'cosplay-event-attendees-manager' ); ?></button></p>
 			</form>
 			<?php // 0.88.0: the picker's one compact name list for
 			// this page (id, name, franchise, aliases and flags
@@ -2277,7 +2277,7 @@ class CEAM_Member_Portal {
 				<h2 class="ceam-title"><?php esc_html_e( 'Share my profile', 'cosplay-event-attendees-manager' ); ?></h2>
 				<?php if ( '' !== $share_profile_url ) : ?>
 					<p><?php esc_html_e( 'This is the address of your public profile page. Copy it to share your profile with anyone.', 'cosplay-event-attendees-manager' ); ?></p>
-					<p class="ceam-share-profile-row"><input type="text" class="ceam-share-profile-url" value="<?php echo esc_url( $share_profile_url ); ?>" readonly aria-label="<?php esc_attr_e( 'Your public profile address', 'cosplay-event-attendees-manager' ); ?>"> <button type="button" class="ceam-share-profile-copy"><?php esc_html_e( 'Copy', 'cosplay-event-attendees-manager' ); ?></button></p>
+					<p class="ceam-share-profile-row"><input type="text" class="ceam-share-profile-url" value="<?php echo esc_url( $share_profile_url ); ?>" readonly aria-label="<?php esc_attr_e( 'Your public profile address', 'cosplay-event-attendees-manager' ); ?>"> <button type="button" class="ceam-share-profile-copy ceam-button ceam-button--neutral"><?php esc_html_e( 'Copy', 'cosplay-event-attendees-manager' ); ?></button></p>
 				<?php else : ?>
 					<p><?php esc_html_e( 'Your profile is not public at the moment, so a link to it would not work for other people. To share your profile, set Profile visibility to Public and save.', 'cosplay-event-attendees-manager' ); ?></p>
 				<?php endif; ?>
@@ -2296,7 +2296,7 @@ class CEAM_Member_Portal {
 			echo CEAM_History_Queries::render_member_section( $user_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- section HTML built with escaped values in CEAM_History_Queries. ?>
 			<?php if ( ! current_user_can( 'manage_options' ) ) : ?>
 				<hr>
-				<h3><?php esc_html_e( 'Close my account', 'cosplay-event-attendees-manager' ); ?></h3>
+				<h3 class="ceam-title"><?php esc_html_e( 'Close my account', 'cosplay-event-attendees-manager' ); ?></h3>
 				<p><?php esc_html_e( 'Closing your account deletes your personal information. Your registrations are kept as a record that you attended an event, but no longer linked to you, and any characters you created are kept for someone else to be associated with.', 'cosplay-event-attendees-manager' ); ?></p>
 				<p><a href="<?php echo esc_url( add_query_arg( 'ceam_close_confirm', '1', get_permalink() ) ); ?>"><?php esc_html_e( 'Close my account', 'cosplay-event-attendees-manager' ); ?></a></p>
 			<?php endif; ?>
@@ -2362,7 +2362,7 @@ class CEAM_Member_Portal {
 		$out .= '<section class="ceam-portal-profile">' . $profile_image . '<div><h2 class="ceam-title">' . esc_html( $user->display_name ) . '</h2>';
 		$town = get_user_meta( $user_id, 'ceam_town_city', true );
 		if ( $town ) { $out .= '<p>' . esc_html( $town ) . '</p>'; }
-		$out .= '<p><a href="' . esc_url( add_query_arg( 'ceam_edit_profile', '1', get_permalink() ) ) . '">' . esc_html__( 'Edit member profile', 'cosplay-event-attendees-manager' ) . '</a></p></div></section>';
+		$out .= '<p><a class="ceam-button ceam-button--accent" href="' . esc_url( add_query_arg( 'ceam_edit_profile', '1', get_permalink() ) ) . '">' . esc_html__( 'Edit member profile', 'cosplay-event-attendees-manager' ) . '</a></p></div></section>';
 		// 0.77.0: today's Happy Birthday cards, inside the
 		// portal My Dashboard already carries, so no page
 		// needs rebuilding. The class proves the active
@@ -2456,11 +2456,11 @@ class CEAM_Member_Portal {
 		// the login box finds the dashboard - no URL is hard-coded,
 		// and a link is simply omitted if the page does not exist.
 		$registration_url = CEAM_Login_Box::page_url_for_shortcode( 'ceam_event_registration' );
-		if ( $registration_url ) { $out .= '<li><a href="' . esc_url( $registration_url ) . '">' . esc_html__( 'Register for events', 'cosplay-event-attendees-manager' ) . '</a></li>'; }
+		if ( $registration_url ) { $out .= '<li><a class="ceam-button ceam-button--primary" href="' . esc_url( $registration_url ) . '">' . esc_html__( 'Register for events', 'cosplay-event-attendees-manager' ) . '</a></li>'; }
 		$my_registrations_url = CEAM_Login_Box::page_url_for_shortcode( 'ceam_my_registrations' );
-		if ( $my_registrations_url ) { $out .= '<li><a href="' . esc_url( $my_registrations_url ) . '">' . esc_html__( 'My registrations', 'cosplay-event-attendees-manager' ) . '</a></li>'; }
-		$out .= '<li><a href="' . esc_url( add_query_arg( 'ceam_edit_profile', '1', get_permalink() ) ) . '">' . esc_html__( 'Edit profile and characters', 'cosplay-event-attendees-manager' ) . '</a></li>';
-		$out .= '<li><a href="' . esc_url( wp_logout_url( home_url( '/' ) ) ) . '">' . esc_html__( 'Log out', 'cosplay-event-attendees-manager' ) . '</a></li>';
+		if ( $my_registrations_url ) { $out .= '<li><a class="ceam-button ceam-button--neutral" href="' . esc_url( $my_registrations_url ) . '">' . esc_html__( 'My registrations', 'cosplay-event-attendees-manager' ) . '</a></li>'; }
+		$out .= '<li><a class="ceam-button ceam-button--accent" href="' . esc_url( add_query_arg( 'ceam_edit_profile', '1', get_permalink() ) ) . '">' . esc_html__( 'Edit profile and characters', 'cosplay-event-attendees-manager' ) . '</a></li>';
+		$out .= '<li><a class="ceam-button ceam-button--secondary" href="' . esc_url( wp_logout_url( home_url( '/' ) ) ) . '">' . esc_html__( 'Log out', 'cosplay-event-attendees-manager' ) . '</a></li>';
 		$out .= '</ul></nav></div>';
 		return $out;
 	}
@@ -2837,7 +2837,7 @@ class CEAM_Member_Portal {
 		// one generic icon; nothing at all when they have none.
 		$out .= self::render_social_links( $member_id );
 		if ( '' !== $edit_url ) {
-			$out .= '<p class="ceam-profile-edit-link"><a href="' . esc_url( $edit_url ) . '">' . esc_html__( 'Edit profile', 'cosplay-event-attendees-manager' ) . '</a></p>';
+			$out .= '<p class="ceam-profile-edit-link"><a class="ceam-button ceam-button--accent" href="' . esc_url( $edit_url ) . '">' . esc_html__( 'Edit profile', 'cosplay-event-attendees-manager' ) . '</a></p>';
 		}
 		$out .= '</div></div>';
 		return $out;
@@ -2875,7 +2875,7 @@ class CEAM_Member_Portal {
 	 * @return string HTML.
 	 */
 	private static function render_character_cards_section( $characters ) {
-		$out = '<section class="ceam-profile-characters"><h3>' . esc_html__( 'Characters', 'cosplay-event-attendees-manager' ) . '</h3>';
+		$out = '<section class="ceam-profile-characters"><h3 class="ceam-title">' . esc_html__( 'Characters', 'cosplay-event-attendees-manager' ) . '</h3>';
 		if ( $characters ) {
 			$out .= '<div class="ceam-character-grid">';
 			foreach ( $characters as $character ) {
@@ -2967,10 +2967,10 @@ class CEAM_Member_Portal {
 		}
 		$out = '<div class="ceam-profile-columns' . ( $biography ? '' : ' ceam-profile-columns--solo' ) . '">';
 		if ( $biography ) {
-			$out .= '<section class="ceam-profile-about"><h3>' . esc_html__( 'About', 'cosplay-event-attendees-manager' ) . '</h3><p>' . nl2br( esc_html( $biography ) ) . '</p></section>';
+			$out .= '<section class="ceam-profile-about"><h3 class="ceam-title">' . esc_html__( 'About', 'cosplay-event-attendees-manager' ) . '</h3><p>' . nl2br( esc_html( $biography ) ) . '</p></section>';
 		}
 		if ( $facts ) {
-			$out .= '<section class="ceam-glance"><h3>' . esc_html__( 'At a glance', 'cosplay-event-attendees-manager' ) . '</h3><ul class="ceam-glance-list">';
+			$out .= '<section class="ceam-glance"><h3 class="ceam-title">' . esc_html__( 'At a glance', 'cosplay-event-attendees-manager' ) . '</h3><ul class="ceam-glance-list">';
 			foreach ( $facts as $fact ) {
 				$out .= '<li><span class="ceam-glance-label">' . esc_html( $fact[0] ) . '</span> <span class="ceam-glance-value">' . esc_html( $fact[1] ) . '</span></li>';
 			}
@@ -3128,7 +3128,7 @@ class CEAM_Member_Portal {
 		// is always false, so its label is always the franchise
 		// wording with no towns.
 		$search_label = $search_town ? __( 'Search members, characters, franchises or towns', 'cosplay-event-attendees-manager' ) : __( 'Search members, characters or franchises', 'cosplay-event-attendees-manager' );
-		$out = '<div class="ceam-member-directory"><form method="get" class="ceam-view-filters"><label>' . esc_html( $search_label ) . ' <input type="search" name="ceam_member_search" value="' . esc_attr( $search ) . '"></label><button type="submit">' . esc_html__( 'Search', 'cosplay-event-attendees-manager' ) . '</button></form>';
+		$out = '<div class="ceam-member-directory"><form method="get" class="ceam-view-filters"><label>' . esc_html( $search_label ) . ' <input type="search" name="ceam_member_search" value="' . esc_attr( $search ) . '"></label><button type="submit" class="ceam-button ceam-button--primary">' . esc_html__( 'Search', 'cosplay-event-attendees-manager' ) . '</button></form>';
 		if ( $members ) {
 			// 0.38.0: the cards sit in a grid container so the
 			// stylesheet can lay them out three across with the
@@ -3143,7 +3143,7 @@ class CEAM_Member_Portal {
 				// icon, like the detail page.
 				$member_image = self::get_member_image( (int) $member->ID, 'thumbnail', 96 );
 				$detail_url = self::get_member_detail_url( (int) $member->ID, isset( $member->user_nicename ) ? (string) $member->user_nicename : '' );
-				$out .= '<article class="ceam-member-directory-card">' . $member_image . '<div><h3><a href="' . esc_url( $detail_url ) . '">' . esc_html( $member->display_name ) . '</a></h3>';
+				$out .= '<article class="ceam-member-directory-card">' . $member_image . '<div><h3 class="ceam-title"><a href="' . esc_url( $detail_url ) . '">' . esc_html( $member->display_name ) . '</a></h3>';
 				if ( $member->biography ) { $out .= '<p class="ceam-member-directory-bio">' . esc_html( wp_trim_words( (string) $member->biography, 25, ' &hellip;' ) ) . '</p>'; }
 				$member_characters = $wpdb->get_results( $wpdb->prepare(
 					"SELECT c.character_name, c.franchise FROM {$t['member_characters']} mc
