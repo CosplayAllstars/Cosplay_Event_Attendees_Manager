@@ -43,13 +43,6 @@ dialog.ceam-gallery-dialog {
 	--ceam-gallery-cream-light: var(--ceam-cream-light, #f7f5ef);
 	--ceam-gallery-ink: var(--ceam-ink, #141414);
 	--ceam-gallery-body: var(--ceam-body, #1f1f1f);
-	--ceam-gallery-button-pink: var(--ceam-button-pink, linear-gradient(180deg, #d12a8a, #b81470));
-	--ceam-gallery-button-pink-hover: var(--ceam-button-pink-hover, linear-gradient(180deg, #c2187a, #9e1464));
-	--ceam-gallery-button-blue: var(--ceam-button-blue, linear-gradient(180deg, #1278cc, #0a65b3));
-	--ceam-gallery-button-blue-hover: var(--ceam-button-blue-hover, linear-gradient(180deg, #0b6ec2, #095a9e));
-	--ceam-gallery-button-pink-light: var(--ceam-button-pink-light, inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 0 rgba(0,0,0,.20), 0 1px 2px rgba(0,0,0,.35), 0 8px 20px -6px rgba(184,20,112,.55));
-	--ceam-gallery-button-blue-light: var(--ceam-button-blue-light, inset 0 1px 0 rgba(255,255,255,.35), inset 0 -2px 0 rgba(0,0,0,.20), 0 1px 2px rgba(0,0,0,.35), 0 8px 18px -6px rgba(10,101,179,.48));
-	--ceam-gallery-button-pressed: var(--ceam-button-pressed, inset 0 2px 4px rgba(0,0,0,.28));
 }
 
 .ceam-gallery-archive,
@@ -75,53 +68,22 @@ dialog.ceam-gallery-dialog * {
 	outline-offset: 2px;
 }
 
-/* Lit like the site buttons, square, real targets. Jump
-   links are blue, See more and the popup forward actions
-   are pink, Previous is blue. */
+/* Real targets, laid out here; the look comes from
+   ceam-buttons.css by the standard classes (0.90.0):
+   Jump and Previous are primary, See more and Next are
+   secondary, Close is neutral, all driven by the Buttons
+   settings variables, whose fallbacks in that file are
+   the agreed defaults, so these controls render the
+   full system even where this file loads on its own. */
 .ceam-gallery-jump a.ceam-button--primary,
 .ceam-gallery-more > summary.ceam-button--secondary,
 .ceam-gallery-dialog-button.ceam-button {
 	align-items: center;
-	background: var(--ceam-gallery-button-pink);
-	border: 2px solid var(--ceam-gallery-ink);
-	border-radius: 0;
-	box-shadow: var(--ceam-gallery-button-pink-light);
-	color: #ffffff;
 	cursor: pointer;
 	display: inline-flex;
 	font: inherit;
-	font-weight: 800;
-	letter-spacing: 0.04em;
-	min-height: 48px;
+	min-height: var(--ceam-btn-min-height-large, 48px);
 	padding: 0.55rem 1.1rem;
-	text-decoration: none;
-	text-transform: uppercase;
-	transition: box-shadow .15s ease, transform .15s ease;
-}
-
-.ceam-gallery-more > summary.ceam-button--secondary:hover,
-.ceam-gallery-dialog-button.ceam-button:hover {
-	background: var(--ceam-gallery-button-pink-hover);
-	color: #ffffff;
-}
-
-.ceam-gallery-jump a.ceam-button--primary,
-.ceam-gallery-dialog-previous.ceam-button--primary {
-	background: var(--ceam-gallery-button-blue);
-	box-shadow: var(--ceam-gallery-button-blue-light);
-}
-
-.ceam-gallery-jump a.ceam-button--primary:hover,
-.ceam-gallery-dialog-previous.ceam-button--primary:hover {
-	background: var(--ceam-gallery-button-blue-hover);
-	color: #ffffff;
-}
-
-.ceam-gallery-jump a.ceam-button--primary:active,
-.ceam-gallery-more > summary.ceam-button--secondary:active,
-.ceam-gallery-dialog-button.ceam-button:active {
-	box-shadow: var(--ceam-gallery-button-pressed);
-	transform: translateY(1px);
 }
 
 /* Jump links: one wrapping row of events, whether the
@@ -144,7 +106,7 @@ dialog.ceam-gallery-dialog * {
 }
 
 .ceam-gallery-jump a.ceam-button--primary {
-	min-height: 44px;
+	min-height: var(--ceam-btn-min-height, 44px);
 	padding: 0.45rem 0.9rem;
 }
 
