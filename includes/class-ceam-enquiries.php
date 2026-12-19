@@ -693,7 +693,7 @@ class CEAM_Enquiries {
 	}
 
 	private static function notice_html( $type, $message ) {
-		return '<div class="ceam-notice ceam-notice-' . esc_attr( $type ) . '" role="' . ( 'error' === $type ? 'alert' : 'status' ) . '"><p>' . esc_html( $message ) . '</p></div>';
+		return '<div class="ceam-notice ceam-notice--' . esc_attr( $type ) . '" role="' . ( 'error' === $type ? 'alert' : 'status' ) . '"><p>' . esc_html( $message ) . '</p></div>';
 	}
 
 	/**
@@ -783,7 +783,7 @@ class CEAM_Enquiries {
 		$html .= '</p>';
 		// Marketing consent: separate, unticked, never bundled.
 		$html .= '<p class="ceam-enquiry-field"><label><input type="checkbox" name="ceam_enq_marketing" value="1"' . checked( ! empty( $marketing ), true, false ) . '> ' . esc_html__( 'Optional: email me occasionally about Cosplay Allstars availability for future events. This is separate from this enquiry and you can say no.', 'cosplay-event-attendees-manager' ) . '</label></p>';
-		$html .= '<p><button type="submit" name="ceam_enquiry_submit" value="1">' . esc_html__( 'Send enquiry', 'cosplay-event-attendees-manager' ) . '</button></p>';
+		$html .= '<p><button type="submit" name="ceam_enquiry_submit" value="1" class="ceam-button ceam-button--primary">' . esc_html__( 'Send enquiry', 'cosplay-event-attendees-manager' ) . '</button></p>';
 		$html .= '</form></div>';
 		return $html;
 	}
@@ -1377,7 +1377,7 @@ class CEAM_Enquiries {
 		$action = esc_url( home_url( '/' ) );
 		$html  .= '<section><h2>' . esc_html__( 'Reply', 'cosplay-event-attendees-manager' ) . '</h2><form method="post" action="' . $action . '">' . self::thread_form_fields( 'reply', $token )
 			. '<label for="ceam-thread-reply">' . esc_html__( 'Your message', 'cosplay-event-attendees-manager' ) . '</label><textarea id="ceam-thread-reply" name="ceam_thread_body" rows="6" maxlength="4000"></textarea>'
-			. '<button type="submit">' . esc_html__( 'Send message', 'cosplay-event-attendees-manager' ) . '</button></form></section>';
+			. '<button type="submit" class="ceam-button ceam-button--primary">' . esc_html__( 'Send message', 'cosplay-event-attendees-manager' ) . '</button></form></section>';
 		// Genuinely limited: contact name, phone and preference,
 		// approximate times and the venue. Never the email
 		// address, event, dates, request, status or any internal
@@ -1399,11 +1399,11 @@ class CEAM_Enquiries {
 			$html .= '<option value="' . esc_attr( $key ) . '"' . selected( $enquiry->preferred_contact, $key, false ) . '>' . esc_html( $label ) . '</option>';
 		}
 		$html .= '</select><label><input type="checkbox" name="ceam_thread_venue_not_confirmed" value="1"' . checked( ! $enquiry->venue_confirmed, true, false ) . '> ' . esc_html__( 'Venue not confirmed yet', 'cosplay-event-attendees-manager' ) . '</label>'
-			. '<button type="submit">' . esc_html__( 'Save details', 'cosplay-event-attendees-manager' ) . '</button></form></section>';
+			. '<button type="submit" class="ceam-button ceam-button--primary">' . esc_html__( 'Save details', 'cosplay-event-attendees-manager' ) . '</button></form></section>';
 		$html .= '<section><h2>' . esc_html__( 'Withdraw this enquiry', 'cosplay-event-attendees-manager' ) . '</h2><p>' . esc_html__( 'Withdrawing closes this enquiry and tells the Cosplay Allstars team. It does not by itself cancel an event that has already been arranged, so please say in your message if plans have changed.', 'cosplay-event-attendees-manager' ) . '</p><form method="post" action="' . $action . '">' . self::thread_form_fields( 'withdraw', $token )
 			. '<label for="ceam-thread-withdraw-body">' . esc_html__( 'Message (optional)', 'cosplay-event-attendees-manager' ) . '</label><textarea id="ceam-thread-withdraw-body" name="ceam_thread_body" rows="3" maxlength="4000"></textarea>'
 			. '<label><input type="checkbox" name="ceam_thread_confirm_withdraw" value="1"> ' . esc_html__( 'Yes, withdraw this enquiry.', 'cosplay-event-attendees-manager' ) . '</label>'
-			. '<button type="submit">' . esc_html__( 'Withdraw enquiry', 'cosplay-event-attendees-manager' ) . '</button></form></section>';
+			. '<button type="submit" class="ceam-button ceam-button--danger">' . esc_html__( 'Withdraw enquiry', 'cosplay-event-attendees-manager' ) . '</button></form></section>';
 		self::secure_page( $html );
 	}
 
@@ -1449,7 +1449,7 @@ class CEAM_Enquiries {
 			}
 			// A button, not the link itself, confirms: a mail
 			// scanner opening the link changes nothing.
-			self::secure_page( '<section><p>' . esc_html( sprintf( /* translators: %s: enquiry reference. */ __( 'Confirm this email address for enquiry %s?', 'cosplay-event-attendees-manager' ), $found[1]->reference ) ) . '</p><form method="post" action="' . esc_url( home_url( '/' ) ) . '">' . self::thread_form_fields( 'confirm_email', $token ) . '<button type="submit">' . esc_html__( 'Confirm email address', 'cosplay-event-attendees-manager' ) . '</button></form></section>' );
+			self::secure_page( '<section><p>' . esc_html( sprintf( /* translators: %s: enquiry reference. */ __( 'Confirm this email address for enquiry %s?', 'cosplay-event-attendees-manager' ), $found[1]->reference ) ) . '</p><form method="post" action="' . esc_url( home_url( '/' ) ) . '">' . self::thread_form_fields( 'confirm_email', $token ) . '<button type="submit" class="ceam-button ceam-button--primary">' . esc_html__( 'Confirm email address', 'cosplay-event-attendees-manager' ) . '</button></form></section>' );
 		}
 		if ( ! $is_post ) {
 			$token = sanitize_text_field( wp_unslash( $_GET['ceam_enquiry_thread'] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- see above.
