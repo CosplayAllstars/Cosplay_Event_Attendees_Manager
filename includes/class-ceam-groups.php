@@ -930,12 +930,12 @@ class CEAM_Groups {
 			delete_transient( 'ceam_group_suggestion_result_' . $user_id );
 		}
 		$out = '<div class="ceam-group-suggest">';
-		$out .= '<h3>' . esc_html__( 'Suggest a group', 'cosplay-event-attendees-manager' ) . '</h3>';
+		$out .= '<h3 class="ceam-title">' . esc_html__( 'Suggest a group', 'cosplay-event-attendees-manager' ) . '</h3>';
 		$out .= '<p>' . esc_html__( 'Is a group you belong to missing from the list above? Suggest it here. An administrator will review it, and once it is approved it will appear in the list so you can tick it.', 'cosplay-event-attendees-manager' ) . '</p>';
 		if ( $msg ) {
 			$type  = is_array( $msg ) && isset( $msg['type'] ) ? $msg['type'] : 'info';
 			$text  = is_array( $msg ) && isset( $msg['message'] ) ? $msg['message'] : $msg;
-			$class = 'error' === $type ? 'ceam-notice-error' : 'ceam-notice-success';
+			$class = 'error' === $type ? 'ceam-notice--error' : 'ceam-notice--success';
 			$role  = 'error' === $type ? 'alert' : 'status';
 			$out  .= '<div class="ceam-notice ' . $class . '" role="' . $role . '"><p>' . esc_html( $text ) . '</p></div>';
 		}
@@ -947,7 +947,7 @@ class CEAM_Groups {
 			. '<p><label>' . esc_html__( 'Website', 'cosplay-event-attendees-manager' ) . '<br><input type="url" name="ceam_group_suggest_website" maxlength="255"></label></p>'
 			. '<p><label>' . esc_html__( 'Facebook', 'cosplay-event-attendees-manager' ) . '<br><input type="url" name="ceam_group_suggest_facebook" maxlength="255"></label></p>'
 			. '<p><label>' . esc_html__( 'Instagram', 'cosplay-event-attendees-manager' ) . '<br><input type="url" name="ceam_group_suggest_instagram" maxlength="255"></label></p>'
-			. '<p><button type="submit" name="ceam_group_suggest" value="1">' . esc_html__( 'Suggest group', 'cosplay-event-attendees-manager' ) . '</button></p>'
+			. '<p><button type="submit" name="ceam_group_suggest" value="1" class="ceam-button ceam-button--primary">' . esc_html__( 'Suggest group', 'cosplay-event-attendees-manager' ) . '</button></p>'
 			. '</form></div>';
 		return $out;
 	}
@@ -969,7 +969,7 @@ class CEAM_Groups {
 		if ( ! $groups ) {
 			return '';
 		}
-		$out = '<section class="ceam-profile-groups"><h3>' . esc_html__( 'Also a member of', 'cosplay-event-attendees-manager' ) . '</h3><ul class="ceam-group-list">';
+		$out = '<section class="ceam-profile-groups"><h3 class="ceam-title">' . esc_html__( 'Also a member of', 'cosplay-event-attendees-manager' ) . '</h3><ul class="ceam-group-list">';
 		foreach ( $groups as $group ) {
 			$out .= '<li class="ceam-group-item">';
 			if ( $group->logo_attachment_id ) {
@@ -1019,7 +1019,7 @@ class CEAM_Groups {
 		$groups = $args ? $wpdb->get_results( $wpdb->prepare( $sql, $args ) ) : $wpdb->get_results( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- the no-search query has no placeholders; the search query is prepared above.
 
 		$output  = '<div class="ceam-groups-public">';
-		$output .= '<form method="get" class="ceam-view-filters"><label>' . esc_html__( 'Search groups', 'cosplay-event-attendees-manager' ) . ' <input type="search" name="ceam_group_search" value="' . esc_attr( $search ) . '"></label><button type="submit">' . esc_html__( 'Search', 'cosplay-event-attendees-manager' ) . '</button></form>';
+		$output .= '<form method="get" class="ceam-view-filters"><label>' . esc_html__( 'Search groups', 'cosplay-event-attendees-manager' ) . ' <input type="search" name="ceam_group_search" value="' . esc_attr( $search ) . '"></label><button type="submit" class="ceam-button ceam-button--primary">' . esc_html__( 'Search', 'cosplay-event-attendees-manager' ) . '</button></form>';
 
 		if ( empty( $groups ) ) {
 			$output .= '<p>' . esc_html__( '' !== $search ? 'No groups match your search.' : 'No groups are listed yet.', 'cosplay-event-attendees-manager' ) . '</p>';
