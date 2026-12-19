@@ -1260,7 +1260,15 @@ class CEAM_Enquiries {
 		return $enquiry ? array( $row, $enquiry ) : null;
 	}
 
-	/** No cache, no index, no referrer, no framing, nothing external. */
+	/**
+	 * No cache, no index, no referrer, no framing, nothing external.
+	 *
+	 * 0.90.0: these pages never load the front end stylesheets,
+	 * so the Buttons settings reach their buttons through
+	 * CEAM_Button_Style::secure_page_css(), printed into the
+	 * same inline stylesheet: the same variables and a
+	 * miniature of the standard rules, from the same source.
+	 */
 	private static function secure_page( $body, $status = 200 ) {
 		nocache_headers();
 		header( 'Cache-Control: no-store, private' );
@@ -1271,7 +1279,7 @@ class CEAM_Enquiries {
 		status_header( $status );
 		$title = __( 'Your Cosplay Allstars enquiry', 'cosplay-event-attendees-manager' );
 		echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><meta name="referrer" content="no-referrer"><title>' . esc_html( $title ) . '</title>';
-		echo '<style>body{font-family:system-ui,sans-serif;line-height:1.5;margin:0;background:#f6f6f6;color:#1d1d1d}main{max-width:44rem;margin:0 auto;padding:1rem}section{background:#fff;border:1px solid #ccc;border-radius:.5rem;padding:1rem;margin:1rem 0}label{display:block;font-weight:600;margin:.7rem 0 .2rem}input,select,textarea{box-sizing:border-box;width:100%;padding:.55rem;font:inherit}input[type=checkbox]{width:auto}button{font:inherit;padding:.6rem 1rem;margin-top:.8rem}.message{border-top:1px solid #ddd;padding:.7rem 0}.notice{border-left:4px solid #2271b1;background:#fff;padding:.7rem 1rem}.error{border-color:#b32d2e}small{color:#555}</style>';
+		echo '<style>body{font-family:system-ui,sans-serif;line-height:1.5;margin:0;background:#f6f6f6;color:#1d1d1d}main{max-width:44rem;margin:0 auto;padding:1rem}section{background:#fff;border:1px solid #ccc;border-radius:.5rem;padding:1rem;margin:1rem 0}label{display:block;font-weight:600;margin:.7rem 0 .2rem}input,select,textarea{box-sizing:border-box;width:100%;padding:.55rem;font:inherit}input[type=checkbox]{width:auto}button{font:inherit;padding:.6rem 1rem;margin-top:.8rem}.message{border-top:1px solid #ddd;padding:.7rem 0}.notice{border-left:4px solid #2271b1;background:#fff;padding:.7rem 1rem}.error{border-color:#b32d2e}small{color:#555}' . CEAM_Button_Style::secure_page_css() . '</style>';
 		echo '</head><body><main><h1>' . esc_html( $title ) . '</h1>' . $body . '</main></body></html>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built and escaped by the callers above.
 		exit;
 	}
