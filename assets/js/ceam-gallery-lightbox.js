@@ -216,7 +216,7 @@
 		counter.setAttribute('aria-live', 'polite');
 		var close = document.createElement('button');
 		close.type = 'button';
-		close.className = 'ceam-gallery-dialog-button ceam-gallery-dialog-close';
+		close.className = 'ceam-gallery-dialog-button ceam-gallery-dialog-close ceam-button ceam-button--neutral';
 		close.textContent = 'Close';
 		close.setAttribute('aria-label', 'Close photo');
 		top.appendChild(counter);
@@ -237,7 +237,7 @@
 		bottom.className = 'ceam-gallery-dialog-bottom';
 		var previous = document.createElement('button');
 		previous.type = 'button';
-		previous.className = 'ceam-gallery-dialog-button ceam-gallery-dialog-previous';
+		previous.className = 'ceam-gallery-dialog-button ceam-gallery-dialog-previous ceam-button ceam-button--primary';
 		previous.textContent = 'Previous';
 		previous.setAttribute('aria-label', 'Previous photo');
 		var caption = document.createElement('p');
@@ -248,7 +248,7 @@
 		original.setAttribute('aria-label', 'Open the full size photo');
 		var next = document.createElement('button');
 		next.type = 'button';
-		next.className = 'ceam-gallery-dialog-button ceam-gallery-dialog-next';
+		next.className = 'ceam-gallery-dialog-button ceam-gallery-dialog-next ceam-button ceam-button--secondary';
 		next.textContent = 'Next';
 		next.setAttribute('aria-label', 'Next photo');
 		bottom.appendChild(previous);
