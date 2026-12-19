@@ -148,7 +148,7 @@ class CEAM_Feature_Notice {
 		$out    .= '<input type="hidden" name="action" value="ceam_dismiss_feature_notice">';
 		$out    .= '<input type="hidden" name="ceam_feature_notice_id" value="' . esc_attr( $notice['id'] ) . '">';
 		$out    .= wp_nonce_field( 'ceam_dismiss_feature_notice_' . $notice['id'], 'ceam_feature_notice_nonce', true, false );
-		$out    .= '<button type="submit">' . esc_html__( 'Dismiss', 'cosplay-event-attendees-manager' ) . '</button>';
+		$out    .= '<button type="submit" class="ceam-button ceam-button--secondary">' . esc_html__( 'Dismiss', 'cosplay-event-attendees-manager' ) . '</button>';
 		$out    .= '</form></section>';
 		return $out;
 	}
