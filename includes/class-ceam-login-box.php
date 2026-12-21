@@ -22,6 +22,103 @@ class CEAM_Login_Box {
 		add_shortcode( 'ceam_login', array( __CLASS__, 'render_login' ) );
 		add_filter( 'login_redirect', array( __CLASS__, 'member_login_redirect' ), 10, 3 );
 		add_filter( 'show_admin_bar', array( __CLASS__, 'member_admin_bar' ), 20 );
+		// 0.90.2: the floating member menu (see render_floating_menu()).
+		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'enqueue_floating_assets' ) );
+		add_action( 'wp_footer', array( __CLASS__, 'render_floating_menu' ) );
+	}
+
+	/**
+	 * Whether the floating member menu is on (0.90.2).
+	 *
+	 * On by default; a site can turn the whole presentation off
+	 * with the ceam_floating_menu_enabled filter and go back to
+	 * placing [ceam_login] in a header widget, which is unchanged.
+	 * No admin setting: where the member menu lives is a
+	 * structural choice of the site design (Simon's design,
+	 * 2026-12-21), not a day to day option, the same reasoning
+	 * member_login_redirect() records for its own rule.
+	 *
+	 * @return bool
+	 */
+	private static function floating_menu_enabled() {
+		return (bool) apply_filters( 'ceam_floating_menu_enabled', true );
+	}
+
+	/**
+	 * Load the public stylesheet and script for the floating
+	 * menu (0.90.2). The menu prints on every front end page,
+	 * so its assets load on every front end page while it is
+	 * enabled: the same files the header widget already loaded
+	 * site wide before 0.90.2, through the same handles.
+	 *
+	 * @return void
+	 */
+	public static function enqueue_floating_assets() {
+		if ( ! self::floating_menu_enabled() ) {
+			return;
+		}
+		wp_enqueue_style( 'ceam-public' );
+		wp_enqueue_script( 'ceam-public' );
+	}
+
+	/**
+	 * The floating member menu (0.90.2, Simon's design,
+	 * 2026-12-21).
+	 *
+	 * Until now the member menu reached the header through the
+	 * [ceam_login] shortcode placed in a theme header widget.
+	 * On phones in portrait the theme's mobile header did not
+	 * render that widget at all, so there was no icon to open
+	 * the panel (Simon, 2026-12-21: landscape had to be used
+	 * to reach it), and the plugin's own phone stylesheet,
+	 * written for a widget inside the theme's slide in menu,
+	 * stacked the open panel vertically in the page flow.
+	 * Simon's replacement: the plugin prints its own small
+	 * icon, fixed in the top right corner of the screen at
+	 * every width, and the panel pops out to the left and
+	 * below it, for the login form and the member links alike,
+	 * styled entirely by the plugin and independent of the
+	 * theme's header and widget areas.
+	 *
+	 * The markup is the existing renderers unchanged, wrapped
+	 * in .ceam-float-menu: render_member_menu() when signed
+	 * in, render_login_widget() when not, with the same
+	 * post login destination render_login() computes. The
+	 * existing ceam-public.js wiring drives it unchanged (it
+	 * binds every .ceam-user-menu on the page). Presentation
+	 * lives in the 0.90.2 block of ceam-public.css. One
+	 * deliberate difference from the shortcode: without
+	 * JavaScript the floating panel stays hidden rather than
+	 * showing in place, because a fixed overlay must never
+	 * sit open over the page; the login page and any in
+	 * content [ceam_login] keep the no JavaScript fallback.
+	 * The plugin's own display dashboards (the /dashboards/
+	 * screens) are skipped: they are presentation displays,
+	 * not browsing pages.
+	 *
+	 * @return void
+	 */
+	public static function render_floating_menu() {
+		if ( is_admin() || ! self::floating_menu_enabled() ) {
+			return;
+		}
+		$path = isset( $_SERVER['REQUEST_URI'] ) ? wp_parse_url( esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ), PHP_URL_PATH ) : '';
+		if ( is_string( $path ) && 0 === strpos( $path, '/dashboards/' ) ) {
+			return;
+		}
+		$out = '<div class="ceam-float-menu"><div class="ceam-login-box">';
+		if ( is_user_logged_in() ) {
+			$out .= self::render_member_menu();
+		} else {
+			$redirect = self::dashboard_url();
+			if ( isset( $_GET['redirect_to'] ) ) {
+				$requested = esc_url_raw( wp_unslash( $_GET['redirect_to'] ) );
+				$redirect  = wp_validate_redirect( $requested, $redirect );
+			}
+			$out .= self::render_login_widget( $redirect );
+		}
+		$out .= '</div></div>';
+		echo $out; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built by the escaped renderers above.
 	}
 
 	/**
