@@ -2286,8 +2286,8 @@ h2.ceam-title {
 
 /* 0.90.2: the floating member menu (Simon's design,
    2026-12-21; see CEAM_Login_Box::render_floating_menu()).
-   The plugin prints the member menu itself in a fixed
-   wrapper at the top right corner of the screen, instead
+   The plugin prints the member menu itself in a wrapper
+   positioned at the top right corner of the page, instead
    of relying on a theme header widget the phone header
    may not render. The toggle and panel are the existing
    .ceam-user-menu markup and wiring; everything below is
@@ -2301,13 +2301,28 @@ h2.ceam-title {
    this context only, so the disc reads as a floating
    button over any page background, as in the mockup
    Simon approved. Without JavaScript the floating panel
-   stays hidden (the toggle stays hidden too): a fixed
-   overlay must never sit open over the page, and the
-   login page remains the no JavaScript route in. */
+   stays hidden (the toggle stays hidden too): an overlay
+   must never sit open over the page, and the login page
+   remains the no JavaScript route in. The wrapper is
+   position: absolute, not fixed (Simon's clarification,
+   2026-12-21): top right of the page, scrolling away
+   with the content rather than pinned to the screen.
+   0.90.3: Simon's phone check of 0.90.2 showed two
+   offset circles, because the ring and shadow sat on
+   the whole toggle button, which is wider than the
+   disc (it also holds the caret), so the white button
+   showed behind the disc as a second circle. The ring
+   and shadow now sit on the discs themselves, the
+   button is transparent again, the caret is hidden in
+   this context so the button hugs the disc exactly,
+   and the wrapper sits tighter into the corner (8px).
+   The same check found the open login panel too long
+   vertically in landscape, so at 922px and above the
+   floating login form lays out in a row (below). */
 .ceam-float-menu {
-	position: fixed;
-	top: 12px;
-	right: 12px;
+	position: absolute;
+	top: 8px;
+	right: 8px;
 	z-index: 99990;
 }
 
@@ -2328,10 +2343,37 @@ body.admin-bar .ceam-float-menu {
 	max-width: none;
 }
 
+/* 0.90.3: the button itself is fully transparent, as in
+   the base rules; the ring and shadow live on the discs
+   (next rule), never on the button, whose box is wider
+   than the disc and showed as a second offset circle. */
 .ceam-float-menu .ceam-user-menu-button {
-	border: 2px solid #1c1c1c !important;
-	box-shadow: 3px 3px 0 #1c1c1c !important;
-	background: #ffffff !important;
+	background: transparent !important;
+	border: 0 !important;
+	box-shadow: none !important;
+}
+
+/* The discs carry the ring and shadow. Both are already
+   38px circles with overflow hidden; border-box keeps
+   the ring inside that 38px, and the avatar image is
+   sized to fill the span's content box so the ring
+   never leaves it off centre. */
+.ceam-float-menu .ceam-user-menu-avatar,
+.ceam-float-menu .ceam-login-menu-icon {
+	border: 2px solid #1c1c1c;
+	box-shadow: 3px 3px 0 #1c1c1c;
+	box-sizing: border-box;
+}
+
+.ceam-float-menu .ceam-user-menu-avatar img {
+	width: 100% !important;
+	height: 100% !important;
+}
+
+/* No caret in the floating context: the disc alone is
+   the button, and the button box hugs it exactly. */
+.ceam-float-menu .ceam-user-menu-caret {
+	display: none;
 }
 
 .ceam-float-menu .ceam-user-menu-panel {
@@ -2368,6 +2410,42 @@ body.admin-bar .ceam-float-menu {
 	.ceam-float-menu .ceam-login-menu.ceam-user-menu-js .ceam-user-menu-panel {
 		width: min(17em, calc(100vw - 24px));
 		box-shadow: 0 0.4em 1em rgba(0, 0, 0, 0.18);
+	}
+}
+
+/* 0.90.3: at desktop and landscape widths the stacked
+   login form makes the floating panel too long
+   vertically (Simon, 2026-12-21), so in the floating
+   context only the form becomes a wrapping flex row:
+   username and password side by side, remember me and
+   the Log in button sharing the line below, and the
+   panel sized to fit, capped to the screen. The note
+   line is outside the form and stays full width above
+   it. Narrow widths keep the stacked form unchanged,
+   and the panel rule reuses the exact selector of the
+   floating min-width rule above so it wins on order. */
+@media (min-width: 922px), (orientation: landscape) and (min-width: 640px) {
+	.ceam-float-menu .ceam-login-menu.ceam-user-menu-js .ceam-user-menu-panel {
+		width: max-content;
+		min-width: 0;
+		max-width: calc(100vw - 24px);
+	}
+
+	.ceam-float-menu .ceam-login-menu form {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: flex-end;
+		gap: 0 0.8em;
+	}
+
+	.ceam-float-menu .ceam-login-menu form p.login-username,
+	.ceam-float-menu .ceam-login-menu form p.login-password {
+		flex: 1 1 11em;
+	}
+
+	.ceam-float-menu .ceam-login-menu form p.login-remember,
+	.ceam-float-menu .ceam-login-menu form p.login-submit {
+		flex: 0 1 auto;
 	}
 }
 
