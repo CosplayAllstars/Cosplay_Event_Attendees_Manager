@@ -2284,6 +2284,93 @@ h2.ceam-title {
 	}
 }
 
+/* 0.90.2: the floating member menu (Simon's design,
+   2026-12-21; see CEAM_Login_Box::render_floating_menu()).
+   The plugin prints the member menu itself in a fixed
+   wrapper at the top right corner of the screen, instead
+   of relying on a theme header widget the phone header
+   may not render. The toggle and panel are the existing
+   .ceam-user-menu markup and wiring; everything below is
+   scoped to .ceam-float-menu, so [ceam_login] in a widget
+   or in page content is untouched, including its no
+   JavaScript in place panel and the 0.59.1 phone block
+   above, which still governs those placements.
+   The wrapper clears the WordPress admin bar when it is
+   showing (32px tall, 46px at and below 782px). The
+   toggle gains a dark ring and a hard offset shadow in
+   this context only, so the disc reads as a floating
+   button over any page background, as in the mockup
+   Simon approved. Without JavaScript the floating panel
+   stays hidden (the toggle stays hidden too): a fixed
+   overlay must never sit open over the page, and the
+   login page remains the no JavaScript route in. */
+.ceam-float-menu {
+	position: fixed;
+	top: 12px;
+	right: 12px;
+	z-index: 99990;
+}
+
+body.admin-bar .ceam-float-menu {
+	top: 44px;
+}
+
+@media (max-width: 782px) {
+	body.admin-bar .ceam-float-menu {
+		top: 58px;
+	}
+}
+
+.ceam-float-menu .ceam-user-menu {
+	display: block;
+	position: relative;
+	width: auto;
+	max-width: none;
+}
+
+.ceam-float-menu .ceam-user-menu-button {
+	border: 2px solid #1c1c1c !important;
+	box-shadow: 3px 3px 0 #1c1c1c !important;
+	background: #ffffff !important;
+}
+
+.ceam-float-menu .ceam-user-menu-panel {
+	display: none;
+}
+
+.ceam-float-menu .ceam-user-menu:not(.ceam-login-menu) .ceam-user-menu-panel {
+	width: max-content;
+	max-width: calc(100vw - 24px);
+}
+
+.ceam-float-menu .ceam-login-menu.ceam-user-menu-js .ceam-user-menu-panel {
+	min-width: min(17em, calc(100vw - 24px));
+}
+
+/* At phone widths the 0.59.1 block above makes panels
+   static and full width for in flow placements. In the
+   floating wrapper the panel stays a dropdown at every
+   width: absolute under the toggle, opening to the left,
+   capped to the screen with the wrapper's own shadow. */
+@media (max-width: 921px) {
+	.ceam-float-menu .ceam-user-menu-js .ceam-user-menu-panel,
+	.ceam-float-menu .ceam-login-menu.ceam-user-menu-js .ceam-user-menu-panel {
+		position: absolute;
+		right: 0;
+		top: calc(100% + 10px);
+		width: max-content;
+		min-width: 0;
+		max-width: calc(100vw - 24px);
+		margin-top: 0;
+		box-shadow: 5px 5px 0 #1c1c1c;
+	}
+
+	.ceam-float-menu .ceam-login-menu.ceam-user-menu-js .ceam-user-menu-panel {
+		width: min(17em, calc(100vw - 24px));
+		box-shadow: 0 0.4em 1em rgba(0, 0, 0, 0.18);
+	}
+}
+
 /* Member awards (0.33.0): the awards section on the member
    detail page, on My Profile and in the [ceam_my_awards]
    shortcode - one shared renderer, so one set of rules. Since
