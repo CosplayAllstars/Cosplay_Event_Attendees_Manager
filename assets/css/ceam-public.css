@@ -3195,6 +3195,13 @@ body.admin-bar .ceam-float-menu {
 	margin: 0.25em 0 0;
 }
 
+/* The group's total member profile views (0.93.0), in
+   the location line's rhythm. The line itself is only
+   ever printed for a logged in viewer. */
+.ceam-group-card-views {
+	margin: 0.25em 0 0;
+}
+
 .ceam-group-card-description {
 	margin: 0.75em 0 0;
 }
