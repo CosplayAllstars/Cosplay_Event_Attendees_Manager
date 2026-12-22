@@ -2256,6 +2256,8 @@ class CEAM_Member_Portal {
 			<?php endif; ?>
 			<?php $visibility_labels = self::get_profile_visibility_labels(); ?>
 			<p class="ceam-notice"><?php echo esc_html( sprintf( __( 'Your profile is set to %s.', 'cosplay-event-attendees-manager' ), isset( $visibility_labels[ $visibility ] ) ? $visibility_labels[ $visibility ] : $visibility_labels[ self::get_default_profile_visibility() ] ) ); ?></p>
+			<?php // 0.93.0: the member's own profile view count. CEAM_Profile_Views applies every gate (tracking on, the member visibility setting, the release date) and returns nothing until all of them allow the line, so counting can run quietly from install.
+			echo CEAM_Profile_Views::own_views_line( $user_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- the line is built with escaped values in CEAM_Profile_Views. ?>
 			<?php if ( $member ) : ?>
 			<?php echo self::render_profile_hero( $member, $own_characters, $edit_url ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- hero HTML built with escaped values in render_profile_hero(). ?>
 			<?php endif; ?>
@@ -3007,6 +3009,13 @@ class CEAM_Member_Portal {
 		// linked entry year, inside Member since - never an
 		// event, a character or any contact detail.
 		$characters = self::get_member_character_rows( $member_id );
+		// 0.93.0: count the view, now that every access
+		// check above has passed and the profile is really
+		// being shown. CEAM_Profile_Views applies the
+		// counting rules itself (never an administrator,
+		// never the member themselves) and fails silently,
+		// so counting can never break this page.
+		CEAM_Profile_Views::record( $member_id );
 		$out  = '<article class="ceam-member-detail">';
 		$out .= '<p><a href="' . esc_url( self::get_directory_url() ) . '">' . esc_html__( 'Back to member directory', 'cosplay-event-attendees-manager' ) . '</a></p>';
 		$out .= self::render_profile_hero( $member, $characters );
