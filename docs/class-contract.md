@@ -4,18 +4,19 @@ The standard front end classes of the Cosplay Event Attendees Manager
 plugin: what they are, what they are for, and the rules that keep them
 standard. Written for 0.91.0, the release that added the Brand kit
 admin screen, and kept current under the maintenance rule at the end
-of this document.
+of this document. Since 0.94.0 the kit lives on the Branding screen,
+beside the editor that sets what it shows.
 
 The system in one paragraph: front end components are built from a
 small set of standard classes, one base class plus `--` modifiers in
 the house pattern. The plugin's own stylesheets hold layout for those
-classes; the visual treatment of buttons comes from the Buttons tab
-on CEAM Settings, delivered as CSS variables by `CEAM_Button_Style`,
-so the look survives a theme change. Headings take the theme's
-typography whole. The Brand kit screen (Event Attendees, Settings
-section) renders every component in this contract from its real
-classes and the live settings, and is the visual check for the whole
-system.
+classes; the visual treatment of buttons comes from the button
+settings edited on the Branding screen, delivered as CSS variables
+by `CEAM_Button_Style`, so the look survives a theme change. Headings
+take the theme's typography whole. The Branding screen (Event
+Attendees, Settings section) renders every component in this contract
+from its real classes and the live settings, and is the visual check
+for the whole system.
 
 ## Buttons
 
@@ -180,8 +181,9 @@ them is to be swept up by a broad selector in a later pass.
 7. **Admin screens.** Plain WordPress classes throughout
    (`button`, `widefat`, `nav-tab` and the rest). Admin buttons never
    carry `.ceam-button`, and `ceam-admin.css` holds no front end
-   component rules. The Brand kit is the one deliberate crossing: its
-   frame is plain admin, and only its examples carry the front end
+   component rules. The Branding screen is the one deliberate
+   crossing: its frame is plain admin, its editor edits the real
+   button settings, and only its examples carry the front end
    classes, from the front end stylesheets loaded for that page
    only.
 8. **The secure enquiry pages.** They print their own stylesheet and
@@ -192,9 +194,9 @@ them is to be swept up by a broad selector in a later pass.
 
 ## The maintenance rule
 
-Adding or renaming a standard class updates the Brand kit template
-(`includes/class-ceam-brand-kit.php`) and this document in the same
-release. The Brand kit is the standing visual regression check:
-after any plugin update or theme change, open it and compare the
-examples against its values table. If the examples look right, every
-surface built from these classes looks right.
+Adding or renaming a standard class updates the Branding screen
+template (`includes/class-ceam-branding.php`) and this document in
+the same release. The Branding screen is the standing visual
+regression check: after any plugin update or theme change, open it
+and compare the examples against its values table. If the examples
+look right, every surface built from these classes looks right.

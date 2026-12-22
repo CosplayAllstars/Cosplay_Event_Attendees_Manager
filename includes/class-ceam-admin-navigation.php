@@ -87,7 +87,7 @@ class CEAM_Admin_Navigation {
 			'settings'      => array(
 				'slug'    => 'ceam-settings',
 				'label'   => __( 'Settings', 'cosplay-event-attendees-manager' ),
-				'screens' => array( 'ceam-settings', 'ceam-admin-help', 'ceam-brand-kit' ),
+				'screens' => array( 'ceam-settings', 'ceam-admin-help', 'ceam-branding' ),
 			),
 		);
 	}
@@ -384,7 +384,7 @@ class CEAM_Admin_Navigation {
 			'settings'   => array(
 				'ceam-settings'   => __( 'Settings', 'cosplay-event-attendees-manager' ),
 				'ceam-admin-help' => __( 'Admin Help', 'cosplay-event-attendees-manager' ),
-				'ceam-brand-kit'  => __( 'Brand kit', 'cosplay-event-attendees-manager' ),
+				'ceam-branding'   => __( 'Branding', 'cosplay-event-attendees-manager' ),
 			),
 		);
 		// An event tool opened with no event chosen has no workspace

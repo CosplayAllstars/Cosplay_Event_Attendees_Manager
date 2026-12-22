@@ -518,6 +518,25 @@
 }
 .ceam-settings-save { margin: 16px 0 0; }
 
+/* Branding (0.94.0): the button settings editor and the
+   examples it styles in two columns where there is room
+   for them, the preview stacked under the editor below
+   that width. The editor is built from the Settings
+   panels above; only the layout and the panel spacing
+   inside the editor column are new. */
+.ceam-branding-layout {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 20px;
+	align-items: start;
+	margin-top: 16px;
+}
+.ceam-branding-layout > div { min-width: 0; }
+@media screen and (min-width: 1201px) {
+	.ceam-branding-layout { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+}
+.ceam-branding-editor .ceam-settings-panel { margin-top: 20px; }
+
 /* Award matrix (0.83.0): plain WordPress admin. One scroll
    box, sticky headings and member names, changed cells in
    the WordPress warning tint. */
