@@ -1073,6 +1073,11 @@ class CEAM_Groups {
 		if ( $links ) {
 			$html .= '<p class="ceam-group-card-links">' . implode( '', $links ) . '</p>';
 		}
+		// 0.93.0: the group's total member profile views.
+		// CEAM_Profile_Views returns the line only for a
+		// logged in viewer (group totals are members only,
+		// never public) and only while tracking is on.
+		$html .= CEAM_Profile_Views::group_views_line( (int) $group->id );
 		$html .= '</article>';
 		return $html;
 	}

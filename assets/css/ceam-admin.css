@@ -463,6 +463,9 @@
 .ceam-overview-counts th,
 .ceam-overview-counts td { padding: 5px 0; text-align: left; font-weight: 400; }
 .ceam-overview-counts td { text-align: right; font-weight: 600; font-size: 16px; }
+/* The Allstars in numbers panel (0.93.0) sits under the
+   Overview grid as its own full width panel. */
+.ceam-overview-stats { margin-top: 20px; }
 .ceam-next-events li { margin: 0 0 16px; }
 .ceam-next-events span { color: #646970; }
 @media screen and (max-width: 1100px) {

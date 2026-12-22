@@ -794,6 +794,30 @@ class CEAM_Database {
 			KEY visit_date (visit_date)
 		) $charset_collate;";
 
+		// 0.93.0: member profile view counters (schema
+		// 1.18.0). One row per member per period, holding a
+		// count and nothing else: no cookie, no IP address,
+		// no visitor identity and no row per view, exactly
+		// as the dashboard visits table above. A period is
+		// a day (YYYY-MM-DD) while it is recent and a month
+		// (YYYY-MM) once the daily rollup has folded it, so
+		// the column is varchar(10) and the member and
+		// period together are the primary key, letting one
+		// atomic insert start a period or add to it. A new
+		// table, so there is no data to migrate and no
+		// existing row is touched. Like dashboard_visits it
+		// is deliberately not one of the tables the upgrade
+		// refuses to finish without (see the check below):
+		// it holds counts only, and a counter must never
+		// take the site down with it.
+		$sql[] = "CREATE TABLE {$tables['profile_views']} (
+			user_id bigint(20) unsigned NOT NULL,
+			period varchar(10) NOT NULL,
+			view_count bigint(20) unsigned NOT NULL DEFAULT 0,
+			PRIMARY KEY  (user_id,period),
+			KEY period (period)
+		) $charset_collate;";
+
 		// 0.76.0: member history queries (schema 1.13.0).
 		// Two new additive tables and no change to history,
 		// events or registrations. A query is private to its
@@ -906,7 +930,9 @@ class CEAM_Database {
 			// does nothing while it is missing, and the Reports
 			// screen retries the install once and says so
 			// plainly if it is still not there.
-			if ( 'dashboard_visits' === $table_key ) {
+			// 0.93.0: the profile view counters table is in
+			// the same position, for the same reason.
+			if ( in_array( $table_key, array( 'dashboard_visits', 'profile_views' ), true ) ) {
 				continue;
 			}
 			$found = $wpdb->get_var(
@@ -1217,6 +1243,7 @@ class CEAM_Database {
 			'enquiry_tokens'   => $wpdb->prefix . 'ceam_enquiry_tokens',
 			'enquiry_activity' => $wpdb->prefix . 'ceam_enquiry_activity',
 			'dashboard_visits' => $wpdb->prefix . 'ceam_dashboard_visits',
+			'profile_views'    => $wpdb->prefix . 'ceam_profile_views',
 			'history_queries'  => $wpdb->prefix . 'ceam_history_queries',
 			'history_query_log' => $wpdb->prefix . 'ceam_history_query_log',
 			'mail_campaigns'   => $wpdb->prefix . 'ceam_mail_campaigns',
