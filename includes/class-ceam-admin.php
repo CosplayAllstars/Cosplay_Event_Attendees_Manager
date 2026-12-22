@@ -182,6 +182,13 @@ class CEAM_Admin {
 	 * defaults is a separate admin-post form on the tab,
 	 * as the test email is on Email.
 	 *
+	 * 0.92.0 adds a ninth tab, Registration (group
+	 * ceam_settings_registration, one option: the five
+	 * signup question slots CEAM_Signup_Questions owns),
+	 * under the same rule: the tab's form contains that
+	 * one option and no other, and the module renders
+	 * the tab's fields.
+	 *
 	 * @return array Tab key to label, group and save pattern.
 	 */
 	private function settings_tabs() {
@@ -193,6 +200,7 @@ class CEAM_Admin {
 			'dashboards' => array( 'label' => __( 'Dashboards', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_dashboards', 'top_save' => true ),
 			'for-fun'    => array( 'label' => __( 'For Fun', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_for_fun', 'top_save' => true ),
 			'buttons'    => array( 'label' => __( 'Buttons', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_buttons', 'top_save' => true ),
+			'registration' => array( 'label' => __( 'Registration', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_registration', 'top_save' => true ),
 			'advanced'   => array( 'label' => __( 'Advanced', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_advanced', 'top_save' => false ),
 		);
 	}
@@ -506,6 +514,11 @@ class CEAM_Admin {
 		foreach ( CEAM_Button_Style::defaults() as $ceam_btn_option => $ceam_btn_default ) {
 			register_setting( 'ceam_settings_buttons', $ceam_btn_option, array( 'sanitize_callback' => function ( $value ) use ( $ceam_btn_option ) { return CEAM_Button_Style::sanitize_value( $ceam_btn_option, $value ); }, 'default' => $ceam_btn_default ) );
 		}
+		// 0.92.0: the Registration tab's one option, the
+		// five signup question slots, registered with the
+		// starter set as its default and sanitised by the
+		// module that owns it, CEAM_Signup_Questions.
+		register_setting( 'ceam_settings_registration', CEAM_Signup_Questions::OPTION, array( 'sanitize_callback' => array( 'CEAM_Signup_Questions', 'sanitize_questions' ), 'default' => CEAM_Signup_Questions::defaults() ) );
 	}
 
 	/**
@@ -1150,6 +1163,13 @@ class CEAM_Admin {
 			</form>
 				</section>
 			</div>
+			<?php elseif ( 'registration' === $ceam_tab ) : ?>
+			<form method="post" action="options.php" data-ceam-settings-form="1">
+				<?php settings_fields( $ceam_tabs[ $ceam_tab ]['group'] ); ?>
+				<?php if ( $ceam_tabs[ $ceam_tab ]['top_save'] ) { $this->settings_save_button( $ceam_tab ); } ?>
+				<?php CEAM_Signup_Questions::render_settings_fields(); ?>
+				<?php $this->settings_save_button( $ceam_tab ); ?>
+			</form>
 			<?php elseif ( 'advanced' === $ceam_tab ) : ?>
 			<div class="ceam-settings-grid">
 				<form class="ceam-settings-panel ceam-settings-panel-wide" method="post" action="options.php" data-ceam-settings-form="1">
