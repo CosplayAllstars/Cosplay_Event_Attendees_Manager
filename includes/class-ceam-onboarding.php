@@ -786,6 +786,23 @@ class CEAM_Onboarding {
 									<?php endif; ?>
 								</td>
 							</tr>
+							<?php if ( 'pending' === $tab ) : ?>
+								<?php // 0.92.0: the applicant's signup answers, when they gave any, so the decision is never made on a name and an email alone. ?>
+								<?php $signup_answers = CEAM_Signup_Questions::answers_for_user( $user->ID ); ?>
+								<?php if ( $signup_answers ) : ?>
+									<tr>
+										<td colspan="5">
+											<strong><?php esc_html_e( 'Signup answers', 'cosplay-event-attendees-manager' ); ?></strong>
+											<dl>
+												<?php foreach ( $signup_answers as $signup_answer ) : ?>
+													<dt><?php echo esc_html( $signup_answer['question'] ); ?></dt>
+													<dd><?php echo '' !== $signup_answer['answer'] ? nl2br( esc_html( $signup_answer['answer'] ) ) : esc_html__( 'No answer given.', 'cosplay-event-attendees-manager' ); ?></dd>
+												<?php endforeach; ?>
+											</dl>
+										</td>
+									</tr>
+								<?php endif; ?>
+							<?php endif; ?>
 						<?php endforeach; ?>
 					</tbody>
 				</table>

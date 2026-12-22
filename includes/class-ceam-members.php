@@ -514,6 +514,18 @@ class CEAM_Members {
 				<tr><th scope="row"><?php esc_html_e( 'Ever registered', 'cosplay-event-attendees-manager' ); ?></th><td><?php echo esc_html( $ever_registered ? __( 'Yes', 'cosplay-event-attendees-manager' ) : __( 'No', 'cosplay-event-attendees-manager' ) ); ?></td></tr>
 			</tbody>
 		</table>
+		<?php $signup_answers = CEAM_Signup_Questions::answers_for_user( $member_id ); ?>
+		<?php if ( $signup_answers ) : ?>
+		<h2><?php esc_html_e( 'Signup answers', 'cosplay-event-attendees-manager' ); ?></h2>
+		<p><?php esc_html_e( 'The answers this member gave to the registration questions when they signed up, with the wording as it stood then. Administrators only: they are never shown on the site or to other members.', 'cosplay-event-attendees-manager' ); ?></p>
+		<table class="widefat striped" style="max-width: 700px;">
+			<tbody>
+				<?php foreach ( $signup_answers as $signup_answer ) : ?>
+				<tr><th scope="row"><?php echo esc_html( $signup_answer['question'] ); ?></th><td><?php echo '' !== $signup_answer['answer'] ? nl2br( esc_html( $signup_answer['answer'] ) ) : esc_html__( 'No answer given.', 'cosplay-event-attendees-manager' ); ?></td></tr>
+				<?php endforeach; ?>
+			</tbody>
+		</table>
+		<?php endif; ?>
 		<?php
 		if ( $close_confirm ) {
 			$this->render_close_confirmation( $user );
