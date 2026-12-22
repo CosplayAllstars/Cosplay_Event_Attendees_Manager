@@ -189,6 +189,13 @@ class CEAM_Admin {
 	 * one option and no other, and the module renders
 	 * the tab's fields.
 	 *
+	 * 0.93.0 adds a tenth tab, Stats (group
+	 * ceam_settings_stats: the Overview panel switches
+	 * CEAM_Stats owns and the profile view switches and
+	 * release date CEAM_Profile_Views owns), under the
+	 * same rule, with the two modules rendering the
+	 * tab's fields between them.
+	 *
 	 * @return array Tab key to label, group and save pattern.
 	 */
 	private function settings_tabs() {
@@ -201,6 +208,7 @@ class CEAM_Admin {
 			'for-fun'    => array( 'label' => __( 'For Fun', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_for_fun', 'top_save' => true ),
 			'buttons'    => array( 'label' => __( 'Buttons', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_buttons', 'top_save' => true ),
 			'registration' => array( 'label' => __( 'Registration', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_registration', 'top_save' => true ),
+			'stats'      => array( 'label' => __( 'Stats', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_stats', 'top_save' => true ),
 			'advanced'   => array( 'label' => __( 'Advanced', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_advanced', 'top_save' => false ),
 		);
 	}
@@ -519,6 +527,21 @@ class CEAM_Admin {
 		// starter set as its default and sanitised by the
 		// module that owns it, CEAM_Signup_Questions.
 		register_setting( 'ceam_settings_registration', CEAM_Signup_Questions::OPTION, array( 'sanitize_callback' => array( 'CEAM_Signup_Questions', 'sanitize_questions' ), 'default' => CEAM_Signup_Questions::defaults() ) );
+		// 0.93.0: the Stats tab. The panel switches and
+		// the profile view switches are yes/no toggles,
+		// all on by default, and the release date has the
+		// module's own sanitiser. No defaults are
+		// registered: CEAM_Stats and CEAM_Profile_Views
+		// apply the fallbacks where the values are read,
+		// as with the Stage 6 to 10 settings, so a cleared
+		// or never saved value reads as the agreed
+		// behaviour.
+		foreach ( CEAM_Stats::setting_options() as $stats_option ) {
+			register_setting( 'ceam_settings_stats', $stats_option, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		}
+		register_setting( 'ceam_settings_stats', CEAM_Profile_Views::TRACKING_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_stats', CEAM_Profile_Views::MEMBER_VISIBLE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_stats', CEAM_Profile_Views::RELEASE_DATE_OPTION, array( 'sanitize_callback' => array( 'CEAM_Profile_Views', 'sanitize_release_date' ) ) );
 	}
 
 	/**
@@ -1170,6 +1193,13 @@ class CEAM_Admin {
 				<?php CEAM_Signup_Questions::render_settings_fields(); ?>
 				<?php $this->settings_save_button( $ceam_tab ); ?>
 			</form>
+			<?php elseif ( 'stats' === $ceam_tab ) : ?>
+			<form method="post" action="options.php" data-ceam-settings-form="1">
+				<?php settings_fields( $ceam_tabs[ $ceam_tab ]['group'] ); ?>
+				<?php if ( $ceam_tabs[ $ceam_tab ]['top_save'] ) { $this->settings_save_button( $ceam_tab ); } ?>
+				<?php CEAM_Stats::render_settings_fields(); ?>
+				<?php $this->settings_save_button( $ceam_tab ); ?>
+			</form>
 			<?php elseif ( 'advanced' === $ceam_tab ) : ?>
 			<div class="ceam-settings-grid">
 				<form class="ceam-settings-panel ceam-settings-panel-wide" method="post" action="options.php" data-ceam-settings-form="1">
@@ -1301,6 +1331,8 @@ class CEAM_Admin {
 					<p><a class="button" href="<?php echo esc_url( CEAM_Admin_Help::section_url( '12-navigation-and-the-tab-bar' ) ); ?>"><?php esc_html_e( 'Getting started', 'cosplay-event-attendees-manager' ); ?></a> <a class="button" href="<?php echo esc_url( admin_url( 'admin.php?page=ceam-admin-help' ) ); ?>"><?php esc_html_e( 'Admin Help', 'cosplay-event-attendees-manager' ); ?></a></p>
 				</section>
 			</div>
+			<?php // 0.93.0: the Allstars in numbers panel, under the Overview grid. It applies its own switches and renders nothing while it is off.
+			CEAM_Stats::render_overview_panel(); ?>
 			<p class="description"><?php echo esc_html( sprintf( __( 'Plugin version %1$s. Database version %2$s.', 'cosplay-event-attendees-manager' ), CEAM_VERSION, $summary['ready'] ? get_option( 'ceam_db_version' ) : __( 'not ready', 'cosplay-event-attendees-manager' ) ) ); ?></p>
 		</div>
 		<?php
