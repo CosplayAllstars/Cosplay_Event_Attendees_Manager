@@ -101,6 +101,51 @@ class CEAM_Members {
 	}
 
 	/**
+	 * IDs of CA Members who have a profile, using the same
+	 * batched test as get_member_counts(): any profile meta key
+	 * holds a non-empty value, or the member has at least one
+	 * claimed character. This is the shared source for member
+	 * counts and targeted announcement audiences, so those
+	 * figures cannot drift apart.
+	 *
+	 * @param array|null $user_ids Specific user IDs to test, or
+	 *                             null for every CA Member.
+	 * @return int[] Matching user IDs, in the order tested.
+	 */
+	public static function member_ids_with_profile( $user_ids = null ) {
+		if ( null === $user_ids ) {
+			$user_ids = get_users( array( 'role' => CEAM_Onboarding::MEMBER_ROLE, 'fields' => 'ID' ) );
+		}
+		$ids = array_values( array_unique( array_filter( array_map( 'absint', (array) $user_ids ) ) ) );
+		if ( ! $ids ) {
+			return array();
+		}
+		global $wpdb;
+		$tables            = CEAM_Database::get_table_names();
+		$placeholders      = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		$meta_placeholders = implode( ',', array_fill( 0, count( self::$profile_meta_keys ), '%s' ) );
+		$with_meta         = $wpdb->get_col( $wpdb->prepare(
+			"SELECT DISTINCT user_id FROM {$wpdb->usermeta} WHERE user_id IN ({$placeholders}) AND meta_key IN ({$meta_placeholders}) AND meta_value <> ''",
+			array_merge( $ids, self::$profile_meta_keys )
+		) );
+		$with_characters   = $wpdb->get_col( $wpdb->prepare(
+			"SELECT DISTINCT user_id FROM {$tables['member_characters']} WHERE user_id IN ({$placeholders})",
+			$ids
+		) );
+		$with_profile      = array();
+		foreach ( array_merge( (array) $with_meta, (array) $with_characters ) as $id ) {
+			$with_profile[ (int) $id ] = true;
+		}
+		$matching = array();
+		foreach ( $ids as $id ) {
+			if ( isset( $with_profile[ $id ] ) ) {
+				$matching[] = $id;
+			}
+		}
+		return $matching;
+	}
+
+	/**
 	 * Completeness band for a percentage (Q1 filter).
 	 *
 	 * Bands: incomplete is under 50%, partly complete is 50–99%,
@@ -153,17 +198,7 @@ class CEAM_Members {
 		$ids          = array_map( 'absint', $members );
 		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
 		global $wpdb;
-		$tables = CEAM_Database::get_table_names();
-		$meta_placeholders = implode( ',', array_fill( 0, count( self::$profile_meta_keys ), '%s' ) );
-		$with_meta = $wpdb->get_col( $wpdb->prepare(
-			"SELECT DISTINCT user_id FROM {$wpdb->usermeta} WHERE user_id IN ({$placeholders}) AND meta_key IN ({$meta_placeholders}) AND meta_value <> ''",
-			array_merge( $ids, self::$profile_meta_keys )
-		) );
-		$with_characters = $wpdb->get_col( $wpdb->prepare(
-			"SELECT DISTINCT user_id FROM {$tables['member_characters']} WHERE user_id IN ({$placeholders})",
-			$ids
-		) );
-		$with_profile = count( array_unique( array_merge( array_map( 'intval', $with_meta ), array_map( 'intval', $with_characters ) ) ) );
+		$with_profile = count( self::member_ids_with_profile( $ids ) );
 		$inactive = (int) $wpdb->get_var( $wpdb->prepare(
 			"SELECT COUNT(*) FROM {$wpdb->usermeta} WHERE user_id IN ({$placeholders}) AND meta_key = 'ceam_member_status' AND meta_value = 'inactive'",
 			$ids
@@ -191,16 +226,7 @@ class CEAM_Members {
 		global $wpdb;
 		$tables = CEAM_Database::get_table_names();
 		$placeholders = implode( ',', array_fill( 0, count( $user_ids ), '%d' ) );
-		$meta_placeholders = implode( ',', array_fill( 0, count( self::$profile_meta_keys ), '%s' ) );
-		$with_meta = $wpdb->get_col( $wpdb->prepare(
-			"SELECT DISTINCT user_id FROM {$wpdb->usermeta} WHERE user_id IN ({$placeholders}) AND meta_key IN ({$meta_placeholders}) AND meta_value <> ''",
-			array_merge( $user_ids, self::$profile_meta_keys )
-		) );
-		$with_characters = $wpdb->get_col( $wpdb->prepare(
-			"SELECT DISTINCT user_id FROM {$tables['member_characters']} WHERE user_id IN ({$placeholders})",
-			$user_ids
-		) );
-		foreach ( array_merge( $with_meta, $with_characters ) as $id ) {
+		foreach ( self::member_ids_with_profile( $user_ids ) as $id ) {
 			$sets['with_profile'][ (int) $id ] = true;
 		}
 		$registered = $wpdb->get_col( $wpdb->prepare(
