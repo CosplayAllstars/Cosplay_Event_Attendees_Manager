@@ -60,6 +60,13 @@
  * batches under a rolling hourly ceiling; one person
  * emails still go at once. See the queue section below.
  *
+ * 0.94.1: the Announcements screen gains targeted
+ * audiences. An announcement can still go to every member,
+ * or only to members with a profile or only to members
+ * without one. The profile test is the shared member count
+ * test, and announcement opt outs are excluded from every
+ * audience.
+ *
  * @package CosplayEventAttendeesManager
  */
 
@@ -205,7 +212,7 @@ class CEAM_Mail {
 				'default' => true,
 			),
 			'announcement'        => array(
-				'label'   => __( 'Event announcements - the Announcements screen can email all CA Members (Q7, Q8). Members who opted out on My Profile never receive them (Q10).', 'cosplay-event-attendees-manager' ),
+				'label'   => __( 'Event announcements - the Announcements screen can email all CA Members, only members with a profile, or only members without a profile (Q7, Q8). Members who opted out on My Profile never receive them (Q10).', 'cosplay-event-attendees-manager' ),
 				'default' => true,
 			),
 			// 0.76.0: history queries. Both on by default and
@@ -1622,6 +1629,81 @@ class CEAM_Mail {
 	}
 
 	/**
+	 * Announcement audience choices, in screen order. The
+	 * first entry is the default and preserves the original
+	 * Announcements behaviour.
+	 *
+	 * @return array Audience key => screen label.
+	 */
+	public static function announcement_audiences() {
+		return array(
+			'all'          => __( 'All members', 'cosplay-event-attendees-manager' ),
+			'no_profile'   => __( 'Members without a profile', 'cosplay-event-attendees-manager' ),
+			'with_profile' => __( 'Members with a profile', 'cosplay-event-attendees-manager' ),
+		);
+	}
+
+	/**
+	 * Whether a value names one of the announcement audiences.
+	 *
+	 * @param mixed $audience Submitted or supplied audience.
+	 * @return bool
+	 */
+	public static function announcement_audience_is_valid( $audience ) {
+		return is_string( $audience ) && isset( self::announcement_audiences()[ $audience ] );
+	}
+
+	/**
+	 * Plain wording for an audience in a campaign label.
+	 *
+	 * @param string $audience Audience key.
+	 * @return string Label suffix wording, or an empty string
+	 *                for an unrecognised audience.
+	 */
+	public static function announcement_audience_label( $audience ) {
+		$labels = array(
+			'all'          => __( 'all members', 'cosplay-event-attendees-manager' ),
+			'no_profile'   => __( 'members without a profile', 'cosplay-event-attendees-manager' ),
+			'with_profile' => __( 'members with a profile', 'cosplay-event-attendees-manager' ),
+		);
+		return isset( $labels[ $audience ] ) ? $labels[ $audience ] : '';
+	}
+
+	/**
+	 * The sendable recipients for one announcement audience.
+	 * Every audience starts from broadcast_recipients(), so
+	 * the CA Member role and announcement opt out rules are
+	 * identical in each one. The two targeted audiences are
+	 * then split by CEAM_Members::member_ids_with_profile(),
+	 * the shared profile test behind the member counts.
+	 *
+	 * @param string $audience Audience key.
+	 * @return WP_User[]|false Recipients, or false for an
+	 *                         unrecognised audience.
+	 */
+	public static function announcement_recipients( $audience = 'all' ) {
+		if ( ! self::announcement_audience_is_valid( $audience ) ) {
+			return false;
+		}
+		$recipients = self::broadcast_recipients();
+		if ( 'all' === $audience ) {
+			return $recipients;
+		}
+		$with_profile = array();
+		foreach ( CEAM_Members::member_ids_with_profile() as $user_id ) {
+			$with_profile[ (int) $user_id ] = true;
+		}
+		$targeted = array();
+		foreach ( $recipients as $member ) {
+			$has_profile = isset( $with_profile[ (int) $member->ID ] );
+			if ( ( 'with_profile' === $audience && $has_profile ) || ( 'no_profile' === $audience && ! $has_profile ) ) {
+				$targeted[] = $member;
+			}
+		}
+		return $targeted;
+	}
+
+	/**
 	 * Send a templated broadcast to every broadcast recipient,
 	 * one email (and one log row) per member, with {member_name}
 	 * filled per recipient.
@@ -1643,21 +1725,32 @@ class CEAM_Mail {
 
 	/**
 	 * Send an admin-composed announcement (subject/body as typed
-	 * on the Announcements screen) to every broadcast recipient.
+	 * on the Announcements screen) to one announcement audience.
 	 * {member_name}, {site_name} and {site_url} are replaced per
-	 * recipient.
+	 * recipient. An unrecognised audience queues nothing.
 	 *
-	 * @param string $subject Subject as typed.
-	 * @param string $body    Body as typed.
+	 * @param string $subject  Subject as typed.
+	 * @param string $body     Body as typed.
+	 * @param string $audience Audience key.
 	 * @return int|false Recipients queued (0.78.0), or false where nothing could be queued.
 	 */
-	public static function send_announcement( $subject, $body ) {
+	public static function send_announcement( $subject, $body, $audience = 'all' ) {
+		$recipients = self::announcement_recipients( $audience );
+		if ( false === $recipients ) {
+			return false;
+		}
 		$items = array();
-		foreach ( self::broadcast_recipients() as $user ) {
+		foreach ( $recipients as $user ) {
 			$placeholders = self::placeholder_aliases( self::common_placeholders( $user ) );
 			$items[]      = array( 'user_id' => (int) $user->ID, 'email' => $user->user_email, 'subject' => strtr( $subject, $placeholders ), 'body' => strtr( $body, $placeholders ) );
 		}
-		return self::queue_campaign( 'announcement', sprintf( /* translators: %s: announcement subject. */ __( 'Announcement: %s', 'cosplay-event-attendees-manager' ), $subject ), 0, $items );
+		$label = sprintf(
+			/* translators: 1: announcement subject, 2: audience wording. */
+			__( 'Announcement: %1$s (Audience: %2$s)', 'cosplay-event-attendees-manager' ),
+			$subject,
+			self::announcement_audience_label( $audience )
+		);
+		return self::queue_campaign( 'announcement', $label, 0, $items );
 	}
 
 	// ---------------------------------------------------------------
@@ -2216,13 +2309,14 @@ class CEAM_Mail {
 	public function handle_announcement_send() {
 		$this->access();
 		CEAM_Faults::check_admin_referer( 'ceam_send_announcement' );
-		$subject = isset( $_POST['ceam_announcement_subject'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_announcement_subject'] ) ) : '';
-		$body    = isset( $_POST['ceam_announcement_body'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ceam_announcement_body'] ) ) : '';
-		if ( '' === $subject || '' === $body || ! self::type_enabled( 'announcement' ) ) {
+		$subject  = isset( $_POST['ceam_announcement_subject'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_announcement_subject'] ) ) : '';
+		$body     = isset( $_POST['ceam_announcement_body'] ) ? sanitize_textarea_field( wp_unslash( $_POST['ceam_announcement_body'] ) ) : '';
+		$audience = isset( $_POST['ceam_announcement_audience'] ) ? sanitize_key( wp_unslash( $_POST['ceam_announcement_audience'] ) ) : '';
+		if ( '' === $subject || '' === $body || ! self::announcement_audience_is_valid( $audience ) || ! self::type_enabled( 'announcement' ) ) {
 			wp_safe_redirect( add_query_arg( array( 'page' => 'ceam-announcements', 'ceam_announcement' => 'error' ), admin_url( 'admin.php' ) ) );
 			exit;
 		}
-		$sent = self::send_announcement( $subject, $body );
+		$sent = self::send_announcement( $subject, $body, $audience );
 		wp_safe_redirect( add_query_arg( array( 'page' => 'ceam-announcements', 'ceam_announcement' => false === $sent ? 'queue_error' : 'sent', 'ceam_sent_count' => false === $sent ? 0 : $sent ), admin_url( 'admin.php' ) ) );
 		exit;
 	}
@@ -2541,17 +2635,23 @@ class CEAM_Mail {
 	}
 
 	/**
-	 * Render the Announcements screen (Q7, Q8): compose a subject
-	 * and body and send them to all CA Members, minus opt-outs.
-	 * The recipient count is shown before sending.
+	 * Render the Announcements screen (Q7, Q8): choose an
+	 * audience, compose a subject and body and send them to
+	 * that audience, minus opt-outs. The sendable recipient
+	 * count for every audience is shown before sending.
 	 *
 	 * @return void
 	 */
 	public function render_announcements() {
 		$this->access();
 		wp_enqueue_style( 'ceam-admin' );
-		$enabled    = self::type_enabled( 'announcement' );
-		$recipients = self::broadcast_recipients();
+		$enabled             = self::type_enabled( 'announcement' );
+		$audiences           = self::announcement_audiences();
+		$audience_recipients = array();
+		foreach ( array_keys( $audiences ) as $audience_key ) {
+			$audience_recipients[ $audience_key ] = self::announcement_recipients( $audience_key );
+		}
+		$recipients = $audience_recipients['all'];
 		$total      = count( (array) get_users( array( 'role' => CEAM_Onboarding::MEMBER_ROLE, 'fields' => 'ID' ) ) );
 		$result     = isset( $_GET['ceam_announcement'] ) ? sanitize_key( wp_unslash( $_GET['ceam_announcement'] ) ) : '';
 		?>
@@ -2564,19 +2664,19 @@ class CEAM_Mail {
 			<?php elseif ( 'error' === $result ) : ?>
 				<div class="notice notice-error"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-008', __( 'The announcement was not sent. Enter a subject and a message, and check that announcement emails are switched on in Settings.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php endif; ?>
-			<p><?php esc_html_e( 'Announcements go to all CA Members - not just the members registered for one event - so they work as promotion to the whole membership. Members who unticked "Email me about new events and announcements" on My Profile are never included.', 'cosplay-event-attendees-manager' ); ?></p>
+			<p><?php esc_html_e( 'Choose who receives the announcement: all CA Members, only members without a profile, or only members with a profile. Members who unticked "Email me about new events and announcements" on My Profile are never included in any audience.', 'cosplay-event-attendees-manager' ); ?></p>
 			<p>
 				<?php
 				echo esc_html( sprintf(
-					/* translators: 1: members who will receive it, 2: total CA Members, 3: opted-out members. */
-					__( '%1$d of %2$d CA Members will receive this announcement (%3$d opted out).', 'cosplay-event-attendees-manager' ),
+					/* translators: 1: members who will receive it with All members selected, 2: total CA Members, 3: opted-out members. */
+					__( 'With All members selected, %1$d of %2$d CA Members will receive this announcement (%3$d opted out). The count beside each audience below is the number who will receive it for that audience.', 'cosplay-event-attendees-manager' ),
 					count( $recipients ),
 					$total,
 					$total - count( $recipients )
 				) );
 				?>
 			</p>
-			<p><?php echo esc_html( self::bulk_warning_text( count( $recipients ) ) ); ?></p>
+			<p><strong><?php esc_html_e( 'Queue estimate for All members:', 'cosplay-event-attendees-manager' ); ?></strong> <?php echo esc_html( self::bulk_warning_text( count( $recipients ) ) ); ?></p>
 			<?php if ( ! $enabled ) : ?>
 				<div class="notice notice-warning inline"><p><?php echo esc_html( CEAM_Faults::tag( 'CEAM-MAIL-009', __( 'Announcement emails are switched off in Settings (Notifications), so this form cannot send. Turn them on there first.', 'cosplay-event-attendees-manager' ) ) ); ?></p></div>
 			<?php else : ?>
@@ -2584,6 +2684,18 @@ class CEAM_Mail {
 					<input type="hidden" name="action" value="ceam_send_announcement">
 					<?php wp_nonce_field( 'ceam_send_announcement' ); ?>
 					<table class="form-table" role="presentation">
+						<tr>
+							<th scope="row"><?php esc_html_e( 'Audience', 'cosplay-event-attendees-manager' ); ?></th>
+							<td>
+								<fieldset>
+									<legend class="screen-reader-text"><?php esc_html_e( 'Audience', 'cosplay-event-attendees-manager' ); ?></legend>
+									<?php foreach ( $audiences as $audience_key => $audience_label ) : ?>
+										<label><input type="radio" name="ceam_announcement_audience" value="<?php echo esc_attr( $audience_key ); ?>"<?php checked( 'all', $audience_key ); ?>> <?php echo esc_html( sprintf( '%s (%d)', $audience_label, count( $audience_recipients[ $audience_key ] ) ) ); ?></label><br>
+									<?php endforeach; ?>
+								</fieldset>
+								<p class="description"><?php esc_html_e( 'Counts are live and exclude members who have opted out of announcements.', 'cosplay-event-attendees-manager' ); ?></p>
+							</td>
+						</tr>
 						<tr>
 							<th scope="row"><label for="ceam_announcement_subject"><?php esc_html_e( 'Subject', 'cosplay-event-attendees-manager' ); ?></label></th>
 							<td><input id="ceam_announcement_subject" name="ceam_announcement_subject" type="text" class="large-text" required maxlength="200"></td>
