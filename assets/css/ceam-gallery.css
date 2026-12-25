@@ -500,3 +500,24 @@ dialog.ceam-gallery-dialog::backdrop {
 		transform: none;
 	}
 }
+
+/* 0.94.2: the Gallery page archive grid shows its photos
+   larger than the event page grids: three across on wide
+   screens, two across on medium screens, one across on
+   phones. Placed last so it settles over the shared four
+   across rule and the 640px rule above. */
+.ceam-gallery-archive .ceam-gallery-grid {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (max-width: 900px) {
+	.ceam-gallery-archive .ceam-gallery-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+@media (max-width: 560px) {
+	.ceam-gallery-archive .ceam-gallery-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
