@@ -3153,7 +3153,24 @@ class CEAM_Member_Portal {
 				$member_image = self::get_member_image( (int) $member->ID, 'thumbnail', 96 );
 				$detail_url = self::get_member_detail_url( (int) $member->ID, isset( $member->user_nicename ) ? (string) $member->user_nicename : '' );
 				$out .= '<article class="ceam-member-directory-card">' . $member_image . '<div><h3 class="ceam-title"><a href="' . esc_url( $detail_url ) . '">' . esc_html( $member->display_name ) . '</a></h3>';
-				if ( $member->biography ) { $out .= '<p class="ceam-member-directory-bio">' . esc_html( wp_trim_words( (string) $member->biography, 25, ' &hellip;' ) ) . '</p>'; }
+				// 0.94.2 (Simon's ask, 2026-12-25): the directory
+				// bio is cut to 50 characters, back to the last
+				// whole word where one is in reach, with a Read
+				// more button in the secondary style linking to
+				// the member's profile when anything was cut.
+				// A bio that fits is shown whole, with no button.
+				if ( $member->biography ) {
+					$bio_full = trim( (string) $member->biography );
+					if ( mb_strlen( $bio_full ) > 50 ) {
+						$bio_cut = mb_substr( $bio_full, 0, 50 );
+						$bio_sp  = mb_strrpos( $bio_cut, ' ' );
+						if ( false !== $bio_sp && $bio_sp >= 30 ) { $bio_cut = mb_substr( $bio_cut, 0, $bio_sp ); }
+						$out .= '<p class="ceam-member-directory-bio">' . esc_html( rtrim( $bio_cut ) ) . ' &hellip;</p>';
+						$out .= '<p class="ceam-member-directory-more"><a class="ceam-button ceam-button--secondary" href="' . esc_url( $detail_url ) . '">' . esc_html__( 'Read more', 'cosplay-event-attendees-manager' ) . '</a></p>';
+					} else {
+						$out .= '<p class="ceam-member-directory-bio">' . esc_html( $bio_full ) . '</p>';
+					}
+				}
 				$member_characters = $wpdb->get_results( $wpdb->prepare(
 					"SELECT c.character_name, c.franchise FROM {$t['member_characters']} mc
 					INNER JOIN {$t['characters']} c ON c.id = mc.character_id
