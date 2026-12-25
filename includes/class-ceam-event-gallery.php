@@ -977,8 +977,17 @@ class CEAM_Event_Gallery {
 			ORDER BY ( e.start_date IS NULL OR e.start_date = '0000-00-00' ) ASC, e.start_date {$direction}, e.end_date {$direction}, e.id {$direction}" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names from CEAM_Database and a fixed ASC or DESC chosen above.
 		);
 
-		$limit    = self::photos_before_more();
-		$sections = array();
+		// 0.94.3 (Simon's spec, 2026-12-25): the Gallery is
+		// a grid of event cards, two across on wide screens
+		// on the events list pattern, each card carrying
+		// the event's cover, title, dates, venue and the
+		// 50 character description cut from 0.94.2, with a
+		// button showing the photo count. The button opens
+		// a modal holding that event's whole photo grid,
+		// where the photos keep the existing popup. The
+		// full width event sections are retired.
+		$cards  = array();
+		$modals = array();
 		foreach ( (array) $events as $event ) {
 			$photos = array();
 			foreach ( self::get_photos( (int) $event->id, 'approved' ) as $photo ) {
@@ -990,52 +999,50 @@ class CEAM_Event_Gallery {
 				continue;
 			}
 
+			// The card's cover is the event's cover image
+			// where one is set and showable, otherwise its
+			// first photo. The cover also appears in the
+			// modal grid below as an ordinary item, so the
+			// modal always holds the event's complete set.
 			$cover_id = isset( $event->cover_image_id ) ? (int) $event->cover_image_id : 0;
-			if ( $cover_id && self::gallery_image_urls( $cover_id ) ) {
-				$hero_id     = $cover_id;
-				$hero_credit = self::make_credit();
-				foreach ( $photos as $photo ) {
-					if ( (int) $photo->attachment_id === $cover_id ) {
-						$hero_credit = self::credit_from_row( $photo );
-						break;
-					}
-				}
-			} else {
-				$hero_id     = (int) $photos[0]->attachment_id;
-				$hero_credit = self::credit_from_row( $photos[0] );
+			if ( ! $cover_id || ! self::gallery_image_urls( $cover_id ) ) {
+				$cover_id = (int) $photos[0]->attachment_id;
 			}
-			$hero = self::gallery_hero_html( $event, $hero_id, $hero_credit );
-			if ( '' === $hero ) {
+			$cover = wp_get_attachment_image( $cover_id, 'medium_large', false, array( 'alt' => self::attachment_alt_text( $cover_id ), 'loading' => 'lazy' ) );
+			if ( ! $cover ) {
 				continue;
 			}
 
 			$items = array();
 			foreach ( $photos as $photo ) {
-				if ( (int) $photo->attachment_id === $hero_id ) {
-					continue;
-				}
 				$item = self::photo_figure_html( (int) $event->id, $photo, 'medium_large', 'ceam-gallery-item', 'ceam-gallery-credit', $event->title );
 				if ( '' !== $item ) {
 					$items[] = $item;
 				}
 			}
+			if ( empty( $items ) ) {
+				continue;
+			}
 
 			$event_id = (int) $event->id;
-			$html     = '<section class="ceam-gallery-event" id="ceam-gallery-event-' . $event_id . '" aria-labelledby="ceam-gallery-event-title-' . $event_id . '">';
-			$html    .= '<h2 class="ceam-title" id="ceam-gallery-event-title-' . $event_id . '">' . esc_html( $event->title ) . '</h2>';
-			$dates    = CEAM_Public::event_dates_text( $event );
+			$modal_id = 'ceam-gallery-modal-' . $event_id;
+
+			$card  = '<article class="ceam-gallery-card">';
+			$card .= '<div class="ceam-gallery-card-cover">' . $cover . '</div>';
+			$card .= '<h2 class="ceam-title">' . esc_html( $event->title ) . '</h2>';
+			$dates = CEAM_Public::event_dates_text( $event );
 			if ( '' !== $dates ) {
-				$html .= '<p class="ceam-gallery-event-dates">' . esc_html( $dates ) . '</p>';
+				$card .= '<p class="ceam-gallery-event-dates">' . esc_html( $dates ) . '</p>';
 			}
 			$location = isset( $event->location ) ? trim( (string) $event->location ) : '';
 			$postcode = isset( $event->postcode ) ? trim( (string) $event->postcode ) : '';
 			$venue    = implode( ', ', array_filter( array( $location, $postcode ) ) );
 			if ( '' !== $venue ) {
-				$html .= '<p class="ceam-gallery-event-location">' . esc_html( $venue ) . '</p>';
+				$card .= '<p class="ceam-gallery-event-location">' . esc_html( $venue ) . '</p>';
 			}
-			// 0.94.2 (Simon's ask, 2026-12-25): the archive
-			// section shows a 50 character plain text cut of
-			// the description, back to the last whole word
+			// 0.94.2 (Simon's ask, 2026-12-25): the card
+			// shows a 50 character plain text cut of the
+			// description, back to the last whole word
 			// where one is in reach. The event's own page
 			// keeps the full description, as before.
 			$desc = isset( $event->description ) ? trim( wp_strip_all_tags( (string) $event->description ) ) : '';
@@ -1044,43 +1051,32 @@ class CEAM_Event_Gallery {
 					$desc_cut = mb_substr( $desc, 0, 50 );
 					$desc_sp  = mb_strrpos( $desc_cut, ' ' );
 					if ( false !== $desc_sp && $desc_sp >= 30 ) { $desc_cut = mb_substr( $desc_cut, 0, $desc_sp ); }
-					$html .= '<div class="ceam-gallery-event-description"><p>' . esc_html( rtrim( $desc_cut ) ) . ' &hellip;</p></div>';
+					$card .= '<div class="ceam-gallery-event-description"><p>' . esc_html( rtrim( $desc_cut ) ) . ' &hellip;</p></div>';
 				} else {
-					$html .= '<div class="ceam-gallery-event-description"><p>' . esc_html( $desc ) . '</p></div>';
+					$card .= '<div class="ceam-gallery-event-description"><p>' . esc_html( $desc ) . '</p></div>';
 				}
 			}
-			$html .= $hero;
-			$first = array_slice( $items, 0, $limit );
-			$rest  = array_slice( $items, $limit );
-			if ( $first ) {
-				$html .= '<div class="ceam-gallery-grid">' . implode( '', $first ) . '</div>';
-			}
-			if ( $rest ) {
-				$html .= '<details class="ceam-gallery-more"><summary class="ceam-button ceam-button--secondary">'
-					. esc_html( sprintf( /* translators: %d: photos hidden under See more. */ _n( 'See more (%d more photo)', 'See more (%d more photos)', count( $rest ), 'cosplay-event-attendees-manager' ), count( $rest ) ) )
-					. '</summary><div class="ceam-gallery-grid">' . implode( '', $rest ) . '</div></details>';
-			}
-			$html      .= '</section>';
-			$sections[] = array(
-				'id'    => $event_id,
-				'title' => $event->title,
-				'html'  => $html,
-			);
+			$card .= '<p class="ceam-gallery-card-actions"><button type="button" class="ceam-button ceam-button--primary" data-ceam-gallery-open="' . esc_attr( $modal_id ) . '" aria-haspopup="dialog">'
+				. esc_html( sprintf( /* translators: %d: photos in this event's gallery. */ _n( 'View %d photo', 'View %d photos', count( $items ), 'cosplay-event-attendees-manager' ), count( $items ) ) )
+				. '</button></p>';
+			$card   .= '</article>';
+			$cards[] = $card;
+
+			$modal  = '<dialog class="ceam-gallery-modal" id="' . esc_attr( $modal_id ) . '" aria-label="' . esc_attr( sprintf( /* translators: %s: event title. */ __( 'Photos from %s', 'cosplay-event-attendees-manager' ), (string) $event->title ) ) . '">';
+			$modal .= '<div class="ceam-gallery-modal-head"><h2 class="ceam-title">' . esc_html( $event->title ) . '</h2>'
+				. '<button type="button" class="ceam-button ceam-button--secondary" data-ceam-gallery-close>' . esc_html__( 'Close', 'cosplay-event-attendees-manager' ) . '</button></div>';
+			$modal .= '<div class="ceam-gallery-grid">' . implode( '', $items ) . '</div>';
+			$modal .= '</dialog>';
+			$modals[] = $modal;
 		}
 
-		if ( empty( $sections ) ) {
+		if ( empty( $cards ) ) {
 			return '<div class="ceam-gallery-archive"><p class="ceam-gallery-empty">' . esc_html__( 'There are no event photos to show yet.', 'cosplay-event-attendees-manager' ) . '</p></div>';
 		}
 
-		$out = '<div class="ceam-gallery-archive">';
-		$out .= '<nav class="ceam-gallery-jump" aria-label="' . esc_attr__( 'Jump to an event', 'cosplay-event-attendees-manager' ) . '"><ul>';
-		foreach ( $sections as $section ) {
-			$out .= '<li><a class="ceam-button ceam-button--primary" href="#ceam-gallery-event-' . absint( $section['id'] ) . '">' . esc_html( $section['title'] ) . '</a></li>';
-		}
-		$out .= '</ul></nav>';
-		foreach ( $sections as $section ) {
-			$out .= $section['html'];
-		}
+		$out  = '<div class="ceam-gallery-archive">';
+		$out .= '<div class="ceam-gallery-cards">' . implode( '', $cards ) . '</div>';
+		$out .= implode( '', $modals );
 		$out .= '</div>';
 		return $out;
 	}
