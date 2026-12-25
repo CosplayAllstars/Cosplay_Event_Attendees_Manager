@@ -1033,8 +1033,21 @@ class CEAM_Event_Gallery {
 			if ( '' !== $venue ) {
 				$html .= '<p class="ceam-gallery-event-location">' . esc_html( $venue ) . '</p>';
 			}
-			if ( isset( $event->description ) && '' !== trim( (string) $event->description ) ) {
-				$html .= '<div class="ceam-gallery-event-description">' . wp_kses_post( wpautop( $event->description ) ) . '</div>';
+			// 0.94.2 (Simon's ask, 2026-12-25): the archive
+			// section shows a 50 character plain text cut of
+			// the description, back to the last whole word
+			// where one is in reach. The event's own page
+			// keeps the full description, as before.
+			$desc = isset( $event->description ) ? trim( wp_strip_all_tags( (string) $event->description ) ) : '';
+			if ( '' !== $desc ) {
+				if ( mb_strlen( $desc ) > 50 ) {
+					$desc_cut = mb_substr( $desc, 0, 50 );
+					$desc_sp  = mb_strrpos( $desc_cut, ' ' );
+					if ( false !== $desc_sp && $desc_sp >= 30 ) { $desc_cut = mb_substr( $desc_cut, 0, $desc_sp ); }
+					$html .= '<div class="ceam-gallery-event-description"><p>' . esc_html( rtrim( $desc_cut ) ) . ' &hellip;</p></div>';
+				} else {
+					$html .= '<div class="ceam-gallery-event-description"><p>' . esc_html( $desc ) . '</p></div>';
+				}
 			}
 			$html .= $hero;
 			$first = array_slice( $items, 0, $limit );
