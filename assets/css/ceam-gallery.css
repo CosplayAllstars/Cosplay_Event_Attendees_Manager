@@ -521,3 +521,86 @@ dialog.ceam-gallery-dialog::backdrop {
 		grid-template-columns: minmax(0, 1fr);
 	}
 }
+
+/* 0.94.3: the Gallery page is a grid of event cards, two
+   across on wide screens on the events list pattern, one
+   across at 768px and below. The 0.94.2 archive grid
+   rules above now serve the photo grid inside each
+   card's modal. */
+.ceam-gallery-cards {
+	display: grid;
+	gap: 1.25em;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	margin: 1.5em 0;
+}
+
+@media (max-width: 768px) {
+	.ceam-gallery-cards {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.ceam-gallery-card {
+	background: var(--ceam-gallery-cream-light);
+	border: 2px solid var(--ceam-gallery-ink);
+	border-top: 6px solid var(--ceam-gallery-blue);
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	min-width: 0;
+	overflow-wrap: anywhere;
+	padding: 1rem 1.25rem 1.25rem;
+}
+
+.ceam-gallery-cards .ceam-gallery-card:nth-child(even) {
+	border-top-color: var(--ceam-gallery-pink);
+}
+
+.ceam-gallery-card h2 {
+	margin-top: 0;
+}
+
+.ceam-gallery-card-cover {
+	margin: 0 0 1rem;
+}
+
+.ceam-gallery-card-cover img {
+	border: 2px solid var(--ceam-gallery-ink);
+	display: block;
+	height: auto;
+	width: 100%;
+}
+
+.ceam-gallery-card-actions {
+	margin: auto 0 0;
+	padding-top: 1em;
+}
+
+/* The per event modal: the event's whole photo grid in a
+   native dialog, over the photo popup's backdrop. */
+dialog.ceam-gallery-modal {
+	background: var(--ceam-gallery-cream-light);
+	border: 3px solid var(--ceam-gallery-ink);
+	color: var(--ceam-gallery-body);
+	max-height: 88vh;
+	max-width: min(1100px, 92vw);
+	overflow: auto;
+	padding: 1.25rem;
+	width: 100%;
+}
+
+dialog.ceam-gallery-modal::backdrop {
+	background: rgba(12, 10, 24, 0.92);
+}
+
+.ceam-gallery-modal-head {
+	align-items: center;
+	display: flex;
+	gap: 1rem;
+	justify-content: space-between;
+	margin-bottom: 0.5rem;
+}
+
+.ceam-gallery-modal-head .ceam-title {
+	margin: 0;
+}

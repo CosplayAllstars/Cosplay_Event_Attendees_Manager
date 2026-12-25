@@ -369,3 +369,44 @@
 		start();
 	}
 })();
+
+/*
+ * Gallery card modals (0.94.3): a card's View photos
+ * button opens that event's modal, a native dialog
+ * holding the event's whole photo grid. The Close
+ * button, Escape (the browser's own) or a click on the
+ * backdrop closes it, and focus returns to the button.
+ * Without this script the button does nothing, and the
+ * same photos stay reachable on the event's own page,
+ * so nothing is lost.
+ */
+(function () {
+	'use strict';
+
+	function start() {
+		if (!window.HTMLDialogElement) { return; }
+		Array.prototype.forEach.call(document.querySelectorAll('[data-ceam-gallery-open]'), function (button) {
+			button.addEventListener('click', function () {
+				var dialog = document.getElementById(button.getAttribute('data-ceam-gallery-open'));
+				if (dialog && !dialog.open) { dialog.showModal(); }
+			});
+		});
+		Array.prototype.forEach.call(document.querySelectorAll('[data-ceam-gallery-close]'), function (button) {
+			button.addEventListener('click', function () {
+				var dialog = button.closest('dialog');
+				if (dialog) { dialog.close(); }
+			});
+		});
+		Array.prototype.forEach.call(document.querySelectorAll('dialog.ceam-gallery-modal'), function (dialog) {
+			dialog.addEventListener('click', function (event) {
+				if (event.target === dialog) { dialog.close(); }
+			});
+		});
+	}
+
+	if (document.readyState === 'loading') {
+		document.addEventListener('DOMContentLoaded', start);
+	} else {
+		start();
+	}
+})();
