@@ -207,6 +207,11 @@ class CEAM_Admin {
 	 * form, not of the screen it sits on. Nine tabs
 	 * remain here.
 	 *
+	 * 0.95.0 adds an eleventh tab, Calendar (group
+	 * ceam_settings_calendar), under the same rule:
+	 * CEAM_Con_Calendar owns every option on it and
+	 * renders the tab's fields.
+	 *
 	 * @return array Tab key to label, group and save pattern.
 	 */
 	private function settings_tabs() {
@@ -219,6 +224,7 @@ class CEAM_Admin {
 			'for-fun'    => array( 'label' => __( 'For Fun', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_for_fun', 'top_save' => true ),
 			'registration' => array( 'label' => __( 'Registration', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_registration', 'top_save' => true ),
 			'stats'      => array( 'label' => __( 'Stats', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_stats', 'top_save' => true ),
+			'calendar'   => array( 'label' => __( 'Calendar', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_calendar', 'top_save' => true ),
 			'advanced'   => array( 'label' => __( 'Advanced', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_advanced', 'top_save' => false ),
 		);
 	}
@@ -553,6 +559,16 @@ class CEAM_Admin {
 		register_setting( 'ceam_settings_stats', CEAM_Profile_Views::TRACKING_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		register_setting( 'ceam_settings_stats', CEAM_Profile_Views::MEMBER_VISIBLE_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 		register_setting( 'ceam_settings_stats', CEAM_Profile_Views::RELEASE_DATE_OPTION, array( 'sanitize_callback' => array( 'CEAM_Profile_Views', 'sanitize_release_date' ) ) );
+		// 0.95.0: the Calendar tab. The map switch is a
+		// yes/no toggle, the two windows are day counts
+		// with the module's own sanitisers, and the type
+		// colours are one array option sanitised per type.
+		// No defaults are registered: CEAM_Con_Calendar
+		// applies the fallbacks where the values are read.
+		register_setting( 'ceam_settings_calendar', CEAM_Con_Calendar::MAP_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_calendar', CEAM_Con_Calendar::COMING_SOON_OPTION, array( 'sanitize_callback' => array( 'CEAM_Con_Calendar', 'sanitize_days' ) ) );
+		register_setting( 'ceam_settings_calendar', CEAM_Con_Calendar::REVIEW_OPTION, array( 'sanitize_callback' => array( 'CEAM_Con_Calendar', 'sanitize_days' ) ) );
+		register_setting( 'ceam_settings_calendar', CEAM_Con_Calendar::COLOURS_OPTION, array( 'sanitize_callback' => array( 'CEAM_Con_Calendar', 'sanitize_colours' ) ) );
 	}
 
 	/**
@@ -782,6 +798,7 @@ class CEAM_Admin {
 			'[ceam_appearance_enquiry]'  => __( 'Event appearance enquiry form (public, but off by default in the Event appearance enquiries settings on the Enquiries tab). A CEAM custom form in the registration form style; the page Heading block is its title.', 'cosplay-event-attendees-manager' ),
 			'[ceam_gallery]'                   => __( 'The Gallery (public): archived events with approved photos only, the cover image whole as the hero, then the Gallery settings number of photos and the rest under See more. A cover on its own never appears, pending photos never show, and each photo opens in a larger view where the script is available.', 'cosplay-event-attendees-manager' ),
 			'[ceam_events_upcoming limit="3"]' => __( 'The next few public events, for the home page (public). Soonest first, 3 by default and 1 to 12; no heading of its own, and drafts, planned, archived and past events never appear.', 'cosplay-event-attendees-manager' ),
+			'[ceam_con_calendar]'        => __( 'The Comic Con Calendar (public): Cosplay Allstars own maintained list of UK conventions, with search, filters and a map. Only published entries appear, past ones under its Archive view. Logged in members can tick that they are attending; whose attendance shows follows each member profile visibility setting.', 'cosplay-event-attendees-manager' ),
 			'[ceam_login]'              => __( 'Member login page. Logged-out visitors see the login form; logged-in members see "logged in as …" with the member menu.', 'cosplay-event-attendees-manager' ),
 		);
 		?>
@@ -1148,6 +1165,13 @@ class CEAM_Admin {
 				<?php settings_fields( $ceam_tabs[ $ceam_tab ]['group'] ); ?>
 				<?php if ( $ceam_tabs[ $ceam_tab ]['top_save'] ) { $this->settings_save_button( $ceam_tab ); } ?>
 				<?php CEAM_Stats::render_settings_fields(); ?>
+				<?php $this->settings_save_button( $ceam_tab ); ?>
+			</form>
+			<?php elseif ( 'calendar' === $ceam_tab ) : ?>
+			<form method="post" action="options.php" data-ceam-settings-form="1">
+				<?php settings_fields( $ceam_tabs[ $ceam_tab ]['group'] ); ?>
+				<?php if ( $ceam_tabs[ $ceam_tab ]['top_save'] ) { $this->settings_save_button( $ceam_tab ); } ?>
+				<?php CEAM_Con_Calendar::render_settings_fields(); ?>
 				<?php $this->settings_save_button( $ceam_tab ); ?>
 			</form>
 			<?php elseif ( 'advanced' === $ceam_tab ) : ?>
