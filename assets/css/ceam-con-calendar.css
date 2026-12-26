@@ -220,6 +220,27 @@
 	font-weight: 700;
 }
 
+.ceam-con-calendar .ceam-con-map-empty {
+	background: #fffdf5;
+	border: 2px solid var(--ceam-con-ink);
+	margin: 0 0 1.5em;
+	padding: 0.9em 1.1em;
+}
+
+.ceam-con-modal .ceam-con-modal-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.6em;
+}
+
+.ceam-con-modal .ceam-con-modal-actions .ceam-button {
+	box-sizing: border-box;
+	flex: 0 1 auto;
+	max-width: 100%;
+	text-align: center;
+	white-space: normal;
+}
+
 .ceam-con-modal .ceam-con-attending {
 	border-top: 2px solid #1c1c1c;
 	margin-top: 1em;
