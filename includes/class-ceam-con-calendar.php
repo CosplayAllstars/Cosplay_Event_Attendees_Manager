@@ -90,6 +90,12 @@ class CEAM_Con_Calendar {
 	/** Option: pin and chip colour per event type, an array keyed by type. */
 	const COLOURS_OPTION = 'ceam_con_type_colours';
 
+	/** Option: whether the public event submission form is open (0.97.0). */
+	const SUBMIT_OPTION = 'ceam_con_submissions_enabled';
+
+	/** Transient prefix for the submission rate limit, one per visitor hash (0.97.0). */
+	const SUBMIT_TRANSIENT = 'ceam_con_submit_';
+
 	/** Transient holding one administrator's import dry run. */
 	const IMPORT_TRANSIENT = 'ceam_con_import_';
 
@@ -132,13 +138,20 @@ class CEAM_Con_Calendar {
 		add_action( 'admin_post_ceam_con_import', array( $this, 'handle_import' ) );
 		add_action( 'admin_post_ceam_con_import_apply', array( $this, 'handle_import_apply' ) );
 		add_action( 'admin_post_ceam_con_attend', array( $this, 'handle_attend' ) );
+		add_action( 'admin_post_ceam_con_submit_event', array( $this, 'handle_submit' ) );
+		add_action( 'admin_post_nopriv_ceam_con_submit_event', array( $this, 'handle_submit' ) );
+		add_action( 'admin_post_ceam_con_submission_approve', array( $this, 'handle_submission_approve' ) );
+		add_action( 'admin_post_ceam_con_submission_reject', array( $this, 'handle_submission_reject' ) );
+		add_action( 'admin_post_ceam_con_submission_delete', array( $this, 'handle_submission_delete' ) );
 		add_shortcode( 'ceam_con_calendar', array( $this, 'render_shortcode' ) );
+		add_shortcode( 'ceam_con_submit', array( $this, 'render_submit_shortcode' ) );
 	}
 
 	/** Register the two admin screens, in the Events section. */
 	public function add_menu() {
 		CEAM_Admin_Navigation::register_page( 'ceam-dashboard', __( 'Comic Con Calendar', 'cosplay-event-attendees-manager' ), __( 'Con Calendar', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-con-calendar', array( $this, 'render_events_screen' ) );
 		CEAM_Admin_Navigation::register_page( 'ceam-dashboard', __( 'Con Calendar organisers', 'cosplay-event-attendees-manager' ), __( 'Con Organisers', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-con-organisers', array( $this, 'render_organisers_screen' ) );
+		CEAM_Admin_Navigation::register_page( 'ceam-dashboard', __( 'Con Calendar submissions', 'cosplay-event-attendees-manager' ), __( 'Con Submissions', 'cosplay-event-attendees-manager' ), 'manage_options', 'ceam-con-submissions', array( $this, 'render_submissions_screen' ) );
 	}
 
 	// ---------------------------------------------------------------
@@ -148,6 +161,11 @@ class CEAM_Con_Calendar {
 	/** Whether the map view is offered. On by default. */
 	public static function map_enabled() {
 		return 'no' !== get_option( self::MAP_OPTION, 'yes' );
+	}
+
+	/** Whether public event submissions are open. On by default (0.97.0). */
+	public static function submissions_enabled() {
+		return 'no' !== get_option( self::SUBMIT_OPTION, 'yes' );
 	}
 
 	/** The Coming Soon window in days, 30 until an administrator chooses another. */
@@ -641,6 +659,8 @@ class CEAM_Con_Calendar {
 			<p><?php esc_html_e( 'The calendar is Cosplay Allstars own list of UK conventions, kept in the Con Calendar screens in the Events section and shown by the [ceam_con_calendar] shortcode. These settings shape the public page and the monthly review; the entries themselves, their organisers and their attendance live on those screens, not here.', 'cosplay-event-attendees-manager' ); ?></p>
 			<input type="hidden" name="<?php echo esc_attr( self::MAP_OPTION ); ?>" value="no">
 			<p><label><input type="checkbox" id="<?php echo esc_attr( self::MAP_OPTION ); ?>" name="<?php echo esc_attr( self::MAP_OPTION ); ?>" value="yes"<?php checked( self::map_enabled() ); ?>> <?php esc_html_e( 'Show the map view', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. The public calendar offers a map of the listed events, one pin per event in its type colour, for events that have map coordinates. Untick and the map view is not offered; the list is unchanged.', 'cosplay-event-attendees-manager' ); ?></span></p>
+			<input type="hidden" name="<?php echo esc_attr( self::SUBMIT_OPTION ); ?>" value="no">
+			<p><label><input type="checkbox" id="<?php echo esc_attr( self::SUBMIT_OPTION ); ?>" name="<?php echo esc_attr( self::SUBMIT_OPTION ); ?>" value="yes"<?php checked( self::submissions_enabled() ); ?>> <?php esc_html_e( 'Allow public event submissions', 'cosplay-event-attendees-manager' ); ?></label><br><span><?php esc_html_e( 'On by default. The [ceam_con_submit] form lets any visitor suggest a convention. Nothing is published from a submission: each one waits in the Con Submissions queue in the Events section until an administrator approves it, which creates a Pending calendar entry for the usual checks. Untick and the form closes.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<p><label for="<?php echo esc_attr( self::COMING_SOON_OPTION ); ?>"><?php esc_html_e( 'Coming Soon window (days)', 'cosplay-event-attendees-manager' ); ?></label><br><input type="number" min="1" max="365" id="<?php echo esc_attr( self::COMING_SOON_OPTION ); ?>" name="<?php echo esc_attr( self::COMING_SOON_OPTION ); ?>" value="<?php echo esc_attr( self::coming_soon_days() ); ?>"><br><span><?php esc_html_e( 'An event starting within this many days carries the Coming Soon label and appears under the Coming Soon filter. 30 by default, Simon\'s "within 1 month". The label is worked out from the dates whenever the calendar shows, so it can never go stale.', 'cosplay-event-attendees-manager' ); ?></span></p>
 			<p><label for="<?php echo esc_attr( self::REVIEW_OPTION ); ?>"><?php esc_html_e( 'Review window (days)', 'cosplay-event-attendees-manager' ); ?></label><br><input type="number" min="1" max="365" id="<?php echo esc_attr( self::REVIEW_OPTION ); ?>" name="<?php echo esc_attr( self::REVIEW_OPTION ); ?>" value="<?php echo esc_attr( self::review_days() ); ?>"><br><span><?php esc_html_e( 'A published entry that has not been checked against its organiser\'s website for this many days is listed by the Review filter on the Con Calendar screen, the monthly review\'s worklist. 30 by default.', 'cosplay-event-attendees-manager' ); ?></span></p>
 		</section>
@@ -688,6 +708,9 @@ class CEAM_Con_Calendar {
 			'import_applied'    => __( 'Import applied. Every imported entry is Pending until it is checked and published.', 'cosplay-event-attendees-manager' ),
 			'import_partial'    => __( 'The import finished, but some rows could not be saved and were not imported.', 'cosplay-event-attendees-manager' ),
 			'import_none'       => CEAM_Faults::tag( 'CEAM-CON-004', __( 'There is no dry run waiting to apply. Upload the file again.', 'cosplay-event-attendees-manager' ) ),
+			'submission_rejected' => __( 'Submission marked as rejected. It stays on record so duplicates and repeat submissions are easy to spot.', 'cosplay-event-attendees-manager' ),
+			'submission_deleted'  => __( 'Submission deleted.', 'cosplay-event-attendees-manager' ),
+			'submission_bad'      => CEAM_Faults::tag( 'CEAM-CON-005', __( 'That submission could not be actioned. It may already have been dealt with, or its details no longer pass the calendar checks.', 'cosplay-event-attendees-manager' ) ),
 		);
 		return isset( $messages[ $key ] ) ? $messages[ $key ] : '';
 	}
@@ -1666,6 +1689,12 @@ class CEAM_Con_Calendar {
 			}
 			wp_enqueue_script( 'ceam-con-calendar' );
 		}
+		if ( self::submissions_enabled() ) {
+			$submit_url = CEAM_Login_Box::page_url_for_shortcode( 'ceam_con_submit' );
+			if ( '' !== $submit_url && get_permalink() !== $submit_url ) {
+				$out .= '<p class="ceam-con-submit-link">' . esc_html__( 'Know a convention we have missed?', 'cosplay-event-attendees-manager' ) . ' <a href="' . esc_url( $submit_url ) . '">' . esc_html__( 'Submit an event for review', 'cosplay-event-attendees-manager' ) . '</a></p>';
+			}
+		}
 		$out .= '</div>';
 		return $out;
 	}
@@ -1919,4 +1948,484 @@ class CEAM_Con_Calendar {
 		$out .= '</ul></section>';
 		return $out;
 	}
+	// ---------------------------------------------------------------
+	// Public event submissions (0.97.0)
+	//
+	// Simon's ask, 2026-12-26: a simple but secure way for
+	// people to submit events, verified and approved before
+	// anything is added. A submission is only ever a
+	// suggestion in its own table. Approving one creates a
+	// Pending calendar event, which still gets the usual
+	// check against the organiser's own website before it
+	// can be published. The submitter's name and email are
+	// stored on the submission row only, are never
+	// published, and are deleted with the row.
+	// ---------------------------------------------------------------
+
+	/**
+	 * One submission's fields, cleaned (0.97.0).
+	 *
+	 * The required core is what a listing cannot be
+	 * checked without: the event name, its start date,
+	 * its town, the organiser's name, the event website,
+	 * and the submitter's name and a valid email to
+	 * follow up with. Everything else is optional and
+	 * cleaned exactly as the calendar itself cleans it,
+	 * so a submission can never hold a value an event
+	 * could not. Over length text refuses the whole
+	 * submission (null), on the 0.95.1 principle: an
+	 * error the sender sees, never a silent lost row.
+	 *
+	 * @param array $input Raw fields keyed as the form names them.
+	 * @return array|null Clean row for the submissions table, or null when invalid.
+	 */
+	public static function clean_submission_fields( $input ) {
+		$name = isset( $input['name'] ) && is_scalar( $input['name'] ) ? sanitize_text_field( (string) $input['name'] ) : '';
+		if ( '' === $name ) {
+			return null;
+		}
+		$start = isset( $input['start_date'] ) ? self::normalise_date( $input['start_date'] ) : '';
+		if ( '' === $start ) {
+			return null;
+		}
+		$end = isset( $input['end_date'] ) ? self::normalise_date( $input['end_date'] ) : '';
+		if ( '' !== $end && $end < $start ) {
+			return null;
+		}
+		$town = isset( $input['town'] ) && is_scalar( $input['town'] ) ? sanitize_text_field( (string) $input['town'] ) : '';
+		if ( '' === $town ) {
+			return null;
+		}
+		$organiser = isset( $input['organiser_name'] ) && is_scalar( $input['organiser_name'] ) ? sanitize_text_field( (string) $input['organiser_name'] ) : '';
+		if ( '' === $organiser ) {
+			return null;
+		}
+		$website = isset( $input['website_url'] ) && is_scalar( $input['website_url'] ) ? esc_url_raw( (string) $input['website_url'] ) : '';
+		if ( '' === $website ) {
+			return null;
+		}
+		$submitter = isset( $input['submitter_name'] ) && is_scalar( $input['submitter_name'] ) ? sanitize_text_field( (string) $input['submitter_name'] ) : '';
+		$email     = isset( $input['submitter_email'] ) && is_scalar( $input['submitter_email'] ) ? sanitize_email( (string) $input['submitter_email'] ) : '';
+		if ( '' === $submitter || '' === $email || ! is_email( $email ) ) {
+			return null;
+		}
+		$type = isset( $input['type'] ) && is_scalar( $input['type'] ) ? sanitize_key( (string) $input['type'] ) : '';
+		if ( ! isset( self::types()[ $type ] ) ) {
+			$type = 'comic-con';
+		}
+		$region = isset( $input['region'] ) && is_scalar( $input['region'] ) ? sanitize_text_field( (string) $input['region'] ) : '';
+		if ( ! in_array( $region, self::regions(), true ) ) {
+			$region = '';
+		}
+		$ticket = null;
+		if ( isset( $input['ticket_from'] ) && is_scalar( $input['ticket_from'] ) && '' !== trim( (string) $input['ticket_from'] ) ) {
+			$ticket = round( (float) $input['ticket_from'], 2 );
+			if ( $ticket < 0 ) {
+				$ticket = null;
+			}
+		}
+		$clean = array(
+			'name'            => $name,
+			'type'            => $type,
+			'start_date'      => $start,
+			'end_date'        => '' !== $end ? $end : null,
+			'venue'           => isset( $input['venue'] ) && is_scalar( $input['venue'] ) ? sanitize_text_field( (string) $input['venue'] ) : '',
+			'town'            => $town,
+			'region'          => $region,
+			'postcode'        => isset( $input['postcode'] ) && is_scalar( $input['postcode'] ) ? sanitize_text_field( (string) $input['postcode'] ) : '',
+			'organiser_name'  => $organiser,
+			'website_url'     => $website,
+			'booking_url'     => isset( $input['booking_url'] ) && is_scalar( $input['booking_url'] ) ? esc_url_raw( (string) $input['booking_url'] ) : '',
+			'ticket_from'     => $ticket,
+			'ticket_note'     => isset( $input['ticket_note'] ) && is_scalar( $input['ticket_note'] ) ? sanitize_text_field( (string) $input['ticket_note'] ) : '',
+			'description'     => isset( $input['description'] ) && is_scalar( $input['description'] ) ? sanitize_textarea_field( (string) $input['description'] ) : '',
+			'submitter_name'  => $submitter,
+			'submitter_email' => $email,
+		);
+		$limits = self::field_limits();
+		$limits['organiser_name']  = 200;
+		$limits['submitter_name']  = 120;
+		$limits['submitter_email'] = 190;
+		$limits['description']     = 2000;
+		foreach ( $limits as $field => $limit ) {
+			if ( isset( $clean[ $field ] ) && is_string( $clean[ $field ] ) && strlen( $clean[ $field ] ) > $limit ) {
+				return null;
+			}
+		}
+		return $clean;
+	}
+
+	/**
+	 * Whether a submission attempt looks automated
+	 * (0.97.0): the hidden honeypot field filled in, or
+	 * the form sent back faster than a person could
+	 * complete it, or a missing or future render stamp.
+	 * Pure, so the harness can prove it.
+	 *
+	 * @param string $honeypot    The honeypot field's submitted value.
+	 * @param int    $rendered_at When the form was rendered, unix time.
+	 * @param int    $now         The submission time, unix time.
+	 * @return bool
+	 */
+	public static function submission_is_bot( $honeypot, $rendered_at, $now ) {
+		if ( '' !== trim( (string) $honeypot ) ) {
+			return true;
+		}
+		$rendered_at = (int) $rendered_at;
+		$now         = (int) $now;
+		if ( $rendered_at <= 0 || $rendered_at > $now ) {
+			return true;
+		}
+		return ( $now - $rendered_at ) < 3;
+	}
+
+	/** Send the browser back to the form page with an outcome flag. */
+	private function submit_redirect( $args ) {
+		$back = wp_get_referer();
+		if ( ! $back ) {
+			$back = home_url( '/' );
+		}
+		wp_safe_redirect( add_query_arg( $args, $back ) );
+		exit;
+	}
+
+	/**
+	 * Receive one public submission (0.97.0). Open to
+	 * signed out visitors, so the defences layer: the
+	 * submissions switch, a nonce, the honeypot and
+	 * time trap (a trapped attempt is dropped silently
+	 * and still sees the thank you, so it learns
+	 * nothing), a per visitor rate limit, and the
+	 * strict field cleaning above. Nothing submitted
+	 * here touches the calendar itself.
+	 */
+	public function handle_submit() {
+		$nonce = isset( $_POST['ceam_con_submit_nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_con_submit_nonce'] ) ) : '';
+		if ( ! self::submissions_enabled() || ! wp_verify_nonce( $nonce, 'ceam_con_submit' ) ) {
+			$this->submit_redirect( array( 'ceam_con_submit_error' => 'closed' ) );
+		}
+		$honeypot = isset( $_POST['ceam_con_hp'] ) ? sanitize_text_field( wp_unslash( $_POST['ceam_con_hp'] ) ) : '';
+		$rendered = isset( $_POST['ceam_con_rendered'] ) ? absint( $_POST['ceam_con_rendered'] ) : 0;
+		if ( self::submission_is_bot( $honeypot, $rendered, time() ) ) {
+			$this->submit_redirect( array( 'ceam_con_submitted' => '1' ) );
+		}
+		$ip    = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$ipkey = self::SUBMIT_TRANSIENT . md5( $ip );
+		$count = (int) get_transient( $ipkey );
+		if ( $count >= 5 ) {
+			$this->submit_redirect( array( 'ceam_con_submit_error' => 'rate' ) );
+		}
+		set_transient( $ipkey, $count + 1, HOUR_IN_SECONDS );
+		$clean = self::clean_submission_fields( wp_unslash( $_POST ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- every field is cleaned in clean_submission_fields().
+		if ( null === $clean ) {
+			$this->submit_redirect( array( 'ceam_con_submit_error' => 'fields' ) );
+		}
+		global $wpdb;
+		$tables             = CEAM_Database::get_table_names();
+		$clean['status']    = 'new';
+		$clean['ip_hash']   = '' !== $ip ? hash( 'sha256', $ip . wp_salt() ) : '';
+		$clean['created_at'] = current_time( 'mysql' );
+		$result = $wpdb->insert( $tables['con_submissions'], $clean );
+		if ( false === $result ) {
+			$this->submit_redirect( array( 'ceam_con_submit_error' => 'fields' ) );
+		}
+		// Tell the site admin a suggestion is waiting, on
+		// the plugin's own mail path with its own From
+		// settings. A failed notification never loses the
+		// submission, which is already saved.
+		if ( class_exists( 'CEAM_Mail' ) ) {
+			$body = sprintf( /* translators: 1: event name, 2: start date, 3: town, 4: organiser name, 5: submitter name, 6: submitter email. */ __( 'A new convention has been submitted to the Cosplay Allstars Comic Con Calendar and is waiting in the Con Submissions queue.' . "\n\n" . 'Event: %1$s' . "\n" . 'Starts: %2$s' . "\n" . 'Town: %3$s' . "\n" . 'Organiser: %4$s' . "\n" . 'Submitted by: %5$s (%6$s)' . "\n\n" . 'Nothing has been published. Approve it in the Con Submissions screen to create a Pending calendar entry for the usual checks.', 'cosplay-event-attendees-manager' ), $clean['name'], $clean['start_date'], $clean['town'], $clean['organiser_name'], $clean['submitter_name'], $clean['submitter_email'] );
+			CEAM_Mail::send( 'con_submission', get_option( 'admin_email' ), 0, sprintf( /* translators: %s: the submitted event name. */ __( 'New convention submission: %s', 'cosplay-event-attendees-manager' ), $clean['name'] ), $body );
+		}
+		$this->submit_redirect( array( 'ceam_con_submitted' => '1' ) );
+	}
+
+	/** The [ceam_con_submit] public form (0.97.0). */
+	public function render_submit_shortcode( $atts ) {
+		wp_enqueue_style( 'ceam-con-calendar' );
+		if ( ! self::db_ready() ) {
+			return '<div class="ceam-con-submit"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'Event submissions are temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
+		}
+		if ( ! self::submissions_enabled() ) {
+			return '<div class="ceam-con-submit" id="ceam-con-submit"><p>' . esc_html__( 'Event submissions are closed at the moment.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+		}
+		$out = '<div class="ceam-con-submit" id="ceam-con-submit">';
+		if ( isset( $_GET['ceam_con_submitted'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only: which message to show.
+			$out .= '<p class="ceam-con-submit-thanks">' . esc_html__( 'Thank you. Your event has been sent for review. Every suggestion is checked against the organiser website before it is added, so it will not appear on the calendar straight away.', 'cosplay-event-attendees-manager' ) . '</p>';
+		}
+		if ( isset( $_GET['ceam_con_submit_error'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only: which message to show.
+			$error = sanitize_key( wp_unslash( $_GET['ceam_con_submit_error'] ) );
+			if ( 'rate' === $error ) {
+				$out .= '<p class="ceam-con-submit-error">' . esc_html__( 'Several events have been submitted from this connection in the last hour, so this one has not been taken. Please try again later.', 'cosplay-event-attendees-manager' ) . '</p>';
+			} elseif ( 'closed' === $error ) {
+				$out .= '<p class="ceam-con-submit-error">' . esc_html__( 'Event submissions are closed at the moment.', 'cosplay-event-attendees-manager' ) . '</p>';
+			} else {
+				$out .= '<p class="ceam-con-submit-error">' . esc_html__( 'That submission could not be taken. Please check the event name, its start date, its town, the organiser name, the event website and your name and email, and try again.', 'cosplay-event-attendees-manager' ) . '</p>';
+			}
+		}
+		$out .= '<form class="ceam-con-submit-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		$out .= '<input type="hidden" name="action" value="ceam_con_submit_event">';
+		$out .= wp_nonce_field( 'ceam_con_submit', 'ceam_con_submit_nonce', true, false );
+		$out .= '<input type="hidden" name="ceam_con_rendered" value="' . esc_attr( time() ) . '">';
+		$out .= '<p class="ceam-con-hp" aria-hidden="true"><label>' . esc_html__( 'Leave this field empty', 'cosplay-event-attendees-manager' ) . '<input type="text" name="ceam_con_hp" tabindex="-1" autocomplete="off"></label></p>';
+		$out .= '<p><label for="ceam-sub-name">' . esc_html__( 'Event name *', 'cosplay-event-attendees-manager' ) . '</label><input type="text" id="ceam-sub-name" name="name" required maxlength="200"></p>';
+		$out .= '<p><label for="ceam-sub-type">' . esc_html__( 'Event type', 'cosplay-event-attendees-manager' ) . '</label><select id="ceam-sub-type" name="type">';
+		foreach ( self::types() as $key => $definition ) {
+			$out .= '<option value="' . esc_attr( $key ) . '">' . esc_html( $definition['label'] ) . '</option>';
+		}
+		$out .= '</select></p>';
+		$out .= '<p><label for="ceam-sub-start">' . esc_html__( 'Start date *', 'cosplay-event-attendees-manager' ) . '</label><input type="date" id="ceam-sub-start" name="start_date" required></p>';
+		$out .= '<p><label for="ceam-sub-end">' . esc_html__( 'End date', 'cosplay-event-attendees-manager' ) . '</label><input type="date" id="ceam-sub-end" name="end_date"></p>';
+		$out .= '<p><label for="ceam-sub-venue">' . esc_html__( 'Venue', 'cosplay-event-attendees-manager' ) . '</label><input type="text" id="ceam-sub-venue" name="venue" maxlength="200"></p>';
+		$out .= '<p><label for="ceam-sub-town">' . esc_html__( 'Town *', 'cosplay-event-attendees-manager' ) . '</label><input type="text" id="ceam-sub-town" name="town" required maxlength="120"></p>';
+		$out .= '<p><label for="ceam-sub-region">' . esc_html__( 'Region', 'cosplay-event-attendees-manager' ) . '</label><select id="ceam-sub-region" name="region"><option value="">' . esc_html__( 'Choose a region', 'cosplay-event-attendees-manager' ) . '</option>';
+		foreach ( self::regions() as $region ) {
+			$out .= '<option value="' . esc_attr( $region ) . '">' . esc_html( $region ) . '</option>';
+		}
+		$out .= '</select></p>';
+		$out .= '<p><label for="ceam-sub-postcode">' . esc_html__( 'Venue postcode', 'cosplay-event-attendees-manager' ) . '</label><input type="text" id="ceam-sub-postcode" name="postcode" maxlength="20"></p>';
+		$out .= '<p><label for="ceam-sub-organiser">' . esc_html__( 'Organiser name *', 'cosplay-event-attendees-manager' ) . '</label><input type="text" id="ceam-sub-organiser" name="organiser_name" required maxlength="200"></p>';
+		$out .= '<p><label for="ceam-sub-website">' . esc_html__( 'Event website *', 'cosplay-event-attendees-manager' ) . '</label><input type="url" id="ceam-sub-website" name="website_url" required maxlength="255" placeholder="https://"></p>';
+		$out .= '<p><label for="ceam-sub-booking">' . esc_html__( 'Ticket booking link', 'cosplay-event-attendees-manager' ) . '</label><input type="url" id="ceam-sub-booking" name="booking_url" maxlength="255" placeholder="https://"></p>';
+		$out .= '<p><label for="ceam-sub-ticket">' . esc_html__( 'Tickets from (£)', 'cosplay-event-attendees-manager' ) . '</label><input type="number" id="ceam-sub-ticket" name="ticket_from" min="0" step="0.01"></p>';
+		$out .= '<p><label for="ceam-sub-note">' . esc_html__( 'Ticket details', 'cosplay-event-attendees-manager' ) . '</label><input type="text" id="ceam-sub-note" name="ticket_note" maxlength="500"></p>';
+		$out .= '<p><label for="ceam-sub-desc">' . esc_html__( 'About the event', 'cosplay-event-attendees-manager' ) . '</label><textarea id="ceam-sub-desc" name="description" rows="4" maxlength="2000"></textarea></p>';
+		$out .= '<p><label for="ceam-sub-yourname">' . esc_html__( 'Your name *', 'cosplay-event-attendees-manager' ) . '</label><input type="text" id="ceam-sub-yourname" name="submitter_name" required maxlength="120"></p>';
+		$out .= '<p><label for="ceam-sub-email">' . esc_html__( 'Your email *', 'cosplay-event-attendees-manager' ) . '</label><input type="email" id="ceam-sub-email" name="submitter_email" required maxlength="190"></p>';
+		$out .= '<p class="ceam-con-submit-privacy">' . esc_html__( 'Your name and email are only used to follow up about this submission. They are never published, and every event is checked and approved before it is added to the calendar.', 'cosplay-event-attendees-manager' ) . '</p>';
+		$out .= '<p><button type="submit" class="ceam-button ceam-button--primary">' . esc_html__( 'Submit event for review', 'cosplay-event-attendees-manager' ) . '</button></p>';
+		$out .= '</form></div>';
+		return $out;
+	}
+
+	/** One submission row by ID, or null. */
+	private static function get_submission( $submission_id ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$row    = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$tables['con_submissions']} WHERE id = %d", $submission_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table name comes from CEAM_Database itself.
+		return $row ? $row : null;
+	}
+
+	/** Submission rows for one status (or every status), newest first. */
+	private static function query_submissions( $status ) {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		if ( 'all' === $status ) {
+			return $wpdb->get_results( "SELECT * FROM {$tables['con_submissions']} ORDER BY created_at DESC, id DESC LIMIT 200" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- no input reaches this query.
+		}
+		return $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tables['con_submissions']} WHERE status = %s ORDER BY created_at DESC, id DESC LIMIT 200", $status ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- the table name comes from CEAM_Database itself.
+	}
+
+	/** How many submissions wait in each state, for the queue's filter line. */
+	private static function submission_counts() {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$counts = array( 'new' => 0, 'approved' => 0, 'rejected' => 0 );
+		foreach ( (array) $wpdb->get_results( "SELECT status, COUNT(*) AS total FROM {$tables['con_submissions']} GROUP BY status" ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- no input reaches this query.
+			if ( isset( $counts[ $row->status ] ) ) {
+				$counts[ $row->status ] = (int) $row->total;
+			}
+		}
+		return $counts;
+	}
+
+	/**
+	 * Approve one submission (0.97.0): resolve or create
+	 * its organiser by name, create the calendar event
+	 * as a Pending entry carrying the submission's
+	 * details, and mark the submission approved with
+	 * the new event's ID. The event then goes through
+	 * the ordinary check and publish steps, exactly as
+	 * an imported one does.
+	 */
+	public function handle_submission_approve() {
+		$this->admin_access( 'ceam_con_submission_approve' );
+		global $wpdb;
+		$tables       = CEAM_Database::get_table_names();
+		$submission_id = isset( $_POST['submission_id'] ) ? absint( $_POST['submission_id'] ) : 0;
+		$submission    = $submission_id ? self::get_submission( $submission_id ) : null;
+		if ( ! $submission || 'new' !== $submission->status ) {
+			$this->admin_redirect( 'ceam-con-submissions', 'submission_bad' );
+		}
+		$organiser_id = 0;
+		foreach ( self::get_organisers() as $organiser ) {
+			if ( strtolower( trim( $organiser->name ) ) === strtolower( trim( $submission->organiser_name ) ) ) {
+				$organiser_id = (int) $organiser->id;
+				break;
+			}
+		}
+		$now = current_time( 'mysql' );
+		if ( ! $organiser_id ) {
+			$result = $wpdb->insert( $tables['con_organisers'], array( 'name' => $submission->organiser_name, 'website_url' => '', 'logo_id' => 0, 'notes' => '', 'created_at' => $now, 'updated_at' => $now ) );
+			if ( false === $result ) {
+				$this->admin_redirect( 'ceam-con-submissions', 'submission_bad' );
+			}
+			$organiser_id = (int) $wpdb->insert_id;
+		}
+		$clean = self::clean_event_fields( array(
+			'organiser_id' => $organiser_id,
+			'name'         => $submission->name,
+			'type'         => $submission->type,
+			'start_date'   => $submission->start_date,
+			'end_date'     => $submission->end_date,
+			'venue'        => $submission->venue,
+			'town'         => $submission->town,
+			'region'       => $submission->region,
+			'postcode'     => $submission->postcode,
+			'website_url'  => $submission->website_url,
+			'booking_url'  => $submission->booking_url,
+			'ticket_from'  => $submission->ticket_from,
+			'ticket_note'  => $submission->ticket_note,
+			'description'  => $submission->description,
+			'status'       => 'pending',
+			'source_url'   => $submission->website_url,
+		) );
+		if ( null === $clean || self::over_length_fields( $clean ) ) {
+			$this->admin_redirect( 'ceam-con-submissions', 'submission_bad' );
+		}
+		$clean['created_at'] = $now;
+		$clean['updated_at'] = $now;
+		$result = $wpdb->insert( $tables['con_events'], $clean );
+		if ( false === $result ) {
+			$this->admin_redirect( 'ceam-con-submissions', 'submission_bad' );
+		}
+		$event_id = (int) $wpdb->insert_id;
+		$wpdb->update( $tables['con_submissions'], array( 'status' => 'approved', 'created_event_id' => $event_id, 'reviewed_at' => $now ), array( 'id' => $submission_id ) );
+		$this->admin_redirect( 'ceam-con-calendar', 'event_saved', array( 'ceam_con_edit' => $event_id ) );
+	}
+
+	/** Reject one submission (0.97.0): kept on record, never published. */
+	public function handle_submission_reject() {
+		$this->admin_access( 'ceam_con_submission_reject' );
+		global $wpdb;
+		$tables        = CEAM_Database::get_table_names();
+		$submission_id = isset( $_POST['submission_id'] ) ? absint( $_POST['submission_id'] ) : 0;
+		$submission    = $submission_id ? self::get_submission( $submission_id ) : null;
+		if ( ! $submission || 'new' !== $submission->status ) {
+			$this->admin_redirect( 'ceam-con-submissions', 'submission_bad' );
+		}
+		$wpdb->update( $tables['con_submissions'], array( 'status' => 'rejected', 'reviewed_at' => current_time( 'mysql' ) ), array( 'id' => $submission_id ) );
+		$this->admin_redirect( 'ceam-con-submissions', 'submission_rejected' );
+	}
+
+	/** Delete one submission outright (0.97.0), submitter details and all. */
+	public function handle_submission_delete() {
+		$this->admin_access( 'ceam_con_submission_delete' );
+		global $wpdb;
+		$tables        = CEAM_Database::get_table_names();
+		$submission_id = isset( $_POST['submission_id'] ) ? absint( $_POST['submission_id'] ) : 0;
+		if ( ! $submission_id ) {
+			$this->admin_redirect( 'ceam-con-submissions', 'submission_bad' );
+		}
+		$wpdb->delete( $tables['con_submissions'], array( 'id' => $submission_id ) );
+		$this->admin_redirect( 'ceam-con-submissions', 'submission_deleted' );
+	}
+
+	/** The Con Submissions queue screen (0.97.0). */
+	public function render_submissions_screen() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html( CEAM_Faults::tag( 'CEAM-GEN-001', __( 'You do not have permission to access this page.', 'cosplay-event-attendees-manager' ) ) ) );
+		}
+		echo '<div class="wrap">';
+		CEAM_Admin_Navigation::render_tabs( 'ceam-con-submissions' );
+		echo '<h1>' . esc_html__( 'Con Calendar submissions', 'cosplay-event-attendees-manager' ) . '</h1>';
+		$this->render_admin_notice();
+		if ( ! self::db_ready() ) {
+			echo '<div class="notice notice-error"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The calendar database is not ready yet.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div></div>';
+			return;
+		}
+		$delete = isset( $_GET['ceam_con_sub_delete'] ) ? absint( $_GET['ceam_con_sub_delete'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only: the delete check asks before anything is deleted, and the deletion itself is a nonce protected post.
+		if ( $delete ) {
+			$this->render_submission_delete( $delete );
+			echo '</div>';
+			return;
+		}
+		$status = isset( $_GET['ceam_con_sub_status'] ) ? sanitize_key( wp_unslash( $_GET['ceam_con_sub_status'] ) ) : 'new'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only filter.
+		if ( ! in_array( $status, array( 'new', 'approved', 'rejected', 'all' ), true ) ) {
+			$status = 'new';
+		}
+		$counts = self::submission_counts();
+		$base   = admin_url( 'admin.php?page=ceam-con-submissions' );
+		echo '<p>' . esc_html__( 'Events suggested from the public submission form. Nothing here is published. Approve creates a Pending calendar entry from the submission, ready for the usual check against the organiser website; Reject keeps the submission on record; Delete removes it and the submitter details with it.', 'cosplay-event-attendees-manager' ) . '</p>';
+		echo '<p>';
+		foreach ( array( 'new' => __( 'New', 'cosplay-event-attendees-manager' ), 'approved' => __( 'Approved', 'cosplay-event-attendees-manager' ), 'rejected' => __( 'Rejected', 'cosplay-event-attendees-manager' ), 'all' => __( 'All', 'cosplay-event-attendees-manager' ) ) as $key => $label ) {
+			$n    = 'all' === $key ? array_sum( $counts ) : $counts[ $key ];
+			$text = sprintf( /* translators: 1: filter label, 2: submission count. */ __( '%1$s (%2$d)', 'cosplay-event-attendees-manager' ), $label, $n );
+			if ( $key === $status ) {
+				echo '<strong>' . esc_html( $text ) . '</strong> ';
+			} else {
+				echo '<a href="' . esc_url( add_query_arg( 'ceam_con_sub_status', $key, $base ) ) . '">' . esc_html( $text ) . '</a> ';
+			}
+		}
+		echo '</p>';
+		$rows = self::query_submissions( $status );
+		if ( ! $rows ) {
+			echo '<p>' . esc_html__( 'No submissions match that filter.', 'cosplay-event-attendees-manager' ) . '</p></div>';
+			return;
+		}
+		foreach ( $rows as $row ) {
+			$dates = $row->start_date ? CEAM_Public::event_dates_text( $row ) : '';
+			echo '<div class="postbox" style="padding: 0.5em 1em 1em; margin-bottom: 1em;">';
+			echo '<h2 style="margin-bottom: 0.25em;">' . esc_html( $row->name ) . ' <span style="font-weight: normal;">(' . esc_html( ucfirst( $row->status ) ) . ')</span></h2>';
+			echo '<p style="margin-top: 0;">' . esc_html( trim( $dates . ' · ' . $row->town . ' · ' . $row->organiser_name ) ) . '<br>';
+			echo esc_html( sprintf( /* translators: 1: submitter name, 2: submitter email, 3: submission date. */ __( 'Submitted by %1$s (%2$s) on %3$s', 'cosplay-event-attendees-manager' ), $row->submitter_name, $row->submitter_email, $row->created_at ) ) . '</p>';
+			echo '<details><summary>' . esc_html__( 'Full details', 'cosplay-event-attendees-manager' ) . '</summary>';
+			echo '<table class="form-table" role="presentation">';
+			$fields = array(
+				__( 'Type', 'cosplay-event-attendees-manager' ) => self::type_label( $row->type ),
+				__( 'Venue', 'cosplay-event-attendees-manager' ) => $row->venue,
+				__( 'Region', 'cosplay-event-attendees-manager' ) => $row->region,
+				__( 'Postcode', 'cosplay-event-attendees-manager' ) => $row->postcode,
+				__( 'Event website', 'cosplay-event-attendees-manager' ) => $row->website_url,
+				__( 'Booking link', 'cosplay-event-attendees-manager' ) => $row->booking_url,
+				__( 'Tickets from', 'cosplay-event-attendees-manager' ) => null !== $row->ticket_from ? '£' . number_format( (float) $row->ticket_from, 2 ) : '',
+				__( 'Ticket details', 'cosplay-event-attendees-manager' ) => $row->ticket_note,
+				__( 'About the event', 'cosplay-event-attendees-manager' ) => $row->description,
+			);
+			if ( $row->created_event_id ) {
+				$fields[ __( 'Calendar entry created', 'cosplay-event-attendees-manager' ) ] = '#' . (int) $row->created_event_id;
+			}
+			foreach ( $fields as $label => $value ) {
+				if ( '' === (string) $value ) {
+					continue;
+				}
+				echo '<tr><th scope="row" style="padding: 4px 10px 4px 0;">' . esc_html( $label ) . '</th><td style="padding: 4px 0;">' . esc_html( $value ) . '</td></tr>';
+			}
+			echo '</table></details>';
+			echo '<p style="margin-bottom: 0;">';
+			if ( 'new' === $row->status ) {
+				echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display: inline;">';
+				echo '<input type="hidden" name="action" value="ceam_con_submission_approve">';
+				echo '<input type="hidden" name="submission_id" value="' . esc_attr( $row->id ) . '">';
+				wp_nonce_field( 'ceam_con_submission_approve' );
+				echo '<button type="submit" class="button button-primary">' . esc_html__( 'Approve: create Pending entry', 'cosplay-event-attendees-manager' ) . '</button></form> ';
+				echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display: inline;">';
+				echo '<input type="hidden" name="action" value="ceam_con_submission_reject">';
+				echo '<input type="hidden" name="submission_id" value="' . esc_attr( $row->id ) . '">';
+				wp_nonce_field( 'ceam_con_submission_reject' );
+				echo '<button type="submit" class="button">' . esc_html__( 'Reject', 'cosplay-event-attendees-manager' ) . '</button></form> ';
+			}
+			echo '<a class="button" href="' . esc_url( add_query_arg( 'ceam_con_sub_delete', (int) $row->id, $base ) ) . '">' . esc_html__( 'Delete', 'cosplay-event-attendees-manager' ) . '</a>';
+			echo '</p></div>';
+		}
+		echo '</div>';
+	}
+
+	/** The delete check for one submission (0.97.0), on the events screen pattern. */
+	private function render_submission_delete( $submission_id ) {
+		$submission = self::get_submission( $submission_id );
+		if ( ! $submission ) {
+			echo '<p>' . esc_html__( 'That submission no longer exists.', 'cosplay-event-attendees-manager' ) . '</p>';
+			return;
+		}
+		echo '<h2>' . esc_html__( 'Delete this submission?', 'cosplay-event-attendees-manager' ) . '</h2>';
+		echo '<p>' . esc_html( sprintf( /* translators: %s: the submitted event name. */ __( 'Delete the submission for %s? The submitter name and email held on it are deleted with it. This cannot be undone.', 'cosplay-event-attendees-manager' ), $submission->name ) ) . '</p>';
+		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
+		echo '<input type="hidden" name="action" value="ceam_con_submission_delete">';
+		echo '<input type="hidden" name="submission_id" value="' . esc_attr( $submission_id ) . '">';
+		wp_nonce_field( 'ceam_con_submission_delete' );
+		echo '<button type="submit" class="button button-primary">' . esc_html__( 'Delete submission', 'cosplay-event-attendees-manager' ) . '</button> ';
+		echo '<a class="button" href="' . esc_url( admin_url( 'admin.php?page=ceam-con-submissions' ) ) . '">' . esc_html__( 'Keep it', 'cosplay-event-attendees-manager' ) . '</a></form>';
+	}
+
 }
