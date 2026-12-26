@@ -569,6 +569,7 @@ class CEAM_Admin {
 		register_setting( 'ceam_settings_calendar', CEAM_Con_Calendar::COMING_SOON_OPTION, array( 'sanitize_callback' => array( 'CEAM_Con_Calendar', 'sanitize_days' ) ) );
 		register_setting( 'ceam_settings_calendar', CEAM_Con_Calendar::REVIEW_OPTION, array( 'sanitize_callback' => array( 'CEAM_Con_Calendar', 'sanitize_days' ) ) );
 		register_setting( 'ceam_settings_calendar', CEAM_Con_Calendar::COLOURS_OPTION, array( 'sanitize_callback' => array( 'CEAM_Con_Calendar', 'sanitize_colours' ) ) );
+		register_setting( 'ceam_settings_calendar', CEAM_Con_Calendar::SUBMIT_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
 	}
 
 	/**
@@ -799,6 +800,7 @@ class CEAM_Admin {
 			'[ceam_gallery]'                   => __( 'The Gallery (public): archived events with approved photos only, the cover image whole as the hero, then the Gallery settings number of photos and the rest under See more. A cover on its own never appears, pending photos never show, and each photo opens in a larger view where the script is available.', 'cosplay-event-attendees-manager' ),
 			'[ceam_events_upcoming limit="3"]' => __( 'The next few public events, for the home page (public). Soonest first, 3 by default and 1 to 12; no heading of its own, and drafts, planned, archived and past events never appear.', 'cosplay-event-attendees-manager' ),
 			'[ceam_con_calendar]'        => __( 'The Comic Con Calendar (public): Cosplay Allstars own maintained list of UK conventions, with search, filters and a map. Only published entries appear, past ones under its Archive view. Logged in members can tick that they are attending; whose attendance shows follows each member profile visibility setting.', 'cosplay-event-attendees-manager' ),
+		'[ceam_con_submit]'        => __( 'The public event submission form for the Comic Con Calendar. Visitors suggest a convention; nothing is published from a submission. Submissions wait in the Con Submissions queue in the Events section until an administrator approves one, which creates a Pending calendar entry for the usual checks against the organiser website.', 'cosplay-event-attendees-manager' ),
 			'[ceam_login]'              => __( 'Member login page. Logged-out visitors see the login form; logged-in members see "logged in as …" with the member menu.', 'cosplay-event-attendees-manager' ),
 		);
 		?>
