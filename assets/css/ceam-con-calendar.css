@@ -1,5 +1,7 @@
 /* Comic Con Calendar (0.95.0). Every rule is scoped
-   under the .ceam-con-calendar root, and the modal and
+   under the .ceam-con-calendar root (the submission
+   form rules scope under their own .ceam-con-submit
+   root, since the form lives on its own page), and the modal and
    profile rules carry the same ceam-con / ceam-member-
    conventions prefixes, so nothing here can leak into
    the host theme or be leaked into. Cards follow the
@@ -265,4 +267,64 @@
 	.ceam-con-calendar .ceam-con-map {
 		height: 360px;
 	}
+}
+
+/* Public event submissions (0.97.0). */
+
+.ceam-con-calendar .ceam-con-submit-link {
+	margin: 1.5em 0 0;
+}
+
+.ceam-con-submit {
+	--ceam-con-cream: #fffdf5;
+	--ceam-con-ink: #1c1c1c;
+	background: var(--ceam-con-cream);
+	border: 2px solid var(--ceam-con-ink);
+	margin: 0 0 1.5em;
+	padding: 1.25rem 1.5rem 1.5rem;
+}
+
+.ceam-con-submit .ceam-con-hp {
+	display: none !important;
+}
+
+.ceam-con-submit .ceam-con-submit-thanks,
+.ceam-con-submit .ceam-con-submit-error {
+	border: 2px solid var(--ceam-con-ink);
+	margin: 0 0 1.25em;
+	padding: 0.9em 1.1em;
+}
+
+.ceam-con-submit .ceam-con-submit-error {
+	background: #fdecea;
+}
+
+.ceam-con-submit-form p {
+	margin: 0 0 1em;
+}
+
+.ceam-con-submit-form label {
+	display: block;
+	font-weight: 600;
+	margin: 0 0 0.3em;
+}
+
+.ceam-con-submit-form input[type="text"],
+.ceam-con-submit-form input[type="url"],
+.ceam-con-submit-form input[type="email"],
+.ceam-con-submit-form input[type="date"],
+.ceam-con-submit-form input[type="number"],
+.ceam-con-submit-form select,
+.ceam-con-submit-form textarea {
+	background: #ffffff;
+	border: 2px solid var(--ceam-con-ink);
+	box-sizing: border-box;
+	max-width: 34em;
+	padding: 0.5em 0.6em;
+	width: 100%;
+}
+
+.ceam-con-submit .ceam-con-submit-privacy {
+	color: #444444;
+	font-size: 0.95em;
 }

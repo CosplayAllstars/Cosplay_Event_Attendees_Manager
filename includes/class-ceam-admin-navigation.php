@@ -57,7 +57,7 @@ class CEAM_Admin_Navigation {
 			'events'        => array(
 				'slug'    => 'ceam-events',
 				'label'   => __( 'Events', 'cosplay-event-attendees-manager' ),
-				'screens' => array( 'ceam-events', 'ceam-enquiries', 'ceam-character-cards', 'ceam-slots', 'ceam-event-fields', 'ceam-slot-character-rules', 'ceam-event-info', 'ceam-event-files', 'ceam-event-gallery', 'ceam-con-calendar', 'ceam-con-organisers' ),
+				'screens' => array( 'ceam-events', 'ceam-enquiries', 'ceam-character-cards', 'ceam-slots', 'ceam-event-fields', 'ceam-slot-character-rules', 'ceam-event-info', 'ceam-event-files', 'ceam-event-gallery', 'ceam-con-calendar', 'ceam-con-organisers', 'ceam-con-submissions' ),
 			),
 			'registrations' => array(
 				'slug'    => 'ceam-registrations',

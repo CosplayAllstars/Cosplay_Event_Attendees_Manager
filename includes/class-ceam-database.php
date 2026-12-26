@@ -972,6 +972,42 @@ class CEAM_Database {
 			KEY type (type)
 		) $charset_collate;";
 
+		// 0.97.0: public event submissions for the Comic
+		// Con Calendar. A submission is a suggestion from
+		// a visitor, never a listing: it waits in the
+		// submissions queue until an administrator
+		// approves it, which creates a Pending calendar
+		// event for the usual checks. The submitter's
+		// name and email live only on this row, are never
+		// published, and go away when the row is deleted.
+		$sql[] = "CREATE TABLE {$tables['con_submissions']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			name varchar(200) NOT NULL,
+			type varchar(30) NOT NULL DEFAULT 'comic-con',
+			start_date date NULL,
+			end_date date NULL,
+			venue varchar(200) NOT NULL DEFAULT '',
+			town varchar(120) NOT NULL DEFAULT '',
+			region varchar(40) NOT NULL DEFAULT '',
+			postcode varchar(20) NOT NULL DEFAULT '',
+			organiser_name varchar(200) NOT NULL DEFAULT '',
+			website_url varchar(255) NOT NULL DEFAULT '',
+			booking_url varchar(255) NOT NULL DEFAULT '',
+			ticket_from decimal(8,2) NULL,
+			ticket_note varchar(500) NOT NULL DEFAULT '',
+			description text NULL,
+			submitter_name varchar(120) NOT NULL DEFAULT '',
+			submitter_email varchar(190) NOT NULL DEFAULT '',
+			status varchar(20) NOT NULL DEFAULT 'new',
+			created_event_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			ip_hash varchar(64) NOT NULL DEFAULT '',
+			created_at datetime NOT NULL,
+			reviewed_at datetime NULL,
+			PRIMARY KEY  (id),
+			KEY status (status),
+			KEY created_at (created_at)
+		) $charset_collate;";
+
 		$sql[] = "CREATE TABLE {$tables['con_attendance']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			event_id bigint(20) unsigned NOT NULL,
@@ -1320,6 +1356,7 @@ class CEAM_Database {
 			'con_organisers'   => $wpdb->prefix . 'ceam_con_organisers',
 			'con_events'       => $wpdb->prefix . 'ceam_con_events',
 			'con_attendance'   => $wpdb->prefix . 'ceam_con_attendance',
+			'con_submissions'  => $wpdb->prefix . 'ceam_con_submissions',
 		);
 	}
 }
