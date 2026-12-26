@@ -1737,7 +1737,7 @@ class CEAM_Con_Calendar {
 			);
 		}
 		if ( ! $pins ) {
-			return '';
+			return '<p class="ceam-con-map-empty">' . esc_html__( 'None of the events in this view has a map location yet, so there is nothing to pin. The list below shows them all.', 'cosplay-event-attendees-manager' ) . '</p>';
 		}
 		wp_enqueue_style( 'ceam-leaflet', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', array(), '1.9.4' );
 		wp_enqueue_script( 'ceam-leaflet', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', array(), '1.9.4', true );
