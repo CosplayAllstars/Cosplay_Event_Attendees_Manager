@@ -93,6 +93,9 @@ class CEAM_Con_Calendar {
 	/** Transient holding one administrator's import dry run. */
 	const IMPORT_TRANSIENT = 'ceam_con_import_';
 
+	/** Transient prefix for the last import's counted result, read once by the notice. */
+	const IMPORT_RESULT_TRANSIENT = 'ceam_con_import_result_';
+
 	/**
 	 * The event types, Simon's full spread, with their
 	 * default colours. Festival covers our own outdoor
@@ -683,6 +686,7 @@ class CEAM_Con_Calendar {
 			'import_ready'      => __( 'Dry run complete. Nothing was imported: check the report below, then apply it if it reads right.', 'cosplay-event-attendees-manager' ),
 			'import_bad'        => CEAM_Faults::tag( 'CEAM-CON-003', __( 'The import file could not be read, or its headers are not the calendar import headers.', 'cosplay-event-attendees-manager' ) ),
 			'import_applied'    => __( 'Import applied. Every imported entry is Pending until it is checked and published.', 'cosplay-event-attendees-manager' ),
+			'import_partial'    => __( 'The import finished, but some rows could not be saved and were not imported.', 'cosplay-event-attendees-manager' ),
 			'import_none'       => CEAM_Faults::tag( 'CEAM-CON-004', __( 'There is no dry run waiting to apply. Upload the file again.', 'cosplay-event-attendees-manager' ) ),
 		);
 		return isset( $messages[ $key ] ) ? $messages[ $key ] : '';
@@ -764,6 +768,47 @@ class CEAM_Con_Calendar {
 		);
 	}
 
+	/**
+	 * Storage limits for the event text fields, field
+	 * name to character limit. Checked before any write
+	 * (0.95.1): an over length value is an error the
+	 * administrator sees, never a silent failed insert
+	 * of the kind that lost three January 2027 rows
+	 * whose ticket notes ran past the old 200 character
+	 * column.
+	 *
+	 * @return array<string,int>
+	 */
+	private static function field_limits() {
+		return array(
+			'name'          => 200,
+			'venue'         => 200,
+			'town'          => 120,
+			'ticket_note'   => 500,
+			'website_url'   => 255,
+			'booking_url'   => 255,
+			'exhibitor_url' => 255,
+			'source_url'    => 255,
+		);
+	}
+
+	/**
+	 * Which of a cleaned event's fields run past their
+	 * storage limit, as field name to limit.
+	 *
+	 * @param array $clean Cleaned event fields.
+	 * @return array<string,int>
+	 */
+	private static function over_length_fields( $clean ) {
+		$over = array();
+		foreach ( self::field_limits() as $field => $limit ) {
+			if ( isset( $clean[ $field ] ) && is_string( $clean[ $field ] ) && strlen( $clean[ $field ] ) > $limit ) {
+				$over[ $field ] = $limit;
+			}
+		}
+		return $over;
+	}
+
 	/** Save one event from the edit form (insert or update). */
 	public function handle_save_event() {
 		$this->admin_access( 'ceam_con_save_event' );
@@ -775,18 +820,21 @@ class CEAM_Con_Calendar {
 			$input['last_checked'] = current_time( 'Y-m-d' );
 		}
 		$clean = self::clean_event_fields( $input );
-		if ( null === $clean ) {
+		if ( null === $clean || self::over_length_fields( $clean ) ) {
 			$this->admin_redirect( 'ceam-con-calendar', 'event_bad', $event_id ? array( 'ceam_con_edit' => $event_id ) : array( 'ceam_con_edit' => 'new' ) );
 		}
 		$now = current_time( 'mysql' );
 		if ( $event_id ) {
 			$clean['updated_at'] = $now;
-			$wpdb->update( $tables['con_events'], $clean, array( 'id' => $event_id ) );
+			$result = $wpdb->update( $tables['con_events'], $clean, array( 'id' => $event_id ) );
 		} else {
 			$clean['created_at'] = $now;
 			$clean['updated_at'] = $now;
-			$wpdb->insert( $tables['con_events'], $clean );
+			$result   = $wpdb->insert( $tables['con_events'], $clean );
 			$event_id = (int) $wpdb->insert_id;
+		}
+		if ( false === $result ) {
+			$this->admin_redirect( 'ceam-con-calendar', 'event_bad', array( 'ceam_con_edit' => $event_id ? $event_id : 'new' ) );
 		}
 		$this->admin_redirect( 'ceam-con-calendar', 'event_saved', array( 'ceam_con_edit' => $event_id ) );
 	}
@@ -1001,6 +1049,13 @@ class CEAM_Con_Calendar {
 				$errors[] = sprintf( /* translators: %d: the import file row number. */ __( 'Row %d: the end date is before the start date.', 'cosplay-event-attendees-manager' ), $line );
 				continue;
 			}
+			$over = self::over_length_fields( $clean );
+			if ( $over ) {
+				foreach ( $over as $field => $limit ) {
+					$errors[] = sprintf( /* translators: 1: the import file row number, 2: the field name, 3: the character limit. */ __( 'Row %d: %s runs past the %d character limit. Shorten it and import again.', 'cosplay-event-attendees-manager' ), $line, $field, $limit );
+				}
+				continue;
+			}
 			$organiser_name = isset( $raw['organiser'] ) ? $raw['organiser'] : '';
 			$clean['organiser_name'] = $organiser_name;
 			$organiser_key = strtolower( $organiser_name );
@@ -1009,7 +1064,12 @@ class CEAM_Con_Calendar {
 			}
 			$organiser_id = '' !== $organiser_name && isset( $existing_organisers[ $organiser_key ] ) ? $existing_organisers[ $organiser_key ] : 0;
 			$match = 0;
-			if ( $organiser_id ) {
+			if ( '' === $organiser_name ) {
+				// 0.95.1: a row with no organiser matches an
+				// organiser-less event, so re-importing a
+				// file updates it instead of duplicating it.
+				$match = self::find_matching_event( 0, $clean['name'], $clean['start_date'] );
+			} elseif ( $organiser_id ) {
 				$match = self::find_matching_event( $organiser_id, $clean['name'], $clean['start_date'] );
 			}
 			if ( $match ) {
@@ -1061,22 +1121,29 @@ class CEAM_Con_Calendar {
 		foreach ( self::get_organisers() as $organiser ) {
 			$organiser_ids[ strtolower( (string) $organiser->name ) ] = (int) $organiser->id;
 		}
-		$now = current_time( 'mysql' );
+		$now     = current_time( 'mysql' );
+		$created = 0;
+		$updated = 0;
+		$failed  = array();
 		foreach ( $parsed['rows'] as $row ) {
 			$organiser_name = isset( $row['organiser_name'] ) ? (string) $row['organiser_name'] : '';
 			unset( $row['organiser_name'] );
 			if ( '' !== $organiser_name ) {
 				$key = strtolower( $organiser_name );
 				if ( ! isset( $organiser_ids[ $key ] ) ) {
-					$wpdb->insert( $tables['con_organisers'], array( 'name' => $organiser_name, 'website_url' => '', 'logo_id' => 0, 'notes' => '', 'created_at' => $now, 'updated_at' => $now ) );
+					$org_result = $wpdb->insert( $tables['con_organisers'], array( 'name' => $organiser_name, 'website_url' => '', 'logo_id' => 0, 'notes' => '', 'created_at' => $now, 'updated_at' => $now ) );
+					if ( false === $org_result || ! $wpdb->insert_id ) {
+						$failed[] = (string) $row['name'] . ' (its organiser could not be saved)';
+						continue;
+					}
 					$organiser_ids[ $key ] = (int) $wpdb->insert_id;
 				}
 				$row['organiser_id'] = $organiser_ids[ $key ];
 			}
-			$existing_id = 0;
-			if ( $row['organiser_id'] ) {
-				$existing_id = self::find_matching_event( (int) $row['organiser_id'], (string) $row['name'], $row['start_date'] );
-			}
+			// 0.95.1: matching runs for every row, organiser-less
+			// rows against organiser-less events, so a re-import
+			// updates instead of duplicating.
+			$existing_id = self::find_matching_event( (int) $row['organiser_id'], (string) $row['name'], $row['start_date'] );
 			if ( $existing_id ) {
 				$existing = self::get_event( $existing_id );
 				if ( $existing && ! $row['image_id'] ) {
@@ -1084,16 +1151,32 @@ class CEAM_Con_Calendar {
 				}
 				$row['status']     = $existing ? (string) $existing->status : 'pending';
 				$row['updated_at'] = $now;
-				$wpdb->update( $tables['con_events'], $row, array( 'id' => $existing_id ) );
+				$result = $wpdb->update( $tables['con_events'], $row, array( 'id' => $existing_id ) );
+				if ( false === $result ) {
+					$failed[] = (string) $row['name'];
+				} else {
+					$updated++;
+				}
 			} else {
 				$row['status']     = 'pending';
 				$row['created_at'] = $now;
 				$row['updated_at'] = $now;
-				$wpdb->insert( $tables['con_events'], $row );
+				$result = $wpdb->insert( $tables['con_events'], $row );
+				if ( false === $result || ! $wpdb->insert_id ) {
+					$failed[] = (string) $row['name'];
+				} else {
+					$created++;
+				}
 			}
 		}
+		// 0.95.1: every write is checked and counted, and the
+		// notice reports the real outcome. The first version
+		// counted rows it had merely attempted, which is how
+		// three January 2027 rows were reported imported
+		// while the database had refused them.
+		set_transient( self::IMPORT_RESULT_TRANSIENT . get_current_user_id(), array( 'created' => $created, 'updated' => $updated, 'failed' => $failed ), 5 * MINUTE_IN_SECONDS );
 		delete_transient( self::IMPORT_TRANSIENT . get_current_user_id() );
-		$this->admin_redirect( 'ceam-con-calendar', 'import_applied' );
+		$this->admin_redirect( 'ceam-con-calendar', $failed ? 'import_partial' : 'import_applied', array( 'ceam_con_view' => 'import' ) );
 	}
 
 	// ---------------------------------------------------------------
@@ -1104,8 +1187,21 @@ class CEAM_Con_Calendar {
 	private function render_admin_notice() {
 		$key = isset( $_GET['ceam_con_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_con_message'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only: which notice to show.
 		$text = $key ? $this->message( $key ) : '';
+		if ( in_array( $key, array( 'import_applied', 'import_partial' ), true ) ) {
+			// The apply handler leaves the counted outcome behind;
+			// the notice reports what actually landed (0.95.1).
+			$result = get_transient( self::IMPORT_RESULT_TRANSIENT . get_current_user_id() );
+			if ( is_array( $result ) && isset( $result['created'], $result['updated'], $result['failed'] ) ) {
+				delete_transient( self::IMPORT_RESULT_TRANSIENT . get_current_user_id() );
+				if ( $result['failed'] ) {
+					$text = sprintf( /* translators: 1: events created, 2: events updated, 3: rows that failed, 4: their names. */ __( 'Import finished with failures: %1$d new events created, %2$d existing events updated, and %3$d rows NOT imported: %4$s. Nothing else was held back; fix those rows and import them again.', 'cosplay-event-attendees-manager' ), (int) $result['created'], (int) $result['updated'], count( $result['failed'] ), implode( ', ', $result['failed'] ) );
+				} else {
+					$text = sprintf( /* translators: 1: events created, 2: events updated. */ __( 'Import applied: %1$d new events created, %2$d existing events updated. Every imported entry is Pending until it is checked and published.', 'cosplay-event-attendees-manager' ), (int) $result['created'], (int) $result['updated'] );
+				}
+			}
+		}
 		if ( '' !== $text ) {
-			$class = false !== strpos( $key, 'bad' ) || false !== strpos( $key, 'none' ) ? 'notice-error' : 'notice-success';
+			$class = false !== strpos( $key, 'bad' ) || false !== strpos( $key, 'none' ) || false !== strpos( $key, 'partial' ) ? 'notice-error' : 'notice-success';
 			echo '<div class="notice ' . esc_attr( $class ) . '"><p>' . esc_html( $text ) . '</p></div>';
 		}
 	}
