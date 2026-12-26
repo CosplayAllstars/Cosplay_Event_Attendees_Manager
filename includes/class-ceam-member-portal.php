@@ -3025,6 +3025,15 @@ class CEAM_Member_Portal {
 		// to no approved group.
 		$out .= CEAM_Groups::render_member_groups_section( $member_id );
 		$out .= self::render_about_and_facts( $member, count( $characters ) );
+		// 0.95.0: the conventions this member is attending,
+		// from the Comic Con Calendar. This render has
+		// already enforced the profile's own visibility
+		// above, so the list inherits exactly that rule,
+		// which is what Simon settled: attending follows
+		// the existing Public, Members, Private setting.
+		// It renders nothing when the member is attending
+		// nothing.
+		$out .= CEAM_Con_Calendar::render_member_attending_section( $member_id );
 		// 0.45.0: the member's photo gallery, last in the
 		// layout's flow; renders nothing when they have
 		// added no photos. (Their social links ride in the
