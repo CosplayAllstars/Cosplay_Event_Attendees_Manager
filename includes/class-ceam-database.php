@@ -955,7 +955,7 @@ class CEAM_Database {
 			website_url varchar(255) NOT NULL DEFAULT '',
 			booking_url varchar(255) NOT NULL DEFAULT '',
 			ticket_from decimal(8,2) NULL,
-			ticket_note varchar(200) NOT NULL DEFAULT '',
+			ticket_note varchar(500) NOT NULL DEFAULT '',
 			image_id bigint(20) unsigned NOT NULL DEFAULT 0,
 			description text NULL,
 			exhibitor_url varchar(255) NOT NULL DEFAULT '',
