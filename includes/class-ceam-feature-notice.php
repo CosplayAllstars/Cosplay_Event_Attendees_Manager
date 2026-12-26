@@ -50,30 +50,29 @@ class CEAM_Feature_Notice {
 	}
 
 	/**
-	 * The one bundled current feature notice (0.88.0).
+	 * The one bundled current feature notice (0.96.0).
 	 *
 	 * See the release rule at the top of this file before
-	 * touching anything here. The search first character
-	 * picker arrives (0.88.0), so this replaces the Profile
-	 * Warrior notice with a new stable ID and links to the
-	 * page found by the member profile shortcode. {link} in
-	 * the message is replaced by the link label, and stays
-	 * plain words until that page exists. The picker is
-	 * always available to members, so the notice carries no
-	 * availability condition. Member wording says Cosplay
-	 * Allstars and member profile, never the plugin name.
+	 * touching anything here. The Comic Con Calendar
+	 * arrived in 0.95.0 and should have replaced the
+	 * 0.88.0 character picker notice then; it did not,
+	 * Simon spotted the stale notice on 2026-12-26, and
+	 * 0.96.0 exists to put that right. The notice links
+	 * straight to the Calendar page by address. Member
+	 * wording says Cosplay Allstars, never the plugin
+	 * name.
 	 *
 	 * @return array id, feature_version, message, link_label
 	 *               and link_shortcode.
 	 */
 	private static function current_notice() {
 		return array(
-			'id'              => 'character-picker-0.88.0',
-			'feature_version' => '0.88.0',
-			'message'         => __( 'New feature added. Finding your characters is now much faster. Your own characters come first on your member profile and when you register for an event, one search box finds any other character by its name, its franchise or its other names, and taken characters are labelled instead of disappearing. Open {link} to try it. Version: 0.88.0', 'cosplay-event-attendees-manager' ),
-			'link_label'      => __( 'My Profile', 'cosplay-event-attendees-manager' ),
-			'link_shortcode'  => 'ceam_member_profile',
-			'link_url'        => '',
+			'id'              => 'comic-con-calendar-0.96.0',
+			'feature_version' => '0.96.0',
+			'message'         => __( 'New feature added. The Cosplay Allstars Comic Con Calendar is now live, listing 188 conventions across the UK through 2027, with a map, ticket prices and booking links. If you are going to one, tick it on the calendar and it will show on your member profile too. Open {link} to explore it. Version: 0.96.0', 'cosplay-event-attendees-manager' ),
+			'link_label'      => __( 'Comic Con Calendar', 'cosplay-event-attendees-manager' ),
+			'link_shortcode'  => '',
+			'link_url'        => 'https://cosplay-allstars.co.uk/events/calendar/',
 			'available'       => true,
 		);
 	}
