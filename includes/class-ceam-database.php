@@ -913,6 +913,75 @@ class CEAM_Database {
 			KEY recipient_user_id (recipient_user_id)
 		) $charset_collate;";
 
+		// 0.95.0: the Comic Con Calendar (schema 1.19.0).
+		// Three new additive tables and no change to any
+		// existing table or row. An organiser is one record
+		// reused across years (name, website, logo); an
+		// event is one edition in one year, pointing at its
+		// organiser, so next year's edition is a new row
+		// against the same organiser and the archive builds
+		// itself. Attendance is one row per member per
+		// event, the pair unique, so a member's tick can
+		// never double up. These tables hold the group's
+		// own maintained dataset, so unlike the counters
+		// they are not exempted from the missing tables
+		// check below: if one cannot be created the upgrade
+		// must not stamp the new schema.
+		$sql[] = "CREATE TABLE {$tables['con_organisers']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			name varchar(200) NOT NULL,
+			website_url varchar(255) NOT NULL DEFAULT '',
+			logo_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			notes text NULL,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY name (name)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['con_events']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			organiser_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			name varchar(200) NOT NULL,
+			type varchar(30) NOT NULL DEFAULT 'comic-con',
+			start_date date NULL,
+			end_date date NULL,
+			venue varchar(200) NOT NULL DEFAULT '',
+			town varchar(120) NOT NULL DEFAULT '',
+			region varchar(40) NOT NULL DEFAULT '',
+			postcode varchar(20) NOT NULL DEFAULT '',
+			lat decimal(10,7) NULL,
+			lng decimal(10,7) NULL,
+			website_url varchar(255) NOT NULL DEFAULT '',
+			booking_url varchar(255) NOT NULL DEFAULT '',
+			ticket_from decimal(8,2) NULL,
+			ticket_note varchar(200) NOT NULL DEFAULT '',
+			image_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			description text NULL,
+			exhibitor_url varchar(255) NOT NULL DEFAULT '',
+			is_ours tinyint(1) NOT NULL DEFAULT 0,
+			status varchar(20) NOT NULL DEFAULT 'pending',
+			source_url varchar(255) NOT NULL DEFAULT '',
+			last_checked date NULL,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY organiser_id (organiser_id),
+			KEY status (status),
+			KEY event_dates (start_date,end_date),
+			KEY type (type)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['con_attendance']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			event_id bigint(20) unsigned NOT NULL,
+			user_id bigint(20) unsigned NOT NULL,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY event_user (event_id,user_id),
+			KEY user_id (user_id)
+		) $charset_collate;";
+
 		foreach ( $sql as $statement ) {
 			dbDelta( $statement );
 		}
@@ -1248,6 +1317,9 @@ class CEAM_Database {
 			'history_query_log' => $wpdb->prefix . 'ceam_history_query_log',
 			'mail_campaigns'   => $wpdb->prefix . 'ceam_mail_campaigns',
 			'mail_queue'       => $wpdb->prefix . 'ceam_mail_queue',
+			'con_organisers'   => $wpdb->prefix . 'ceam_con_organisers',
+			'con_events'       => $wpdb->prefix . 'ceam_con_events',
+			'con_attendance'   => $wpdb->prefix . 'ceam_con_attendance',
 		);
 	}
 }

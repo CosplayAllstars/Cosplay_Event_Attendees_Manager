@@ -1,0 +1,247 @@
+/* Comic Con Calendar (0.95.0). Every rule is scoped
+   under the .ceam-con-calendar root, and the modal and
+   profile rules carry the same ceam-con / ceam-member-
+   conventions prefixes, so nothing here can leak into
+   the host theme or be leaked into. Cards follow the
+   Gallery cards pattern (0.94.3): cream panel, 2px ink
+   border, a 6px top bar, two across on the events list
+   numbers, one column at 768px and below. The top bar,
+   the type chip and the map pin take the event type's
+   colour from the --ceam-con-type custom property each
+   card sets inline from the Calendar settings. */
+
+.ceam-con-calendar {
+	--ceam-con-cream: #fffdf5;
+	--ceam-con-ink: #1c1c1c;
+	--ceam-con-type: #666666;
+}
+
+.ceam-con-calendar .ceam-con-controls {
+	margin: 0 0 0.5em;
+}
+
+.ceam-con-calendar .ceam-con-search input {
+	width: 100%;
+	max-width: 34em;
+}
+
+.ceam-con-calendar .ceam-con-filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5em;
+	align-items: center;
+}
+
+.ceam-con-calendar .ceam-con-views {
+	margin: 0.25em 0 1em;
+}
+
+.ceam-con-calendar .ceam-con-view-link {
+	margin-right: 0.75em;
+}
+
+.ceam-con-calendar .ceam-con-empty {
+	margin: 1em 0;
+}
+
+.ceam-con-calendar .ceam-con-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 1.25em;
+	margin: 1.5em 0;
+}
+
+.ceam-con-calendar .ceam-con-card {
+	background: var(--ceam-con-cream);
+	border: 2px solid var(--ceam-con-ink);
+	border-top: 6px solid var(--ceam-con-type);
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.ceam-con-calendar .ceam-con-card--ours {
+	box-shadow: 0 0 0 3px #fbe006;
+}
+
+.ceam-con-calendar .ceam-con-card-cover {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.ceam-con-calendar .ceam-con-card-cover--empty {
+	background: var(--ceam-con-type);
+	color: #ffffff;
+	font-weight: 700;
+	padding: 2.2em 1em;
+	text-align: center;
+}
+
+.ceam-con-calendar .ceam-con-card-body {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	padding: 1rem 1.25rem 1.25rem;
+}
+
+.ceam-con-calendar .ceam-con-ours-badge {
+	background: #fbe006;
+	border: 2px solid var(--ceam-con-ink);
+	border-radius: 8px;
+	align-self: flex-start;
+	font-weight: 700;
+	margin: 0 0 0.5em;
+	padding: 0.1em 0.6em;
+}
+
+.ceam-con-calendar .ceam-con-card-title {
+	margin: 0 0 0.35em;
+}
+
+.ceam-con-calendar .ceam-con-card-dates {
+	background: #fbe006;
+	border: 2px solid var(--ceam-con-ink);
+	align-self: flex-start;
+	font-weight: 700;
+	margin: 0 0 0.5em;
+	padding: 0.15em 0.6em;
+	text-transform: uppercase;
+}
+
+.ceam-con-calendar .ceam-con-card-place {
+	color: #0685e3;
+	font-weight: 700;
+	margin: 0 0 0.5em;
+}
+
+.ceam-con-calendar .ceam-con-card-organiser {
+	margin: 0 0 0.5em;
+}
+
+.ceam-con-calendar .ceam-con-organiser-logo {
+	max-height: 28px;
+	width: auto;
+	vertical-align: middle;
+}
+
+.ceam-con-calendar .ceam-con-card-chips {
+	margin: 0 0 0.5em;
+}
+
+.ceam-con-calendar .ceam-con-chip {
+	border: 2px solid var(--ceam-con-ink);
+	border-radius: 8px;
+	display: inline-block;
+	font-size: 0.85em;
+	font-weight: 700;
+	padding: 0.1em 0.6em;
+}
+
+.ceam-con-calendar .ceam-con-chip--type {
+	background: var(--ceam-con-type);
+	color: #ffffff;
+}
+
+.ceam-con-calendar .ceam-con-chip--status {
+	background: var(--ceam-con-cream);
+}
+
+.ceam-con-calendar .ceam-con-card-tickets {
+	font-weight: 700;
+	margin: 0 0 0.5em;
+}
+
+.ceam-con-calendar .ceam-con-card-text {
+	margin: 0 0 0.75em;
+}
+
+.ceam-con-calendar .ceam-con-card-going {
+	margin: 0 0 0.75em;
+}
+
+.ceam-con-calendar .ceam-con-card-actions {
+	margin-top: auto;
+}
+
+.ceam-con-calendar .ceam-con-map {
+	height: 480px;
+	margin: 0 0 1.5em;
+	border: 2px solid var(--ceam-con-ink);
+}
+
+.ceam-con-calendar .ceam-con-pin {
+	border: 2px solid var(--ceam-con-ink);
+	border-radius: 50%;
+	width: 18px;
+	height: 18px;
+}
+
+/* The detail modal, on the Gallery modal pattern. */
+
+.ceam-con-modal {
+	background: #fffdf5;
+	border: 3px solid #1c1c1c;
+	color: #1c1c1c;
+	max-height: 88vh;
+	max-width: min(760px, 92vw);
+	overflow-y: auto;
+	padding: 1.25rem 1.5rem 1.5rem;
+	width: 100%;
+}
+
+.ceam-con-modal::backdrop {
+	background: rgba(12, 10, 24, 0.92);
+}
+
+.ceam-con-modal .ceam-con-modal-head {
+	align-items: flex-start;
+	display: flex;
+	gap: 1em;
+	justify-content: space-between;
+}
+
+.ceam-con-modal .ceam-con-modal-cover {
+	display: block;
+	height: auto;
+	margin: 0.75em 0;
+	width: 100%;
+}
+
+.ceam-con-modal .ceam-con-modal-dates {
+	font-weight: 700;
+	text-transform: uppercase;
+}
+
+.ceam-con-modal .ceam-con-modal-place {
+	color: #0685e3;
+	font-weight: 700;
+}
+
+.ceam-con-modal .ceam-con-attending {
+	border-top: 2px solid #1c1c1c;
+	margin-top: 1em;
+	padding-top: 0.75em;
+}
+
+/* The attending list on a member profile. */
+
+.ceam-member-conventions {
+	margin: 1em 0;
+}
+
+.ceam-member-conventions .ceam-member-conventions-list {
+	margin: 0.5em 0 0;
+}
+
+@media (max-width: 768px) {
+	.ceam-con-calendar .ceam-con-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.ceam-con-calendar .ceam-con-map {
+		height: 360px;
+	}
+}
