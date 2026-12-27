@@ -1,0 +1,79 @@
+/*
+ * Members Menu grouping (0.98.0).
+ *
+ * Styles only the grouped structure that
+ * assets/js/ceam-member-nav.js builds inside the existing
+ * Members Menu navigation block (nav.ceam-member-nav, page
+ * markup the plugin does not own). Without the script, or
+ * when the script leaves a menu alone, none of these rules
+ * bite and the menu renders exactly as before. The link
+ * styling itself stays with the block and the theme; this
+ * file adds the group headings, the fold behaviour and a
+ * small indent for grouped items, nothing more.
+ */
+
+.ceam-member-nav .ceam-mnav-group {
+	list-style: none;
+	width: 100%;
+	margin: 0;
+	padding: 0;
+}
+
+.ceam-member-nav .ceam-mnav-group + .ceam-mnav-group,
+.ceam-member-nav .ceam-mnav-group + .ceam-mnav-standalone {
+	border-top: 2px solid #1c1c1c;
+	margin-top: 0.35em;
+	padding-top: 0.15em;
+}
+
+.ceam-member-nav .ceam-mnav-toggle {
+	display: flex;
+	width: 100%;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5em;
+	background: none;
+	border: 0;
+	margin: 0;
+	padding: 0.5em 0.1em 0.3em;
+	font: inherit;
+	font-size: 0.82em;
+	font-weight: 800;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	color: #0685e3;
+	cursor: pointer;
+	text-align: left;
+}
+
+.ceam-member-nav .ceam-mnav-chevron {
+	color: #1c1c1c;
+	font-size: 0.9em;
+	line-height: 1;
+	transition: transform 0.15s ease;
+}
+
+.ceam-member-nav .ceam-mnav-closed .ceam-mnav-chevron {
+	transform: rotate( -90deg );
+}
+
+.ceam-member-nav .ceam-mnav-items {
+	list-style: none;
+	margin: 0;
+	padding: 0 0 0.2em 0.9em;
+}
+
+.ceam-member-nav .ceam-mnav-closed .ceam-mnav-items {
+	display: none;
+}
+
+.ceam-member-nav .ceam-mnav-standalone {
+	list-style: none;
+	width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ceam-member-nav .ceam-mnav-chevron {
+		transition: none;
+	}
+}

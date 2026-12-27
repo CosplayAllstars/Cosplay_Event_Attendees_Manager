@@ -67,12 +67,12 @@ class CEAM_Feature_Notice {
 	 */
 	private static function current_notice() {
 		return array(
-			'id'              => 'comic-con-calendar-0.96.0',
-			'feature_version' => '0.96.0',
-			'message'         => __( 'New feature added. The Cosplay Allstars Comic Con Calendar is now live, listing 188 conventions across the UK through 2027, with a map, ticket prices and booking links. If you are going to one, tick it on the calendar and it will show on your member profile too. Open {link} to explore it. Version: 0.96.0', 'cosplay-event-attendees-manager' ),
-			'link_label'      => __( 'Comic Con Calendar', 'cosplay-event-attendees-manager' ),
+			'id'              => 'members-menu-groups-0.98.0',
+			'feature_version' => '0.98.0',
+			'message'         => __( 'New feature added. The Members Menu on your member pages is now grouped into Mine, Events, Characters and People, and each group folds away with a tap, which makes the menu much shorter on a phone. The group for the page you are on stays open. Open {link} to see it. Version: 0.98.0', 'cosplay-event-attendees-manager' ),
+			'link_label'      => __( 'My Dashboard', 'cosplay-event-attendees-manager' ),
 			'link_shortcode'  => '',
-			'link_url'        => 'https://cosplay-allstars.co.uk/events/calendar/',
+			'link_url'        => 'https://cosplay-allstars.co.uk/my-dashboard/',
 			'available'       => true,
 		);
 	}
