@@ -1018,6 +1018,125 @@ class CEAM_Database {
 			KEY user_id (user_id)
 		) $charset_collate;";
 
+		// 0.99.0: the Maker Resource Directory. Seven
+		// tables: the admin managed taxonomy (categories
+		// and subcategories), the organisations resources
+		// belong to, the resources themselves, the offers
+		// that say where a resource can be got (never with
+		// any price column, by design), member
+		// recommendations, and public submissions waiting
+		// for review. Archive is a status on the resource,
+		// never a deletion.
+		$sql[] = "CREATE TABLE {$tables['dir_categories']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			name varchar(120) NOT NULL,
+			sort int(11) NOT NULL DEFAULT 0,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY sort (sort)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['dir_subcategories']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			category_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			name varchar(120) NOT NULL,
+			sort int(11) NOT NULL DEFAULT 0,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY category_id (category_id),
+			KEY sort (sort)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['dir_organisations']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			name varchar(200) NOT NULL,
+			role varchar(120) NOT NULL DEFAULT '',
+			website_url varchar(255) NOT NULL DEFAULT '',
+			region varchar(120) NOT NULL DEFAULT '',
+			scope text NULL,
+			verification_status varchar(255) NOT NULL DEFAULT '',
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY name (name)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['dir_resources']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			title varchar(200) NOT NULL,
+			type varchar(40) NOT NULL DEFAULT 'Reference',
+			category_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			subcategory_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			description text NULL,
+			manufacturer varchar(200) NOT NULL DEFAULT '',
+			model varchar(200) NOT NULL DEFAULT '',
+			mpn varchar(120) NOT NULL DEFAULT '',
+			url varchar(255) NOT NULL DEFAULT '',
+			datasheet_url varchar(255) NOT NULL DEFAULT '',
+			status varchar(20) NOT NULL DEFAULT 'draft',
+			primary_organisation_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			last_verified date NULL,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY status (status),
+			KEY category_id (category_id),
+			KEY subcategory_id (subcategory_id),
+			KEY primary_organisation_id (primary_organisation_id)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['dir_offers']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			resource_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			organisation_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			offer_url varchar(255) NOT NULL DEFAULT '',
+			supplier_part_number varchar(120) NOT NULL DEFAULT '',
+			pack_quantity varchar(60) NOT NULL DEFAULT '',
+			minimum_order_quantity varchar(60) NOT NULL DEFAULT '',
+			offer_status varchar(20) NOT NULL DEFAULT 'active',
+			last_verified date NULL,
+			notes text NULL,
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY resource_id (resource_id),
+			KEY organisation_id (organisation_id),
+			KEY offer_status (offer_status)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['dir_recommendations']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			resource_id bigint(20) unsigned NOT NULL,
+			user_id bigint(20) unsigned NOT NULL,
+			created_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			UNIQUE KEY resource_user (resource_id,user_id),
+			KEY user_id (user_id)
+		) $charset_collate;";
+
+		$sql[] = "CREATE TABLE {$tables['dir_submissions']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			title varchar(200) NOT NULL,
+			type varchar(40) NOT NULL DEFAULT 'Reference',
+			category_name varchar(120) NOT NULL DEFAULT '',
+			subcategory_name varchar(120) NOT NULL DEFAULT '',
+			description text NULL,
+			url varchar(255) NOT NULL DEFAULT '',
+			organisation_name varchar(200) NOT NULL DEFAULT '',
+			submitter_name varchar(120) NOT NULL DEFAULT '',
+			submitter_email varchar(190) NOT NULL DEFAULT '',
+			status varchar(20) NOT NULL DEFAULT 'new',
+			created_resource_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			ip_hash varchar(64) NOT NULL DEFAULT '',
+			created_at datetime NOT NULL,
+			reviewed_at datetime NULL,
+			PRIMARY KEY  (id),
+			KEY status (status),
+			KEY created_at (created_at)
+		) $charset_collate;";
+
 		foreach ( $sql as $statement ) {
 			dbDelta( $statement );
 		}
@@ -1357,6 +1476,13 @@ class CEAM_Database {
 			'con_events'       => $wpdb->prefix . 'ceam_con_events',
 			'con_attendance'   => $wpdb->prefix . 'ceam_con_attendance',
 			'con_submissions'  => $wpdb->prefix . 'ceam_con_submissions',
+			'dir_categories'   => $wpdb->prefix . 'ceam_dir_categories',
+			'dir_subcategories' => $wpdb->prefix . 'ceam_dir_subcategories',
+			'dir_organisations' => $wpdb->prefix . 'ceam_dir_organisations',
+			'dir_resources'    => $wpdb->prefix . 'ceam_dir_resources',
+			'dir_offers'       => $wpdb->prefix . 'ceam_dir_offers',
+			'dir_recommendations' => $wpdb->prefix . 'ceam_dir_recommendations',
+			'dir_submissions'  => $wpdb->prefix . 'ceam_dir_submissions',
 		);
 	}
 }

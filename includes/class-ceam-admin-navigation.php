@@ -43,7 +43,9 @@ class CEAM_Admin_Navigation {
 	}
 
 	/**
-	 * The eight visible sections and every screen in each one.
+	 * The nine visible sections and every screen in each one.
+	 * 0.99.0 added the Resources section for the Maker
+	 * Resource Directory, after Events.
 	 *
 	 * @return array
 	 */
@@ -58,6 +60,11 @@ class CEAM_Admin_Navigation {
 				'slug'    => 'ceam-events',
 				'label'   => __( 'Events', 'cosplay-event-attendees-manager' ),
 				'screens' => array( 'ceam-events', 'ceam-enquiries', 'ceam-character-cards', 'ceam-slots', 'ceam-event-fields', 'ceam-slot-character-rules', 'ceam-event-info', 'ceam-event-files', 'ceam-event-gallery', 'ceam-con-calendar', 'ceam-con-organisers', 'ceam-con-submissions' ),
+			),
+			'resources'     => array(
+				'slug'    => 'ceam-directory',
+				'label'   => __( 'Resources', 'cosplay-event-attendees-manager' ),
+				'screens' => array( 'ceam-directory', 'ceam-dir-organisations', 'ceam-dir-categories', 'ceam-dir-submissions', 'ceam-dir-import' ),
 			),
 			'registrations' => array(
 				'slug'    => 'ceam-registrations',
@@ -353,6 +360,13 @@ class CEAM_Admin_Navigation {
 				'ceam-events'          => __( 'Events', 'cosplay-event-attendees-manager' ),
 				'ceam-enquiries'       => __( 'Event enquiries', 'cosplay-event-attendees-manager' ),
 				'ceam-character-cards' => __( 'Character cards', 'cosplay-event-attendees-manager' ),
+			),
+			'resources'  => array(
+				'ceam-directory'        => __( 'Resources', 'cosplay-event-attendees-manager' ),
+				'ceam-dir-organisations' => __( 'Organisations', 'cosplay-event-attendees-manager' ),
+				'ceam-dir-categories'   => __( 'Categories', 'cosplay-event-attendees-manager' ),
+				'ceam-dir-submissions'  => __( 'Submissions', 'cosplay-event-attendees-manager' ),
+				'ceam-dir-import'       => __( 'Import and export', 'cosplay-event-attendees-manager' ),
 			),
 			'members'    => array(
 				'ceam-members'         => __( 'Members', 'cosplay-event-attendees-manager' ),

@@ -1,0 +1,287 @@
+/* Maker Resource Directory (0.99.0). Every rule is
+   scoped under the .ceam-directory root (the
+   submission form rules scope under their own
+   .ceam-directory-submit root, since the form lives
+   on its own page), and the modal rules carry the
+   same ceam-dir prefix, so nothing here can leak into
+   the host theme or be leaked into. Cards follow the
+   Gallery cards pattern (0.94.3), as on the Comic Con
+   Calendar: cream panel, 2px ink border, two across,
+   one column at 768px and below. Cosplay Allstars
+   brand colours: blue #0685E3, pink #EA4FB1, yellow
+   #FBE006. */
+
+.ceam-directory {
+	--ceam-dir-cream: #fffdf5;
+	--ceam-dir-ink: #1c1c1c;
+	--ceam-dir-blue: #0685e3;
+	--ceam-dir-pink: #ea4fb1;
+	--ceam-dir-yellow: #fbe006;
+}
+
+.ceam-directory .ceam-dir-controls {
+	margin: 0 0 0.5em;
+}
+
+.ceam-directory .ceam-dir-search input {
+	width: 100%;
+	max-width: 34em;
+}
+
+.ceam-directory .ceam-dir-filters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5em;
+	align-items: center;
+}
+
+.ceam-directory .ceam-dir-empty {
+	margin: 1em 0;
+}
+
+.ceam-directory .ceam-dir-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 1.25em;
+	margin: 1.5em 0;
+}
+
+.ceam-directory .ceam-dir-card {
+	background: var(--ceam-dir-cream);
+	border: 2px solid var(--ceam-dir-ink);
+	border-top: 6px solid var(--ceam-dir-blue);
+	display: flex;
+	flex-direction: column;
+	margin: 0;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.ceam-directory .ceam-dir-card-body {
+	display: flex;
+	flex-direction: column;
+	flex: 1;
+	padding: 1rem 1.25rem 1.25rem;
+}
+
+.ceam-directory .ceam-dir-card-title {
+	margin: 0 0 0.35em;
+}
+
+.ceam-directory .ceam-dir-card-chips {
+	margin: 0 0 0.5em;
+}
+
+.ceam-directory .ceam-dir-chip {
+	border: 2px solid var(--ceam-dir-ink);
+	border-radius: 8px;
+	display: inline-block;
+	font-size: 0.85em;
+	font-weight: 700;
+	padding: 0.1em 0.6em;
+}
+
+.ceam-directory .ceam-dir-chip--category {
+	background: var(--ceam-dir-blue);
+	color: #ffffff;
+}
+
+.ceam-directory .ceam-dir-chip--subcategory {
+	background: var(--ceam-dir-cream);
+}
+
+.ceam-directory .ceam-dir-chip--type {
+	background: var(--ceam-dir-pink);
+	color: #ffffff;
+}
+
+.ceam-directory .ceam-dir-card-organiser {
+	color: var(--ceam-dir-blue);
+	font-weight: 700;
+	margin: 0 0 0.5em;
+}
+
+.ceam-directory .ceam-dir-card-text {
+	margin: 0 0 0.75em;
+}
+
+.ceam-directory .ceam-dir-card-recs {
+	margin: 0 0 0.75em;
+}
+
+.ceam-directory .ceam-dir-card-actions {
+	margin-top: auto;
+}
+
+.ceam-directory .ceam-dir-submit-link {
+	margin: 1.5em 0 0;
+}
+
+/* The detail modal, on the Gallery modal pattern. */
+
+.ceam-dir-modal {
+	background: #fffdf5;
+	border: 3px solid #1c1c1c;
+	color: #1c1c1c;
+	max-height: 88vh;
+	max-width: min(760px, 92vw);
+	overflow-y: auto;
+	padding: 1.25rem 1.5rem 1.5rem;
+	width: 100%;
+}
+
+.ceam-dir-modal::backdrop {
+	background: rgba(12, 10, 24, 0.92);
+}
+
+.ceam-dir-modal .ceam-dir-modal-head {
+	align-items: flex-start;
+	display: flex;
+	gap: 1em;
+	justify-content: space-between;
+}
+
+.ceam-dir-modal .ceam-dir-modal-chips {
+	margin: 0.5em 0;
+}
+
+.ceam-dir-modal .ceam-dir-chip {
+	border: 2px solid #1c1c1c;
+	border-radius: 8px;
+	display: inline-block;
+	font-size: 0.85em;
+	font-weight: 700;
+	padding: 0.1em 0.6em;
+}
+
+.ceam-dir-modal .ceam-dir-chip--category {
+	background: #0685e3;
+	color: #ffffff;
+}
+
+.ceam-dir-modal .ceam-dir-chip--subcategory {
+	background: #fffdf5;
+}
+
+.ceam-dir-modal .ceam-dir-chip--type {
+	background: #ea4fb1;
+	color: #ffffff;
+}
+
+.ceam-dir-modal .ceam-dir-modal-text {
+	margin: 0.5em 0 0.75em;
+}
+
+.ceam-dir-modal .ceam-dir-modal-maker {
+	font-weight: 700;
+	margin: 0 0 0.75em;
+}
+
+.ceam-dir-modal .ceam-dir-modal-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.6em;
+	margin: 0 0 0.75em;
+}
+
+.ceam-dir-modal .ceam-dir-modal-actions .ceam-button {
+	box-sizing: border-box;
+	flex: 0 1 auto;
+	max-width: 100%;
+	text-align: center;
+	white-space: normal;
+}
+
+.ceam-dir-modal .ceam-dir-offers {
+	border-top: 2px solid #1c1c1c;
+	margin-top: 1em;
+	padding-top: 0.75em;
+}
+
+.ceam-dir-modal .ceam-dir-offers ul {
+	margin: 0.5em 0 0;
+	padding-left: 1.25em;
+}
+
+.ceam-dir-modal .ceam-dir-offer-org {
+	font-weight: 700;
+}
+
+.ceam-dir-modal .ceam-dir-offer-verified {
+	color: #444444;
+	font-size: 0.95em;
+}
+
+.ceam-dir-modal .ceam-dir-recommend {
+	border-top: 2px solid #1c1c1c;
+	margin-top: 1em;
+	padding-top: 0.75em;
+}
+
+.ceam-dir-modal .ceam-dir-recommend-names {
+	margin: 0.5em 0;
+}
+
+.ceam-dir-modal .ceam-dir-recommend-form {
+	margin: 0.75em 0 0;
+}
+
+@media (max-width: 768px) {
+	.ceam-directory .ceam-dir-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+/* Public resource submissions (0.99.0). */
+
+.ceam-directory-submit {
+	--ceam-dir-cream: #fffdf5;
+	--ceam-dir-ink: #1c1c1c;
+	background: var(--ceam-dir-cream);
+	border: 2px solid var(--ceam-dir-ink);
+	margin: 0 0 1.5em;
+	padding: 1.25rem 1.5rem 1.5rem;
+}
+
+.ceam-directory-submit .ceam-dir-hp {
+	display: none !important;
+}
+
+.ceam-directory-submit .ceam-dir-submit-thanks,
+.ceam-directory-submit .ceam-dir-submit-error {
+	border: 2px solid var(--ceam-dir-ink);
+	margin: 0 0 1.25em;
+	padding: 0.9em 1.1em;
+}
+
+.ceam-directory-submit .ceam-dir-submit-error {
+	background: #fdecea;
+}
+
+.ceam-dir-submit-form p {
+	margin: 0 0 1em;
+}
+
+.ceam-dir-submit-form label {
+	display: block;
+	font-weight: 600;
+	margin: 0 0 0.3em;
+}
+
+.ceam-dir-submit-form input[type="text"],
+.ceam-dir-submit-form input[type="url"],
+.ceam-dir-submit-form input[type="email"],
+.ceam-dir-submit-form select,
+.ceam-dir-submit-form textarea {
+	background: #ffffff;
+	border: 2px solid var(--ceam-dir-ink);
+	box-sizing: border-box;
+	max-width: 34em;
+	padding: 0.5em 0.6em;
+	width: 100%;
+}
+
+.ceam-directory-submit .ceam-dir-submit-privacy {
+	color: #444444;
+	font-size: 0.95em;
+}

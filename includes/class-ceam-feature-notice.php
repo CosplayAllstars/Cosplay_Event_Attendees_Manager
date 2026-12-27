@@ -50,29 +50,27 @@ class CEAM_Feature_Notice {
 	}
 
 	/**
-	 * The one bundled current feature notice (0.96.0).
+	 * The one bundled current feature notice (0.99.0).
 	 *
 	 * See the release rule at the top of this file before
-	 * touching anything here. The Comic Con Calendar
-	 * arrived in 0.95.0 and should have replaced the
-	 * 0.88.0 character picker notice then; it did not,
-	 * Simon spotted the stale notice on 2026-12-26, and
-	 * 0.96.0 exists to put that right. The notice links
-	 * straight to the Calendar page by address. Member
-	 * wording says Cosplay Allstars, never the plugin
-	 * name.
+	 * touching anything here. 0.99.0 replaces the 0.98.0
+	 * Members Menu notice wholesale with the Maker
+	 * Resource Directory notice, with a new stable ID.
+	 * The notice links straight to the Maker Resources
+	 * page by address. Member wording says Cosplay
+	 * Allstars, never the plugin name.
 	 *
 	 * @return array id, feature_version, message, link_label
 	 *               and link_shortcode.
 	 */
 	private static function current_notice() {
 		return array(
-			'id'              => 'members-menu-groups-0.98.0',
-			'feature_version' => '0.98.0',
-			'message'         => __( 'New feature added. The Members Menu on your member pages is now grouped into Mine, Events, Characters and People, and each group folds away with a tap, which makes the menu much shorter on a phone. The group for the page you are on stays open. Open {link} to see it. Version: 0.98.0', 'cosplay-event-attendees-manager' ),
-			'link_label'      => __( 'My Dashboard', 'cosplay-event-attendees-manager' ),
+			'id'              => 'maker-directory-0.99.0',
+			'feature_version' => '0.99.0',
+			'message'         => __( 'New feature added. The Cosplay Allstars Maker Resource Directory is now live, with materials, equipment, services and guides for making your costumes and props. You can recommend the resources you rate, and suggest new ones for the list. Open {link} to browse it. Version: 0.99.0', 'cosplay-event-attendees-manager' ),
+			'link_label'      => __( 'Maker Resources', 'cosplay-event-attendees-manager' ),
 			'link_shortcode'  => '',
-			'link_url'        => 'https://cosplay-allstars.co.uk/my-dashboard/',
+			'link_url'        => 'https://cosplay-allstars.co.uk/maker-resources/',
 			'available'       => true,
 		);
 	}
