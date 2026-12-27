@@ -77,3 +77,38 @@
 		transition: none;
 	}
 }
+
+/*
+ * Phone overlay view (0.98.1).
+ *
+ * On phones the navigation block opens as a full screen
+ * overlay (the responsive container in its open state).
+ * Simon's screenshot of 2026-12-27 showed the grouped menu
+ * in that overlay with three faults: the items' blue bars
+ * clipped at the left screen edge with no inset, the folded
+ * groups stretched apart by the overlay's own row spacing,
+ * and the group divider rules stopping at the menu column's
+ * narrow width instead of running with the overlay. The
+ * rules below are scoped to the open overlay only, so the
+ * desktop sidebar is untouched: they give the overlay
+ * content a left and right inset, stretch the menu list to
+ * the full width of that inset, and tighten the row spacing
+ * between the groups.
+ */
+
+.ceam-member-nav .wp-block-navigation__responsive-container.is-menu-open .wp-block-navigation__responsive-container-content {
+	box-sizing: border-box;
+	padding-left: 1.25em;
+	padding-right: 1.25em;
+}
+
+.ceam-member-nav .wp-block-navigation__responsive-container.is-menu-open ul.wp-block-navigation__container {
+	width: 100%;
+	align-items: stretch;
+	row-gap: 0.4em;
+}
+
+.ceam-member-nav .wp-block-navigation__responsive-container.is-menu-open .ceam-mnav-group,
+.ceam-member-nav .wp-block-navigation__responsive-container.is-menu-open .ceam-mnav-standalone {
+	width: 100%;
+}
