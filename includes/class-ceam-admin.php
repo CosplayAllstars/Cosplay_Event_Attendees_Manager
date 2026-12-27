@@ -207,9 +207,16 @@ class CEAM_Admin {
 	 * form, not of the screen it sits on. Nine tabs
 	 * remain here.
 	 *
-	 * 0.95.0 adds an eleventh tab, Calendar (group
+	 * 0.95.0 adds a tab, Calendar (group
 	 * ceam_settings_calendar), under the same rule:
 	 * CEAM_Con_Calendar owns every option on it and
+	 * renders the tab's fields. (The note above called
+	 * it the eleventh tab; counting the array below,
+	 * it is the tenth.)
+	 *
+	 * 0.99.0 adds an eleventh tab, Directory (group
+	 * ceam_settings_directory), under the same rule:
+	 * CEAM_Directory owns every option on it and
 	 * renders the tab's fields.
 	 *
 	 * @return array Tab key to label, group and save pattern.
@@ -225,6 +232,7 @@ class CEAM_Admin {
 			'registration' => array( 'label' => __( 'Registration', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_registration', 'top_save' => true ),
 			'stats'      => array( 'label' => __( 'Stats', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_stats', 'top_save' => true ),
 			'calendar'   => array( 'label' => __( 'Calendar', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_calendar', 'top_save' => true ),
+			'directory'  => array( 'label' => __( 'Directory', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_directory', 'top_save' => true ),
 			'advanced'   => array( 'label' => __( 'Advanced', 'cosplay-event-attendees-manager' ), 'group' => 'ceam_settings_advanced', 'top_save' => false ),
 		);
 	}
@@ -570,6 +578,8 @@ class CEAM_Admin {
 		register_setting( 'ceam_settings_calendar', CEAM_Con_Calendar::REVIEW_OPTION, array( 'sanitize_callback' => array( 'CEAM_Con_Calendar', 'sanitize_days' ) ) );
 		register_setting( 'ceam_settings_calendar', CEAM_Con_Calendar::COLOURS_OPTION, array( 'sanitize_callback' => array( 'CEAM_Con_Calendar', 'sanitize_colours' ) ) );
 		register_setting( 'ceam_settings_calendar', CEAM_Con_Calendar::SUBMIT_OPTION, array( 'sanitize_callback' => array( $this, 'sanitize_yes_no' ) ) );
+		register_setting( 'ceam_settings_directory', CEAM_Directory::MODE_OPTION, array( 'sanitize_callback' => array( 'CEAM_Directory', 'sanitize_submissions_mode' ) ) );
+		register_setting( 'ceam_settings_directory', CEAM_Directory::REVIEW_OPTION, array( 'sanitize_callback' => array( 'CEAM_Directory', 'sanitize_review_days' ) ) );
 	}
 
 	/**
@@ -801,6 +811,8 @@ class CEAM_Admin {
 			'[ceam_events_upcoming limit="3"]' => __( 'The next few public events, for the home page (public). Soonest first, 3 by default and 1 to 12; no heading of its own, and drafts, planned, archived and past events never appear.', 'cosplay-event-attendees-manager' ),
 			'[ceam_con_calendar]'        => __( 'The Comic Con Calendar (public): Cosplay Allstars own maintained list of UK conventions, with search, filters and a map. Only published entries appear, past ones under its Archive view. Logged in members can tick that they are attending; whose attendance shows follows each member profile visibility setting.', 'cosplay-event-attendees-manager' ),
 		'[ceam_con_submit]'        => __( 'The public event submission form for the Comic Con Calendar. Visitors suggest a convention; nothing is published from a submission. Submissions wait in the Con Submissions queue in the Events section until an administrator approves one, which creates a Pending calendar entry for the usual checks against the organiser website.', 'cosplay-event-attendees-manager' ),
+			'[ceam_directory]'        => __( 'The Maker Resource Directory (public): Cosplay Allstars maintained list of materials, equipment, services and guides for making costumes and props, with search and category, subcategory and type filters. Only published resources appear. Signed in members can recommend a resource; whose recommendation shows follows each member profile visibility setting.', 'cosplay-event-attendees-manager' ),
+			'[ceam_directory_submit]' => __( 'The public resource submission form for the Maker Resource Directory. Visitors suggest a resource; nothing is published from a submission. Submissions wait in the Directory Submissions queue in the Resources section until an administrator approves one, which creates a Draft resource for the usual checks.', 'cosplay-event-attendees-manager' ),
 			'[ceam_login]'              => __( 'Member login page. Logged-out visitors see the login form; logged-in members see "logged in as …" with the member menu.', 'cosplay-event-attendees-manager' ),
 		);
 		?>
@@ -1174,6 +1186,13 @@ class CEAM_Admin {
 				<?php settings_fields( $ceam_tabs[ $ceam_tab ]['group'] ); ?>
 				<?php if ( $ceam_tabs[ $ceam_tab ]['top_save'] ) { $this->settings_save_button( $ceam_tab ); } ?>
 				<?php CEAM_Con_Calendar::render_settings_fields(); ?>
+				<?php $this->settings_save_button( $ceam_tab ); ?>
+			</form>
+			<?php elseif ( 'directory' === $ceam_tab ) : ?>
+			<form method="post" action="options.php" data-ceam-settings-form="1">
+				<?php settings_fields( $ceam_tabs[ $ceam_tab ]['group'] ); ?>
+				<?php if ( $ceam_tabs[ $ceam_tab ]['top_save'] ) { $this->settings_save_button( $ceam_tab ); } ?>
+				<?php CEAM_Directory::render_settings_fields(); ?>
 				<?php $this->settings_save_button( $ceam_tab ); ?>
 			</form>
 			<?php elseif ( 'advanced' === $ceam_tab ) : ?>
