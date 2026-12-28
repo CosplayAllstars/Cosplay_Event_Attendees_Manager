@@ -65,6 +65,9 @@ class CEAM_Directory {
 	/** Option: days after which a published resource is due review. Default 90. */
 	const REVIEW_OPTION = 'ceam_dir_review_days';
 
+	/** The effective filter state of the render in progress, for directory_url() (0.101.0). */
+	private static $current = null;
+
 	/** Transient prefix for the submission rate limit, one per visitor hash. */
 	const SUBMIT_TRANSIENT = 'ceam_dir_submit_';
 
@@ -155,6 +158,8 @@ class CEAM_Directory {
 		add_action( 'admin_post_ceam_dir_submission_approve', array( $this, 'handle_submission_approve' ) );
 		add_action( 'admin_post_ceam_dir_submission_reject', array( $this, 'handle_submission_reject' ) );
 		add_action( 'admin_post_ceam_dir_submission_delete', array( $this, 'handle_submission_delete' ) );
+		add_action( 'init', array( $this, 'register_pretty_url' ) );
+		add_filter( 'query_vars', array( $this, 'pretty_query_vars' ) );
 		add_shortcode( 'ceam_directory', array( $this, 'render_shortcode' ) );
 		add_shortcode( 'ceam_directory_submit', array( $this, 'render_submit_shortcode' ) );
 	}
@@ -2186,24 +2191,63 @@ class CEAM_Directory {
 
 	/** The current page address with the directory's filter values, for the controls and the toggle's return. */
 	private static function directory_url( $overrides = array() ) {
-		$url    = get_permalink();
-		$params = array();
-		foreach ( array( 'ceam_dir_q', 'ceam_dir_category', 'ceam_dir_subcategory', 'ceam_dir_type', 'ceam_dir_view' ) as $key ) {
-			if ( isset( $_GET[ $key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only filters, echoed back into the form and links.
-				$value = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
-				if ( '' !== $value && '0' !== $value ) { // Empty and All-default values never belong in an address (0.100.2).
-					$params[ $key ] = $value;
+		$values = self::$current;
+		if ( null === $values ) {
+			$values = array( 'ceam_dir_q' => '', 'ceam_dir_category' => 0, 'ceam_dir_subcategory' => 0, 'ceam_dir_type' => '', 'ceam_dir_view' => 'list' );
+			foreach ( array_keys( $values ) as $key ) {
+				if ( isset( $_GET[ $key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only filters, echoed back into links.
+					$values[ $key ] = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
 				}
 			}
 		}
 		foreach ( $overrides as $key => $value ) {
 			if ( null === $value ) {
-				unset( $params[ $key ] );
+				$values[ $key ] = in_array( $key, array( 'ceam_dir_category', 'ceam_dir_subcategory' ), true ) ? 0 : ( 'ceam_dir_view' === $key ? 'list' : '' );
 			} else {
-				$params[ $key ] = $value;
+				$values[ $key ] = $value;
 			}
 		}
-		return $params ? add_query_arg( $params, $url ) : $url;
+		$category_id    = (int) $values['ceam_dir_category'];
+		$subcategory_id = (int) $values['ceam_dir_subcategory'];
+		if ( $subcategory_id && ! $category_id ) {
+			foreach ( self::get_subcategories( 0 ) as $sub ) {
+				if ( (int) $sub->id === $subcategory_id ) {
+					$category_id = (int) $sub->category_id;
+					break;
+				}
+			}
+		}
+		$segments = array();
+		if ( $category_id ) {
+			foreach ( self::get_categories() as $cat ) {
+				if ( (int) $cat->id === $category_id ) {
+					$segments[] = 'category/' . sanitize_title( $cat->name );
+					break;
+				}
+			}
+		}
+		if ( $subcategory_id ) {
+			foreach ( self::get_subcategories( 0 ) as $sub ) {
+				if ( (int) $sub->id === $subcategory_id ) {
+					$segments[] = 'subcategory/' . sanitize_title( $sub->name );
+					break;
+				}
+			}
+		}
+		if ( '' !== (string) $values['ceam_dir_type'] ) {
+			$segments[] = 'type/' . sanitize_title( (string) $values['ceam_dir_type'] );
+		}
+		if ( 'cards' === $values['ceam_dir_view'] ) {
+			$segments[] = 'cards';
+		}
+		$url = get_permalink();
+		if ( $segments ) {
+			$url = trailingslashit( $url ) . implode( '/', $segments ) . '/';
+		}
+		if ( '' !== (string) $values['ceam_dir_q'] ) {
+			$url = add_query_arg( 'ceam_dir_q', $values['ceam_dir_q'], $url );
+		}
+		return $url;
 	}
 
 	/**
@@ -2217,6 +2261,96 @@ class CEAM_Directory {
 	 * @param array $atts Shortcode attributes (none defined).
 	 * @return string HTML.
 	 */
+	/** The query var carrying the pretty filter path (0.101.0). */
+	public function pretty_query_vars( $vars ) {
+		$vars[] = 'ceam_dir_path';
+		return $vars;
+	}
+
+	/**
+	 * The rewrite rule handing pretty filter paths to the directory
+	 * page (0.101.0). The page's own child pages (the submit page)
+	 * are excluded, so they keep their own addresses.
+	 */
+	public function register_pretty_url() {
+		$page = get_page_by_path( 'maker-resources' );
+		if ( ! $page ) {
+			return;
+		}
+		$exclude  = '';
+		$children = get_pages( array( 'parent' => (int) $page->ID, 'post_status' => 'publish' ) );
+		if ( $children ) {
+			$slugs = array();
+			foreach ( $children as $child ) {
+				$slugs[] = preg_quote( $child->post_name, '/' );
+			}
+			$exclude = '(?!' . implode( '|', $slugs ) . '(?:/|$))';
+		}
+		add_rewrite_rule( '^maker-resources/' . $exclude . '(.+)/?$', 'index.php?pagename=maker-resources&ceam_dir_path=$matches[1]', 'top' );
+	}
+
+	/**
+	 * Split a pretty filter path into its raw slug pairs (0.101.0):
+	 * category/<slug>, subcategory/<slug> and type/<slug> in any
+	 * order, plus a bare cards segment for the cards view. Unknown
+	 * segments are ignored. Pure: no WordPress calls.
+	 */
+	public static function parse_path( $path ) {
+		$found    = array( 'category' => '', 'subcategory' => '', 'type' => '', 'view' => 'list' );
+		$segments = array_values( array_filter( explode( '/', trim( (string) $path, '/' ) ), 'strlen' ) );
+		$count    = count( $segments );
+		for ( $i = 0; $i < $count; $i++ ) {
+			$segment = $segments[ $i ];
+			if ( 'cards' === $segment ) {
+				$found['view'] = 'cards';
+				continue;
+			}
+			if ( in_array( $segment, array( 'category', 'subcategory', 'type' ), true ) && isset( $segments[ $i + 1 ] ) ) {
+				$found[ $segment ] = $segments[ $i + 1 ];
+				$i++;
+			}
+		}
+		return $found;
+	}
+
+	/**
+	 * Resolve parsed slugs to filter values against the taxonomy
+	 * rows (0.101.0). A resolved subcategory settles its parent
+	 * category with it, so a hand typed pair can never disagree.
+	 * Pure given the rows.
+	 */
+	public static function resolve_path_filters( $pairs, $categories, $subcategories ) {
+		$category_id    = 0;
+		$subcategory_id = 0;
+		$type           = '';
+		if ( '' !== $pairs['category'] ) {
+			foreach ( $categories as $cat ) {
+				if ( sanitize_title( $cat->name ) === $pairs['category'] ) {
+					$category_id = (int) $cat->id;
+					break;
+				}
+			}
+		}
+		if ( '' !== $pairs['subcategory'] ) {
+			foreach ( $subcategories as $sub ) {
+				if ( sanitize_title( $sub->name ) === $pairs['subcategory'] ) {
+					$subcategory_id = (int) $sub->id;
+					$category_id    = (int) $sub->category_id;
+					break;
+				}
+			}
+		}
+		if ( '' !== $pairs['type'] ) {
+			foreach ( self::types() as $name ) {
+				if ( sanitize_title( $name ) === $pairs['type'] ) {
+					$type = $name;
+					break;
+				}
+			}
+		}
+		return array( 'category_id' => $category_id, 'subcategory_id' => $subcategory_id, 'type' => $type, 'view' => $pairs['view'] );
+	}
+
 	/** The public directory's view: cards only when asked for, list otherwise (0.100.0). */
 	public static function view_mode( $raw ) {
 		return 'cards' === $raw ? 'cards' : 'list';
@@ -2232,6 +2366,23 @@ class CEAM_Directory {
 		$subcategory = isset( $_GET['ceam_dir_subcategory'] ) ? absint( $_GET['ceam_dir_subcategory'] ) : 0;
 		$type        = isset( $_GET['ceam_dir_type'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_dir_type'] ) ) : '';
 		$view        = self::view_mode( isset( $_GET['ceam_dir_view'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_dir_view'] ) ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only view choice.
+		$dir_path    = (string) get_query_var( 'ceam_dir_path' );
+		if ( '' !== $dir_path ) {
+			$resolved = self::resolve_path_filters( self::parse_path( $dir_path ), self::get_categories(), self::get_subcategories( 0 ) );
+			if ( $resolved['category_id'] ) {
+				$category = $resolved['category_id'];
+			}
+			if ( $resolved['subcategory_id'] ) {
+				$subcategory = $resolved['subcategory_id'];
+			}
+			if ( '' !== $resolved['type'] ) {
+				$type = $resolved['type'];
+			}
+			if ( 'cards' === $resolved['view'] ) {
+				$view = 'cards';
+			}
+		}
+		self::$current = array( 'ceam_dir_q' => $search, 'ceam_dir_category' => $category, 'ceam_dir_subcategory' => $subcategory, 'ceam_dir_type' => $type, 'ceam_dir_view' => $view );
 		$rows = self::query_resources( array( 'status' => 'published', 'search' => $search, 'category_id' => $category, 'subcategory_id' => $subcategory, 'type' => $type ) );
 		$out  = '<div class="ceam-directory" id="ceam-directory">';
 		$out .= $this->render_controls( $search, $category, $subcategory, $type, $view );
@@ -2273,7 +2424,7 @@ class CEAM_Directory {
 		$out .= '<p class="ceam-dir-filters">';
 		$out .= '<select name="ceam_dir_category" aria-label="' . esc_attr__( 'Category', 'cosplay-event-attendees-manager' ) . '"><option value="0">' . esc_html__( 'All categories', 'cosplay-event-attendees-manager' ) . '</option>';
 		foreach ( self::get_categories() as $cat ) {
-			$out .= '<option value="' . esc_attr( $cat->id ) . '"' . selected( $category, (int) $cat->id, false ) . '>' . esc_html( $cat->name ) . '</option>';
+			$out .= '<option value="' . esc_attr( $cat->id ) . '" data-slug="' . esc_attr( sanitize_title( $cat->name ) ) . '"' . selected( $category, (int) $cat->id, false ) . '>' . esc_html( $cat->name ) . '</option>';
 		}
 		$out .= '</select>';
 		$out .= '<select name="ceam_dir_subcategory" aria-label="' . esc_attr__( 'Subcategory', 'cosplay-event-attendees-manager' ) . '"><option value="0">' . esc_html__( 'All subcategories', 'cosplay-event-attendees-manager' ) . '</option>';
@@ -2283,14 +2434,14 @@ class CEAM_Directory {
 			}
 			$out .= '<optgroup label="' . esc_attr( $cat->name ) . '">';
 			foreach ( self::get_subcategories( (int) $cat->id ) as $sub ) {
-				$out .= '<option value="' . esc_attr( $sub->id ) . '"' . selected( $subcategory, (int) $sub->id, false ) . '>' . esc_html( $sub->name ) . '</option>';
+				$out .= '<option value="' . esc_attr( $sub->id ) . '" data-slug="' . esc_attr( sanitize_title( $sub->name ) ) . '" data-category-slug="' . esc_attr( sanitize_title( $cat->name ) ) . '"' . selected( $subcategory, (int) $sub->id, false ) . '>' . esc_html( $sub->name ) . '</option>';
 			}
 			$out .= '</optgroup>';
 		}
 		$out .= '</select>';
 		$out .= '<select name="ceam_dir_type" aria-label="' . esc_attr__( 'Type', 'cosplay-event-attendees-manager' ) . '"><option value="">' . esc_html__( 'All types', 'cosplay-event-attendees-manager' ) . '</option>';
 		foreach ( self::types() as $type_name ) {
-			$out .= '<option value="' . esc_attr( $type_name ) . '"' . selected( $type, $type_name, false ) . '>' . esc_html( $type_name ) . '</option>';
+			$out .= '<option value="' . esc_attr( $type_name ) . '" data-slug="' . esc_attr( sanitize_title( $type_name ) ) . '"' . selected( $type, $type_name, false ) . '>' . esc_html( $type_name ) . '</option>';
 		}
 		$out .= '</select>';
 		$out .= '<button type="submit" class="ceam-button ceam-button--secondary">' . esc_html__( 'Filter', 'cosplay-event-attendees-manager' ) . '</button>';
