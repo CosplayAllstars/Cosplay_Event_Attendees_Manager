@@ -143,6 +143,9 @@ class CEAM_Con_Calendar {
 		add_action( 'admin_post_ceam_con_submission_approve', array( $this, 'handle_submission_approve' ) );
 		add_action( 'admin_post_ceam_con_submission_reject', array( $this, 'handle_submission_reject' ) );
 		add_action( 'admin_post_ceam_con_submission_delete', array( $this, 'handle_submission_delete' ) );
+		add_action( 'init', array( $this, 'register_pretty_url' ) );
+		add_filter( 'query_vars', array( $this, 'pretty_query_vars' ) );
+		add_action( 'init', array( __CLASS__, 'maybe_flush_pretty_urls' ), 99 );
 		add_shortcode( 'ceam_con_calendar', array( $this, 'render_shortcode' ) );
 		add_shortcode( 'ceam_con_submit', array( $this, 'render_submit_shortcode' ) );
 	}
@@ -1595,25 +1598,128 @@ class CEAM_Con_Calendar {
 	// ---------------------------------------------------------------
 
 	/** The current page address with the calendar's filter values, for the controls and the tick's return. */
+	/** The query var carrying the pretty filter path (0.101.0). */
+	public function pretty_query_vars( $vars ) {
+		$vars[] = 'ceam_con_path';
+		return $vars;
+	}
+
+	/**
+	 * The rewrite rule handing pretty filter paths to the calendar
+	 * page (0.101.0). The page's own child pages are excluded, so
+	 * they keep their own addresses.
+	 */
+	public function register_pretty_url() {
+		$page = get_page_by_path( 'events/calendar' );
+		if ( ! $page ) {
+			return;
+		}
+		$exclude  = '';
+		$children = get_pages( array( 'parent' => (int) $page->ID, 'post_status' => 'publish' ) );
+		if ( $children ) {
+			$slugs = array();
+			foreach ( $children as $child ) {
+				$slugs[] = preg_quote( $child->post_name, '/' );
+			}
+			$exclude = '(?!' . implode( '|', $slugs ) . '(?:/|$))';
+		}
+		add_rewrite_rule( '^events/calendar/' . $exclude . '(.+)/?$', 'index.php?pagename=events/calendar&ceam_con_path=$matches[1]', 'top' );
+	}
+
+	/**
+	 * Flush the stored rewrite rules once per plugin version
+	 * (0.101.0), after both pretty rules have registered, so the
+	 * new rules take effect without a manual permalinks visit.
+	 * Hooked from the calendar module; the directory module's rule
+	 * is registered on the same init pass, before priority 99.
+	 */
+	public static function maybe_flush_pretty_urls() {
+		if ( get_option( 'ceam_pretty_urls_for' ) !== CEAM_VERSION ) {
+			flush_rewrite_rules( false );
+			update_option( 'ceam_pretty_urls_for', CEAM_VERSION );
+		}
+	}
+
+	/**
+	 * Split a pretty filter path into its raw values (0.101.0):
+	 * type/<slug>, month/<YYYY-MM>, when/<status> and
+	 * region/<slug> in any order, plus a bare map or archive
+	 * segment for the view. Unknown segments are ignored, and a
+	 * when value that is not a real status is dropped. Pure.
+	 */
+	public static function parse_path( $path ) {
+		$found    = array( 'type' => '', 'month' => '', 'status' => '', 'region' => '', 'view' => 'list' );
+		$segments = array_values( array_filter( explode( '/', trim( (string) $path, '/' ) ), 'strlen' ) );
+		$count    = count( $segments );
+		for ( $i = 0; $i < $count; $i++ ) {
+			$segment = $segments[ $i ];
+			if ( 'map' === $segment || 'archive' === $segment ) {
+				$found['view'] = $segment;
+				continue;
+			}
+			if ( in_array( $segment, array( 'type', 'month', 'when', 'region' ), true ) && isset( $segments[ $i + 1 ] ) ) {
+				$value = $segments[ $i + 1 ];
+				if ( 'when' === $segment ) {
+					$found['status'] = in_array( $value, array( 'this-weekend', 'coming-soon' ), true ) ? $value : '';
+				} else {
+					$found[ $segment ] = $value;
+				}
+				$i++;
+			}
+		}
+		return $found;
+	}
+
+	/** The region name a pretty path slug stands for, or '' (0.101.0). */
+	public static function resolve_region_slug( $slug ) {
+		foreach ( self::regions() as $name ) {
+			if ( sanitize_title( $name ) === $slug ) {
+				return $name;
+			}
+		}
+		return '';
+	}
+
+	/** The effective filter state of the render in progress, for calendar_url() (0.101.0). */
+	private static $current = null;
+
 	private static function calendar_url( $overrides = array() ) {
-		$url    = get_permalink();
-		$params = array();
-		foreach ( array( 'ceam_con_q', 'ceam_con_type', 'ceam_con_month', 'ceam_con_status', 'ceam_con_region', 'ceam_con_view' ) as $key ) {
-			if ( isset( $_GET[ $key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only filters, echoed back into the form and links.
-				$value = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
-				if ( '' !== $value ) { // Empty values never belong in an address (0.100.2).
-					$params[ $key ] = $value;
+		$values = self::$current;
+		if ( null === $values ) {
+			$values = array( 'ceam_con_q' => '', 'ceam_con_type' => '', 'ceam_con_month' => '', 'ceam_con_status' => '', 'ceam_con_region' => '', 'ceam_con_view' => 'list' );
+			foreach ( array_keys( $values ) as $key ) {
+				if ( isset( $_GET[ $key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only filters, echoed back into links.
+					$values[ $key ] = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
 				}
 			}
 		}
 		foreach ( $overrides as $key => $value ) {
-			if ( null === $value ) {
-				unset( $params[ $key ] );
-			} else {
-				$params[ $key ] = $value;
-			}
+			$values[ $key ] = null === $value ? ( 'ceam_con_view' === $key ? 'list' : '' ) : $value;
 		}
-		return $params ? add_query_arg( $params, $url ) : $url;
+		$segments = array();
+		if ( '' !== (string) $values['ceam_con_type'] ) {
+			$segments[] = 'type/' . $values['ceam_con_type'];
+		}
+		if ( '' !== (string) $values['ceam_con_month'] ) {
+			$segments[] = 'month/' . $values['ceam_con_month'];
+		}
+		if ( '' !== (string) $values['ceam_con_status'] ) {
+			$segments[] = 'when/' . $values['ceam_con_status'];
+		}
+		if ( '' !== (string) $values['ceam_con_region'] ) {
+			$segments[] = 'region/' . sanitize_title( (string) $values['ceam_con_region'] );
+		}
+		if ( in_array( $values['ceam_con_view'], array( 'map', 'archive' ), true ) ) {
+			$segments[] = $values['ceam_con_view'];
+		}
+		$url = get_permalink();
+		if ( $segments ) {
+			$url = trailingslashit( $url ) . implode( '/', $segments ) . '/';
+		}
+		if ( '' !== (string) $values['ceam_con_q'] ) {
+			$url = add_query_arg( 'ceam_con_q', $values['ceam_con_q'], $url );
+		}
+		return $url;
 	}
 
 	/** The 50 character cut the Gallery cards and Our Members bios use (0.94.2's rule, shared shape). */
@@ -1652,6 +1758,27 @@ class CEAM_Con_Calendar {
 		$month  = isset( $_GET['ceam_con_month'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_con_month'] ) ) : '';
 		$status = isset( $_GET['ceam_con_status'] ) ? sanitize_key( wp_unslash( $_GET['ceam_con_status'] ) ) : '';
 		$region = isset( $_GET['ceam_con_region'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_con_region'] ) ) : '';
+		$con_path = (string) get_query_var( 'ceam_con_path' );
+		if ( '' !== $con_path ) {
+			$parsed = self::parse_path( $con_path );
+			$types  = self::types();
+			if ( '' !== $parsed['type'] && isset( $types[ $parsed['type'] ] ) ) {
+				$type = $parsed['type'];
+			}
+			if ( '' !== $parsed['month'] ) {
+				$month = $parsed['month'];
+			}
+			if ( '' !== $parsed['status'] ) {
+				$status = $parsed['status'];
+			}
+			if ( '' !== $parsed['region'] ) {
+				$region = self::resolve_region_slug( $parsed['region'] );
+			}
+			if ( 'list' !== $parsed['view'] ) {
+				$view = $parsed['view'];
+			}
+		}
+		self::$current = array( 'ceam_con_q' => $search, 'ceam_con_type' => $type, 'ceam_con_month' => $month, 'ceam_con_status' => $status, 'ceam_con_region' => $region, 'ceam_con_view' => $view );
 		if ( ! preg_match( '/^\d{4}-\d{2}$/', $month ) ) {
 			$month = '';
 		}
@@ -1729,7 +1856,7 @@ class CEAM_Con_Calendar {
 		$out .= '</select>';
 		$out .= '<select name="ceam_con_region" aria-label="' . esc_attr__( 'Region', 'cosplay-event-attendees-manager' ) . '"><option value="">' . esc_html__( 'All regions', 'cosplay-event-attendees-manager' ) . '</option>';
 		foreach ( self::regions() as $name ) {
-			$out .= '<option value="' . esc_attr( $name ) . '"' . selected( $region, $name, false ) . '>' . esc_html( $name ) . '</option>';
+			$out .= '<option value="' . esc_attr( $name ) . '" data-slug="' . esc_attr( sanitize_title( $name ) ) . '"' . selected( $region, $name, false ) . '>' . esc_html( $name ) . '</option>';
 		}
 		$out .= '</select>';
 		if ( 'archive' === $view ) {
