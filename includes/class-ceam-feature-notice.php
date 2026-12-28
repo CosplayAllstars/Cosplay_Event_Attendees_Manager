@@ -70,7 +70,7 @@ class CEAM_Feature_Notice {
 			'message'         => __( 'New feature added. The Maker Resource Directory now has a Suppliers and Makers page, so you can browse the directory by who supplies it and see everything one supplier or maker offers in one place. Open {link} to take a look. Version: 0.102.0', 'cosplay-event-attendees-manager' ),
 			'link_label'      => __( 'Suppliers and Makers', 'cosplay-event-attendees-manager' ),
 			'link_shortcode'  => '',
-			'link_url'        => 'https://cosplay-allstars.co.uk/maker-resources/suppliers-and-makers/',
+			'link_url'        => 'https://cosplay-allstars.co.uk/maker-resources/suppliers/',
 			'available'       => true,
 		);
 	}
