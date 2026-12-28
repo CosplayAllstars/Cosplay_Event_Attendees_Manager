@@ -285,3 +285,86 @@
 	color: #444444;
 	font-size: 0.95em;
 }
+
+/* List view and the view toggle (0.100.0). The list is
+   the default view: one row per resource carrying the
+   card's facts on a scanning line, with the same Details
+   button opening the same dialog. Rows stack their parts
+   on narrow screens. */
+
+.ceam-directory .ceam-dir-view-toggle {
+	margin: 0 0 1em;
+}
+
+.ceam-directory .ceam-dir-view-label {
+	font-weight: 700;
+	margin-right: 0.25em;
+}
+
+.ceam-directory .ceam-dir-view-link {
+	border: 2px solid var(--ceam-dir-ink);
+	border-radius: 8px;
+	color: var(--ceam-dir-ink);
+	display: inline-block;
+	font-weight: 700;
+	margin-right: 0.4em;
+	padding: 0.15em 0.7em;
+	text-decoration: none;
+}
+
+.ceam-directory .ceam-dir-view-link.is-current {
+	background: var(--ceam-dir-blue);
+	color: #ffffff;
+}
+
+.ceam-directory .ceam-dir-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75em;
+	margin: 1.5em 0;
+}
+
+.ceam-directory .ceam-dir-row {
+	align-items: center;
+	background: var(--ceam-dir-cream);
+	border: 2px solid var(--ceam-dir-ink);
+	border-left: 6px solid var(--ceam-dir-blue);
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4em 1em;
+	margin: 0;
+	min-width: 0;
+	overflow-wrap: anywhere;
+	padding: 0.75rem 1rem;
+}
+
+.ceam-directory .ceam-dir-row-title {
+	flex: 1 1 16em;
+	font-size: 1.15em;
+	margin: 0;
+}
+
+.ceam-directory .ceam-dir-row-chips {
+	margin: 0;
+}
+
+.ceam-directory .ceam-dir-row-organiser {
+	color: var(--ceam-dir-blue);
+	font-weight: 700;
+	margin: 0;
+}
+
+.ceam-directory .ceam-dir-row-recs {
+	margin: 0;
+}
+
+.ceam-directory .ceam-dir-row-actions {
+	margin: 0 0 0 auto;
+}
+
+@media (max-width: 768px) {
+
+	.ceam-directory .ceam-dir-row-actions {
+		margin-left: 0;
+	}
+}
