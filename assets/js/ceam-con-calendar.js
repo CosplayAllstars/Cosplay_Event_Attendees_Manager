@@ -90,18 +90,69 @@
 	}
 })();
 
-/* Filter address tidy (0.100.2): fields left empty are
-   disabled as the filter form submits, so they never
-   reach the address. Fields are re-enabled when the
-   page is shown again, and the form works exactly as
-   before without this script. */
+/* Pretty filter addresses (0.101.0): as the filter form
+   submits, the chosen filters are taken to their path
+   address (type/<slug>, month/<YYYY-MM>, when/<status>,
+   region/<slug>, plus a bare archive segment in the
+   archive view), with the search riding as a query.
+   Without a path to build, the 0.100.2 tidy runs
+   instead: fields left empty are disabled so they never
+   reach the address. The form works exactly as before
+   with this script absent. */
 (function () {
 	'use strict';
 	var form = document.querySelector('.ceam-con-controls');
 	if (!form) {
 		return;
 	}
-	form.addEventListener('submit', function () {
+	function valueOf(name) {
+		var field = form.querySelector('[name="' + name + '"]');
+		return field ? field.value : '';
+	}
+	function slugOf(name) {
+		var field = form.querySelector('[name="' + name + '"]');
+		if (!field || !field.value) {
+			return '';
+		}
+		var option = field.options ? field.options[field.selectedIndex] : null;
+		return option ? (option.getAttribute('data-slug') || '') : '';
+	}
+	form.addEventListener('submit', function (event) {
+		var segments = [];
+		var type = valueOf('ceam_con_type');
+		if (type) {
+			segments.push('type/' + type);
+		}
+		var month = valueOf('ceam_con_month');
+		if (month) {
+			segments.push('month/' + month);
+		}
+		var status = valueOf('ceam_con_status');
+		if (status) {
+			segments.push('when/' + status);
+		}
+		var region = slugOf('ceam_con_region');
+		if (region) {
+			segments.push('region/' + region);
+		}
+		var viewField = form.querySelector('[name="ceam_con_view"]');
+		if (viewField && viewField.value === 'archive') {
+			segments.push('archive');
+		}
+		var search = form.querySelector('[name="ceam_con_q"]');
+		var query = search && search.value ? 'ceam_con_q=' + encodeURIComponent(search.value) : '';
+		if (segments.length || query) {
+			event.preventDefault();
+			var url = form.action.replace(/\/?$/, '/');
+			if (segments.length) {
+				url += segments.join('/') + '/';
+			}
+			if (query) {
+				url += '?' + query;
+			}
+			window.location.assign(url);
+			return;
+		}
 		var fields = form.querySelectorAll('input[name], select[name]');
 		for (var i = 0; i < fields.length; i++) {
 			if (fields[i].value === '' || fields[i].value === '0') {
