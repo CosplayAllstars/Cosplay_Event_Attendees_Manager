@@ -2188,7 +2188,7 @@ class CEAM_Directory {
 	private static function directory_url( $overrides = array() ) {
 		$url    = get_permalink();
 		$params = array();
-		foreach ( array( 'ceam_dir_q', 'ceam_dir_category', 'ceam_dir_subcategory', 'ceam_dir_type' ) as $key ) {
+		foreach ( array( 'ceam_dir_q', 'ceam_dir_category', 'ceam_dir_subcategory', 'ceam_dir_type', 'ceam_dir_view' ) as $key ) {
 			if ( isset( $_GET[ $key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only filters, echoed back into the form and links.
 				$params[ $key ] = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
 			}
@@ -2214,6 +2214,11 @@ class CEAM_Directory {
 	 * @param array $atts Shortcode attributes (none defined).
 	 * @return string HTML.
 	 */
+	/** The public directory's view: cards only when asked for, list otherwise (0.100.0). */
+	public static function view_mode( $raw ) {
+		return 'cards' === $raw ? 'cards' : 'list';
+	}
+
 	public function render_shortcode( $atts ) {
 		wp_enqueue_style( 'ceam-directory' );
 		if ( ! self::db_ready() ) {
@@ -2223,17 +2228,26 @@ class CEAM_Directory {
 		$category    = isset( $_GET['ceam_dir_category'] ) ? absint( $_GET['ceam_dir_category'] ) : 0;
 		$subcategory = isset( $_GET['ceam_dir_subcategory'] ) ? absint( $_GET['ceam_dir_subcategory'] ) : 0;
 		$type        = isset( $_GET['ceam_dir_type'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_dir_type'] ) ) : '';
+		$view        = self::view_mode( isset( $_GET['ceam_dir_view'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_dir_view'] ) ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only view choice.
 		$rows = self::query_resources( array( 'status' => 'published', 'search' => $search, 'category_id' => $category, 'subcategory_id' => $subcategory, 'type' => $type ) );
 		$out  = '<div class="ceam-directory" id="ceam-directory">';
-		$out .= $this->render_controls( $search, $category, $subcategory, $type );
+		$out .= $this->render_controls( $search, $category, $subcategory, $type, $view );
 		if ( ! $rows ) {
 			$out .= '<p class="ceam-dir-empty">' . esc_html__( 'No resources match those filters.', 'cosplay-event-attendees-manager' ) . ' <a href="' . esc_url( self::directory_url( array( 'ceam_dir_q' => null, 'ceam_dir_category' => null, 'ceam_dir_subcategory' => null, 'ceam_dir_type' => null ) ) ) . '">' . esc_html__( 'Clear the filters', 'cosplay-event-attendees-manager' ) . '</a></p>';
 		} else {
-			$out .= '<div class="ceam-dir-grid">';
-			foreach ( $rows as $row ) {
-				$out .= $this->render_card( $row );
+			if ( 'cards' === $view ) {
+				$out .= '<div class="ceam-dir-grid">';
+				foreach ( $rows as $row ) {
+					$out .= $this->render_card( $row );
+				}
+				$out .= '</div>';
+			} else {
+				$out .= '<div class="ceam-dir-list">';
+				foreach ( $rows as $row ) {
+					$out .= $this->render_list_row( $row );
+				}
+				$out .= '</div>';
 			}
-			$out .= '</div>';
 			foreach ( $rows as $row ) {
 				$out .= $this->render_modal( $row );
 			}
@@ -2250,7 +2264,7 @@ class CEAM_Directory {
 	}
 
 	/** The search and filter controls at the head of the directory. */
-	private function render_controls( $search, $category, $subcategory, $type ) {
+	private function render_controls( $search, $category, $subcategory, $type, $view = 'list' ) {
 		$out  = '<form class="ceam-dir-controls" method="get" action="' . esc_url( get_permalink() ) . '">';
 		$out .= '<p class="ceam-dir-search"><label class="screen-reader-text" for="ceam-dir-q">' . esc_html__( 'Search resources', 'cosplay-event-attendees-manager' ) . '</label><input type="search" id="ceam-dir-q" name="ceam_dir_q" value="' . esc_attr( $search ) . '" placeholder="' . esc_attr__( 'Search title, maker, model or organisation', 'cosplay-event-attendees-manager' ) . '"></p>';
 		$out .= '<p class="ceam-dir-filters">';
@@ -2277,7 +2291,42 @@ class CEAM_Directory {
 		}
 		$out .= '</select>';
 		$out .= '<button type="submit" class="ceam-button ceam-button--secondary">' . esc_html__( 'Filter', 'cosplay-event-attendees-manager' ) . '</button>';
-		$out .= '</p></form>';
+		$out .= '</p>';
+		if ( 'cards' === $view ) {
+			$out .= '<input type="hidden" name="ceam_dir_view" value="cards">';
+		}
+		$out .= '</form>';
+		$out .= '<p class="ceam-dir-view-toggle"><span class="ceam-dir-view-label">' . esc_html__( 'View:', 'cosplay-event-attendees-manager' ) . '</span> ';
+		foreach ( array( 'list' => __( 'List', 'cosplay-event-attendees-manager' ), 'cards' => __( 'Cards', 'cosplay-event-attendees-manager' ) ) as $mode => $label ) {
+			$current = $mode === $view;
+			$out .= '<a class="ceam-dir-view-link' . ( $current ? ' is-current' : '' ) . '"' . ( $current ? ' aria-current="true"' : '' ) . ' href="' . esc_url( self::directory_url( array( 'ceam_dir_view' => $mode ) ) ) . '">' . esc_html( $label ) . '</a> ';
+		}
+		$out .= '</p>';
+		return $out;
+	}
+
+	/** One resource's row in the public list view (0.100.0): the card's facts on one scanning line. */
+	private function render_list_row( $row ) {
+		$out  = '<article class="ceam-dir-row" id="ceam-dir-' . (int) $row->id . '">';
+		$out .= '<h2 class="ceam-dir-row-title ceam-title">' . esc_html( $row->title ) . '</h2>';
+		$chips = array();
+		if ( $row->category_name ) {
+			$chips[] = '<span class="ceam-dir-chip ceam-dir-chip--category">' . esc_html( $row->category_name ) . '</span>';
+		}
+		if ( $row->subcategory_name ) {
+			$chips[] = '<span class="ceam-dir-chip ceam-dir-chip--subcategory">' . esc_html( $row->subcategory_name ) . '</span>';
+		}
+		$chips[] = '<span class="ceam-dir-chip ceam-dir-chip--type">' . esc_html( $row->type ) . '</span>';
+		$out .= '<p class="ceam-dir-row-chips">' . implode( ' ', $chips ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- every chip's text is escaped above.
+		if ( $row->organisation_name ) {
+			$out .= '<p class="ceam-dir-row-organiser">' . esc_html( sprintf( /* translators: %s: the organisation's name. */ __( 'By %s', 'cosplay-event-attendees-manager' ), $row->organisation_name ) ) . '</p>';
+		}
+		$recommenders = self::visible_recommenders( (int) $row->id );
+		if ( $recommenders ) {
+			$out .= '<p class="ceam-dir-row-recs">' . esc_html( sprintf( /* translators: %d: the number of members recommending this resource that this viewer may see. */ _n( '%d member recommends this', '%d members recommend this', count( $recommenders ), 'cosplay-event-attendees-manager' ), count( $recommenders ) ) ) . '</p>';
+		}
+		$out .= '<p class="ceam-dir-row-actions"><button type="button" class="ceam-button ceam-button--primary" data-ceam-dir-open="ceam-dir-modal-' . (int) $row->id . '" aria-haspopup="dialog">' . esc_html__( 'Details', 'cosplay-event-attendees-manager' ) . '</button></p>';
+		$out .= '</article>';
 		return $out;
 	}
 
