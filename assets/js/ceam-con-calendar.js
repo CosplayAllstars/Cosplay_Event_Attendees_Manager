@@ -89,3 +89,32 @@
 		}
 	}
 })();
+
+/* Filter address tidy (0.100.2): fields left empty are
+   disabled as the filter form submits, so they never
+   reach the address. Fields are re-enabled when the
+   page is shown again, and the form works exactly as
+   before without this script. */
+(function () {
+	'use strict';
+	var form = document.querySelector('.ceam-con-controls');
+	if (!form) {
+		return;
+	}
+	form.addEventListener('submit', function () {
+		var fields = form.querySelectorAll('input[name], select[name]');
+		for (var i = 0; i < fields.length; i++) {
+			if (fields[i].value === '' || fields[i].value === '0') {
+				fields[i].setAttribute('data-ceam-tidied', '1');
+				fields[i].disabled = true;
+			}
+		}
+	});
+	window.addEventListener('pageshow', function () {
+		var tidied = form.querySelectorAll('[data-ceam-tidied]');
+		for (var i = 0; i < tidied.length; i++) {
+			tidied[i].disabled = false;
+			tidied[i].removeAttribute('data-ceam-tidied');
+		}
+	});
+})();
