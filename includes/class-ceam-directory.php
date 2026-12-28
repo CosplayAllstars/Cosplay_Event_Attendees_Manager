@@ -2305,19 +2305,24 @@ class CEAM_Directory {
 		return $out;
 	}
 
+	/** The category and subcategory as labelled text lines, not pills (0.100.1, Simon's call). */
+	private function render_meta_lines( $row ) {
+		$out = '';
+		if ( $row->category_name ) {
+			$out .= '<p class="ceam-dir-meta"><span class="ceam-dir-meta-label">' . esc_html__( 'Category:', 'cosplay-event-attendees-manager' ) . '</span> ' . esc_html( $row->category_name ) . '</p>';
+		}
+		if ( $row->subcategory_name ) {
+			$out .= '<p class="ceam-dir-meta"><span class="ceam-dir-meta-label">' . esc_html__( 'Subcategory:', 'cosplay-event-attendees-manager' ) . '</span> ' . esc_html( $row->subcategory_name ) . '</p>';
+		}
+		return $out;
+	}
+
 	/** One resource's row in the public list view (0.100.0): the card's facts on one scanning line. */
 	private function render_list_row( $row ) {
 		$out  = '<article class="ceam-dir-row" id="ceam-dir-' . (int) $row->id . '">';
 		$out .= '<h2 class="ceam-dir-row-title ceam-title">' . esc_html( $row->title ) . '</h2>';
-		$chips = array();
-		if ( $row->category_name ) {
-			$chips[] = '<span class="ceam-dir-chip ceam-dir-chip--category">' . esc_html( $row->category_name ) . '</span>';
-		}
-		if ( $row->subcategory_name ) {
-			$chips[] = '<span class="ceam-dir-chip ceam-dir-chip--subcategory">' . esc_html( $row->subcategory_name ) . '</span>';
-		}
-		$chips[] = '<span class="ceam-dir-chip ceam-dir-chip--type">' . esc_html( $row->type ) . '</span>';
-		$out .= '<p class="ceam-dir-row-chips">' . implode( ' ', $chips ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- every chip's text is escaped above.
+		$out .= $this->render_meta_lines( $row );
+		$out .= '<p class="ceam-dir-row-chips"><span class="ceam-dir-chip ceam-dir-chip--type">' . esc_html( $row->type ) . '</span></p>';
 		if ( $row->organisation_name ) {
 			$out .= '<p class="ceam-dir-row-organiser">' . esc_html( sprintf( /* translators: %s: the organisation's name. */ __( 'By %s', 'cosplay-event-attendees-manager' ), $row->organisation_name ) ) . '</p>';
 		}
@@ -2335,15 +2340,8 @@ class CEAM_Directory {
 		$out  = '<article class="ceam-dir-card" id="ceam-dir-' . (int) $row->id . '">';
 		$out .= '<div class="ceam-dir-card-body">';
 		$out .= '<h2 class="ceam-dir-card-title ceam-title">' . esc_html( $row->title ) . '</h2>';
-		$chips = array();
-		if ( $row->category_name ) {
-			$chips[] = '<span class="ceam-dir-chip ceam-dir-chip--category">' . esc_html( $row->category_name ) . '</span>';
-		}
-		if ( $row->subcategory_name ) {
-			$chips[] = '<span class="ceam-dir-chip ceam-dir-chip--subcategory">' . esc_html( $row->subcategory_name ) . '</span>';
-		}
-		$chips[] = '<span class="ceam-dir-chip ceam-dir-chip--type">' . esc_html( $row->type ) . '</span>';
-		$out .= '<p class="ceam-dir-card-chips">' . implode( ' ', $chips ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- every chip's text is escaped above.
+		$out .= $this->render_meta_lines( $row );
+		$out .= '<p class="ceam-dir-card-chips"><span class="ceam-dir-chip ceam-dir-chip--type">' . esc_html( $row->type ) . '</span></p>';
 		if ( $row->organisation_name ) {
 			$out .= '<p class="ceam-dir-card-organiser">' . esc_html( sprintf( /* translators: %s: the organisation's name. */ __( 'By %s', 'cosplay-event-attendees-manager' ), $row->organisation_name ) ) . '</p>';
 		}
@@ -2364,15 +2362,8 @@ class CEAM_Directory {
 	private function render_modal( $row ) {
 		$out  = '<dialog class="ceam-dir-modal" id="ceam-dir-modal-' . (int) $row->id . '" aria-labelledby="ceam-dir-modal-title-' . (int) $row->id . '">';
 		$out .= '<div class="ceam-dir-modal-head"><h2 class="ceam-title" id="ceam-dir-modal-title-' . (int) $row->id . '">' . esc_html( $row->title ) . '</h2><button type="button" class="ceam-button ceam-button--secondary" data-ceam-dir-close>' . esc_html__( 'Close', 'cosplay-event-attendees-manager' ) . '</button></div>';
-		$chips = array();
-		if ( $row->category_name ) {
-			$chips[] = '<span class="ceam-dir-chip ceam-dir-chip--category">' . esc_html( $row->category_name ) . '</span>';
-		}
-		if ( $row->subcategory_name ) {
-			$chips[] = '<span class="ceam-dir-chip ceam-dir-chip--subcategory">' . esc_html( $row->subcategory_name ) . '</span>';
-		}
-		$chips[] = '<span class="ceam-dir-chip ceam-dir-chip--type">' . esc_html( $row->type ) . '</span>';
-		$out .= '<p class="ceam-dir-modal-chips">' . implode( ' ', $chips ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- every chip's text is escaped above.
+		$out .= $this->render_meta_lines( $row );
+		$out .= '<p class="ceam-dir-modal-chips"><span class="ceam-dir-chip ceam-dir-chip--type">' . esc_html( $row->type ) . '</span></p>';
 		if ( '' !== trim( (string) $row->description ) ) {
 			$out .= '<p class="ceam-dir-modal-text">' . esc_html( (string) $row->description ) . '</p>';
 		}
