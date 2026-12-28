@@ -49,7 +49,8 @@
 .ceam-directory .ceam-dir-card {
 	background: var(--ceam-dir-cream);
 	border: 2px solid var(--ceam-dir-ink);
-	border-top: 6px solid var(--ceam-dir-blue);
+	border-radius: 8px;
+	box-shadow: 2px 2px 0 var(--ceam-dir-ink);
 	display: flex;
 	flex-direction: column;
 	margin: 0;
@@ -328,7 +329,8 @@
 	align-items: center;
 	background: var(--ceam-dir-cream);
 	border: 2px solid var(--ceam-dir-ink);
-	border-left: 6px solid var(--ceam-dir-blue);
+	border-radius: 8px;
+	box-shadow: 2px 2px 0 var(--ceam-dir-ink);
 	display: flex;
 	flex-wrap: wrap;
 	gap: 0.4em 1em;
@@ -367,4 +369,19 @@
 	.ceam-directory .ceam-dir-row-actions {
 		margin-left: 0;
 	}
+}
+
+
+/* Labelled category lines (0.100.1): the label in brand
+   blue, the name in plain ink, on cards, rows and the
+   popup alike. The category and subcategory chip styles
+   above are retired with the pills. */
+
+.ceam-directory .ceam-dir-meta {
+	margin: 0 0 0.3em;
+}
+
+.ceam-directory .ceam-dir-meta-label {
+	color: var(--ceam-dir-blue);
+	font-weight: 800;
 }
