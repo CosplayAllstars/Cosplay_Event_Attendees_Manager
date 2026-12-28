@@ -146,6 +146,7 @@ class CEAM_Con_Calendar {
 		add_action( 'init', array( $this, 'register_pretty_url' ) );
 		add_filter( 'query_vars', array( $this, 'pretty_query_vars' ) );
 		add_action( 'init', array( __CLASS__, 'maybe_flush_pretty_urls' ), 99 );
+		add_action( 'save_post_page', array( __CLASS__, 'maybe_flush_for_child_page' ), 20, 1 );
 		add_shortcode( 'ceam_con_calendar', array( $this, 'render_shortcode' ) );
 		add_shortcode( 'ceam_con_submit', array( $this, 'render_submit_shortcode' ) );
 	}
@@ -1633,6 +1634,24 @@ class CEAM_Con_Calendar {
 	 * Hooked from the calendar module; the directory module's rule
 	 * is registered on the same init pass, before priority 99.
 	 */
+	/** When a page is saved directly under the Maker Resources or
+	 * Calendar pages, flush the rewrite rules (0.102.1): the two
+	 * pretty path rules bake their child page exclusions in at
+	 * flush time, so a new child page's address only resolves
+	 * once the rules are regenerated. Saving such a page now
+	 * does that regeneration itself.
+	 */
+	public static function maybe_flush_for_child_page( $post_id ) {
+		$post = get_post( $post_id );
+		if ( ! $post || 'publish' !== $post->post_status || ! $post->post_parent ) {
+			return;
+		}
+		$parent = get_post( $post->post_parent );
+		if ( $parent && in_array( $parent->post_name, array( 'maker-resources', 'calendar' ), true ) ) {
+			flush_rewrite_rules( false );
+		}
+	}
+
 	public static function maybe_flush_pretty_urls() {
 		if ( get_option( 'ceam_pretty_urls_for' ) !== CEAM_VERSION ) {
 			flush_rewrite_rules( false );
