@@ -1600,7 +1600,10 @@ class CEAM_Con_Calendar {
 		$params = array();
 		foreach ( array( 'ceam_con_q', 'ceam_con_type', 'ceam_con_month', 'ceam_con_status', 'ceam_con_region', 'ceam_con_view' ) as $key ) {
 			if ( isset( $_GET[ $key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only filters, echoed back into the form and links.
-				$params[ $key ] = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
+				$value = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
+				if ( '' !== $value ) { // Empty values never belong in an address (0.100.2).
+					$params[ $key ] = $value;
+				}
 			}
 		}
 		foreach ( $overrides as $key => $value ) {
