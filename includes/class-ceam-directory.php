@@ -2190,7 +2190,10 @@ class CEAM_Directory {
 		$params = array();
 		foreach ( array( 'ceam_dir_q', 'ceam_dir_category', 'ceam_dir_subcategory', 'ceam_dir_type', 'ceam_dir_view' ) as $key ) {
 			if ( isset( $_GET[ $key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only filters, echoed back into the form and links.
-				$params[ $key ] = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
+				$value = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
+				if ( '' !== $value && '0' !== $value ) { // Empty and All-default values never belong in an address (0.100.2).
+					$params[ $key ] = $value;
+				}
 			}
 		}
 		foreach ( $overrides as $key => $value ) {
