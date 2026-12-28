@@ -65,12 +65,12 @@ class CEAM_Feature_Notice {
 	 */
 	private static function current_notice() {
 		return array(
-			'id'              => 'maker-directory-0.99.0',
-			'feature_version' => '0.99.0',
-			'message'         => __( 'New feature added. The Cosplay Allstars Maker Resource Directory is now live, with materials, equipment, services and guides for making your costumes and props. You can recommend the resources you rate, and suggest new ones for the list. Open {link} to browse it. Version: 0.99.0', 'cosplay-event-attendees-manager' ),
-			'link_label'      => __( 'Maker Resources', 'cosplay-event-attendees-manager' ),
+			'id'              => 'suppliers-and-makers-0.102.0',
+			'feature_version' => '0.102.0',
+			'message'         => __( 'New feature added. The Maker Resource Directory now has a Suppliers and Makers page, so you can browse the directory by who supplies it and see everything one supplier or maker offers in one place. Open {link} to take a look. Version: 0.102.0', 'cosplay-event-attendees-manager' ),
+			'link_label'      => __( 'Suppliers and Makers', 'cosplay-event-attendees-manager' ),
 			'link_shortcode'  => '',
-			'link_url'        => 'https://cosplay-allstars.co.uk/maker-resources/',
+			'link_url'        => 'https://cosplay-allstars.co.uk/maker-resources/suppliers-and-makers/',
 			'available'       => true,
 		);
 	}

@@ -58,6 +58,10 @@
 	}
 	form.addEventListener('submit', function (event) {
 		var segments = [];
+		var orgField = form.querySelector('[name="ceam_dir_org"]');
+		if (orgField && orgField.value) {
+			segments.push('supplier/' + orgField.value);
+		}
 		var category = slugOf('ceam_dir_category');
 		var subcategory = slugOf('ceam_dir_subcategory');
 		if (subcategory && !category) {

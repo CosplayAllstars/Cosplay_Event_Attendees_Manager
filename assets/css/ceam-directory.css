@@ -385,3 +385,47 @@
 	color: var(--ceam-dir-blue);
 	font-weight: 800;
 }
+
+/* Suppliers and Makers (0.102.0): the index grid, the
+   supplier cards in the standard item chrome, and the
+   filtered view banner on the directory. */
+.ceam-directory .ceam-dir-suppliers-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 1.25em;
+}
+@media (max-width: 768px) {
+	.ceam-directory .ceam-dir-suppliers-grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+.ceam-directory .ceam-dir-supplier-card {
+	border: 2px solid var(--ceam-dir-ink);
+	border-radius: 8px;
+	box-shadow: 2px 2px 0 var(--ceam-dir-ink);
+	background: var(--ceam-dir-cream);
+	padding: 1em 1.1em;
+}
+.ceam-directory .ceam-dir-supplier-name {
+	margin: 0 0 0.4em;
+}
+.ceam-directory .ceam-dir-supplier-scope {
+	margin: 0.5em 0;
+}
+.ceam-directory .ceam-dir-supplier-counts {
+	margin: 0.5em 0;
+	font-weight: 700;
+}
+.ceam-directory .ceam-dir-supplier-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5em;
+	margin: 0.75em 0 0;
+}
+.ceam-directory .ceam-dir-supplier-note {
+	border: 2px solid var(--ceam-dir-ink);
+	border-radius: 8px;
+	background: var(--ceam-dir-cream);
+	padding: 0.6em 0.9em;
+	margin: 0 0 1em;
+}
