@@ -162,6 +162,7 @@ class CEAM_Directory {
 		add_filter( 'query_vars', array( $this, 'pretty_query_vars' ) );
 		add_shortcode( 'ceam_directory', array( $this, 'render_shortcode' ) );
 		add_shortcode( 'ceam_directory_submit', array( $this, 'render_submit_shortcode' ) );
+		add_shortcode( 'ceam_directory_suppliers', array( $this, 'render_suppliers_shortcode' ) );
 	}
 
 	/** Register the five admin screens, in the Resources section. */
@@ -721,6 +722,40 @@ class CEAM_Directory {
 		return is_array( $rows ) ? $rows : array();
 	}
 
+	/**
+	 * Published listing counts per organisation (0.102.0):
+	 * resources whose primary organisation it is, and live
+	 * offers (active or lead) on published resources.
+	 * Returns array( organisation_id => array( resources, offers ) ).
+	 */
+	public static function supplier_counts() {
+		global $wpdb;
+		$tables = CEAM_Database::get_table_names();
+		$counts = array();
+		$rows   = $wpdb->get_results( "SELECT primary_organisation_id AS org_id, COUNT(*) AS n FROM {$tables['dir_resources']} WHERE status = 'published' AND primary_organisation_id > 0 GROUP BY primary_organisation_id" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed query, no input.
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$counts[ (int) $row->org_id ] = array( 'resources' => (int) $row->n, 'offers' => 0 );
+		}
+		$rows = $wpdb->get_results( "SELECT f.organisation_id AS org_id, COUNT(*) AS n FROM {$tables['dir_offers']} f INNER JOIN {$tables['dir_resources']} r ON r.id = f.resource_id WHERE r.status = 'published' AND f.status IN ( 'active', 'lead' ) GROUP BY f.organisation_id" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- fixed query, no input.
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$org_id = (int) $row->org_id;
+			if ( ! isset( $counts[ $org_id ] ) ) {
+				$counts[ $org_id ] = array( 'resources' => 0, 'offers' => 0 );
+			}
+			$counts[ $org_id ]['offers'] = (int) $row->n;
+		}
+		return $counts;
+	}
+
+	/** The directory address filtered to one supplier (0.102.0), or '' when the directory page is not found. */
+	public static function supplier_url( $organisation ) {
+		$base = CEAM_Login_Box::page_url_for_shortcode( 'ceam_directory' );
+		if ( '' === $base ) {
+			return '';
+		}
+		return trailingslashit( $base ) . 'supplier/' . sanitize_title( $organisation->name ) . '/';
+	}
+
 	/** The organisation with this name, case insensitively, or null. */
 	public static function find_organisation_by_name( $name ) {
 		global $wpdb;
@@ -770,6 +805,10 @@ class CEAM_Directory {
 		if ( ! empty( $filters['type'] ) && in_array( $filters['type'], self::types(), true ) ) {
 			$where[] = 'r.type = %s';
 			$args[]  = $filters['type'];
+		}
+		if ( ! empty( $filters['organisation_id'] ) ) {
+			$where[] = 'r.primary_organisation_id = %d';
+			$args[]  = (int) $filters['organisation_id'];
 		}
 		if ( ! empty( $filters['search'] ) ) {
 			$like    = '%' . $wpdb->esc_like( (string) $filters['search'] ) . '%';
@@ -1721,6 +1760,16 @@ class CEAM_Directory {
 		$category    = isset( $_GET['ceam_dir_category'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_dir_category'] ) ) : '';
 		$subcategory = isset( $_GET['ceam_dir_subcategory'] ) ? absint( $_GET['ceam_dir_subcategory'] ) : 0;
 		$type        = isset( $_GET['ceam_dir_type'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_dir_type'] ) ) : '';
+		$organisation = 0;
+		if ( isset( $_GET['ceam_dir_org'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only filter, a supplier slug.
+			$org_slug = sanitize_text_field( wp_unslash( $_GET['ceam_dir_org'] ) );
+			foreach ( self::get_organisations() as $org_row ) {
+				if ( sanitize_title( $org_row->name ) === $org_slug ) {
+					$organisation = (int) $org_row->id;
+					break;
+				}
+			}
+		}
 		$status      = isset( $_GET['ceam_dir_status'] ) ? sanitize_key( wp_unslash( $_GET['ceam_dir_status'] ) ) : '';
 		$derived     = isset( $_GET['ceam_dir_derived'] ) ? sanitize_key( wp_unslash( $_GET['ceam_dir_derived'] ) ) : '';
 		$page_no     = isset( $_GET['ceam_dir_page'] ) ? max( 1, absint( $_GET['ceam_dir_page'] ) ) : 1;
@@ -2193,7 +2242,7 @@ class CEAM_Directory {
 	private static function directory_url( $overrides = array() ) {
 		$values = self::$current;
 		if ( null === $values ) {
-			$values = array( 'ceam_dir_q' => '', 'ceam_dir_category' => 0, 'ceam_dir_subcategory' => 0, 'ceam_dir_type' => '', 'ceam_dir_view' => 'list' );
+			$values = array( 'ceam_dir_q' => '', 'ceam_dir_category' => 0, 'ceam_dir_subcategory' => 0, 'ceam_dir_type' => '', 'ceam_dir_view' => 'list', 'ceam_dir_org' => 0 );
 			foreach ( array_keys( $values ) as $key ) {
 				if ( isset( $_GET[ $key ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only filters, echoed back into links.
 					$values[ $key ] = sanitize_text_field( wp_unslash( $_GET[ $key ] ) );
@@ -2202,7 +2251,7 @@ class CEAM_Directory {
 		}
 		foreach ( $overrides as $key => $value ) {
 			if ( null === $value ) {
-				$values[ $key ] = in_array( $key, array( 'ceam_dir_category', 'ceam_dir_subcategory' ), true ) ? 0 : ( 'ceam_dir_view' === $key ? 'list' : '' );
+				$values[ $key ] = in_array( $key, array( 'ceam_dir_category', 'ceam_dir_subcategory', 'ceam_dir_org' ), true ) ? 0 : ( 'ceam_dir_view' === $key ? 'list' : '' );
 			} else {
 				$values[ $key ] = $value;
 			}
@@ -2218,6 +2267,15 @@ class CEAM_Directory {
 			}
 		}
 		$segments = array();
+		$organisation_id = (int) $values['ceam_dir_org'];
+		if ( $organisation_id ) {
+			foreach ( self::get_organisations() as $org_row ) {
+				if ( (int) $org_row->id === $organisation_id ) {
+					$segments[] = 'supplier/' . sanitize_title( $org_row->name );
+					break;
+				}
+			}
+		}
 		if ( $category_id ) {
 			foreach ( self::get_categories() as $cat ) {
 				if ( (int) $cat->id === $category_id ) {
@@ -2296,7 +2354,7 @@ class CEAM_Directory {
 	 * segments are ignored. Pure: no WordPress calls.
 	 */
 	public static function parse_path( $path ) {
-		$found    = array( 'category' => '', 'subcategory' => '', 'type' => '', 'view' => 'list' );
+		$found    = array( 'supplier' => '', 'category' => '', 'subcategory' => '', 'type' => '', 'view' => 'list' );
 		$segments = array_values( array_filter( explode( '/', trim( (string) $path, '/' ) ), 'strlen' ) );
 		$count    = count( $segments );
 		for ( $i = 0; $i < $count; $i++ ) {
@@ -2305,7 +2363,7 @@ class CEAM_Directory {
 				$found['view'] = 'cards';
 				continue;
 			}
-			if ( in_array( $segment, array( 'category', 'subcategory', 'type' ), true ) && isset( $segments[ $i + 1 ] ) ) {
+			if ( in_array( $segment, array( 'supplier', 'category', 'subcategory', 'type' ), true ) && isset( $segments[ $i + 1 ] ) ) {
 				$found[ $segment ] = $segments[ $i + 1 ];
 				$i++;
 			}
@@ -2319,10 +2377,19 @@ class CEAM_Directory {
 	 * category with it, so a hand typed pair can never disagree.
 	 * Pure given the rows.
 	 */
-	public static function resolve_path_filters( $pairs, $categories, $subcategories ) {
-		$category_id    = 0;
-		$subcategory_id = 0;
-		$type           = '';
+	public static function resolve_path_filters( $pairs, $categories, $subcategories, $organisations = array() ) {
+		$category_id     = 0;
+		$subcategory_id  = 0;
+		$type            = '';
+		$organisation_id = 0;
+		if ( ! empty( $pairs['supplier'] ) ) {
+			foreach ( $organisations as $org ) {
+				if ( sanitize_title( $org->name ) === $pairs['supplier'] ) {
+					$organisation_id = (int) $org->id;
+					break;
+				}
+			}
+		}
 		if ( '' !== $pairs['category'] ) {
 			foreach ( $categories as $cat ) {
 				if ( sanitize_title( $cat->name ) === $pairs['category'] ) {
@@ -2348,7 +2415,7 @@ class CEAM_Directory {
 				}
 			}
 		}
-		return array( 'category_id' => $category_id, 'subcategory_id' => $subcategory_id, 'type' => $type, 'view' => $pairs['view'] );
+		return array( 'category_id' => $category_id, 'subcategory_id' => $subcategory_id, 'type' => $type, 'view' => $pairs['view'], 'organisation_id' => $organisation_id );
 	}
 
 	/** The public directory's view: cards only when asked for, list otherwise (0.100.0). */
@@ -2368,7 +2435,7 @@ class CEAM_Directory {
 		$view        = self::view_mode( isset( $_GET['ceam_dir_view'] ) ? sanitize_text_field( wp_unslash( $_GET['ceam_dir_view'] ) ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read only view choice.
 		$dir_path    = (string) get_query_var( 'ceam_dir_path' );
 		if ( '' !== $dir_path ) {
-			$resolved = self::resolve_path_filters( self::parse_path( $dir_path ), self::get_categories(), self::get_subcategories( 0 ) );
+			$resolved = self::resolve_path_filters( self::parse_path( $dir_path ), self::get_categories(), self::get_subcategories( 0 ), self::get_organisations() );
 			if ( $resolved['category_id'] ) {
 				$category = $resolved['category_id'];
 			}
@@ -2381,13 +2448,22 @@ class CEAM_Directory {
 			if ( 'cards' === $resolved['view'] ) {
 				$view = 'cards';
 			}
+			if ( $resolved['organisation_id'] ) {
+				$organisation = $resolved['organisation_id'];
+			}
 		}
-		self::$current = array( 'ceam_dir_q' => $search, 'ceam_dir_category' => $category, 'ceam_dir_subcategory' => $subcategory, 'ceam_dir_type' => $type, 'ceam_dir_view' => $view );
-		$rows = self::query_resources( array( 'status' => 'published', 'search' => $search, 'category_id' => $category, 'subcategory_id' => $subcategory, 'type' => $type ) );
+		self::$current = array( 'ceam_dir_q' => $search, 'ceam_dir_category' => $category, 'ceam_dir_subcategory' => $subcategory, 'ceam_dir_type' => $type, 'ceam_dir_view' => $view, 'ceam_dir_org' => $organisation );
+		$rows = self::query_resources( array( 'status' => 'published', 'search' => $search, 'category_id' => $category, 'subcategory_id' => $subcategory, 'type' => $type, 'organisation_id' => $organisation ) );
 		$out  = '<div class="ceam-directory" id="ceam-directory">';
-		$out .= $this->render_controls( $search, $category, $subcategory, $type, $view );
+		$out .= $this->render_controls( $search, $category, $subcategory, $type, $view, $organisation );
+		if ( $organisation ) {
+			$org_row = self::get_organisation( $organisation );
+			if ( $org_row ) {
+				$out .= '<p class="ceam-dir-supplier-note">' . sprintf( esc_html__( 'Listings from %s.', 'cosplay-event-attendees-manager' ), '<strong>' . esc_html( $org_row->name ) . '</strong>' ) . ' <a href="' . esc_url( self::directory_url( array( 'ceam_dir_org' => null ) ) ) . '">' . esc_html__( 'Show everyone', 'cosplay-event-attendees-manager' ) . '</a></p>';
+			}
+		}
 		if ( ! $rows ) {
-			$out .= '<p class="ceam-dir-empty">' . esc_html__( 'No resources match those filters.', 'cosplay-event-attendees-manager' ) . ' <a href="' . esc_url( self::directory_url( array( 'ceam_dir_q' => null, 'ceam_dir_category' => null, 'ceam_dir_subcategory' => null, 'ceam_dir_type' => null ) ) ) . '">' . esc_html__( 'Clear the filters', 'cosplay-event-attendees-manager' ) . '</a></p>';
+			$out .= '<p class="ceam-dir-empty">' . esc_html__( 'No resources match those filters.', 'cosplay-event-attendees-manager' ) . ' <a href="' . esc_url( self::directory_url( array( 'ceam_dir_q' => null, 'ceam_dir_category' => null, 'ceam_dir_subcategory' => null, 'ceam_dir_type' => null, 'ceam_dir_org' => null ) ) ) . '">' . esc_html__( 'Clear the filters', 'cosplay-event-attendees-manager' ) . '</a></p>';
 		} else {
 			if ( 'cards' === $view ) {
 				$out .= '<div class="ceam-dir-grid">';
@@ -2413,12 +2489,16 @@ class CEAM_Directory {
 				$out .= '<p class="ceam-dir-submit-link">' . esc_html__( 'Know a resource we have missed?', 'cosplay-event-attendees-manager' ) . ' <a href="' . esc_url( $submit_url ) . '">' . esc_html__( 'Submit a resource for review', 'cosplay-event-attendees-manager' ) . '</a></p>';
 			}
 		}
+		$suppliers_url = CEAM_Login_Box::page_url_for_shortcode( 'ceam_directory_suppliers' );
+		if ( '' !== $suppliers_url && get_permalink() !== $suppliers_url ) {
+			$out .= '<p class="ceam-dir-submit-link">' . esc_html__( 'Looking for someone in particular?', 'cosplay-event-attendees-manager' ) . ' <a href="' . esc_url( $suppliers_url ) . '">' . esc_html__( 'Browse the Suppliers and Makers', 'cosplay-event-attendees-manager' ) . '</a></p>';
+		}
 		$out .= '</div>';
 		return $out;
 	}
 
 	/** The search and filter controls at the head of the directory. */
-	private function render_controls( $search, $category, $subcategory, $type, $view = 'list' ) {
+	private function render_controls( $search, $category, $subcategory, $type, $view = 'list', $organisation = 0 ) {
 		$out  = '<form class="ceam-dir-controls" method="get" action="' . esc_url( get_permalink() ) . '">';
 		$out .= '<p class="ceam-dir-search"><label class="screen-reader-text" for="ceam-dir-q">' . esc_html__( 'Search resources', 'cosplay-event-attendees-manager' ) . '</label><input type="search" id="ceam-dir-q" name="ceam_dir_q" value="' . esc_attr( $search ) . '" placeholder="' . esc_attr__( 'Search title, maker, model or organisation', 'cosplay-event-attendees-manager' ) . '"></p>';
 		$out .= '<p class="ceam-dir-filters">';
@@ -2448,6 +2528,14 @@ class CEAM_Directory {
 		$out .= '</p>';
 		if ( 'cards' === $view ) {
 			$out .= '<input type="hidden" name="ceam_dir_view" value="cards">';
+		}
+		if ( $organisation ) {
+			foreach ( self::get_organisations() as $org_row ) {
+				if ( (int) $org_row->id === (int) $organisation ) {
+					$out .= '<input type="hidden" name="ceam_dir_org" value="' . esc_attr( sanitize_title( $org_row->name ) ) . '">';
+					break;
+				}
+			}
 		}
 		$out .= '</form>';
 		$out .= '<p class="ceam-dir-view-toggle"><span class="ceam-dir-view-label">' . esc_html__( 'View:', 'cosplay-event-attendees-manager' ) . '</span> ';
@@ -2671,6 +2759,59 @@ class CEAM_Directory {
 			CEAM_Mail::send( 'directory_submission', get_option( 'admin_email' ), 0, sprintf( /* translators: %s: the submitted resource title. */ __( 'New resource submission: %s', 'cosplay-event-attendees-manager' ), $clean['title'] ), $body );
 		}
 		$this->submit_redirect( array( 'ceam_dir_submitted' => '1' ) );
+	}
+
+	/** The [ceam_directory_suppliers] Suppliers and Makers index (0.102.0). */
+	public function render_suppliers_shortcode( $atts ) {
+		wp_enqueue_style( 'ceam-directory' );
+		if ( ! self::db_ready() ) {
+			return '<div class="ceam-directory"><p>' . esc_html( CEAM_Faults::tag( 'CEAM-GEN-003', __( 'The directory is temporarily unavailable because the database is not ready.', 'cosplay-event-attendees-manager' ) ) ) . '</p></div>';
+		}
+		$counts = self::supplier_counts();
+		$listed = array();
+		foreach ( self::get_organisations() as $org_row ) {
+			if ( ! empty( $counts[ (int) $org_row->id ]['resources'] ) ) {
+				$listed[] = $org_row;
+			}
+		}
+		$out = '<div class="ceam-directory ceam-dir-suppliers" id="ceam-directory-suppliers">';
+		if ( ! $listed ) {
+			$out .= '<p class="ceam-dir-empty">' . esc_html__( 'No suppliers or makers are listed yet. Please check back soon.', 'cosplay-event-attendees-manager' ) . '</p>';
+		} else {
+			$out .= '<div class="ceam-dir-suppliers-grid">';
+			foreach ( $listed as $org_row ) {
+				$out .= $this->render_supplier_card( $org_row, $counts[ (int) $org_row->id ] );
+			}
+			$out .= '</div>';
+		}
+		$out .= '</div>';
+		return $out;
+	}
+
+	/** One supplier card on the Suppliers and Makers index (0.102.0). */
+	private function render_supplier_card( $org_row, $count ) {
+		$out = '<article class="ceam-dir-supplier-card">';
+		$out .= '<h3 class="ceam-dir-supplier-name">' . esc_html( $org_row->name ) . '</h3>';
+		if ( '' !== (string) $org_row->role ) {
+			$out .= '<p class="ceam-dir-meta"><span class="ceam-dir-meta-label">' . esc_html__( 'Role:', 'cosplay-event-attendees-manager' ) . '</span> ' . esc_html( $org_row->role ) . '</p>';
+		}
+		if ( '' !== (string) $org_row->region ) {
+			$out .= '<p class="ceam-dir-meta"><span class="ceam-dir-meta-label">' . esc_html__( 'Region:', 'cosplay-event-attendees-manager' ) . '</span> ' . esc_html( $org_row->region ) . '</p>';
+		}
+		if ( '' !== trim( (string) $org_row->scope ) ) {
+			$out .= '<p class="ceam-dir-supplier-scope">' . esc_html( wp_trim_words( (string) $org_row->scope, 40, ' …' ) ) . '</p>';
+		}
+		$out .= '<p class="ceam-dir-supplier-counts">' . sprintf( esc_html__( '%d resources', 'cosplay-event-attendees-manager' ), (int) $count['resources'] ) . ' · ' . sprintf( esc_html__( '%d offers', 'cosplay-event-attendees-manager' ), (int) $count['offers'] ) . '</p>';
+		$out .= '<p class="ceam-dir-supplier-actions">';
+		$listings_url = self::supplier_url( $org_row );
+		if ( '' !== $listings_url ) {
+			$out .= '<a class="ceam-button ceam-button--primary" href="' . esc_url( $listings_url ) . '">' . esc_html__( 'View listings', 'cosplay-event-attendees-manager' ) . '</a> ';
+		}
+		if ( '' !== (string) $org_row->website_url ) {
+			$out .= '<a class="ceam-button ceam-button--secondary" href="' . esc_url( $org_row->website_url ) . '" target="_blank" rel="noopener">' . esc_html__( 'Visit website', 'cosplay-event-attendees-manager' ) . '</a>';
+		}
+		$out .= '</p></article>';
+		return $out;
 	}
 
 	/** The [ceam_directory_submit] public form. */
