@@ -35,7 +35,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 class CEAM_Golden_Cards {
 
 	const SCHEME_START = '2027-01-01';
-	const CARD_KEY = 'golden-100';
+	// The key the 0.103.0 layout test seeded Simon's card
+	// under; the rollout keeps it so that card is the
+	// same record the sweep and the queues manage.
+	const CARD_KEY = 'golden_100';
 	const CARD_TITLE = '100% Profile';
 	// The card's group line is always the group's own
 	// name, for every member (Simon's ruling, 30
