@@ -2261,6 +2261,8 @@ class CEAM_Member_Portal {
 			<?php if ( $member ) : ?>
 			<?php echo self::render_profile_hero( $member, $own_characters, $edit_url ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- hero HTML built with escaped values in render_profile_hero(). ?>
 			<?php endif; ?>
+			<?php // 0.103.1: the member's card collection on their own My Profile too, directly under the hero, matching the public profile and the approved layout proof. It was missing here in 0.103.0, which is why the gated member could not see his cards on this page (Simon's check, 2026-12-30). The gate in CEAM_Profile_Cards still applies in full: this page only ever shows the signed in member their own profile, and the collection renders nothing unless the member is the gated one.
+			echo CEAM_Profile_Cards::render_collection( $user_id ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- section HTML built with escaped values in CEAM_Profile_Cards. ?>
 			<?php // 0.34.1: "Share my profile" - the member's own public
 			// profile address with a Copy button (the copy behaviour
 			// lives in ceam-public.js, already enqueued above), shown
@@ -3019,13 +3021,17 @@ class CEAM_Member_Portal {
 		$out  = '<article class="ceam-member-detail">';
 		$out .= '<p><a href="' . esc_url( self::get_directory_url() ) . '">' . esc_html__( 'Back to member directory', 'cosplay-event-attendees-manager' ) . '</a></p>';
 		$out .= self::render_profile_hero( $member, $characters );
-		$out .= self::render_character_cards_section( $characters );
 		// 0.103.0: the member's card collection (golden
-		// 100% profile card first). In layout test, gated
-		// to one member and visible only to that member
-		// and administrators; CEAM_Profile_Cards applies
-		// the gate and renders nothing for anyone else.
+		// 100% profile card first). 0.103.1: moved to
+		// directly under the hero, the position the
+		// approved layout proof gives it; mid-page it was
+		// easy to miss on the live profile (Simon's check,
+		// 2026-12-30). In layout test, gated to one member
+		// and visible only to that member and
+		// administrators; CEAM_Profile_Cards applies the
+		// gate and renders nothing for anyone else.
 		$out .= CEAM_Profile_Cards::render_collection( $member_id );
+		$out .= self::render_character_cards_section( $characters );
 		// 0.37.0: the member's other cosplay groups, after
 		// their characters; renders nothing when they belong
 		// to no approved group.
