@@ -29,21 +29,13 @@
    click away, so the row shrinks rather than stepping down
    to fewer, larger minis (Simon, 30 December 2026): five
    across holds until small phones, where it becomes four
-   small ones with tighter captions and buttons. */
+   small ones with a tighter gap. The grid carries no text
+   or buttons: the caption and the Download button live in
+   the click popup (Simon, 30 December 2026). */
 @media (max-width: 640px) {
 	.ceam-profile-cards__grid {
 		gap: 0.6em;
 		grid-template-columns: repeat(4, minmax(0, 1fr));
-	}
-
-	.ceam-profile-card__caption {
-		font-size: 0.8em;
-	}
-
-	.ceam-profile-card__download {
-		font-size: 0.8em;
-		padding-left: 0.5em;
-		padding-right: 0.5em;
 	}
 }
 
@@ -66,20 +58,47 @@
 	width: 100%;
 }
 
-.ceam-profile-card__caption {
+.ceam-profile-card-dialog {
+	background: var(--ceam-cream-light, #f7f5ef);
+	border: 2px solid var(--ceam-ink, #141414);
+	border-radius: 8px;
+	box-shadow: 8px 8px 0 var(--ceam-ink, #141414);
+	max-height: 92vh;
+	max-width: min(92vw, 480px);
+	overflow: auto;
+	padding: 1em;
+	text-align: center;
+}
+
+.ceam-profile-card-dialog::backdrop {
+	background: rgba(12, 14, 24, 0.6);
+}
+
+.ceam-profile-card-dialog__img {
+	border: 2px solid var(--ceam-ink, #141414);
+	border-radius: 8px;
+	display: block;
+	height: auto;
+	margin: 0 auto;
+	max-height: 68vh;
+	width: auto;
+	max-width: 100%;
+}
+
+.ceam-profile-card-dialog__caption {
 	margin: 0.9em 0 0.5em;
 }
 
-.ceam-profile-card__name {
+.ceam-profile-card-dialog__name {
 	display: block;
 	text-transform: uppercase;
 }
 
-.ceam-profile-card__date {
+.ceam-profile-card-dialog__date {
 	color: var(--ceam-muted, #5a5f6e);
 	display: block;
 }
 
-.ceam-profile-card__download {
-	margin-top: 0.25em;
+.ceam-profile-card-dialog__actions {
+	margin: 0.5em 0 0;
 }

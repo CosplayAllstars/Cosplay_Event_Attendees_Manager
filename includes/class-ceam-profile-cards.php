@@ -5,12 +5,14 @@
  * A member's collected cards (the golden 100% profile card
  * first, event and special cards as they come) shown as a
  * collection on their member profile: mini pictures, five
- * to a row, newest first, click for the full size card,
- * with a Download button under each. Downloads follow the
- * event cards' rule from 0.52.2: the card's owner or an
- * administrator only, everyone else is refused, and the
- * files live in protected storage under unguessable names,
- * never as Media Library attachments.
+ * to a row, newest first. The grid is minis only; clicking
+ * one opens a popup with the full size card, its caption
+ * and its Download button (Simon's design, 2026-12-30,
+ * after seeing the first version live). Downloads follow
+ * the event cards' rule from 0.52.2: the card's owner or
+ * an administrator only, everyone else is refused, and
+ * the files live in protected storage under unguessable
+ * names, never as Media Library attachments.
  *
  * This release is the layout test Simon approved on
  * 30 December 2026: the whole collection is gated to one
@@ -247,9 +249,12 @@ class CEAM_Profile_Cards {
 	/**
 	 * The collection section for a member profile, or ''
 	 * when the gate keeps it hidden. Called from
-	 * CEAM_Member_Portal::render_member_detail(), which
-	 * has already applied the profile's own visibility
-	 * rules; the gate here is stricter and wins.
+	 * CEAM_Member_Portal::render_member_detail() (the
+	 * public profile) and from render_profile()'s view
+	 * mode (the member's own My Profile), in both cases
+	 * directly under the profile hero; both callers have
+	 * already applied the profile's own access rules, and
+	 * the gate here is stricter and wins.
 	 *
 	 * @param int $user_id Profile owner's WordPress user ID.
 	 * @return string
@@ -266,25 +271,39 @@ class CEAM_Profile_Cards {
 			return '';
 		}
 		wp_enqueue_style( 'ceam-profile-cards' );
+		wp_enqueue_script( 'ceam-profile-cards' );
 		$out  = '<section class="ceam-profile-cards" aria-label="' . esc_attr__( 'My character cards', 'cosplay-event-attendees-manager' ) . '">';
 		$out .= '<h3 class="ceam-profile-cards__title">' . esc_html__( 'My Character Cards', 'cosplay-event-attendees-manager' ) . '</h3>';
-		$out .= '<p class="ceam-profile-cards__note">' . esc_html__( 'Newest first &middot; click a card for full size', 'cosplay-event-attendees-manager' ) . '</p>';
+		$out .= '<p class="ceam-profile-cards__note">' . esc_html__( 'Newest first &middot; click a card to see it full size', 'cosplay-event-attendees-manager' ) . '</p>';
+		// 0.103.1: the grid is minis only. The caption and
+		// the Download button moved into the popup that
+		// opens when a card is clicked (Simon's design,
+		// 2026-12-30, after seeing 0.103.0 live). Without
+		// JavaScript the mini still links to the full
+		// card, so nothing depends on the popup working.
 		$out .= '<div class="ceam-profile-cards__grid">';
 		foreach ( $cards as $card ) {
 			$full = self::file_url( $card );
 			$img  = self::ensure_thumb( $card ) ? self::file_url( $card, false, true ) : $full;
-			$date = $card->issued_date ? date_i18n( 'j M Y', strtotime( (string) $card->issued_date ) ) : '';
 			$out .= '<figure class="ceam-profile-card">';
-			$out .= '<a class="ceam-profile-card__link" href="' . esc_url( $full ) . '"><img class="ceam-profile-card__img" src="' . esc_url( $img ) . '" alt="' . esc_attr( $card->title ) . '" loading="lazy"></a>';
-			$out .= '<figcaption class="ceam-profile-card__caption"><strong class="ceam-profile-card__name">' . esc_html( $card->title ) . '</strong>';
-			if ( $date ) {
-				$out .= '<span class="ceam-profile-card__date">' . esc_html( $date ) . '</span>';
-			}
-			$out .= '</figcaption>';
-			$out .= '<a class="ceam-button ceam-button--primary ceam-button--compact ceam-profile-card__download" href="' . esc_url( self::file_url( $card, true ) ) . '">' . esc_html__( 'Download', 'cosplay-event-attendees-manager' ) . '</a>';
+			$out .= '<a class="ceam-profile-card__link" href="' . esc_url( $full ) . '" data-ceam-card-dialog="ceam-pc-dialog-' . (int) $card->id . '"><img class="ceam-profile-card__img" src="' . esc_url( $img ) . '" alt="' . esc_attr( $card->title ) . '" loading="lazy"></a>';
 			$out .= '</figure>';
 		}
-		$out .= '</div></section>';
+		$out .= '</div>';
+		foreach ( $cards as $card ) {
+			$date = $card->issued_date ? date_i18n( 'j M Y', strtotime( (string) $card->issued_date ) ) : '';
+			$out .= '<dialog class="ceam-profile-card-dialog" id="ceam-pc-dialog-' . (int) $card->id . '" aria-label="' . esc_attr( $card->title ) . '">';
+			$out .= '<img class="ceam-profile-card-dialog__img" src="' . esc_url( self::file_url( $card ) ) . '" alt="' . esc_attr( $card->title ) . '">';
+			$out .= '<p class="ceam-profile-card-dialog__caption"><strong class="ceam-profile-card-dialog__name">' . esc_html( $card->title ) . '</strong>';
+			if ( $date ) {
+				$out .= '<span class="ceam-profile-card-dialog__date">' . esc_html( $date ) . '</span>';
+			}
+			$out .= '</p>';
+			$out .= '<p class="ceam-profile-card-dialog__actions"><a class="ceam-button ceam-button--primary ceam-profile-card-dialog__download" href="' . esc_url( self::file_url( $card, true ) ) . '">' . esc_html__( 'Download', 'cosplay-event-attendees-manager' ) . '</a> ';
+			$out .= '<button type="button" class="ceam-button ceam-button--neutral ceam-profile-card-dialog__close">' . esc_html__( 'Close', 'cosplay-event-attendees-manager' ) . '</button></p>';
+			$out .= '</dialog>';
+		}
+		$out .= '</section>';
 		return $out;
 	}
 
