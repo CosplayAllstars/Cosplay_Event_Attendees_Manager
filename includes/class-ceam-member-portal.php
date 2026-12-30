@@ -3020,6 +3020,12 @@ class CEAM_Member_Portal {
 		$out .= '<p><a href="' . esc_url( self::get_directory_url() ) . '">' . esc_html__( 'Back to member directory', 'cosplay-event-attendees-manager' ) . '</a></p>';
 		$out .= self::render_profile_hero( $member, $characters );
 		$out .= self::render_character_cards_section( $characters );
+		// 0.103.0: the member's card collection (golden
+		// 100% profile card first). In layout test, gated
+		// to one member and visible only to that member
+		// and administrators; CEAM_Profile_Cards applies
+		// the gate and renders nothing for anyone else.
+		$out .= CEAM_Profile_Cards::render_collection( $member_id );
 		// 0.37.0: the member's other cosplay groups, after
 		// their characters; renders nothing when they belong
 		// to no approved group.
