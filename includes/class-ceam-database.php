@@ -1137,6 +1137,29 @@ class CEAM_Database {
 			KEY created_at (created_at)
 		) $charset_collate;";
 
+		// 0.103.0: profile cards (schema 1.22.0). A member's
+		// collected cards, golden 100% profile card first:
+		// one row per issued card, its PNG in protected
+		// storage under an unguessable name (the event
+		// cards' rule), archived rows kept as history and
+		// never served. Issued date is a real date column
+		// because the collection orders newest first by it.
+		$sql[] = "CREATE TABLE {$tables['profile_cards']} (
+			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+			user_id bigint(20) unsigned NOT NULL,
+			card_key varchar(40) NOT NULL DEFAULT '',
+			card_code varchar(20) NOT NULL DEFAULT '',
+			title varchar(120) NOT NULL DEFAULT '',
+			issued_date date NULL,
+			file_name varchar(100) NOT NULL DEFAULT '',
+			status varchar(20) NOT NULL DEFAULT 'active',
+			created_at datetime NOT NULL,
+			updated_at datetime NOT NULL,
+			PRIMARY KEY  (id),
+			KEY user_id (user_id),
+			KEY status (status)
+		) $charset_collate;";
+
 		foreach ( $sql as $statement ) {
 			dbDelta( $statement );
 		}
@@ -1483,6 +1506,7 @@ class CEAM_Database {
 			'dir_offers'       => $wpdb->prefix . 'ceam_dir_offers',
 			'dir_recommendations' => $wpdb->prefix . 'ceam_dir_recommendations',
 			'dir_submissions'  => $wpdb->prefix . 'ceam_dir_submissions',
+			'profile_cards'    => $wpdb->prefix . 'ceam_profile_cards',
 		);
 	}
 }

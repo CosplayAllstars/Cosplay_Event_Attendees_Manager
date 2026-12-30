@@ -1,0 +1,85 @@
+/* Profile card collection (0.103.0).
+   One base class with BEM-style elements, following the
+   design system contract: Comic Pop cards, 2px ink
+   border, 8px radius, hard offset shadow, headings and
+   buttons inherit the shared styles. The grid is five
+   minis to a row on wide screens, wrapping as the
+   collection grows (Simon's layout, 30 December 2026). */
+
+.ceam-profile-cards {
+	margin: 1.5em 0;
+}
+
+.ceam-profile-cards__title {
+	margin: 0 0 0.15em;
+}
+
+.ceam-profile-cards__note {
+	color: var(--ceam-muted, #5a5f6e);
+	margin: 0 0 1em;
+}
+
+.ceam-profile-cards__grid {
+	display: grid;
+	gap: 1.25em;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+/* The minis are a preview only, the full size card is one
+   click away, so the row shrinks rather than stepping down
+   to fewer, larger minis (Simon, 30 December 2026): five
+   across holds until small phones, where it becomes four
+   small ones with tighter captions and buttons. */
+@media (max-width: 640px) {
+	.ceam-profile-cards__grid {
+		gap: 0.6em;
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+
+	.ceam-profile-card__caption {
+		font-size: 0.8em;
+	}
+
+	.ceam-profile-card__download {
+		font-size: 0.8em;
+		padding-left: 0.5em;
+		padding-right: 0.5em;
+	}
+}
+
+.ceam-profile-card {
+	margin: 0;
+	min-width: 0;
+}
+
+.ceam-profile-card__link {
+	display: block;
+}
+
+.ceam-profile-card__img {
+	background: var(--ceam-cream-light, #f7f5ef);
+	border: 2px solid var(--ceam-ink, #141414);
+	border-radius: 8px;
+	box-shadow: 5px 5px 0 var(--ceam-ink, #141414);
+	display: block;
+	height: auto;
+	width: 100%;
+}
+
+.ceam-profile-card__caption {
+	margin: 0.9em 0 0.5em;
+}
+
+.ceam-profile-card__name {
+	display: block;
+	text-transform: uppercase;
+}
+
+.ceam-profile-card__date {
+	color: var(--ceam-muted, #5a5f6e);
+	display: block;
+}
+
+.ceam-profile-card__download {
+	margin-top: 0.25em;
+}
