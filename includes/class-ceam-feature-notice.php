@@ -65,12 +65,12 @@ class CEAM_Feature_Notice {
 	 */
 	private static function current_notice() {
 		return array(
-			'id'              => 'suppliers-and-makers-0.102.0',
-			'feature_version' => '0.102.0',
-			'message'         => __( 'New feature added. The Maker Resource Directory now has a Suppliers and Makers page, so you can browse the directory by who supplies it and see everything one supplier or maker offers in one place. Open {link} to take a look. Version: 0.102.0', 'cosplay-event-attendees-manager' ),
-			'link_label'      => __( 'Suppliers and Makers', 'cosplay-event-attendees-manager' ),
+			'id'              => 'golden-profile-cards-0.104.0',
+			'feature_version' => '0.104.0',
+			'message'         => __( 'New for 2027. Members with a complete profile now earn a golden 100% Profile card, a thank you for everything you bring to Cosplay Allstars. Cards appear in the card collection on your profile once they are ready. Is your profile complete? Open {link} to check, and finish anything missing so your card can be on its way. Version: 0.104.0', 'cosplay-event-attendees-manager' ),
+			'link_label'      => __( 'My Profile', 'cosplay-event-attendees-manager' ),
 			'link_shortcode'  => '',
-			'link_url'        => 'https://cosplay-allstars.co.uk/maker-resources/suppliers/',
+			'link_url'        => 'https://cosplay-allstars.co.uk/my-profile/',
 			'available'       => true,
 		);
 	}

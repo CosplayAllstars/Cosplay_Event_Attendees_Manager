@@ -1144,6 +1144,16 @@ class CEAM_Database {
 		// cards' rule), archived rows kept as history and
 		// never served. Issued date is a real date column
 		// because the collection orders newest first by it.
+		// 0.104.0 (schema 1.23.0): the golden rollout adds
+		// the lifecycle columns - reached_date (the date
+		// the member first reached 100 percent, which
+		// becomes the issued date on approval), snapshot
+		// (a hash of the profile image and headline
+		// character the live card was generated from, so
+		// the sweep can spot a change) and generated_at.
+		// Status carries the lifecycle: pending (flagged,
+		// no file yet), generated (waiting for approval),
+		// active (released) and archived.
 		$sql[] = "CREATE TABLE {$tables['profile_cards']} (
 			id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
 			user_id bigint(20) unsigned NOT NULL,
@@ -1151,6 +1161,9 @@ class CEAM_Database {
 			card_code varchar(20) NOT NULL DEFAULT '',
 			title varchar(120) NOT NULL DEFAULT '',
 			issued_date date NULL,
+			reached_date date NULL,
+			snapshot varchar(64) NOT NULL DEFAULT '',
+			generated_at datetime NULL,
 			file_name varchar(100) NOT NULL DEFAULT '',
 			status varchar(20) NOT NULL DEFAULT 'active',
 			created_at datetime NOT NULL,
