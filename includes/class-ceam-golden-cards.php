@@ -371,7 +371,7 @@ class CEAM_Golden_Cards {
 	 * @param array $names Generated card labels.
 	 */
 	private static function send_approval_email( $names ) {
-		$subject = sprintf( /* translators: %d: number of cards. */ __( 'Golden 100% Profile cards waiting for approval (%d)', 'cosplay-event-attendees-manager' ), count( $names ) );
+		$subject = sprintf( /* translators: %d: number of cards. */ __( 'Golden 100%% Profile cards waiting for approval (%d)', 'cosplay-event-attendees-manager' ), count( $names ) );
 		$body    = __( 'New golden 100% Profile cards have been generated and are waiting for approval. Nothing has been released to members yet.', 'cosplay-event-attendees-manager' ) . "\n\n";
 		foreach ( $names as $name ) {
 			$body .= '- ' . $name . "\n";
