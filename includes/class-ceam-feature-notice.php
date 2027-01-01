@@ -65,9 +65,9 @@ class CEAM_Feature_Notice {
 	 */
 	private static function current_notice() {
 		return array(
-			'id'              => 'golden-profile-cards-0.104.0',
-			'feature_version' => '0.104.0',
-			'message'         => __( 'New for 2027. Members with a complete profile now earn a golden 100% Profile card, a thank you for everything you bring to Cosplay Allstars. Cards appear in the card collection on your profile once they are ready. Is your profile complete? Open {link} to check, and finish anything missing so your card can be on its way. Version: 0.104.0', 'cosplay-event-attendees-manager' ),
+			'id'              => 'legacy-cards-2026-0.105.0',
+			'feature_version' => '0.105.0',
+			'message'         => __( 'New in your card collection. If you were a character at Worthing Carnival 2026, your character card from the event is now in the card collection on your profile, next to your golden 100% Profile card if you have one. Open {link} to see your cards. Version: 0.105.0', 'cosplay-event-attendees-manager' ),
 			'link_label'      => __( 'My Profile', 'cosplay-event-attendees-manager' ),
 			'link_shortcode'  => '',
 			'link_url'        => 'https://cosplay-allstars.co.uk/my-profile/',

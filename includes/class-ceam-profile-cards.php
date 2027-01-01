@@ -44,6 +44,9 @@ class CEAM_Profile_Cards {
 		add_action( 'admin_post_ceam_profile_cards_reject', array( $this, 'handle_reject' ) );
 		add_action( 'admin_post_ceam_profile_cards_contact', array( $this, 'handle_contact_sheet' ) );
 		add_action( 'ceam_profile_cards_daily_sweep', array( 'CEAM_Golden_Cards', 'sweep' ) );
+		if ( class_exists( 'CEAM_Legacy_Cards' ) ) {
+			CEAM_Legacy_Cards::init();
+		}
 		if ( ! wp_next_scheduled( 'ceam_profile_cards_daily_sweep' ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'ceam_profile_cards_daily_sweep' );
 		}
@@ -499,6 +502,7 @@ class CEAM_Profile_Cards {
 			'not_started' => array( 'warning', __( 'The golden card scheme starts on 1 January 2027, so the sweep has nothing to do yet.', 'cosplay-event-attendees-manager' ) ),
 			'approved'    => array( 'success', __( 'Card approved and released to the member.', 'cosplay-event-attendees-manager' ) ),
 			'rejected'    => array( 'success', __( 'Card sent back to the pending queue. It will be generated again on the next run.', 'cosplay-event-attendees-manager' ) ),
+			'legacy_imported' => array( 'success', __( 'The 2026 card import has run. Its full report is in the Worthing Carnival 2026 cards section below.', 'cosplay-event-attendees-manager' ) ),
 		);
 		$message = isset( $_GET['ceam_pc_message'] ) ? sanitize_key( wp_unslash( $_GET['ceam_pc_message'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- status flag only.
 		if ( 'generated' === $message ) {
@@ -582,6 +586,9 @@ class CEAM_Profile_Cards {
 		}
 		if ( $archived ) {
 			echo '<p>' . esc_html( sprintf( /* translators: %d: number of archived cards. */ __( '%d earlier card(s) are archived: kept as history, never shown or served.', 'cosplay-event-attendees-manager' ), count( $archived ) ) ) . '</p>';
+		}
+		if ( class_exists( 'CEAM_Legacy_Cards' ) ) {
+			CEAM_Legacy_Cards::render_section();
 		}
 		echo '</div>';
 	}
