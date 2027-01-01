@@ -493,8 +493,10 @@ class CEAM_Golden_Cards {
 	 * the harness can render a card without WordPress.
 	 * Geometry from the approved Python proof
 	 * (build_golden_100.py): 750 x 1050, photo window
-	 * 48,152 to 702,634 with the focal point at
-	 * (0.5, 0.48), the seal centred on (628, 545).
+	 * 48,152 to 702,634, the crop centred across and
+	 * anchored to the top of the photo since 0.105.2
+	 * (it was a (0.5, 0.48) focal crop in the proof),
+	 * the seal centred on (628, 545).
 	 *
 	 * @param array $data   From card_data().
 	 * @param array $assets From assets().
@@ -517,7 +519,15 @@ class CEAM_Golden_Cards {
 			imagecopyresampled( $resized, $src, 0, 0, 0, 0, $nw, $nh, $sw, $sh );
 			imagedestroy( $src );
 			$cx = min( max( 0, (int) round( $nw * 0.5 - $tw / 2 ) ), $nw - $tw );
-			$cy = min( max( 0, (int) round( $nh * 0.48 - $th / 2 ) ), $nh - $th );
+			// Top anchored since 0.105.2: the window is
+			// landscape and most profile photos are
+			// portrait, so a centred vertical crop cut
+			// the top of the head off four cards in the
+			// first batch (Simon, 1 January 2027). The
+			// crop now starts at the top of the photo;
+			// landscape photos are unaffected because
+			// their scaled height equals the window.
+			$cy = 0;
 			imagecopy( $im, $resized, 48, 152, $cx, $cy, $tw, $th );
 			imagedestroy( $resized );
 		}
