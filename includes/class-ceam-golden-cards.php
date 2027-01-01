@@ -493,9 +493,10 @@ class CEAM_Golden_Cards {
 	 * the harness can render a card without WordPress.
 	 * Geometry from the approved Python proof
 	 * (build_golden_100.py): 750 x 1050, photo window
-	 * 48,152 to 702,634, the crop centred across and
-	 * anchored to the top of the photo since 0.105.2
-	 * (it was a (0.5, 0.48) focal crop in the proof),
+	 * 48,152 to 702,634, the crop centred across with
+	 * its focal point a third of the way down the
+	 * photo since 0.105.3 (top anchored in 0.105.2;
+	 * a (0.5, 0.48) focal crop in the proof),
 	 * the seal centred on (628, 545).
 	 *
 	 * @param array $data   From card_data().
@@ -519,15 +520,20 @@ class CEAM_Golden_Cards {
 			imagecopyresampled( $resized, $src, 0, 0, 0, 0, $nw, $nh, $sw, $sh );
 			imagedestroy( $src );
 			$cx = min( max( 0, (int) round( $nw * 0.5 - $tw / 2 ) ), $nw - $tw );
-			// Top anchored since 0.105.2: the window is
-			// landscape and most profile photos are
-			// portrait, so a centred vertical crop cut
-			// the top of the head off four cards in the
-			// first batch (Simon, 1 January 2027). The
-			// crop now starts at the top of the photo;
-			// landscape photos are unaffected because
-			// their scaled height equals the window.
-			$cy = 0;
+			// Focal point a third of the way down since
+			// 0.105.3. The proof's centred crop (0.48)
+			// cut the top of the head off portrait
+			// photos in the first batch, and 0.105.2's
+			// pure top anchor overcorrected for very
+			// tall photos: Kevmorris's Jack Sparrow
+			// photo (1520x3256) sat at the bottom of
+			// the window with its shoulders cropped.
+			// At 0.30 a tall photo frames head and
+			// shoulders, and a photo whose scaled
+			// height is near the window height clamps
+			// to the top exactly as in 0.105.2, so
+			// head-at-the-top photos are unchanged.
+			$cy = min( max( 0, (int) round( $nh * 0.30 - $th / 2 ) ), $nh - $th );
 			imagecopy( $im, $resized, 48, 152, $cx, $cy, $tw, $th );
 			imagedestroy( $resized );
 		}
