@@ -238,7 +238,15 @@ class CEAM_Legacy_Cards {
 				$failed++;
 				continue;
 			}
-			$existing = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::table() . ' WHERE user_id = %d AND card_key = %s AND card_code = %s LIMIT 1', (int) $user->ID, self::CARD_KEY, $code ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table name from the plugin's own map, values prepared.
+			// The title is part of the match since
+			// 0.105.4: one member can hold two cards
+			// with the same printed number (Tini has
+			// two CA025 cards), and keying on the
+			// number alone reported her McGonagall
+			// card as already present when only her
+			// Twi'lek Rebel card was (1 January 2027).
+			$title    = $entry['title'] . ', Worthing Carnival 2026';
+			$existing = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::table() . ' WHERE user_id = %d AND card_key = %s AND card_code = %s AND title = %s LIMIT 1', (int) $user->ID, self::CARD_KEY, $code, $title ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table name from the plugin's own map, values prepared.
 			if ( $existing ) {
 				$lines[] = $label . ': already in ' . $user->display_name . '\'s collection.';
 				$present++;
@@ -262,7 +270,7 @@ class CEAM_Legacy_Cards {
 				'user_id'     => (int) $user->ID,
 				'card_key'    => self::CARD_KEY,
 				'card_code'   => $code,
-				'title'       => $entry['title'] . ', Worthing Carnival 2026',
+				'title'       => $title,
 				'issued_date' => self::ISSUED_DATE,
 				'file_name'   => $file_name,
 				'status'      => 'active',
